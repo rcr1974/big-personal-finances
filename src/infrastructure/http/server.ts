@@ -1,0 +1,56 @@
+import { Hono } from "hono";
+import {
+  createApiErrorPayload,
+  errorHandler,
+} from "@/infrastructure/http/error-handler";
+import {
+  createApiBodyLimitMiddleware,
+  createCsrfMiddleware,
+  createHostValidationMiddleware,
+  createSecureHeadersMiddleware,
+} from "@/infrastructure/http/middleware/security";
+import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/session-auth";
+import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
+import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
+import type { AppEnv } from "@/infrastructure/http/types";
+
+export interface CreateAppOptions {
+  sessionToken: string;
+  allowedPort?: number;
+  allowTestHost?: boolean;
+}
+
+const DEFAULT_PORT = 3456;
+
+export function createApp(options: CreateAppOptions): Hono<AppEnv> {
+  const allowedPort = options.allowedPort ?? DEFAULT_PORT;
+  const allowTestHost =
+    options.allowTestHost ?? process.env.NODE_ENV === "test";
+
+  const app = new Hono<AppEnv>();
+
+  app.onError(errorHandler);
+  app.use("*", createSecureHeadersMiddleware());
+  app.use(
+    "*",
+    createHostValidationMiddleware({ allowedPort, allowTestHost }),
+  );
+  app.use("/api/*", createApiBodyLimitMiddleware());
+  app.use("/api/*", createCsrfMiddleware(allowedPort));
+  app.use("/api/*", createSessionAuthMiddleware(options.sessionToken));
+
+  app.route("/api/health", createHealthRoutes());
+  app.route("/api/auth", createAuthRoutes(options.sessionToken));
+
+  app.notFound((c) => {
+    if (c.req.path.startsWith("/api/")) {
+      return c.json(
+        createApiErrorPayload("NOT_FOUND", "Ruta de API no encontrada."),
+        404,
+      );
+    }
+    return c.text("Not Found", 404);
+  });
+
+  return app;
+}
