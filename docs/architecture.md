@@ -1,0 +1,91 @@
+# Arquitectura del Sistema (`docs/architecture.md`)
+
+Este documento describe la arquitectura hexagonal, los flujos de ejecución y las decisiones técnicas que gobiernan el proyecto. Complementa a `AGENTS.md` (reglas operativas) y `docs/blueprint.md` (esquema de datos y contratos).
+
+---
+
+## 1. Principios Arquitectónicos
+
+1. **Arquitectura Hexagonal (Puertos y Adaptadores):** El núcleo de negocio (`src/domain/` + `src/application/`) desconoce por completo SQLite, Drizzle, Hono y React. Toda entrada/salida se abstrae tras puertos `async`.
+2. **Cortes Verticales (SDD):** Cada Spec (`00`–`11`) entrega funcionalidad real de extremo a extremo (Contrato Zod → Dominio → Aplicación → Infraestructura → UI conectada a la API), evitando capas muertas o datos *mock*.
+3. **Local-First con puerta abierta a evolución futura:** Aunque el MVP corre 100% en local (`127.0.0.1` + SQLite), todos los puertos son `async` y todas las tablas/consultas filtran por `userId` (`"local-user"`), permitiendo migrar en el futuro a un ejecutable Tauri o a un backend remoto (p. ej. Supabase/PostgreSQL) sustituyendo únicamente la capa `src/infrastructure/`.
+4. **Fronteras verificadas por máquina:** Las dependencias entre capas no dependen de disciplina manual; se imponen con `eslint-plugin-boundaries` en `eslint.config.js`.
+
+---
+
+## 2. Capas y Matriz de Dependencias (`eslint-plugin-boundaries`)
+
+```text
+[ src/ui ]  ──HTTP (/api/*)──▶  [ src/infrastructure/http ]
+    │                                       │
+    ▼                                       ▼
+[ src/shared ] ◀─────────────── [ src/application ] ──▶ [ src/domain ]
+                                                              ▲
+                                 [ src/infrastructure/persistence ] (implementa puertos)
+```
+
+| Capa origen | Puede importar de | Prohibido |
+|---|---|---|
+| `src/shared` | `shared` | Cualquier otra capa o framework |
+| `src/domain` | `shared`, `domain` | `application`, `infrastructure`, `ui`, Drizzle, Hono, React, `Date.now()` |
+| `src/application` | `shared`, `domain`, `application` | `infrastructure`, `ui`, Drizzle, Hono, React |
+| `src/infrastructure` | `shared`, `domain`, `application`, `infrastructure` | `ui` |
+| `src/ui/components/ui` | `ui-lib`, `ui-primitives` | `ui-api`, `ui-feature`, backend |
+| `src/ui/components` (Nivel 2a) | `shared`, `ui-lib`, `ui-primitives`, `ui-components` | `ui-api`, `ui-domain-components`, `ui-feature` |
+| `src/ui/components/domain` (Nivel 2b) | `shared`, `ui-lib`, `ui-primitives`, `ui-components`, `ui-api` | `ui-feature` |
+| `src/ui/features/<A>` (Nivel 3) | `shared`, `ui-lib`, `ui-primitives`, `ui-components`, `ui-domain-components`, `ui-api`, `ui-feature/<A>` | **Cualquier otra carpeta `ui-feature/<B>`** |
+
+---
+
+## 3. Flujo de una Operación Estándar
+
+1. **UI (`src/ui/`):** Un hook de TanStack Query (`src/ui/api/*.api.ts`) llama a `apiFetch()` enviando JSON validado por Zod en el formulario.
+2. **Adaptador HTTP (`src/infrastructure/http/routes/`):** Hono parsea parámetros/body con el esquema Zod de `src/shared/contracts/`, inyecta `LOCAL_USER_ID` e invoca al caso de uso resuelto desde `src/infrastructure/di/container.ts`.
+3. **Caso de uso (`src/application/use-cases/`):** Orquesta validaciones, entidades y calculadoras puras (`src/domain/services/`) y persiste a través de puertos (`Repository` o `UnitOfWork`).
+4. **Adaptador de Persistencia (`src/infrastructure/persistence/drizzle/`):** Convierte entidades ↔ filas SQLite mediante *mappers* explícitos y ejecuta SQL filtrando por `user_id`.
+5. **Manejo de errores (`src/infrastructure/http/error-handler.ts`):** Traduce `ZodError` y subclases de `DomainError` (`ValidationError` → `400`, `NotFoundError` → `404`, `ZeroBalanceRequiredError` / `HistoryExistsError` / `ConflictError` → `409`) al contrato único `ApiErrorSchema`.
+6. **Respuesta e invalidación:** `apiFetch()` valida la respuesta con el esquema Zod de salida y TanStack Query invalida únicamente las claves de caché afectadas.
+
+---
+
+## 4. Decisiones Técnicas Clave (ADRs)
+
+### ADR-01: Aritmética Monetaria en Céntimos Enteros (`Money`)
+- **Decisión:** Todo importe se representa como entero seguro (`INTEGER` en SQLite, `number` entero en DTOs, Value Object `Money` en dominio). Sin columnas `REAL` ni `parseFloat * 100`.
+- **Motivo:** Elimina errores de precisión IEEE-754 en sumas acumuladas, cascadas históricas y cuadres al céntimo.
+
+### ADR-02: Saldos Calculados en Cascada (Sin Columna de Saldo Mutable)
+- **Decisión:** `accounts` no guarda un campo `current_balance`. El saldo de cualquier mes se calcula de forma determinista en `BalanceCalculator` desde `initial_balance_cents` + `monthly_flows` + `capital_transactions`.
+- **Motivo:** Garantiza trazabilidad histórica total y permite corregir un mes pasado recalculando automáticamente los meses posteriores (emitiendo `warnings[]` si existen ajustes posteriores).
+
+### ADR-03: Cartera con *Carry-Forward* y Traspasos Neutros
+- **Decisión:** Si un vehículo no tiene valoración explícita en un mes, `PortfolioCalculator` arrastra su última valoración conocida marcando `isEstimated = true`. Los traspasos (`switch`) ajustan el aportado individual de origen/destino pero tienen impacto neto `0` en la cartera global.
+- **Motivo:** Refleja la realidad fiscal y operativa de fondos de inversión en España sin distorsionar la rentabilidad global.
+
+### ADR-04: Atomicidad Multi-Tabla mediante `UnitOfWork`
+- **Decisión:** Las operaciones compuestas (Venta Total, sincronización de valoraciones, Cierre Mensual, Cierre de Mes Vacío, Importación JSON, Datos Demo y Reset) se ejecutan dentro de `unitOfWork.run(async (repos) => ...)` sobre una transacción SQLite real con `PRAGMA foreign_keys = ON`.
+- **Motivo:** Evita estados corruptos a medias (p. ej. una venta registrada cuyo vehículo no llegó a archivarse o una importación fallida que borre datos previos).
+
+### ADR-05: Determinismo Temporal vía Puerto `Clock`
+- **Decisión:** Toda referencia a la fecha/mes actual en `domain/` y `application/` pasa por la interfaz `Clock` (`SystemClock` en producción, `FakeClock` en tests).
+- **Motivo:** Hace 100% deterministas las pruebas de `GoalCalculator`, meses saltados en Cierre Mensual y series históricas `6m / 1y / all`.
+
+### ADR-06: Runtime Único en Producción
+- **Decisión:** En desarrollo Vite actúa como proxy hacia Hono; en producción (`SERVE_STATIC=true`) un único proceso Node/Hono en `127.0.0.1:3456` sirve tanto `/api/*` como `dist/web` con SPA fallback y apagado ordenado (`POST /api/shutdown`).
+- **Motivo:** Experiencia de aplicación de escritorio local sin dependencias de red externa ni procesos huérfanos.
+
+### ADR-07: Seguridad Local-First, OWASP y Token de Sesión Efímero
+- **Decisión:** Proteger la API local (`127.0.0.1`) mediante defensa en profundidad sin fricción de login: validación estricta de `Host` (anti DNS Rebinding), validación de `Origin` + cabecera `X-Cierre-Client: web` en mutaciones (anti CSRF), cabeceras OWASP (`secureHeaders`), `bodyLimit` (`1 MB` general, `10 MB` en `/api/backup/*`), ocultación estricta de *stack traces* y un **token de sesión efímero de 256 bits** en RAM emitido como cookie `HttpOnly; SameSite=Strict` vía `POST /api/auth/bootstrap` y validado con `crypto.timingSafeEqual`.
+- **Motivo:** Impide que pestañas web maliciosas externas interactúen con `127.0.0.1:3456` (por ejemplo, contra `/api/settings/reset` o `/api/shutdown`), cumple las salvaguardas aplicables de OWASP API Top 10 y deja listo `sessionAuthMiddleware` + `c.get("userId")` para sustituirlo en el futuro por JWT sin modificar rutas ni casos de uso.
+
+---
+
+## 5. Estrategia de Testing y Puerta de Calidad
+
+1. **TDD estricto (Red → Green → Refactor):** Ninguna unidad de negocio o endpoint se escribe antes que su test.
+2. **Pirámide real sin *mocks* de BD:**
+   - **Unitarios puros (`domain/` y `shared/formatters/`):** Instantáneos, sin I/O (`Money`, `YearMonth`, `BalanceCalculator`, `PortfolioCalculator`, `AnomalyDetector`, `GoalCalculator`, `DistributionCalculator`, `BackupIntegrityValidator`).
+   - **Integración (`application/` + `infrastructure/`):** Ejecutados contra **SQLite `:memory:` con las migraciones reales de `drizzle/`**, validando claves foráneas, índices únicos y rollbacks reales de `UnitOfWork`.
+   - **Componentes UI (`src/ui/`):** Vitest + Testing Library centrados en comportamiento (`MoneyInput`, `InlineMoneyCell`, `ReconcilePopover`, `ProgressBarWithPace`, `ConfirmDialog`, drawers).
+   - **E2E (`e2e/` — Spec 11):** Playwright contra el servidor compilado real (`dist/server/entry.js` + `dist/web`) y BD temporal `data/e2e-test.db`.
+3. **Puerta automática (`pnpm verify`):** Todo commit debe pasar `pnpm lint && pnpm typecheck && pnpm test:run && pnpm build` (y `pnpm test:e2e` a partir de la Spec 11).

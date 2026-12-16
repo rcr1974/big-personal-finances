@@ -1,0 +1,196 @@
+# Sistema de Diseño y Arquitectura Frontend — Cierre (`docs/design/design.md`)
+
+Este documento es la **fuente única de verdad visual y técnica** para el frontend de **Cierre** (Finanzas Personales MVP v1.0). Fusiona la identidad visual del prototipo de Google Stitch (*minimalismo suave europeo + precisión financiera*) con la arquitectura de **Tailwind CSS v4**, **shadcn/ui**, **Recharts** y los **3 niveles de componentes** verificados por ESLint.
+
+---
+
+## 1. Identidad Visual, Principios y Tono de Voz
+
+- **Personalidad:** Minimalismo suave europeo orientado a un ritual de cierre mensual rápido, sereno y sin fricción cognitiva.
+- **Jerarquía orientada al dato:** Abundante aire visual sobre lienzo gris hielo (`#F8FAFC`), tarjetas en blanco puro (`#FFFFFF`) delimitadas por bordes sutiles (`#E2E8F0`) sin sombras pesadas ni ruido decorativo.
+- **Contención cromática:** El azul índigo profundo (`#1E3A8A`) y el azul de acción (`#2563EB`) se reservan para el CTA *Cierre Mensual*, acciones primarias y navegación activa. Los colores semánticos (`positive`, `negative`, `warning`) solo comunican variación patrimonial, ahorro o alertas reales.
+- **Tono de voz y microcopy (`es-ES`):**
+  - Español natural de España, sereno, claro y directo (sin tecnicismos innecesarios).
+  - **Mayúsculas:** Tipo oración (*Sentence case*) en títulos, botones y cabeceras de tabla.
+  - **Verbos de acción orientados a resultado:** *Iniciar cierre mensual*, *Añadir movimiento*, *Revisar cartera*, *Cuadrar saldo*.
+- **Regla técnica estricta:** Todo estilado se implementa con utilidades de **Tailwind CSS v4** y `cn()` (`clsx` + `tailwind-merge`). **Prohibido** copiar HTML/CSS estático de *sticker sheets* de Stitch o crear archivos CSS sueltos por componente.
+
+---
+
+## 2. Tokens de Diseño — Tailwind CSS v4 (`src/ui/styles/globals.css`)
+
+Copiar este bloque exacto en `src/ui/styles/globals.css` en la Spec 00:
+
+```css
+@import "tailwindcss";
+
+@theme {
+  /* Superficies y bordes (Nivel 0, 1 y 2) */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-surface-hover: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Tipografía */
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #627188;
+
+  /* Acento principal (Índigo profundo + Azul de acción) */
+  --color-brand: #1e3a8a;
+  --color-brand-hover: #2563eb;
+  --color-brand-soft: #eff0ff;
+  --color-action: #2563eb;
+  --color-action-soft: #dbeafe;
+
+  /* Semántica financiera (contrastes AA en texto + acento gráfico) */
+  --color-positive: #059669;
+  --color-positive-text: #047857;
+  --color-positive-soft: #ecfdf5;
+  --color-positive-ink: #065f46;
+
+  --color-negative: #dc2626;
+  --color-negative-soft: #fef2f2;
+  --color-negative-ink: #991b1b;
+
+  --color-warning: #d97706;
+  --color-warning-text: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-warning-ink: #92400e;
+
+  /* Familias tipográficas */
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Radios (Geometría fintech europea) */
+  --radius-sm: 0.375rem;      /* 6px */
+  --radius-control: 0.5rem;   /* 8px — botones, inputs, enlaces nav */
+  --radius-card: 0.75rem;     /* 12px — tarjetas, gráficos, tablas */
+  --radius-overlay: 1rem;     /* 16px — modales y drawers */
+
+  /* Elevación sutil */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 12px 32px 0 rgb(15 23 42 / 0.08);
+
+  /* Transiciones funcionales */
+  --ease-drawer-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-drawer-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+```
+
+---
+
+## 3. Tipografía, Números y Localización (`es-ES`)
+
+Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `700`) en `index.html`.
+
+| Rol tipográfico | Familia | Tamaño / Peso | Altura de línea / Tracking | Uso en Cierre |
+|---|---|---|---|---|
+| `display-lg` | `font-display` (`Plus Jakarta Sans`) | `36px` (`28px` móvil) / `700` | `42px` / `-0.75px` | Cifra principal de Patrimonio Neto / KPI hero |
+| `headline-lg` | `font-display` (`Plus Jakarta Sans`) | `24px` / `600` | `32px` / `-0.35px` | Título `h1` de pantalla y KPIs secundarios |
+| `headline-md` | `font-display` (`Plus Jakarta Sans`) | `18px` / `600` | `26px` / `-0.2px` | Títulos de tarjeta, gráfica y sección |
+| `title-md` | `font-sans` (`Inter`) | `15px` / `600` | `22px` / `-0.1px` | Subtítulos, encabezados de bloque y drawers |
+| `body-md` | `font-sans` (`Inter`) | `14px` / `400` | `20px` / `0` | Texto principal, celdas de tabla y formularios |
+| `body-sm` | `font-sans` (`Inter`) | `13px` / `400` | `18px` / `0` | Subtítulos secundarios, notas y descripciones |
+| `label-lg` | `font-sans` (`Inter`) | `13px` / `500` | `18px` / `0` | Etiquetas de input, navegación y botones |
+| `label-sm` | `font-sans` (`Inter`) | `11px` / `600` | `16px` / `+0.4px` | Cabeceras de tabla, badges y metadatos |
+
+### Reglas numéricas obligatorias
+- **`tabular-nums` obligatorio (`font-feature-settings: "tnum" 1`):** En todos los KPIs, tablas, badges de porcentaje, tooltips de Recharts e inputs monetarios. Las columnas numéricas se alinean siempre a la **derecha**.
+- **Formateo centralizado (`src/shared/formatters/`):**
+  - Moneda: `142.850,00 €`, `+2.450,00 €`, `-4,50 €` (`formatCentsToEur`).
+  - Porcentajes: `+1,74%`, `-3,2%` (`formatRatioToPercent`).
+  - Fechas: `11 dic 2026`, `Noviembre 2026` (`formatYearMonthLong`), `Nov 26` (`formatYearMonthShort`).
+- **Cero recálculos financieros en React:** La UI únicamente formatea y presenta DTOs validados del servidor.
+
+---
+
+## 4. Layout, Espaciado, Elevación y Movimiento (`AppShell`)
+
+- **Escala espacial:** Múltiplos estrictos de `4px` (`4, 8, 12, 16, 24, 32, 48`).
+- **Lienzo base:** Desktop-first (`1440×900 px`), adaptable a tablet y móvil:
+  - **Sidebar izquierda fija:** `240px` (`w-60`) en escritorio (`bg-surface border-r border-border`), colapsable a barra compacta de iconos (`72px`) en pantallas medianas o `Sheet` en móvil.
+  - **Contenido principal:** Grid fluido de 12 columnas con ancho máximo `1200px` (`max-w-[1200px] mx-auto`), margen de página `32px` (`p-8`, `px-4 py-6` en móvil) y separación constante de `24px` (`gap-6`) entre tarjetas y bloques.
+  - **Padding interno de tarjetas:** `24px` (`p-6`) en tarjetas generales y gráficas; `20px` (`p-5`) en tarjetas KPI compactas.
+- **Jerarquía de Elevación:**
+  - **Nivel 0 (Lienzo):** `bg-canvas` (`#F8FAFC`), sin borde.
+  - **Nivel 1 (Tarjetas y sidebar):** `bg-surface border border-border rounded-card shadow-card`.
+  - **Nivel 2 (Drawers, modales y popovers):** `bg-surface border border-border rounded-overlay shadow-overlay`.
+- **Movimiento silencioso:** Animar únicamente `transform`, `opacity` y `color` (nada decorativo):
+  - Cambios de estado (hover, tabs, badges): `120ms ease-out`.
+  - Apertura de drawers/modales: `240ms var(--ease-drawer-enter)`.
+  - Cierre de drawers/modales: `160ms var(--ease-drawer-exit)`.
+- **Estructura del Sidebar (`AppShell`):**
+  1. Logotipo minimalista **Cierre**.
+  2. Botón CTA a ancho completo: **"Cierre Mensual"** (`/monthly-close`, `bg-brand text-white hover:bg-brand-hover rounded-control`).
+  3. 5 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`). Estado activo: `bg-brand-soft text-brand font-medium`.
+  4. Separador inferior + **Ajustes y Datos** (`/settings`).
+  5. Pie de sidebar: `HealthIndicator` (punto verde/rojo + versión local) y botón **"Apagar aplicación"** (Spec 11).
+
+---
+
+## 5. Referencias Visuales de Google Stitch (`docs/design/screens/`)
+
+Usar estas capturas como guía de composición, densidad visual y jerarquía en cada Spec:
+
+| Captura | Pantalla / Ruta | Specs asociadas |
+|---|---|---|
+| `01-dashboard.png` | `AppShell`, Dashboard `/` y pie de sidebar | `Spec 00`, `Spec 09`, `Spec 11` |
+| `02-monthly-close.png` | Asistente de Cierre Mensual (`/monthly-close`) | `Spec 07` |
+| `03-accounts-flow.png` | Catálogo de Cuentas y Flujo Mensual (`/accounts`) | `Spec 02`, `Spec 05` |
+| `04-portfolio.png` | Cartera de Inversiones (`/portfolio` y `/portfolio/:id`) | `Spec 03`, `Spec 06` |
+| `05-transactions.png` | Movimientos de Capital (`/transactions`) | `Spec 04` |
+| `06-goals.png` | Objetivos Anuales (`/goals`) | `Spec 08` |
+| `07-settings.png` | Ajustes, Backup JSON y Zona de Peligro (`/settings`) | `Spec 10` |
+
+---
+
+## 6. Estados Obligatorios de UI (En Todas las Pantallas)
+
+1. **Loading:** Skeletons estructurados (`TableSkeleton`, `KpiCard isLoading`, `ChartCard isLoading`), nunca pantallas en blanco ni spinners genéricos.
+2. **Empty:** `EmptyState` con icono Lucide discreto, explicación clara en 1 línea y botón CTA accionable hacia el siguiente paso lógico.
+3. **Error de API:** `InlineBanner` variante `error` mostrando `ApiClientError.message` exacto del servidor + botón **"Reintentar"** (`refetch`).
+4. **Validación de formularios:** Validación Zod en cliente (React Hook Form) con mensajes inline debajo de cada campo y `aria-invalid="true"`.
+
+---
+
+## 7. Estándar de Gráficas Recharts (4 Gráficas del MVP)
+
+Todas las gráficas se envuelven en `<ChartCard>` con `<ChartRangeSelector>` (`6M | 1A | Todo`) y usan `<ChartTooltip>` personalizado (`tabular-nums`). Reglas comunes:
+- `ResponsiveContainer` a `width="100%"` y altura fija (`h-72` por defecto).
+- `CartesianGrid` horizontal únicamente (`vertical={false}`), trazo sutil `stroke="var(--color-border)"` discontinuo (`strokeDasharray="3 3"`).
+- Eje X: `formatYearMonthShort`, sin líneas de eje (`axisLine={false}`, `tickLine={false}`), fuente `12px` en `--color-ink-muted`.
+- Eje Y: `formatCentsCompactEur` (`0 €`, `15k €`, `140k €`), `axisLine={false}`, `tickLine={false}`.
+
+| # | Gráfica | Spec / Ruta | Tipo Recharts | Series y detalle visual |
+|---|---|---|---|---|
+| **1** | Evolución Patrimonio Neto | `Spec 09` (`/`) | `AreaChart` apilado | `liquidityCents` (`--color-positive` suave) + `portfolioCents` (`--color-action`), `stackId="netWorth"`. |
+| **2** | Ingresos, Gastos y Ahorro | `Spec 05` (`/accounts`) | `ComposedChart` | Barras `incomeCents` (`--color-positive`) y `expenseCents` (`--color-negative`), radio superior `4px` + línea `netSavingsCents` (`--color-brand`, `2px`). |
+| **3** | Evolución de Cartera | `Spec 06` (`/portfolio`) | `ComposedChart` | Área `totalValueCents` (`--color-action` con degradado suave) + línea discontinua `netContributedCents` (`--color-ink-muted`, `4 4`). **Punto hueco** si `isEstimated === true`. |
+| **4** | Histórico del Vehículo | `Spec 06` (`/portfolio/:id`) | `ComposedChart` | Misma gramática que Gráfica 3 + `monthlyChangeCents` en `ChartTooltip`. **Punto hueco** si `isEstimated === true`. |
+
+---
+
+## 8. Arquitectura UI de 3 Niveles y Mapa de Componentes
+
+### 8.1 Los 3 Niveles (Verificados por `eslint-plugin-boundaries`)
+- **Nivel 1 — Primitivos (`src/ui/components/ui/`):** Componentes base de shadcn/ui sobre Tailwind v4 (`button`, `input`, `sheet`, `dialog`, `tabs`, `select`, `switch`, `popover`, `badge`, `checkbox`, `dropdown-menu`, `skeleton`, `sonner`).
+- **Nivel 2a — Compartidos puros (`src/ui/components/`):** Presentacionales reutilizables en múltiples pantallas; **prohibido** importar `src/ui/api/`.
+- **Nivel 2b — Compartidos de negocio (`src/ui/components/domain/`):** Componentes con lógica de dominio/API compartidos entre 2 o más features (evita cualquier import cruzado entre carpetas de `src/ui/features/*`).
+- **Nivel 3 — Features (`src/ui/features/<modulo>/`):** Pantallas, formularios y gráficas específicas de un módulo, estrictamente aisladas entre sí.
+
+### 8.2 Mapa de Nacimiento y Promoción de Componentes (Just-in-Time)
+Auditar `src/ui/components/` antes de cada sesión Frontend; no crear componentes adelantados ni duplicar existentes:
+
+| Spec | Sesión | Componentes nuevos o promovidos | Destino |
+|---|---|---|---|
+| **00** | `S01` | `MoneyInput`, `DrawerShell`, `PercentBadge`, `InlineBanner`, `EmptyState`, `TableSkeleton` | `src/ui/components/` |
+| **02** | `S04` | `DataTableCard`, `ConfirmDialog` | `src/ui/components/` |
+| **04** | `S09` | `TransactionTypeBadge` | `src/ui/components/` |
+| **05** | `S11` | `MonthNavigator`, `InlineMoneyCell`, `ChartCard`, `ChartTooltip`, `ChartRangeSelector` | `src/ui/components/` |
+| **06** | `S14` | `KpiCard` | `src/ui/components/` |
+| **07** | `S17` | **Promoción:** `TransactionDrawer` y `ReconcilePopover` | `src/ui/components/domain/` |
+| **08** | `S19` | `ProgressBarWithPace` | `src/ui/components/` |
+| **10** | `S24` | **Ampliación:** prop `confirmKeyword?: string` en `ConfirmDialog` | `src/ui/components/` |
