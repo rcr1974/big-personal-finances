@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  /* Superficies y bordes (Nivel 0, 1 y 2) */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-surface-hover: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Tipografía */
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #627188;
+
+  /* Acento principal (Índigo profundo + Azul de acción) */
+  --color-brand: #1e3a8a;
+  --color-brand-hover: #2563eb;
+  --color-brand-soft: #eff0ff;
+  --color-action: #2563eb;
+  --color-action-soft: #dbeafe;
+
+  /* Semántica financiera (contrastes AA en texto + acento gráfico) */
+  --color-positive: #059669;
+  --color-positive-text: #047857;
+  --color-positive-soft: #ecfdf5;
+  --color-positive-ink: #065f46;
+
+  --color-negative: #dc2626;
+  --color-negative-soft: #fef2f2;
+  --color-negative-ink: #991b1b;
+
+  --color-warning: #d97706;
+  --color-warning-text: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-warning-ink: #92400e;
+
+  /* Familias tipográficas */
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Radios (Geometría fintech europea) */
+  --radius-sm: 0.375rem;      /* 6px */
+  --radius-control: 0.5rem;   /* 8px — botones, inputs, enlaces nav */
+  --radius-card: 0.75rem;     /* 12px — tarjetas, gráficos, tablas */
+  --radius-overlay: 1rem;     /* 16px — modales y drawers */
+
+  /* Elevación sutil */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 12px 32px 0 rgb(15 23 42 / 0.08);
+
+  /* Transiciones funcionales */
+  --ease-drawer-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-drawer-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
