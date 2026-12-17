@@ -2,11 +2,36 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
+import {
+  ConflictError,
+  DomainError,
+  HistoryExistsError,
+  NotFoundError,
+  ValidationError,
+  ZeroBalanceRequiredError,
+} from "@/domain/errors/DomainError";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
   ApiErrorSchema,
   type ApiErrorDto,
 } from "@/shared/contracts/common.contract";
+
+function mapDomainErrorToHttpStatus(err: DomainError): ContentfulStatusCode {
+  if (err instanceof ValidationError) {
+    return 400;
+  }
+  if (err instanceof NotFoundError) {
+    return 404;
+  }
+  if (
+    err instanceof ZeroBalanceRequiredError ||
+    err instanceof HistoryExistsError ||
+    err instanceof ConflictError
+  ) {
+    return 409;
+  }
+  return 400;
+}
 
 function mapHttpStatusToCode(status: number): string {
   switch (status) {
@@ -57,6 +82,14 @@ export function errorHandler(err: Error, c: Context<AppEnv>): Response {
         { fields: fieldErrors },
       ),
       400,
+    );
+  }
+
+  if (err instanceof DomainError) {
+    const status = mapDomainErrorToHttpStatus(err);
+    return c.json(
+      createApiErrorPayload(err.code, err.message, err.details),
+      status,
     );
   }
 

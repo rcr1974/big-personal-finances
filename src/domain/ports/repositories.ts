@@ -1,0 +1,90 @@
+import type {
+  Account,
+  AnnualGoal,
+  AppSettings,
+  CapitalTransaction,
+  MonthlyFlow,
+  Valuation,
+  Vehicle,
+} from "@/domain/entities";
+
+export interface AccountRepository {
+  findAll(
+    userId: string,
+    options?: { includeArchived?: boolean },
+  ): Promise<Account[]>;
+  findById(userId: string, id: string): Promise<Account | null>;
+  save(userId: string, account: Account): Promise<void>;
+  update(userId: string, account: Account): Promise<void>;
+  delete(userId: string, id: string): Promise<void>;
+}
+
+export interface MonthlyFlowRepository {
+  findAll(userId: string): Promise<MonthlyFlow[]>;
+  findByMonth(userId: string, yearMonth: string): Promise<MonthlyFlow[]>;
+  findByAccount(userId: string, accountId: string): Promise<MonthlyFlow[]>;
+  findByAccountAndMonth(
+    userId: string,
+    accountId: string,
+    yearMonth: string,
+  ): Promise<MonthlyFlow | null>;
+  upsert(userId: string, flow: MonthlyFlow): Promise<void>;
+  deleteByAccount(userId: string, accountId: string): Promise<void>;
+}
+
+export interface VehicleRepository {
+  findAll(
+    userId: string,
+    options?: { includeArchived?: boolean },
+  ): Promise<Vehicle[]>;
+  findById(userId: string, id: string): Promise<Vehicle | null>;
+  save(userId: string, vehicle: Vehicle): Promise<void>;
+  update(userId: string, vehicle: Vehicle): Promise<void>;
+  delete(userId: string, id: string): Promise<void>;
+}
+
+export interface ValuationRepository {
+  findAll(userId: string): Promise<Valuation[]>;
+  findByVehicle(userId: string, vehicleId: string): Promise<Valuation[]>;
+  findByVehicleAndMonth(
+    userId: string,
+    vehicleId: string,
+    yearMonth: string,
+  ): Promise<Valuation | null>;
+  upsert(userId: string, valuation: Valuation): Promise<void>;
+  deleteByVehicleAndMonth(
+    userId: string,
+    vehicleId: string,
+    yearMonth: string,
+  ): Promise<void>;
+}
+
+export interface CapitalTransactionRepository {
+  findAll(userId: string): Promise<CapitalTransaction[]>;
+  findById(userId: string, id: string): Promise<CapitalTransaction | null>;
+  findByAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<CapitalTransaction[]>;
+  findByVehicle(
+    userId: string,
+    vehicleId: string,
+  ): Promise<CapitalTransaction[]>;
+  save(userId: string, transaction: CapitalTransaction): Promise<void>;
+  update(userId: string, transaction: CapitalTransaction): Promise<void>;
+  delete(userId: string, id: string): Promise<void>;
+}
+
+export interface AnnualGoalRepository {
+  findAll(userId: string): Promise<AnnualGoal[]>;
+  findByYear(userId: string, year: number): Promise<AnnualGoal[]>;
+  findById(userId: string, id: string): Promise<AnnualGoal | null>;
+  save(userId: string, goal: AnnualGoal): Promise<void>;
+  update(userId: string, goal: AnnualGoal): Promise<void>;
+  delete(userId: string, id: string): Promise<void>;
+}
+
+export interface AppSettingsRepository {
+  findByUserId(userId: string): Promise<AppSettings | null>;
+  upsert(userId: string, settings: AppSettings): Promise<void>;
+}

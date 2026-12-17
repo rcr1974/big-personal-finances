@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+export const AccountTypeSchema = z.enum([
+  "checking",
+  "savings",
+  "cash",
+  "broker_cash",
+]);
+export type AccountType = z.infer<typeof AccountTypeSchema>;
+
+export const VehicleTypeSchema = z.enum([
+  "fund",
+  "etf",
+  "stock",
+  "pension_plan",
+]);
+export type VehicleType = z.infer<typeof VehicleTypeSchema>;
+
+export const TransactionTypeSchema = z.enum([
+  "transfer",
+  "buy",
+  "sell",
+  "switch",
+]);
+export type TransactionType = z.infer<typeof TransactionTypeSchema>;
+
+export const GoalTypeSchema = z.enum([
+  "annual_savings",
+  "net_worth_target",
+  "spending_cap",
+]);
+export type GoalType = z.infer<typeof GoalTypeSchema>;
+
+export const GoalScopeSchema = z.enum([
+  "global",
+  "accounts",
+  "vehicles",
+  "vehicle_types",
+]);
+export type GoalScope = z.infer<typeof GoalScopeSchema>;
+
+export const GoalStatusSchema = z.enum([
+  "completed",
+  "ahead",
+  "on_track",
+  "behind",
+  "warning",
+  "exceeded",
+]);
+export type GoalStatus = z.infer<typeof GoalStatusSchema>;
