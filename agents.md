@@ -1,6 +1,6 @@
 # AGENTS.md — Guardrails de Ingeniería (Finanzas Personales MVP v1.0)
 
-Este documento define las reglas **no negociables** para cualquier agente de código que trabaje en este repositorio. Antes de planificar o escribir código, lee también `README.md`, `docs/architecture.md`, `docs/blueprint.md` y `docs/design/design.md`.
+Este documento define las reglas **no negociables** para cualquier agente de código que trabaje en este repositorio. Antes de planificar o escribir código, lee también `@README.md`, `@docs/architecture.md`, `@docs/blueprint.md` y `@docs/design/design.md`.
 
 ---
 
@@ -90,17 +90,18 @@ src/
 1. **Alcance estricto por Spec / Sesión:**
    - Implementar únicamente el alcance y los casos de uso indicados para la sesión activa (`S01`–`S25`).
    - Prohibido introducir datos *mock* permanentes o adelantar funcionalidades fuera de alcance (`README.md` sección 3).
-2. **TDD estricto (Red → Green → Refactor):**
+2. **TDD estricto (Red → Green → Refactor) con ejecución acotada:**
    - Escribir siempre el test **primero** (formateadores, dominio, casos de uso, rutas Hono y componentes con lógica).
-   - Ejecutar `pnpm test:run` y verificar que **falla (Red)** por el motivo esperado.
-   - Implementar el código **mínimo** para que pase (**Green**).
-   - Refactorizar manteniendo toda la suite en verde.
+   - Durante el ciclo **Red → Green → Refactor**, ejecutar únicamente el archivo de test activo (`pnpm test:run <ruta-al-archivo.test.ts>`) para minimizar ruido y consumo de contexto.
+   - Verificar que **falla (Red)** por el motivo esperado.
+   - Implementar el código **mínimo** para que pase (**Green**) en ese test acotado.
+   - Refactorizar manteniendo el test en verde; reservar la suite completa y `pnpm verify` para el cierre de la sesión.
    - Los tests de integración de casos de uso corren siempre contra **SQLite `:memory:` con migraciones Drizzle reales** (prohibido mockear la base de datos en integración).
 3. **Jerarquía de verdad ante discrepancias (Cambios evolutivos):**
    - Para el código ya implementado en sesiones anteriores, los **contratos reales en `src/shared/contracts/` y `src/infrastructure/persistence/drizzle/schema.ts`** prevalecen sobre las Specs ya cerradas. Prohibido "deshacer" mejoras existentes para volver a una Spec antigua.
    - Si detectas una contradicción real entre el código existente y `docs/blueprint.md` o la **Spec activa**, **detente y pregúntame en el plan** antes de escribir código.
    - Cualquier cambio transversal en tablas, enums, endpoints o tokens debe actualizar `docs/blueprint.md` / `docs/design/design.md` en el mismo lote de cambios que el código.
-4. **Mantenimiento de documentos vivos (`Doc-Sync`):**
+4. **Mantenimiento de documentos vivos (`Doc-Sync`) y Auditoría:**
    - **Actualización quirúrgica en el plan:** Si una tarea modifica `schema.ts`, enums, endpoints REST, tokens de diseño o componentes compartidos en `src/ui/components/`, incluye en el `/plan` la actualización mínima necesaria en `docs/blueprint.md`, `docs/design/design.md`, `docs/architecture.md` o `README.md`.
    - **Inmutabilidad del histórico:** Nunca reescribas ni alteres las Specs ya cerradas (`docs/specs/00..11-*.md`) ni migraciones SQLite anteriores en `drizzle/`.
    - **Protección de guardrails:** Nunca modifiques `AGENTS.md` ni `scripts/check-guardrails.mjs` por iniciativa propia; si detectas que una regla necesita ajuste, proponlo en el plan y espera aprobación explícita del usuario.
@@ -126,10 +127,14 @@ src/
 - `parseFloat` dentro de `src/domain/` o `src/shared/formatters/money.ts`.
 - Desactivar los middlewares de seguridad OWASP / `sessionAuthMiddleware` o filtrar `err.stack` en respuestas HTTP.
 
-### Comandos obligatorios antes de cerrar cualquier sesión
-- **Tras cada caso de uso / feature:** `pnpm test:run && pnpm build`
-- **Puerta final obligatoria antes de entregar:**
-  ```bash
-  pnpm verify
-  ```
+### Comandos obligatorios por fase de la sesión
+- **Durante cada ciclo Red → Green → Refactor:** `pnpm test:run <ruta-al-archivo.test.ts>` *(solo el test del archivo en curso; prohibido lanzar `pnpm build` o `pnpm verify` en cada micro-iteración).*
+- **Al completar todos los casos de uso de la sesión (antes de revisar):** `pnpm test:run` *(verifica regresiones en toda la suite).*
+- **Puerta final obligatoria antes de entregar la sesión (`pnpm verify`):**
+  - Al terminar la implementación y confirmar en verde los tests acotados de la sesión (`pnpm test:run <rutas-de-esta-sesion>`), **NO ejecutes `pnpm verify` automáticamente**.
+  - Lista los archivos creados/modificados y pregunta explícitamente al usuario:
+    > *"Tests de la sesión en verde. ¿Quieres ejecutar `pnpm verify` tú en PowerShell para ahorrar tokens o prefieres que lo ejecute yo?"*
+  - **Si el usuario elige ejecutarlo en local:** espera su confirmación (si pasa en verde, la sesión queda cerrada para su `git commit`; si falla, corrige únicamente los errores que te pegue y re-valida con tests acotados).
+  - **Si el usuario te indica que lo ejecutes tú:** lanza `pnpm verify` (`pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build`; a partir de la Spec 11 incluye `pnpm test:e2e`) y corrige cualquier fallo hasta dejarlo en verde.
+
   *(Ejecuta en secuencia: `pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build`. A partir de la Spec 11 incluye también `pnpm test:e2e`).*
