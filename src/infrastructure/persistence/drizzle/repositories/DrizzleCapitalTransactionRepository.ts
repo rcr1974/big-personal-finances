@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type {
@@ -19,7 +19,13 @@ import {
 
 export type ImplementedCapitalTransactionRepository = Pick<
   CapitalTransactionRepository,
-  "save" | "findById" | "findAllWithNames" | "update" | "delete"
+  | "save"
+  | "findById"
+  | "findAllWithNames"
+  | "findUpToMonth"
+  | "findByAccountUpToMonth"
+  | "update"
+  | "delete"
 >;
 
 export class DrizzleCapitalTransactionRepository
@@ -146,6 +152,55 @@ export class DrizzleCapitalTransactionRepository
       sourceVehicleName: row.sourceVehicleName ?? null,
       targetVehicleName: row.targetVehicleName ?? null,
     }));
+  }
+
+  async findUpToMonth(
+    userId: string,
+    yearMonth: string,
+  ): Promise<CapitalTransaction[]> {
+    const rows = await this.db
+      .select()
+      .from(capitalTransactions)
+      .where(
+        and(
+          eq(capitalTransactions.userId, userId),
+          lte(capitalTransactions.yearMonth, yearMonth),
+        ),
+      )
+      .orderBy(
+        asc(capitalTransactions.yearMonth),
+        asc(capitalTransactions.date),
+        asc(capitalTransactions.id),
+      );
+
+    return rows.map(mapRowToCapitalTransaction);
+  }
+
+  async findByAccountUpToMonth(
+    userId: string,
+    accountId: string,
+    yearMonth: string,
+  ): Promise<CapitalTransaction[]> {
+    const rows = await this.db
+      .select()
+      .from(capitalTransactions)
+      .where(
+        and(
+          eq(capitalTransactions.userId, userId),
+          lte(capitalTransactions.yearMonth, yearMonth),
+          or(
+            eq(capitalTransactions.sourceAccountId, accountId),
+            eq(capitalTransactions.targetAccountId, accountId),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(capitalTransactions.yearMonth),
+        asc(capitalTransactions.date),
+        asc(capitalTransactions.id),
+      );
+
+    return rows.map(mapRowToCapitalTransaction);
   }
 
   async update(userId: string, transaction: CapitalTransaction): Promise<void> {

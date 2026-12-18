@@ -1,0 +1,67 @@
+import { Hono } from "hono";
+import type { MonthlyFlowsUseCases } from "@/infrastructure/di/container";
+import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import type { AppEnv } from "@/infrastructure/http/types";
+import { YearMonthSchema } from "@/shared/contracts/common.contract";
+import {
+  GetMonthlyFlowsHistoryQuerySchema,
+  GetMonthlyFlowsHistoryResponseSchema,
+  GetMonthlyFlowsQuerySchema,
+  GetMonthlyFlowsResponseSchema,
+  UpsertMonthlyFlowInputSchema,
+  UpsertMonthlyFlowResponseSchema,
+} from "@/shared/contracts/monthly-flows.contract";
+
+function nonEmptyQueryParam(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function createMonthlyFlowsRoutes(
+  useCases: MonthlyFlowsUseCases,
+): Hono<AppEnv> {
+  const router = new Hono<AppEnv>();
+
+  router.get("/", async (c) => {
+    const userId = c.get("userId");
+    const query = GetMonthlyFlowsQuerySchema.parse({
+      yearMonth: c.req.query("yearMonth"),
+    });
+
+    const result = await useCases.getByMonth.execute(userId, query.yearMonth);
+
+    return c.json(GetMonthlyFlowsResponseSchema.parse(result), 200);
+  });
+
+  router.get("/history", async (c) => {
+    const userId = c.get("userId");
+    const query = GetMonthlyFlowsHistoryQuerySchema.parse({
+      range: nonEmptyQueryParam(c.req.query("range")),
+    });
+
+    const result = await useCases.getHistory.execute(userId, query.range);
+
+    return c.json(GetMonthlyFlowsHistoryResponseSchema.parse(result), 200);
+  });
+
+  router.put("/:accountId/:yearMonth", async (c) => {
+    const userId = c.get("userId");
+    const accountId = c.req.param("accountId");
+    const yearMonth = YearMonthSchema.parse(c.req.param("yearMonth"));
+    const input = await parseJsonBody(c, UpsertMonthlyFlowInputSchema);
+
+    const result = await useCases.upsert.execute(
+      userId,
+      accountId,
+      yearMonth,
+      input,
+    );
+
+    return c.json(UpsertMonthlyFlowResponseSchema.parse(result), 200);
+  });
+
+  return router;
+}

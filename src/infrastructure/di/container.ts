@@ -2,9 +2,13 @@ import {
   ArchiveAccountUseCase,
   CreateAccountUseCase,
   DeleteAccountUseCase,
+  GetMonthlyFlowsHistoryUseCase,
+  GetMonthlyFlowsUseCase,
   ListAccountsUseCase,
   UnarchiveAccountUseCase,
   UpdateAccountUseCase,
+  UpsertMonthlyFlowUseCase,
+  type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
   DeleteTransactionUseCase,
@@ -24,7 +28,7 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
-  CapitalTransactionRepository,
+  MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
@@ -36,7 +40,11 @@ import {
   type DatabaseConnection,
 } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
-import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import {
+  DrizzleCapitalTransactionRepository,
+  type ImplementedCapitalTransactionRepository,
+} from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -72,18 +80,23 @@ export interface TransactionsUseCases {
   readonly remove: DeleteTransactionUseCase;
 }
 
+export interface MonthlyFlowsUseCases {
+  readonly getByMonth: GetMonthlyFlowsUseCase;
+  readonly getHistory: GetMonthlyFlowsHistoryUseCase;
+  readonly upsert: UpsertMonthlyFlowUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
+  readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
-  readonly transactions: Pick<
-    CapitalTransactionRepository,
-    "save" | "findById" | "findAllWithNames" | "update" | "delete"
-  >;
+  readonly transactions: ImplementedCapitalTransactionRepository;
   readonly valuations: Pick<ValuationRepository, "upsert">;
 }
 
 export interface AppUseCases {
   readonly accounts: AccountsUseCases;
+  readonly monthlyFlows: MonthlyFlowsUseCases;
   readonly vehicles: VehiclesUseCases;
   readonly transactions: TransactionsUseCases;
 }
@@ -109,6 +122,7 @@ export async function createContainer(
   }
 
   const accountRepository = new DrizzleAccountRepository(connection.db);
+  const monthlyFlowRepository = new DrizzleMonthlyFlowRepository(connection.db);
   const vehicleRepository = new DrizzleVehicleRepository(connection.db);
   const transactionRepository = new DrizzleCapitalTransactionRepository(
     connection.db,
@@ -123,8 +137,16 @@ export async function createContainer(
       valuations: new DrizzleValuationRepository(tx),
     }));
 
+  const monthlyFlowUnitOfWork =
+    new DrizzleUnitOfWork<UpsertMonthlyFlowRepositories>(connection.db, (tx) => ({
+      accounts: new DrizzleAccountRepository(tx),
+      monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+      transactions: new DrizzleCapitalTransactionRepository(tx),
+    }));
+
   const repositories: AppRepositories = {
     accounts: accountRepository,
+    monthlyFlows: monthlyFlowRepository,
     vehicles: vehicleRepository,
     transactions: transactionRepository,
     valuations: valuationRepository,
@@ -138,6 +160,18 @@ export async function createContainer(
       archive: new ArchiveAccountUseCase(accountRepository, clock),
       unarchive: new UnarchiveAccountUseCase(accountRepository, clock),
       remove: new DeleteAccountUseCase(accountRepository),
+    },
+    monthlyFlows: {
+      getByMonth: new GetMonthlyFlowsUseCase(
+        accountRepository,
+        monthlyFlowRepository,
+        transactionRepository,
+      ),
+      getHistory: new GetMonthlyFlowsHistoryUseCase(
+        monthlyFlowRepository,
+        clock,
+      ),
+      upsert: new UpsertMonthlyFlowUseCase(monthlyFlowUnitOfWork, clock),
     },
     vehicles: {
       list: new ListVehiclesUseCase(vehicleRepository),
