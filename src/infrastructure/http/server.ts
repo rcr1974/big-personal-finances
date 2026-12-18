@@ -14,6 +14,7 @@ import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/se
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
+import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
 import type { AppEnv } from "@/infrastructure/http/types";
 
@@ -54,6 +55,10 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/vehicles",
       createVehiclesRoutes(options.container.useCases.vehicles),
+    );
+    app.route(
+      "/api/transactions",
+      createTransactionsRoutes(options.container.useCases.transactions),
     );
   }
 

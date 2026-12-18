@@ -7,6 +7,10 @@ import {
   UpdateAccountUseCase,
 } from "@/application/use-cases/accounts";
 import {
+  RecordTransactionUseCase,
+  type RecordTransactionRepositories,
+} from "@/application/use-cases/transactions";
+import {
   ArchiveVehicleUseCase,
   CreateVehicleUseCase,
   DeleteVehicleUseCase,
@@ -17,6 +21,8 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  CapitalTransactionRepository,
+  ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
@@ -27,7 +33,10 @@ import {
   type DatabaseConnection,
 } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 
 export interface CreateContainerOptions {
   readonly databaseUrl?: string;
@@ -53,14 +62,21 @@ export interface VehiclesUseCases {
   readonly remove: DeleteVehicleUseCase;
 }
 
+export interface TransactionsUseCases {
+  readonly record: RecordTransactionUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly vehicles: VehicleRepository;
+  readonly transactions: Pick<CapitalTransactionRepository, "save" | "findById">;
+  readonly valuations: Pick<ValuationRepository, "upsert">;
 }
 
 export interface AppUseCases {
   readonly accounts: AccountsUseCases;
   readonly vehicles: VehiclesUseCases;
+  readonly transactions: TransactionsUseCases;
 }
 
 export interface AppContainer {
@@ -85,10 +101,24 @@ export async function createContainer(
 
   const accountRepository = new DrizzleAccountRepository(connection.db);
   const vehicleRepository = new DrizzleVehicleRepository(connection.db);
+  const transactionRepository = new DrizzleCapitalTransactionRepository(
+    connection.db,
+  );
+  const valuationRepository = new DrizzleValuationRepository(connection.db);
+
+  const transactionUnitOfWork =
+    new DrizzleUnitOfWork<RecordTransactionRepositories>(connection.db, (tx) => ({
+      accounts: new DrizzleAccountRepository(tx),
+      vehicles: new DrizzleVehicleRepository(tx),
+      transactions: new DrizzleCapitalTransactionRepository(tx),
+      valuations: new DrizzleValuationRepository(tx),
+    }));
 
   const repositories: AppRepositories = {
     accounts: accountRepository,
     vehicles: vehicleRepository,
+    transactions: transactionRepository,
+    valuations: valuationRepository,
   };
 
   const useCases: AppUseCases = {
@@ -107,6 +137,9 @@ export async function createContainer(
       archive: new ArchiveVehicleUseCase(vehicleRepository, clock),
       unarchive: new UnarchiveVehicleUseCase(vehicleRepository, clock),
       remove: new DeleteVehicleUseCase(vehicleRepository),
+    },
+    transactions: {
+      record: new RecordTransactionUseCase(transactionUnitOfWork, clock),
     },
   };
 
