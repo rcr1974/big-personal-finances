@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { bootstrapSession } from "@/ui/api/http-client";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
+import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
 import { AppShell } from "@/ui/layout/AppShell";
 
 function PendingRoutePlaceholder({ title }: { title: string }) {
@@ -69,10 +70,7 @@ export function App() {
                 path="/monthly-close"
                 element={<PendingRoutePlaceholder title="Cierre Mensual" />}
               />
-              <Route
-                path="/accounts"
-                element={<PendingRoutePlaceholder title="Cuentas y Flujo" />}
-              />
+              <Route path="/accounts" element={<AccountsPage />} />
               <Route
                 path="/portfolio"
                 element={<PendingRoutePlaceholder title="Cartera" />}
