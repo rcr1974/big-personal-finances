@@ -413,6 +413,10 @@ describe("TransactionDrawer", () => {
     expect(
       screen.getByText(/liquidación total/i),
     ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Transferencia" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Compra" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Venta" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Traspaso" })).toBeDisabled();
     expect(screen.getByLabelText("Importe (€)")).toHaveValue("1.450,00");
     expect(screen.getByLabelText("Notas opcionales")).toHaveValue(
       "Reembolso íntegro del fondo",

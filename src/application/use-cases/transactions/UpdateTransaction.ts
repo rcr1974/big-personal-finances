@@ -1,5 +1,5 @@
 import { updateCapitalTransaction } from "@/domain/entities/CapitalTransaction";
-import { NotFoundError } from "@/domain/errors/DomainError";
+import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type {
   AccountRepository,
   CapitalTransactionRepository,
@@ -61,6 +61,15 @@ export class UpdateTransactionUseCase {
           accountId: updated.sourceAccountId,
         });
       }
+      if (
+        updated.sourceAccountId !== existing.sourceAccountId &&
+        account.archivedAt !== null
+      ) {
+        throw new ConflictError(
+          "La cuenta origen está archivada; debe reactivarse antes de asignarla a un movimiento.",
+          { accountId: account.id },
+        );
+      }
       sourceAccountName = account.name;
     }
 
@@ -74,6 +83,15 @@ export class UpdateTransactionUseCase {
         throw new NotFoundError("Cuenta destino no encontrada.", {
           accountId: updated.targetAccountId,
         });
+      }
+      if (
+        updated.targetAccountId !== existing.targetAccountId &&
+        account.archivedAt !== null
+      ) {
+        throw new ConflictError(
+          "La cuenta destino está archivada; debe reactivarse antes de asignarla a un movimiento.",
+          { accountId: account.id },
+        );
       }
       targetAccountName = account.name;
     }
@@ -89,6 +107,15 @@ export class UpdateTransactionUseCase {
           vehicleId: updated.sourceVehicleId,
         });
       }
+      if (
+        updated.sourceVehicleId !== existing.sourceVehicleId &&
+        vehicle.archivedAt !== null
+      ) {
+        throw new ConflictError(
+          "El vehículo origen está archivado; debe reactivarse antes de asignarlo a un movimiento.",
+          { vehicleId: vehicle.id },
+        );
+      }
       sourceVehicleName = vehicle.name;
     }
 
@@ -102,6 +129,15 @@ export class UpdateTransactionUseCase {
         throw new NotFoundError("Vehículo destino no encontrado.", {
           vehicleId: updated.targetVehicleId,
         });
+      }
+      if (
+        updated.targetVehicleId !== existing.targetVehicleId &&
+        vehicle.archivedAt !== null
+      ) {
+        throw new ConflictError(
+          "El vehículo destino está archivado; debe reactivarse antes de asignarlo a un movimiento.",
+          { vehicleId: vehicle.id },
+        );
       }
       targetVehicleName = vehicle.name;
     }

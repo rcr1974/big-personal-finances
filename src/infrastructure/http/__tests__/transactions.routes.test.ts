@@ -549,6 +549,40 @@ describe("Ruta HTTP POST /api/transactions (S07)", () => {
       expect(ApiErrorSchema.parse(await notFoundRes.json()).code).toBe(
         "NOT_FOUND",
       );
+
+      // Reasignar a cuenta archivada -> 409 CONFLICT
+      const archivedAcc = AccountDtoSchema.parse(
+        await (
+          await app.request("/api/accounts", {
+            method: "POST",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              name: "Cuenta Cerrada",
+              institution: "ING",
+              type: "savings",
+              initialBalanceCents: 0,
+              startMonth: "2026-01",
+            }),
+          })
+        ).json(),
+      );
+      await app.request(`/api/accounts/${archivedAcc.id}/archive`, {
+        method: "POST",
+        headers: authHeaders(),
+      });
+
+      const conflictPatchRes = await app.request(
+        `/api/transactions/${created.id}`,
+        {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ targetAccountId: archivedAcc.id }),
+        },
+      );
+      expect(conflictPatchRes.status).toBe(409);
+      expect(ApiErrorSchema.parse(await conflictPatchRes.json()).code).toBe(
+        "CONFLICT",
+      );
     });
 
     it("DELETE /api/transactions/:id elimina (204 sin cuerpo) y devuelve 404 si ya no existe o es de otro usuario", async () => {

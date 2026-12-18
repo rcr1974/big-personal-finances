@@ -425,6 +425,22 @@ describe("TransactionsPage", () => {
         return createJsonResponse(created, 201);
       }
 
+      if (init?.method === "PATCH" && url.includes(TX_BUY.id)) {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        const updated: TransactionDto = {
+          ...TX_BUY,
+          amountCents:
+            typeof body.amountCents === "number"
+              ? body.amountCents
+              : TX_BUY.amountCents,
+          notes: typeof body.notes === "string" ? body.notes : TX_BUY.notes,
+        };
+        transactions = transactions.map((item) =>
+          item.id === TX_BUY.id ? updated : item,
+        );
+        return createJsonResponse(updated, 200);
+      }
+
       if (init?.method === "DELETE" && url.includes(TX_BUY.id)) {
         transactions = transactions.filter((item) => item.id !== TX_BUY.id);
         return new Response(null, { status: 204 });
@@ -463,7 +479,31 @@ describe("TransactionsPage", () => {
 
     expect(await screen.findByText("11.500,00 €")).toBeInTheDocument();
 
-    // 2. Eliminar movimiento existente con ConfirmDialog destructivo
+    // 2. Editar movimiento existente desde el menú de acciones
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones del movimiento del 05/11/2026",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Editar movimiento" }),
+    ).toBeInTheDocument();
+    const editAmountInput = screen.getByLabelText("Importe (€)");
+    await user.clear(editAmountInput);
+    await user.type(editAmountInput, "1350,00");
+    const editNotesInput = screen.getByLabelText("Notas opcionales");
+    await user.clear(editNotesInput);
+    await user.type(editNotesInput, "DCA ajustado noviembre");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(
+      await screen.findByText("DCA ajustado noviembre"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1.350,00 €")).toBeInTheDocument();
+
+    // 3. Eliminar movimiento existente con ConfirmDialog destructivo
     await user.click(
       screen.getByRole("button", {
         name: "Acciones del movimiento del 05/11/2026",
@@ -480,7 +520,7 @@ describe("TransactionsPage", () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByText("DCA mensual automático"),
+        screen.queryByText("DCA ajustado noviembre"),
       ).not.toBeInTheDocument();
     });
   });

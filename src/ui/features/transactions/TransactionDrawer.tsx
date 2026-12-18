@@ -234,6 +234,8 @@ export function TransactionDrawer({
   onSuccess,
 }: TransactionDrawerProps) {
   const isEditing = transaction !== null;
+  const isEditingFullLiquidation =
+    isEditing && transaction.isFullLiquidation === true;
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pendingLiquidationPayload, setPendingLiquidationPayload] =
@@ -357,6 +359,9 @@ export function TransactionDrawer({
   }
 
   function handleTypeChange(nextType: TransactionType) {
+    if (isEditingFullLiquidation) {
+      return;
+    }
     setValue("type", nextType, { shouldDirty: true });
 
     if (nextType !== "transfer" && nextType !== "buy") {
@@ -413,18 +418,18 @@ export function TransactionDrawer({
     const participants = buildParticipantsPayload(values);
 
     if (isEditing && transaction !== null) {
-      const updatePayload = UpdateTransactionInputSchema.parse({
-        date: values.date,
-        type: values.type,
-        sourceAccountId: participants.sourceAccountId,
-        targetAccountId: participants.targetAccountId,
-        sourceVehicleId: participants.sourceVehicleId,
-        targetVehicleId: participants.targetVehicleId,
-        amountCents: values.amountCents ?? undefined,
-        notes: values.notes.length > 0 ? values.notes : null,
-      });
-
       try {
+        const updatePayload = UpdateTransactionInputSchema.parse({
+          date: values.date,
+          type: values.type,
+          sourceAccountId: participants.sourceAccountId,
+          targetAccountId: participants.targetAccountId,
+          sourceVehicleId: participants.sourceVehicleId,
+          targetVehicleId: participants.targetVehicleId,
+          amountCents: values.amountCents ?? undefined,
+          notes: values.notes.length > 0 ? values.notes : null,
+        });
+
         await updateMutation.mutateAsync({
           id: transaction.id,
           input: updatePayload,
@@ -443,18 +448,29 @@ export function TransactionDrawer({
       return;
     }
 
-    const recordPayload = RecordTransactionInputSchema.parse({
-      date: values.date,
-      type: values.type,
-      sourceAccountId: participants.sourceAccountId,
-      targetAccountId: participants.targetAccountId,
-      sourceVehicleId: participants.sourceVehicleId,
-      targetVehicleId: participants.targetVehicleId,
-      amountCents: values.amountCents,
-      isFullLiquidation:
-        values.type === "sell" ? values.isFullLiquidation : false,
-      notes: values.notes.length > 0 ? values.notes : null,
-    });
+    let recordPayload: RecordTransactionInput;
+    try {
+      recordPayload = RecordTransactionInputSchema.parse({
+        date: values.date,
+        type: values.type,
+        sourceAccountId: participants.sourceAccountId,
+        targetAccountId: participants.targetAccountId,
+        sourceVehicleId: participants.sourceVehicleId,
+        targetVehicleId: participants.targetVehicleId,
+        amountCents: values.amountCents,
+        isFullLiquidation:
+          values.type === "sell" ? values.isFullLiquidation : false,
+        notes: values.notes.length > 0 ? values.notes : null,
+      });
+    } catch (err) {
+      const message = getErrorMessage(
+        err,
+        "Los datos del movimiento no son válidos.",
+      );
+      setSubmitError(message);
+      toast.error(message);
+      return;
+    }
 
     if (recordPayload.type === "sell" && recordPayload.isFullLiquidation) {
       setPendingLiquidationPayload(recordPayload);
@@ -537,7 +553,7 @@ export function TransactionDrawer({
                     key={option.value}
                     type="button"
                     aria-pressed={isSelected}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isEditingFullLiquidation}
                     onClick={() => handleTypeChange(option.value)}
                     className={cn(
                       "cursor-pointer rounded-sm px-2 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/30 disabled:cursor-not-allowed disabled:opacity-50",

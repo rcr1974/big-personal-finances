@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -439,6 +443,92 @@ describe("Transactions CRUD use cases — SQLite :memory: (S08)", () => {
           targetAccountId: otherAcc.id,
         }),
       ).rejects.toThrow(NotFoundError);
+    });
+
+    it("lanza ConflictError al reasignar un participante a una cuenta o vehículo archivado distinto al original", async () => {
+      const { accChecking, accSavings, fundWorld } = await seedCatalog();
+
+      const archivedAccount = await container.useCases.accounts.create.execute(
+        USER_ID,
+        {
+          name: "Cuenta Cerrada",
+          institution: "ING",
+          type: "savings",
+          initialBalanceCents: 0,
+          startMonth: "2026-01",
+        },
+      );
+      await container.useCases.accounts.archive.execute(
+        USER_ID,
+        archivedAccount.id,
+      );
+
+      const archivedVehicle = await container.useCases.vehicles.create.execute(
+        USER_ID,
+        {
+          name: "Fondo Archivado",
+          type: "etf",
+          institution: "MyInvestor",
+          initialValueCents: 0,
+          startMonth: "2026-01",
+        },
+      );
+      await container.useCases.vehicles.archive.execute(
+        USER_ID,
+        archivedVehicle.id,
+      );
+
+      const transferTx = await container.useCases.transactions.record.execute(
+        USER_ID,
+        {
+          date: "2026-10-20",
+          type: "transfer",
+          sourceAccountId: accChecking.id,
+          targetAccountId: accSavings.id,
+          amountCents: 50_000,
+        },
+      );
+
+      await expect(
+        container.useCases.transactions.update.execute(USER_ID, transferTx.id, {
+          targetAccountId: archivedAccount.id,
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      await expect(
+        container.useCases.transactions.update.execute(USER_ID, transferTx.id, {
+          sourceAccountId: archivedAccount.id,
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      await expect(
+        container.useCases.transactions.update.execute(USER_ID, transferTx.id, {
+          type: "buy",
+          targetAccountId: null,
+          targetVehicleId: archivedVehicle.id,
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      await expect(
+        container.useCases.transactions.update.execute(USER_ID, transferTx.id, {
+          type: "sell",
+          sourceAccountId: null,
+          sourceVehicleId: archivedVehicle.id,
+          targetAccountId: accSavings.id,
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      // Comprobar que el movimiento original permanece intacto y permite editar con entidad activa
+      const validUpdate = await container.useCases.transactions.update.execute(
+        USER_ID,
+        transferTx.id,
+        {
+          type: "buy",
+          targetAccountId: null,
+          targetVehicleId: fundWorld.id,
+        },
+      );
+      expect(validUpdate.targetVehicleId).toBe(fundWorld.id);
     });
   });
 
