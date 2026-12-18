@@ -20,7 +20,7 @@
     "verify": "pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build"
   },
   "dependencies": {
-    "@hono/node-server": "^1.13.8",
+    "@hono/node-server": "^2.1.6",
     "@hookform/resolvers": "^7.0.22",
     "@libsql/client": "^0.18.0",
     "@radix-ui/react-dialog": "^1.1.6",
