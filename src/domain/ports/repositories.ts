@@ -1,3 +1,4 @@
+import type { VehicleType } from "@/shared/contracts/enums.contract";
 import type {
   Account,
   AnnualGoal,
@@ -36,15 +37,24 @@ export interface MonthlyFlowRepository {
   deleteByAccount(userId: string, accountId: string): Promise<void>;
 }
 
+export interface VehicleListFilters {
+  readonly search?: string | undefined;
+  readonly type?: VehicleType | undefined;
+  readonly institution?: string | undefined;
+  readonly includeArchived?: boolean | undefined;
+}
+
 export interface VehicleRepository {
-  findAll(
-    userId: string,
-    options?: { includeArchived?: boolean },
-  ): Promise<Vehicle[]>;
+  findAll(userId: string, filters?: VehicleListFilters): Promise<Vehicle[]>;
+  findDistinctInstitutions(userId: string): Promise<string[]>;
   findById(userId: string, id: string): Promise<Vehicle | null>;
   save(userId: string, vehicle: Vehicle): Promise<void>;
   update(userId: string, vehicle: Vehicle): Promise<void>;
   delete(userId: string, id: string): Promise<void>;
+  hasHistory(userId: string, id: string): Promise<boolean>;
+  getHistoryVehicleIds(userId: string): Promise<Set<string>>;
+  getCurrentValueCents(userId: string, id: string): Promise<number>;
+  getCurrentValuesMap(userId: string): Promise<Map<string, number>>;
 }
 
 export interface ValuationRepository {

@@ -1,4 +1,18 @@
-import type { VehicleType } from "@/shared/contracts/enums.contract";
+import {
+  ValidationError,
+  ZeroBalanceRequiredError,
+} from "@/domain/errors/DomainError";
+import { Money } from "@/domain/value-objects/Money";
+import { YearMonth } from "@/domain/value-objects/YearMonth";
+import {
+  VehicleTypeSchema,
+  type VehicleType,
+} from "@/shared/contracts/enums.contract";
+
+const MAX_VEHICLE_NAME_LENGTH = 100;
+const MAX_VEHICLE_INSTITUTION_LENGTH = 80;
+const MAX_ISIN_OR_TICKER_LENGTH = 24;
+const INFO_UNITS_REGEX = /^\d+(\.\d{1,8})?$/;
 
 export interface Vehicle {
   readonly id: string;
@@ -15,4 +29,286 @@ export interface Vehicle {
   readonly archivedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface CreateVehicleParams {
+  readonly id: string;
+  readonly userId: string;
+  readonly name: string;
+  readonly isinOrTicker?: string | null | undefined;
+  readonly type: VehicleType;
+  readonly institution: string;
+  readonly initialValueCents: number;
+  readonly startMonth: string;
+  readonly infoUnits?: string | null | undefined;
+  readonly infoUnitPriceCents?: number | null | undefined;
+  readonly nowIso: string;
+}
+
+export interface UpdateVehicleChanges {
+  readonly name?: string | undefined;
+  readonly isinOrTicker?: string | null | undefined;
+  readonly type?: VehicleType | undefined;
+  readonly institution?: string | undefined;
+  readonly initialValueCents?: number | undefined;
+  readonly startMonth?: string | undefined;
+  readonly infoUnits?: string | null | undefined;
+  readonly infoUnitPriceCents?: number | null | undefined;
+}
+
+function normalizeRequiredText(
+  raw: string,
+  field: "name" | "institution",
+  maxLength: number,
+  emptyMessage: string,
+): string {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    throw new ValidationError(emptyMessage, { field });
+  }
+  if (trimmed.length > maxLength) {
+    throw new ValidationError(`Máximo ${maxLength} caracteres.`, {
+      field,
+      maxLength,
+    });
+  }
+  return trimmed;
+}
+
+function normalizeIsinOrTicker(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed.length > MAX_ISIN_OR_TICKER_LENGTH) {
+    throw new ValidationError(
+      `Máximo ${MAX_ISIN_OR_TICKER_LENGTH} caracteres.`,
+      { field: "isinOrTicker", maxLength: MAX_ISIN_OR_TICKER_LENGTH },
+    );
+  }
+  return trimmed.toUpperCase();
+}
+
+function validateVehicleType(type: VehicleType): VehicleType {
+  const parsed = VehicleTypeSchema.safeParse(type);
+  if (!parsed.success) {
+    throw new ValidationError("Tipo de vehículo no válido.", {
+      field: "type",
+      value: type,
+    });
+  }
+  return parsed.data;
+}
+
+function parseNonNegativeMoney(
+  cents: number,
+  field: "initialValueCents" | "infoUnitPriceCents",
+): Money {
+  const money = Money.fromCents(cents);
+  if (money.isNegative()) {
+    throw new ValidationError("El importe no puede ser negativo.", {
+      field,
+      cents,
+    });
+  }
+  return money;
+}
+
+function normalizeInfoUnits(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!INFO_UNITS_REGEX.test(trimmed)) {
+    throw new ValidationError("Formato decimal inválido (ej. 12.3456).", {
+      field: "infoUnits",
+    });
+  }
+  return trimmed;
+}
+
+function normalizeInfoUnitPriceCents(
+  cents: number | null | undefined,
+): number | null {
+  if (cents === undefined || cents === null) {
+    return null;
+  }
+  return parseNonNegativeMoney(cents, "infoUnitPriceCents").cents;
+}
+
+export function createVehicle(params: CreateVehicleParams): Vehicle {
+  const name = normalizeRequiredText(
+    params.name,
+    "name",
+    MAX_VEHICLE_NAME_LENGTH,
+    "El nombre es obligatorio.",
+  );
+  const isinOrTicker = normalizeIsinOrTicker(params.isinOrTicker);
+  const type = validateVehicleType(params.type);
+  const institution = normalizeRequiredText(
+    params.institution,
+    "institution",
+    MAX_VEHICLE_INSTITUTION_LENGTH,
+    "La entidad es obligatoria.",
+  );
+  const initialValue = parseNonNegativeMoney(
+    params.initialValueCents,
+    "initialValueCents",
+  );
+  const startMonth = YearMonth.parse(params.startMonth);
+  const infoUnits = normalizeInfoUnits(params.infoUnits);
+  const infoUnitPriceCents = normalizeInfoUnitPriceCents(
+    params.infoUnitPriceCents,
+  );
+  const hasInfo = infoUnits !== null || infoUnitPriceCents !== null;
+
+  return {
+    id: params.id,
+    userId: params.userId,
+    name,
+    isinOrTicker,
+    type,
+    institution,
+    initialValueCents: initialValue.cents,
+    startMonth: startMonth.toString(),
+    infoUnits,
+    infoUnitPriceCents,
+    infoUpdatedAt: hasInfo ? params.nowIso : null,
+    archivedAt: null,
+    createdAt: params.nowIso,
+    updatedAt: params.nowIso,
+  };
+}
+
+export function updateVehicle(
+  vehicle: Vehicle,
+  changes: UpdateVehicleChanges,
+  nowIso: string,
+): Vehicle {
+  const hasAnyChange =
+    changes.name !== undefined ||
+    changes.isinOrTicker !== undefined ||
+    changes.type !== undefined ||
+    changes.institution !== undefined ||
+    changes.initialValueCents !== undefined ||
+    changes.startMonth !== undefined ||
+    changes.infoUnits !== undefined ||
+    changes.infoUnitPriceCents !== undefined;
+
+  if (!hasAnyChange) {
+    throw new ValidationError(
+      "Debe proporcionar al menos un campo para actualizar.",
+    );
+  }
+
+  const name =
+    changes.name !== undefined
+      ? normalizeRequiredText(
+          changes.name,
+          "name",
+          MAX_VEHICLE_NAME_LENGTH,
+          "El nombre es obligatorio.",
+        )
+      : vehicle.name;
+
+  const isinOrTicker =
+    changes.isinOrTicker !== undefined
+      ? normalizeIsinOrTicker(changes.isinOrTicker)
+      : vehicle.isinOrTicker;
+
+  const type =
+    changes.type !== undefined
+      ? validateVehicleType(changes.type)
+      : vehicle.type;
+
+  const institution =
+    changes.institution !== undefined
+      ? normalizeRequiredText(
+          changes.institution,
+          "institution",
+          MAX_VEHICLE_INSTITUTION_LENGTH,
+          "La entidad es obligatoria.",
+        )
+      : vehicle.institution;
+
+  const initialValueCents =
+    changes.initialValueCents !== undefined
+      ? parseNonNegativeMoney(changes.initialValueCents, "initialValueCents")
+          .cents
+      : vehicle.initialValueCents;
+
+  const startMonth =
+    changes.startMonth !== undefined
+      ? YearMonth.parse(changes.startMonth).toString()
+      : vehicle.startMonth;
+
+  const infoUnits =
+    changes.infoUnits !== undefined
+      ? normalizeInfoUnits(changes.infoUnits)
+      : vehicle.infoUnits;
+
+  const infoUnitPriceCents =
+    changes.infoUnitPriceCents !== undefined
+      ? normalizeInfoUnitPriceCents(changes.infoUnitPriceCents)
+      : vehicle.infoUnitPriceCents;
+
+  const infoTouched =
+    changes.infoUnits !== undefined || changes.infoUnitPriceCents !== undefined;
+  let infoUpdatedAt = vehicle.infoUpdatedAt;
+  if (infoTouched) {
+    infoUpdatedAt =
+      infoUnits === null && infoUnitPriceCents === null ? null : nowIso;
+  }
+
+  return {
+    ...vehicle,
+    name,
+    isinOrTicker,
+    type,
+    institution,
+    initialValueCents,
+    startMonth,
+    infoUnits,
+    infoUnitPriceCents,
+    infoUpdatedAt,
+    updatedAt: nowIso,
+  };
+}
+
+export function archiveVehicle(
+  vehicle: Vehicle,
+  currentValue: Money,
+  nowIso: string,
+): Vehicle {
+  if (!currentValue.isZero()) {
+    throw new ZeroBalanceRequiredError(
+      "No se puede archivar el vehículo porque su valor actual debe ser 0,00 €.",
+      { currentValueCents: currentValue.cents },
+    );
+  }
+
+  if (vehicle.archivedAt !== null) {
+    return vehicle;
+  }
+
+  return {
+    ...vehicle,
+    archivedAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
+
+export function unarchiveVehicle(vehicle: Vehicle, nowIso: string): Vehicle {
+  if (vehicle.archivedAt === null) {
+    return vehicle;
+  }
+
+  return {
+    ...vehicle,
+    archivedAt: null,
+    updatedAt: nowIso,
+  };
 }
