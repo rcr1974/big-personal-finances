@@ -17,6 +17,10 @@ export interface AccountRepository {
   save(userId: string, account: Account): Promise<void>;
   update(userId: string, account: Account): Promise<void>;
   delete(userId: string, id: string): Promise<void>;
+  hasHistory(userId: string, id: string): Promise<boolean>;
+  getHistoryAccountIds(userId: string): Promise<Set<string>>;
+  getCurrentBalanceCents(userId: string, id: string): Promise<number>;
+  getCurrentBalancesByAccount(userId: string): Promise<Map<string, number>>;
 }
 
 export interface MonthlyFlowRepository {

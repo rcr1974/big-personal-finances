@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { AppContainer } from "@/infrastructure/di/container";
 import {
   createApiErrorPayload,
   errorHandler,
@@ -10,12 +11,14 @@ import {
   createSecureHeadersMiddleware,
 } from "@/infrastructure/http/middleware/security";
 import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/session-auth";
+import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
 import type { AppEnv } from "@/infrastructure/http/types";
 
 export interface CreateAppOptions {
   sessionToken: string;
+  container?: AppContainer;
   allowedPort?: number;
   allowTestHost?: boolean;
 }
@@ -41,6 +44,13 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
 
   app.route("/api/health", createHealthRoutes());
   app.route("/api/auth", createAuthRoutes(options.sessionToken));
+
+  if (options.container !== undefined) {
+    app.route(
+      "/api/accounts",
+      createAccountsRoutes(options.container.useCases.accounts),
+    );
+  }
 
   app.notFound((c) => {
     if (c.req.path.startsWith("/api/")) {
