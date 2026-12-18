@@ -176,7 +176,7 @@ Todas las gráficas se envuelven en `<ChartCard>` con `<ChartRangeSelector>` (`6
 ## 8. Arquitectura UI de 3 Niveles y Mapa de Componentes
 
 ### 8.1 Los 3 Niveles (Verificados por `eslint-plugin-boundaries`)
-- **Nivel 1 — Primitivos (`src/ui/components/ui/`):** Componentes base de shadcn/ui sobre Tailwind v4 (`button`, `input`, `sheet`, `dialog`, `tabs`, `select`, `switch`, `popover`, `badge`, `checkbox`, `dropdown-menu`, `skeleton`, `sonner`).
+- **Nivel 1 — Primitivos (`src/ui/components/ui/`):** Componentes base de shadcn/ui sobre Tailwind v4 (`button`, `input`, `textarea`, `sheet`, `dialog`, `tabs`, `select`, `switch`, `popover`, `badge`, `checkbox`, `dropdown-menu`, `skeleton`, `sonner`).
 - **Nivel 2a — Compartidos puros (`src/ui/components/`):** Presentacionales reutilizables en múltiples pantallas; **prohibido** importar `src/ui/api/`.
 - **Nivel 2b — Compartidos de negocio (`src/ui/components/domain/`):** Componentes con lógica de dominio/API compartidos entre 2 o más features (evita cualquier import cruzado entre carpetas de `src/ui/features/*`).
 - **Nivel 3 — Features (`src/ui/features/<modulo>/`):** Pantallas, formularios y gráficas específicas de un módulo, estrictamente aisladas entre sí.

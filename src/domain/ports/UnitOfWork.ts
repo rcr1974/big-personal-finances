@@ -18,6 +18,6 @@ export interface TransactionalRepositories {
   settings: AppSettingsRepository;
 }
 
-export interface UnitOfWork {
-  run<T>(work: (repos: TransactionalRepositories) => Promise<T>): Promise<T>;
+export interface UnitOfWork<TRepos = TransactionalRepositories> {
+  run<T>(work: (repos: TRepos) => Promise<T>): Promise<T>;
 }

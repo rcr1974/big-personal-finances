@@ -301,6 +301,20 @@ export function archiveVehicle(
   };
 }
 
+export function liquidateAndArchiveVehicle(
+  vehicle: Vehicle,
+  nowIso: string,
+): Vehicle {
+  return {
+    ...vehicle,
+    archivedAt: nowIso,
+    infoUnits: null,
+    infoUnitPriceCents: null,
+    infoUpdatedAt: null,
+    updatedAt: nowIso,
+  };
+}
+
 export function unarchiveVehicle(vehicle: Vehicle, nowIso: string): Vehicle {
   if (vehicle.archivedAt === null) {
     return vehicle;

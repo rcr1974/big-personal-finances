@@ -1,4 +1,7 @@
-import type { VehicleType } from "@/shared/contracts/enums.contract";
+import type {
+  TransactionType,
+  VehicleType,
+} from "@/shared/contracts/enums.contract";
 import type {
   Account,
   AnnualGoal,
@@ -73,8 +76,28 @@ export interface ValuationRepository {
   ): Promise<void>;
 }
 
+export interface CapitalTransactionListFilters {
+  readonly fromDate?: string | undefined;
+  readonly toDate?: string | undefined;
+  readonly type?: TransactionType | undefined;
+  readonly accountId?: string | undefined;
+  readonly vehicleId?: string | undefined;
+}
+
+export interface CapitalTransactionWithNames {
+  readonly transaction: CapitalTransaction;
+  readonly sourceAccountName: string | null;
+  readonly targetAccountName: string | null;
+  readonly sourceVehicleName: string | null;
+  readonly targetVehicleName: string | null;
+}
+
 export interface CapitalTransactionRepository {
   findAll(userId: string): Promise<CapitalTransaction[]>;
+  findAllWithNames(
+    userId: string,
+    filters?: CapitalTransactionListFilters,
+  ): Promise<CapitalTransactionWithNames[]>;
   findById(userId: string, id: string): Promise<CapitalTransaction | null>;
   findByAccount(
     userId: string,
