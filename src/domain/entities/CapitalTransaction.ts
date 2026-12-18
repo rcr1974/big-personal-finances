@@ -48,6 +48,17 @@ export interface CreateCapitalTransactionParams {
   readonly nowIso: string;
 }
 
+export interface UpdateCapitalTransactionChanges {
+  readonly date?: string | undefined;
+  readonly type?: TransactionType | undefined;
+  readonly sourceAccountId?: string | null | undefined;
+  readonly targetAccountId?: string | null | undefined;
+  readonly sourceVehicleId?: string | null | undefined;
+  readonly targetVehicleId?: string | null | undefined;
+  readonly amountCents?: number | undefined;
+  readonly notes?: string | null | undefined;
+}
+
 function normalizeNotes(raw: string | null | undefined): string | null {
   if (raw === undefined || raw === null) {
     return null;
@@ -160,17 +171,22 @@ export function validateTransactionParticipants(
   }
 }
 
+function parsePositiveAmountCents(cents: number): number {
+  const amount = Money.fromCents(cents);
+  if (!amount.isPositive()) {
+    throw new ValidationError("El importe debe ser mayor que 0,00 €.", {
+      field: "amountCents",
+      cents,
+    });
+  }
+  return amount.cents;
+}
+
 export function createCapitalTransaction(
   params: CreateCapitalTransactionParams,
 ): CapitalTransaction {
   const yearMonth = YearMonth.fromIsoDate(params.date).toString();
-  const amount = Money.fromCents(params.amountCents);
-  if (!amount.isPositive()) {
-    throw new ValidationError("El importe debe ser mayor que 0,00 €.", {
-      field: "amountCents",
-      cents: params.amountCents,
-    });
-  }
+  const amountCents = parsePositiveAmountCents(params.amountCents);
 
   const sourceAccountId = params.sourceAccountId ?? null;
   const targetAccountId = params.targetAccountId ?? null;
@@ -198,9 +214,83 @@ export function createCapitalTransaction(
     targetAccountId,
     sourceVehicleId,
     targetVehicleId,
-    amountCents: amount.cents,
+    amountCents,
     isFullLiquidation,
     notes,
     createdAt: params.nowIso,
+  };
+}
+
+export function updateCapitalTransaction(
+  existing: CapitalTransaction,
+  changes: UpdateCapitalTransactionChanges,
+): CapitalTransaction {
+  const hasAnyChange =
+    changes.date !== undefined ||
+    changes.type !== undefined ||
+    changes.sourceAccountId !== undefined ||
+    changes.targetAccountId !== undefined ||
+    changes.sourceVehicleId !== undefined ||
+    changes.targetVehicleId !== undefined ||
+    changes.amountCents !== undefined ||
+    changes.notes !== undefined;
+
+  if (!hasAnyChange) {
+    throw new ValidationError(
+      "Debe proporcionar al menos un campo para actualizar.",
+    );
+  }
+
+  const date = changes.date !== undefined ? changes.date : existing.date;
+  const yearMonth =
+    changes.date !== undefined
+      ? YearMonth.fromIsoDate(changes.date).toString()
+      : existing.yearMonth;
+
+  const amountCents =
+    changes.amountCents !== undefined
+      ? parsePositiveAmountCents(changes.amountCents)
+      : existing.amountCents;
+
+  const type = changes.type !== undefined ? changes.type : existing.type;
+  const sourceAccountId =
+    changes.sourceAccountId !== undefined
+      ? changes.sourceAccountId
+      : existing.sourceAccountId;
+  const targetAccountId =
+    changes.targetAccountId !== undefined
+      ? changes.targetAccountId
+      : existing.targetAccountId;
+  const sourceVehicleId =
+    changes.sourceVehicleId !== undefined
+      ? changes.sourceVehicleId
+      : existing.sourceVehicleId;
+  const targetVehicleId =
+    changes.targetVehicleId !== undefined
+      ? changes.targetVehicleId
+      : existing.targetVehicleId;
+  const notes =
+    changes.notes !== undefined ? normalizeNotes(changes.notes) : existing.notes;
+
+  validateTransactionParticipants({
+    type,
+    sourceAccountId,
+    targetAccountId,
+    sourceVehicleId,
+    targetVehicleId,
+    isFullLiquidation: existing.isFullLiquidation,
+  });
+
+  return {
+    ...existing,
+    date,
+    yearMonth,
+    type,
+    sourceAccountId,
+    targetAccountId,
+    sourceVehicleId,
+    targetVehicleId,
+    amountCents,
+    notes,
   };
 }

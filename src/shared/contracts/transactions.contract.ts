@@ -32,6 +32,25 @@ export const TransactionDtoSchema = z.object({
 
 export type TransactionDto = z.infer<typeof TransactionDtoSchema>;
 
+export const ListTransactionsQuerySchema = z.object({
+  fromDate: IsoDateSchema.optional(),
+  toDate: IsoDateSchema.optional(),
+  type: TransactionTypeSchema.optional(),
+  accountId: z.string().uuid().optional(),
+  vehicleId: z.string().uuid().optional(),
+});
+
+export type ListTransactionsQuery = z.infer<typeof ListTransactionsQuerySchema>;
+
+export const ListTransactionsResponseSchema = z.object({
+  transactions: z.array(TransactionDtoSchema),
+  totalCount: z.number().int().min(0),
+});
+
+export type ListTransactionsResponseDto = z.infer<
+  typeof ListTransactionsResponseSchema
+>;
+
 const TransactionBasePayloadSchema = z.object({
   date: IsoDateSchema,
   type: TransactionTypeSchema,
@@ -151,4 +170,31 @@ export const RecordTransactionInputSchema =
 
 export type RecordTransactionInput = z.input<
   typeof RecordTransactionInputSchema
+>;
+
+export const UpdateTransactionInputSchema = z
+  .object({
+    date: IsoDateSchema.optional(),
+    type: TransactionTypeSchema.optional(),
+    sourceAccountId: z.string().uuid().nullable().optional(),
+    targetAccountId: z.string().uuid().nullable().optional(),
+    sourceVehicleId: z.string().uuid().nullable().optional(),
+    targetVehicleId: z.string().uuid().nullable().optional(),
+    amountCents: PositiveCentsSchema.optional(),
+    notes: z
+      .string()
+      .trim()
+      .max(500, "Máximo 500 caracteres")
+      .nullable()
+      .optional()
+      .transform((v) =>
+        v === undefined ? undefined : v && v.length > 0 ? v : null,
+      ),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "Debe proporcionar al menos un campo para actualizar",
+  });
+
+export type UpdateTransactionInput = z.input<
+  typeof UpdateTransactionInputSchema
 >;

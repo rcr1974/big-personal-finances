@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createCapitalTransaction,
+  updateCapitalTransaction,
   validateTransactionParticipants,
 } from "@/domain/entities/CapitalTransaction";
 import { createValuation } from "@/domain/entities/Valuation";
@@ -194,5 +195,122 @@ describe("CapitalTransaction — reglas de dominio", () => {
     expect(liquidated.infoUnitPriceCents).toBeNull();
     expect(liquidated.infoUpdatedAt).toBeNull();
     expect(liquidated.updatedAt).toBe(NOW);
+  });
+
+  describe("updateCapitalTransaction (S08)", () => {
+    it("recalcula yearMonth al cambiar date y conserva id, userId, createdAt e isFullLiquidation", () => {
+      const existing = createCapitalTransaction({
+        id: "tx-edit-1",
+        userId: "user-1",
+        date: "2026-10-20",
+        type: "transfer",
+        sourceAccountId: ACC_1,
+        targetAccountId: ACC_2,
+        amountCents: 100_000,
+        notes: "Inicial",
+        nowIso: NOW,
+      });
+
+      const updated = updateCapitalTransaction(existing, {
+        date: "2026-11-02",
+        amountCents: 120_000,
+        notes: "  Actualizada  ",
+      });
+
+      expect(updated).toEqual({
+        ...existing,
+        date: "2026-11-02",
+        yearMonth: "2026-11",
+        amountCents: 120_000,
+        notes: "Actualizada",
+      });
+    });
+
+    it("permite cambiar de tipo si los participantes combinados cumplen la matriz", () => {
+      const existing = createCapitalTransaction({
+        id: "tx-edit-2",
+        userId: "user-1",
+        date: "2026-10-20",
+        type: "transfer",
+        sourceAccountId: ACC_1,
+        targetAccountId: ACC_2,
+        amountCents: 100_000,
+        nowIso: NOW,
+      });
+
+      const converted = updateCapitalTransaction(existing, {
+        type: "buy",
+        targetAccountId: null,
+        targetVehicleId: VEH_1,
+      });
+
+      expect(converted.type).toBe("buy");
+      expect(converted.sourceAccountId).toBe(ACC_1);
+      expect(converted.targetAccountId).toBeNull();
+      expect(converted.sourceVehicleId).toBeNull();
+      expect(converted.targetVehicleId).toBe(VEH_1);
+    });
+
+    it("rechaza cambios vacíos, fecha inválida, importe <= 0 y matriz inválida tras merge", () => {
+      const existing = createCapitalTransaction({
+        id: "tx-edit-3",
+        userId: "user-1",
+        date: "2026-10-20",
+        type: "transfer",
+        sourceAccountId: ACC_1,
+        targetAccountId: ACC_2,
+        amountCents: 100_000,
+        nowIso: NOW,
+      });
+
+      expect(() => updateCapitalTransaction(existing, {})).toThrow(
+        ValidationError,
+      );
+      expect(() =>
+        updateCapitalTransaction(existing, { date: "2026-02-30" }),
+      ).toThrow(ValidationError);
+      expect(() =>
+        updateCapitalTransaction(existing, { amountCents: 0 }),
+      ).toThrow(ValidationError);
+      expect(() =>
+        updateCapitalTransaction(existing, { targetAccountId: ACC_1 }),
+      ).toThrow(ValidationError);
+      expect(() =>
+        updateCapitalTransaction(existing, {
+          type: "buy",
+          targetVehicleId: VEH_1,
+        }),
+      ).toThrow(ValidationError);
+    });
+
+    it("preserva isFullLiquidation en ventas totales y rechaza cambiar el tipo fuera de sell", () => {
+      const fullSell = createCapitalTransaction({
+        id: "tx-full-sell",
+        userId: "user-1",
+        date: "2026-10-20",
+        type: "sell",
+        sourceVehicleId: VEH_1,
+        targetAccountId: ACC_1,
+        amountCents: 500_000,
+        isFullLiquidation: true,
+        nowIso: NOW,
+      });
+
+      const updatedSell = updateCapitalTransaction(fullSell, {
+        amountCents: 505_000,
+        notes: "Comisión ajustada",
+      });
+      expect(updatedSell.isFullLiquidation).toBe(true);
+      expect(updatedSell.amountCents).toBe(505_000);
+
+      expect(() =>
+        updateCapitalTransaction(fullSell, {
+          type: "transfer",
+          sourceVehicleId: null,
+          sourceAccountId: ACC_2,
+          targetAccountId: ACC_1,
+        }),
+      ).toThrow(ValidationError);
+    });
   });
 });

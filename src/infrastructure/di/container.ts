@@ -7,7 +7,10 @@ import {
   UpdateAccountUseCase,
 } from "@/application/use-cases/accounts";
 import {
+  DeleteTransactionUseCase,
+  ListTransactionsUseCase,
   RecordTransactionUseCase,
+  UpdateTransactionUseCase,
   type RecordTransactionRepositories,
 } from "@/application/use-cases/transactions";
 import {
@@ -63,13 +66,19 @@ export interface VehiclesUseCases {
 }
 
 export interface TransactionsUseCases {
+  readonly list: ListTransactionsUseCase;
   readonly record: RecordTransactionUseCase;
+  readonly update: UpdateTransactionUseCase;
+  readonly remove: DeleteTransactionUseCase;
 }
 
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly vehicles: VehicleRepository;
-  readonly transactions: Pick<CapitalTransactionRepository, "save" | "findById">;
+  readonly transactions: Pick<
+    CapitalTransactionRepository,
+    "save" | "findById" | "findAllWithNames" | "update" | "delete"
+  >;
   readonly valuations: Pick<ValuationRepository, "upsert">;
 }
 
@@ -139,7 +148,14 @@ export async function createContainer(
       remove: new DeleteVehicleUseCase(vehicleRepository),
     },
     transactions: {
+      list: new ListTransactionsUseCase(transactionRepository),
       record: new RecordTransactionUseCase(transactionUnitOfWork, clock),
+      update: new UpdateTransactionUseCase(
+        transactionRepository,
+        accountRepository,
+        vehicleRepository,
+      ),
+      remove: new DeleteTransactionUseCase(transactionRepository),
     },
   };
 

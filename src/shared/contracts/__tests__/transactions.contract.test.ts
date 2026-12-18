@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ListTransactionsQuerySchema,
+  ListTransactionsResponseSchema,
   PositiveCentsSchema,
   RecordTransactionInputSchema,
   TransactionDtoSchema,
+  UpdateTransactionInputSchema,
 } from "@/shared/contracts/transactions.contract";
 
 const ACC_1 = "11111111-1111-4111-8111-111111111111";
@@ -255,6 +258,109 @@ describe("transactions.contract — esquemas Zod (S07)", () => {
 
       expect(dto.yearMonth).toBe("2026-11");
       expect(dto.isFullLiquidation).toBe(true);
+    });
+  });
+
+  describe("ListTransactionsQuerySchema y ListTransactionsResponseSchema (S08)", () => {
+    it("acepta filtros vacíos y filtros combinados válidos", () => {
+      expect(ListTransactionsQuerySchema.parse({})).toEqual({});
+
+      const parsed = ListTransactionsQuerySchema.parse({
+        fromDate: "2026-10-01",
+        toDate: "2026-11-30",
+        type: "buy",
+        accountId: ACC_1,
+        vehicleId: VEH_1,
+      });
+      expect(parsed).toEqual({
+        fromDate: "2026-10-01",
+        toDate: "2026-11-30",
+        type: "buy",
+        accountId: ACC_1,
+        vehicleId: VEH_1,
+      });
+    });
+
+    it("rechaza fechas inexistentes, tipos desconocidos o UUIDs inválidos en filtros", () => {
+      expect(
+        ListTransactionsQuerySchema.safeParse({ fromDate: "2026-02-30" })
+          .success,
+      ).toBe(false);
+      expect(
+        ListTransactionsQuerySchema.safeParse({ toDate: "2026-13-01" }).success,
+      ).toBe(false);
+      expect(
+        ListTransactionsQuerySchema.safeParse({ type: "deposit" }).success,
+      ).toBe(false);
+      expect(
+        ListTransactionsQuerySchema.safeParse({ accountId: "no-uuid" }).success,
+      ).toBe(false);
+      expect(
+        ListTransactionsQuerySchema.safeParse({ vehicleId: "no-uuid" }).success,
+      ).toBe(false);
+    });
+
+    it("valida la respuesta paginada/listado con totalCount", () => {
+      const response = ListTransactionsResponseSchema.parse({
+        transactions: [],
+        totalCount: 0,
+      });
+      expect(response.totalCount).toBe(0);
+      expect(response.transactions).toEqual([]);
+
+      expect(
+        ListTransactionsResponseSchema.safeParse({
+          transactions: [],
+          totalCount: -1,
+        }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe("UpdateTransactionInputSchema (S08)", () => {
+    it("acepta actualizaciones parciales válidas y normaliza notes", () => {
+      const onlyDate = UpdateTransactionInputSchema.parse({
+        date: "2026-11-02",
+      });
+      expect(onlyDate).toEqual({ date: "2026-11-02" });
+
+      const clearNotes = UpdateTransactionInputSchema.parse({
+        notes: "   ",
+      });
+      expect(clearNotes.notes).toBeNull();
+
+      const trimNotes = UpdateTransactionInputSchema.parse({
+        notes: "  Ajuste corregido  ",
+        amountCents: 125_000,
+      });
+      expect(trimNotes).toEqual({
+        notes: "Ajuste corregido",
+        amountCents: 125_000,
+      });
+    });
+
+    it("rechaza payload vacío, solo campos undefined o solo isFullLiquidation (no editable)", () => {
+      expect(UpdateTransactionInputSchema.safeParse({}).success).toBe(false);
+      expect(
+        UpdateTransactionInputSchema.safeParse({ date: undefined }).success,
+      ).toBe(false);
+      expect(
+        UpdateTransactionInputSchema.safeParse({ isFullLiquidation: true })
+          .success,
+      ).toBe(false);
+    });
+
+    it("rechaza amountCents <= 0, fecha inválida o notes > 500 caracteres", () => {
+      expect(
+        UpdateTransactionInputSchema.safeParse({ amountCents: 0 }).success,
+      ).toBe(false);
+      expect(
+        UpdateTransactionInputSchema.safeParse({ date: "2026-02-29" }).success,
+      ).toBe(false);
+      expect(
+        UpdateTransactionInputSchema.safeParse({ notes: "a".repeat(501) })
+          .success,
+      ).toBe(false);
     });
   });
 });
