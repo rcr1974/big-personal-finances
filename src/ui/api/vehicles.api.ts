@@ -1,0 +1,126 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import {
+  type CreateVehicleInput,
+  type ListVehiclesQuery,
+  type ListVehiclesResponseDto,
+  ListVehiclesResponseSchema,
+  type UpdateVehicleInput,
+  type VehicleDto,
+  VehicleDtoSchema,
+} from "@/shared/contracts/vehicles.contract";
+import { apiFetch } from "@/ui/api/http-client";
+
+export const vehiclesKeys = {
+  all: ["vehicles"] as const,
+  list: (filters: ListVehiclesQuery) => ["vehicles", filters] as const,
+};
+
+function buildVehiclesListUrl(filters: ListVehiclesQuery): string {
+  const params = new URLSearchParams();
+
+  if (filters.search !== undefined && filters.search.trim().length > 0) {
+    params.set("search", filters.search.trim());
+  }
+  if (filters.type !== undefined) {
+    params.set("type", filters.type);
+  }
+  if (
+    filters.institution !== undefined &&
+    filters.institution.trim().length > 0
+  ) {
+    params.set("institution", filters.institution.trim());
+  }
+  params.set("includeArchived", filters.includeArchived ? "true" : "false");
+
+  return `/api/vehicles?${params.toString()}`;
+}
+
+export function useVehicles(filters: ListVehiclesQuery) {
+  return useQuery<ListVehiclesResponseDto>({
+    queryKey: vehiclesKeys.list(filters),
+    queryFn: () =>
+      apiFetch(buildVehiclesListUrl(filters), ListVehiclesResponseSchema),
+  });
+}
+
+export function useCreateVehicle() {
+  const queryClient = useQueryClient();
+
+  return useMutation<VehicleDto, Error, CreateVehicleInput>({
+    mutationFn: (input) =>
+      apiFetch("/api/vehicles", VehicleDtoSchema, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+    },
+  });
+}
+
+export interface UpdateVehicleMutationVariables {
+  id: string;
+  input: UpdateVehicleInput;
+}
+
+export function useUpdateVehicle() {
+  const queryClient = useQueryClient();
+
+  return useMutation<VehicleDto, Error, UpdateVehicleMutationVariables>({
+    mutationFn: ({ id, input }) =>
+      apiFetch(`/api/vehicles/${encodeURIComponent(id)}`, VehicleDtoSchema, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+    },
+  });
+}
+
+export function useArchiveVehicle() {
+  const queryClient = useQueryClient();
+
+  return useMutation<VehicleDto, Error, string>({
+    mutationFn: (id) =>
+      apiFetch(
+        `/api/vehicles/${encodeURIComponent(id)}/archive`,
+        VehicleDtoSchema,
+        { method: "POST" },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+    },
+  });
+}
+
+export function useUnarchiveVehicle() {
+  const queryClient = useQueryClient();
+
+  return useMutation<VehicleDto, Error, string>({
+    mutationFn: (id) =>
+      apiFetch(
+        `/api/vehicles/${encodeURIComponent(id)}/unarchive`,
+        VehicleDtoSchema,
+        { method: "POST" },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+    },
+  });
+}
+
+export function useDeleteVehicle() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, string>({
+    mutationFn: (id) =>
+      apiFetch(`/api/vehicles/${encodeURIComponent(id)}`, z.void(), {
+        method: "DELETE",
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+    },
+  });
+}
