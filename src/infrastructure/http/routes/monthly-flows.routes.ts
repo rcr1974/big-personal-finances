@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import type { MonthlyFlowsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
@@ -11,6 +12,8 @@ import {
   UpsertMonthlyFlowInputSchema,
   UpsertMonthlyFlowResponseSchema,
 } from "@/shared/contracts/monthly-flows.contract";
+
+const AccountIdParamSchema = z.string().uuid("ID de cuenta no válido");
 
 function nonEmptyQueryParam(value: string | undefined): string | undefined {
   if (value === undefined) {
@@ -49,7 +52,7 @@ export function createMonthlyFlowsRoutes(
 
   router.put("/:accountId/:yearMonth", async (c) => {
     const userId = c.get("userId");
-    const accountId = c.req.param("accountId");
+    const accountId = AccountIdParamSchema.parse(c.req.param("accountId"));
     const yearMonth = YearMonthSchema.parse(c.req.param("yearMonth"));
     const input = await parseJsonBody(c, UpsertMonthlyFlowInputSchema);
 

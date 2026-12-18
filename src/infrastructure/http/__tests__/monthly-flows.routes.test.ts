@@ -170,6 +170,24 @@ describe("Rutas HTTP /api/monthly-flows (S10)", () => {
       "VALIDATION_ERROR",
     );
 
+    // accountId no UUID -> 400 VALIDATION_ERROR
+    const badAccountIdRes = await app.request(
+      "/api/monthly-flows/not-a-uuid/2026-10",
+      {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          incomeCents: 100,
+          expenseCents: 0,
+          adjustmentCents: 0,
+        }),
+      },
+    );
+    expect(badAccountIdRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await badAccountIdRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
     // yearMonth inválido -> 400 VALIDATION_ERROR
     const badMonthRes = await app.request(
       `/api/monthly-flows/${acc.id}/2026-13`,
