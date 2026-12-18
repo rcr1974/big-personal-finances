@@ -1,3 +1,4 @@
+import type { YearMonthString } from "@/shared/contracts/common.contract";
 import type {
   TransactionType,
   VehicleType,
@@ -29,6 +30,7 @@ export interface AccountRepository {
 
 export interface MonthlyFlowRepository {
   findAll(userId: string): Promise<MonthlyFlow[]>;
+  findUpToMonth(userId: string, yearMonth: string): Promise<MonthlyFlow[]>;
   findByMonth(userId: string, yearMonth: string): Promise<MonthlyFlow[]>;
   findByAccount(userId: string, accountId: string): Promise<MonthlyFlow[]>;
   findByAccountAndMonth(
@@ -36,6 +38,16 @@ export interface MonthlyFlowRepository {
     accountId: string,
     yearMonth: string,
   ): Promise<MonthlyFlow | null>;
+  findByAccountUpToMonth(
+    userId: string,
+    accountId: string,
+    yearMonth: string,
+  ): Promise<MonthlyFlow[]>;
+  findLaterAdjustedMonths(
+    userId: string,
+    accountId: string,
+    afterYearMonth: string,
+  ): Promise<YearMonthString[]>;
   upsert(userId: string, flow: MonthlyFlow): Promise<void>;
   deleteByAccount(userId: string, accountId: string): Promise<void>;
 }
@@ -94,6 +106,10 @@ export interface CapitalTransactionWithNames {
 
 export interface CapitalTransactionRepository {
   findAll(userId: string): Promise<CapitalTransaction[]>;
+  findUpToMonth(
+    userId: string,
+    yearMonth: string,
+  ): Promise<CapitalTransaction[]>;
   findAllWithNames(
     userId: string,
     filters?: CapitalTransactionListFilters,
@@ -102,6 +118,11 @@ export interface CapitalTransactionRepository {
   findByAccount(
     userId: string,
     accountId: string,
+  ): Promise<CapitalTransaction[]>;
+  findByAccountUpToMonth(
+    userId: string,
+    accountId: string,
+    yearMonth: string,
   ): Promise<CapitalTransaction[]>;
   findByVehicle(
     userId: string,

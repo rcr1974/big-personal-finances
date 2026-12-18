@@ -1,4 +1,5 @@
-import { CalendarRange, Plus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type {
@@ -11,7 +12,7 @@ import {
   useCreateAccount,
   useUpdateAccount,
 } from "@/ui/api/accounts.api";
-import { EmptyState } from "@/ui/components/EmptyState";
+import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Switch } from "@/ui/components/ui/switch";
@@ -23,6 +24,7 @@ import {
 } from "@/ui/components/ui/tabs";
 import { AccountDrawer } from "@/ui/features/accounts/AccountDrawer";
 import { AccountsCatalogTab } from "@/ui/features/accounts/AccountsCatalogTab";
+import { MonthlyFlowTab } from "@/ui/features/accounts/MonthlyFlowTab";
 import { cn } from "@/ui/lib/utils";
 
 type AccountsTabValue = "catalog" | "flow";
@@ -35,7 +37,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function AccountsPage() {
-  const [activeTab, setActiveTab] = useState<AccountsTabValue>("catalog");
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<AccountsTabValue>("flow");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountDto | null>(null);
@@ -78,6 +81,7 @@ export function AccountsPage() {
         await createMutation.mutateAsync(values);
         toast.success(`Cuenta «${values.name}» creada correctamente.`);
       }
+      await queryClient.invalidateQueries({ queryKey: monthlyFlowsKeys.all });
       handleDrawerOpenChange(false);
     } catch (err) {
       const message = getErrorMessage(
@@ -101,7 +105,7 @@ export function AccountsPage() {
             Cuentas y Flujo
           </h1>
           <p className="text-[13px] text-ink-secondary">
-            Gestiona tu catálogo de cuentas bancarias, remuneradas y de efectivo.
+            Registra el flujo mensual por cuenta y gestiona tu catálogo de cuentas bancarias.
           </p>
         </div>
         <Button type="button" onClick={handleOpenCreate}>
@@ -120,8 +124,8 @@ export function AccountsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border">
           <TabsList>
-            <TabsTrigger value="catalog">Catálogo de Cuentas</TabsTrigger>
             <TabsTrigger value="flow">Flujo Mensual</TabsTrigger>
+            <TabsTrigger value="catalog">Catálogo de Cuentas</TabsTrigger>
           </TabsList>
 
           {activeTab === "catalog" && (
@@ -182,10 +186,10 @@ export function AccountsPage() {
         </TabsContent>
 
         <TabsContent value="flow">
-          <EmptyState
-            icon={<CalendarRange className="h-5 w-5" />}
-            title="Flujo Mensual — Disponible en Spec 05"
-            description="La edición en línea de ingresos, gastos, traspasos y ajustes de cuadre mes a mes estará disponible en la Spec 05."
+          <MonthlyFlowTab
+            onGoToCatalog={() => {
+              setActiveTab("catalog");
+            }}
           />
         </TabsContent>
       </Tabs>

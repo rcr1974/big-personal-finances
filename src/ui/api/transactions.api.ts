@@ -16,6 +16,7 @@ import {
 } from "@/shared/contracts/transactions.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
 import { apiFetch } from "@/ui/api/http-client";
+import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
 import { vehiclesKeys } from "@/ui/api/vehicles.api";
 
 export const transactionsKeys = {
@@ -55,6 +56,7 @@ async function invalidateCapitalQueries(
     queryClient.invalidateQueries({ queryKey: transactionsKeys.all }),
     queryClient.invalidateQueries({ queryKey: accountsKeys.all }),
     queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
+    queryClient.invalidateQueries({ queryKey: monthlyFlowsKeys.all }),
   ]);
 }
 

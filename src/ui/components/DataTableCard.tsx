@@ -135,6 +135,21 @@ export function DataTableBody({
   );
 }
 
+export function DataTableFooter({
+  className,
+  ...props
+}: ComponentProps<"tfoot">) {
+  return (
+    <tfoot
+      className={cn(
+        "border-t border-border bg-surface-subtle/40 font-semibold text-ink-primary",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export interface DataTableRowProps extends ComponentProps<"tr"> {
   hoverable?: boolean;
 }
