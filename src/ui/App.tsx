@@ -7,6 +7,7 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
+import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
 import { AppShell } from "@/ui/layout/AppShell";
 
 function PendingRoutePlaceholder({ title }: { title: string }) {
@@ -77,10 +78,7 @@ export function App() {
                 path="/portfolio/:id"
                 element={<PendingRoutePlaceholder title="Detalle del vehículo" />}
               />
-              <Route
-                path="/transactions"
-                element={<PendingRoutePlaceholder title="Transacciones" />}
-              />
+              <Route path="/transactions" element={<TransactionsPage />} />
               <Route
                 path="/goals"
                 element={<PendingRoutePlaceholder title="Objetivos" />}
