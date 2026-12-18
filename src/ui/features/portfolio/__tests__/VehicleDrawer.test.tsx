@@ -1,0 +1,223 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+  CreateVehicleInput,
+  VehicleDto,
+} from "@/shared/contracts/vehicles.contract";
+import { VehicleDrawer } from "@/ui/features/portfolio/VehicleDrawer";
+
+afterEach(() => {
+  cleanup();
+});
+
+const SAMPLE_VEHICLE: VehicleDto = {
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  name: "Vanguard S&P 500 UCITS ETF",
+  isinOrTicker: "IE00B3XXRP09",
+  type: "etf",
+  institution: "Interactive Brokers",
+  initialValueCents: 2640000,
+  currentValueCents: 3210000,
+  startMonth: "2026-01",
+  infoUnits: "312.5",
+  infoUnitPriceCents: 10272,
+  infoUpdatedAt: "2026-03-01T10:00:00.000Z",
+  hasHistory: false,
+  archivedAt: null,
+  createdAt: "2026-01-01T10:00:00.000Z",
+  updatedAt: "2026-03-01T10:00:00.000Z",
+};
+
+describe("VehicleDrawer", () => {
+  it("impide enviar si name o institution están vacíos y muestra errores de validación inline", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    expect(
+      await screen.findByText("El nombre es obligatorio"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("La entidad es obligatoria")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre del vehículo")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText("Entidad")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("valida formato YYYY-MM en mes de inicio y formato decimal en participaciones informativas", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText("Nombre del vehículo"),
+      "Fidelity MSCI World",
+    );
+    await user.type(screen.getByLabelText("Entidad"), "MyInvestor");
+
+    const monthInput = screen.getByLabelText("Mes de inicio");
+    await user.clear(monthInput);
+    await user.type(monthInput, "2026-99");
+
+    const unitsInput = screen.getByLabelText("Unidades / participaciones");
+    await user.type(unitsInput, "-10,5");
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    expect(
+      await screen.findByText("Formato esperado YYYY-MM"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Formato decimal inválido (ej. 12.3456)"),
+    ).toBeInTheDocument();
+    expect(monthInput).toHaveAttribute("aria-invalid", "true");
+    expect(unitsInput).toHaveAttribute("aria-invalid", "true");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("no modifica initialValueCents automáticamente al rellenar datos informativos y solo lo actualiza al pulsar 'Usar Uds × Precio'", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const initialValueInput = screen.getByLabelText("Valor inicial");
+    expect(initialValueInput).toHaveValue("0,00");
+
+    const helperButton = screen.getByRole("button", {
+      name: "Usar Uds × Precio",
+    });
+    expect(helperButton).toBeDisabled();
+
+    // Rellenar unidades y precio informativo
+    await user.type(
+      screen.getByLabelText("Unidades / participaciones"),
+      "10,5",
+    );
+    expect(helperButton).toBeDisabled();
+
+    const priceInput = screen.getByLabelText("Precio unitario");
+    await user.type(priceInput, "123,45");
+
+    // El botón se habilita, pero el valor inicial NO ha cambiado automáticamente
+    expect(helperButton).toBeEnabled();
+    expect(initialValueInput).toHaveValue("0,00");
+
+    // Al pulsar "Usar Uds × Precio" se rellena con 1.296,23 (129623 céntimos)
+    await user.click(helperButton);
+    expect(initialValueInput).toHaveValue("1.296,23");
+
+    // El usuario puede editar manualmente el valor inicial antes de guardar
+    await user.clear(initialValueInput);
+    await user.type(initialValueInput, "1300,00");
+
+    await user.type(
+      screen.getByLabelText("Nombre del vehículo"),
+      "  Fidelity MSCI World  ",
+    );
+    await user.type(
+      screen.getByLabelText("ISIN o Ticker (opcional)"),
+      " ie00byx5nx33 ",
+    );
+    await user.type(screen.getByLabelText("Entidad"), " MyInvestor ");
+
+    const monthInput = screen.getByLabelText("Mes de inicio");
+    await user.clear(monthInput);
+    await user.type(monthInput, "2026-02");
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: "Fidelity MSCI World",
+      isinOrTicker: "IE00BYX5NX33",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 130000,
+      startMonth: "2026-02",
+      infoUnits: "10.5",
+      infoUnitPriceCents: 12345,
+    });
+  });
+
+  it("precarga datos en modo edición y permite limpiar los campos informativos enviando null", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        vehicle={SAMPLE_VEHICLE}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    expect(screen.getByText("Editar vehículo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre del vehículo")).toHaveValue(
+      "Vanguard S&P 500 UCITS ETF",
+    );
+    expect(screen.getByLabelText("ISIN o Ticker (opcional)")).toHaveValue(
+      "IE00B3XXRP09",
+    );
+    expect(screen.getByLabelText("Entidad")).toHaveValue("Interactive Brokers");
+    expect(screen.getByLabelText("Valor inicial")).toHaveValue("26.400,00");
+    expect(screen.getByLabelText("Mes de inicio")).toHaveValue("2026-01");
+    expect(screen.getByLabelText("Unidades / participaciones")).toHaveValue(
+      "312.5",
+    );
+    expect(screen.getByLabelText("Precio unitario")).toHaveValue("102,72");
+
+    await user.clear(screen.getByLabelText("Unidades / participaciones"));
+    await user.clear(screen.getByLabelText("Precio unitario"));
+    await user.clear(screen.getByLabelText("ISIN o Ticker (opcional)"));
+
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: "Vanguard S&P 500 UCITS ETF",
+      isinOrTicker: null,
+      type: "etf",
+      institution: "Interactive Brokers",
+      initialValueCents: 2640000,
+      startMonth: "2026-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+    });
+  });
+});
