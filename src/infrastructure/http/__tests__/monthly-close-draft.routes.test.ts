@@ -316,5 +316,47 @@ describe("Rutas HTTP /api/monthly-close (S15)", () => {
     expect(ApiErrorSchema.parse(await foreignSaveRes.json()).code).toBe(
       "NOT_FOUND",
     );
+
+    const badJsonRes = await app.request("/api/monthly-close/preview", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: "{json-roto",
+    });
+    expect(badJsonRes.status).toBe(400);
+    const badJsonRaw = await badJsonRes.text();
+    expect(badJsonRaw).not.toContain("stack");
+    expect(ApiErrorSchema.parse(JSON.parse(badJsonRaw)).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const foreignVeh = await container.useCases.vehicles.create.execute(
+      "other-user",
+      {
+        name: "Fondo Ajeno",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 500_000,
+        startMonth: "2026-10",
+      },
+    );
+
+    const foreignVehSaveRes = await app.request("/api/monthly-close/draft", {
+      method: "PUT",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        yearMonth: "2026-11",
+        flows: [],
+        valuations: [
+          {
+            vehicleId: foreignVeh.id,
+            totalValueCents: 510_000,
+          },
+        ],
+      }),
+    });
+    expect(foreignVehSaveRes.status).toBe(404);
+    expect(ApiErrorSchema.parse(await foreignVehSaveRes.json()).code).toBe(
+      "NOT_FOUND",
+    );
   });
 });

@@ -60,7 +60,8 @@ export function Step1Transactions({
             onClick={() => setDrawerOpen(true)}
             className="bg-brand text-white hover:bg-brand-hover"
           >
-            <Plus className="h-3.5 w-3.5" />+ Registrar movimiento
+            <Plus className="h-3.5 w-3.5" />
+            Registrar movimiento
           </Button>
         }
         isEmpty={transactions.length === 0}

@@ -364,6 +364,32 @@ describe("AnomalyDetector (Spec 07 — S15)", () => {
       expect(boundary14).toHaveLength(1);
       expect(boundary14[0]?.entityName).toBe("Exacto 14%");
     });
+
+    it("lanza ValidationError si thresholdPct es <= 0 o no es un entero seguro cuando está activado", () => {
+      expect(() =>
+        AnomalyDetector.detect({
+          config: { enabled: true, thresholdPct: 0 },
+          accounts: [],
+          vehicles: [],
+        }),
+      ).toThrow("umbral de detección de anomalías");
+
+      expect(() =>
+        AnomalyDetector.detect({
+          config: { enabled: true, thresholdPct: -10 },
+          accounts: [],
+          vehicles: [],
+        }),
+      ).toThrow("umbral de detección de anomalías");
+
+      expect(() =>
+        AnomalyDetector.detect({
+          config: { enabled: true, thresholdPct: 12.5 },
+          accounts: [],
+          vehicles: [],
+        }),
+      ).toThrow("umbral de detección de anomalías");
+    });
   });
 
   describe("calculateNetVehicleFlowsInMonthCents", () => {

@@ -23,6 +23,7 @@ import {
   findLatestPriorValuation,
   findVisibleAccountsInMonth,
   groupValuationsByVehicle,
+  isVehicleArchivedAtOrBeforeMonth,
   isVehicleVisibleInMonth,
   resolvePreviousVehicleValueCents,
 } from "./monthly-close-helpers";
@@ -117,6 +118,10 @@ export class CloseEmptyMonthUseCase {
 
       let carriedValuationsCount = 0;
       for (const vehicle of visibleVehicles) {
+        if (isVehicleArchivedAtOrBeforeMonth(vehicle, targetMonth)) {
+          continue;
+        }
+
         const vehicleVals = valuationsByVehicle.get(vehicle.id) ?? [];
         const hasExplicit = vehicleVals.some(
           (val) => val.yearMonth === targetMonthStr,
@@ -154,7 +159,11 @@ export class CloseEmptyMonthUseCase {
           userId,
           vehicle.id,
         );
-        if (latest !== null && latest.yearMonth === targetMonthStr) {
+        if (
+          vehicle.archivedAt === null &&
+          latest !== null &&
+          latest.yearMonth === targetMonthStr
+        ) {
           const syncedVehicle = updateVehicle(
             vehicle,
             {

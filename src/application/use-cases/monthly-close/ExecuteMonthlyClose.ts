@@ -4,7 +4,7 @@ import {
 } from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
 import { updateVehicle } from "@/domain/entities/Vehicle";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -22,7 +22,9 @@ import {
   type MonthlyClosePayloadInput,
 } from "@/shared/contracts/monthly-close.contract";
 import {
+  assertAccountAllowedForMonth,
   assertNoDuplicatePayloadIds,
+  assertVehicleAllowedForValuation,
   buildMonthlyCloseSummary,
   findVisibleAccountsInMonth,
 } from "./monthly-close-helpers";
@@ -91,16 +93,11 @@ export class ExecuteMonthlyCloseUseCase {
             accountId: flowInput.accountId,
           });
         }
-        if (targetMonth.isBefore(YearMonth.parse(account.startMonth))) {
-          throw new ValidationError(
-            "No se puede cerrar un flujo anterior al mes de inicio de la cuenta.",
-            {
-              accountId: account.id,
-              yearMonth: targetMonthStr,
-              startMonth: account.startMonth,
-            },
-          );
-        }
+        assertAccountAllowedForMonth(
+          account,
+          targetMonth,
+          "No se puede cerrar un flujo anterior al mes de inicio de la cuenta.",
+        );
       }
 
       const vehiclesById = new Map(vehicles.map((veh) => [veh.id, veh]));
@@ -111,16 +108,11 @@ export class ExecuteMonthlyCloseUseCase {
             vehicleId: valInput.vehicleId,
           });
         }
-        if (targetMonth.isBefore(YearMonth.parse(vehicle.startMonth))) {
-          throw new ValidationError(
-            "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
-            {
-              vehicleId: vehicle.id,
-              yearMonth: targetMonthStr,
-              startMonth: vehicle.startMonth,
-            },
-          );
-        }
+        assertVehicleAllowedForValuation(
+          vehicle,
+          targetMonth,
+          "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
+        );
       }
 
       // 2. Escritura 1: upsert de todas las cuentas del payload + cualquier otra cuenta visible del mes con isClosed = true

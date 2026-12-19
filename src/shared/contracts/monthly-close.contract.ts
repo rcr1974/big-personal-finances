@@ -12,6 +12,7 @@ export const DraftVehicleValuationDtoSchema = z.object({
   vehicleName: z.string().min(1),
   isinOrTicker: z.string().nullable(),
   institution: z.string().min(1),
+  isArchived: z.boolean(),
   previousValueCents: NonNegativeCentsSchema,
   netVehicleFlowsInMonthCents: CentsSchema,
   totalValueCents: NonNegativeCentsSchema,

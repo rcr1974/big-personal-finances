@@ -94,6 +94,7 @@ const SAMPLE_DRAFT: GetMonthlyCloseDraftResponseDto = {
       vehicleName: "MSCI World ETF",
       isinOrTicker: "IE00B4L5Y983",
       institution: "MyInvestor",
+      isArchived: false,
       previousValueCents: 1000000,
       netVehicleFlowsInMonthCents: 100000,
       totalValueCents: 1000000,
@@ -400,10 +401,12 @@ describe("MonthlyClosePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Aportación mensual")).toBeInTheDocument();
 
-    // Abrir TransactionDrawer desde Paso 1 y cerrarlo
-    await user.click(
-      screen.getByRole("button", { name: /\+ Registrar movimiento/i }),
-    );
+    // Abrir TransactionDrawer desde Paso 1 (sin doble signo '+') y cerrarlo
+    const recordButton = screen.getByRole("button", {
+      name: /^Registrar movimiento$/i,
+    });
+    expect(recordButton.textContent).not.toContain("+");
+    await user.click(recordButton);
     expect(await screen.findByText("Nueva Transacción")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
 
@@ -604,5 +607,222 @@ describe("MonthlyClosePage", () => {
     expect(
       screen.getByRole("button", { name: "Ingresos de Cuenta Nómina" }),
     ).toHaveTextContent("3.750,00 €");
+  });
+
+  it("ancla el mes en curso tras ExecuteMonthlyClose y CloseEmptyMonth sin saltar silenciosamente al mes siguiente", async () => {
+    const user = userEvent.setup();
+    let isOctClosed = false;
+    let isSepClosed = false;
+
+    const octDraft: GetMonthlyCloseDraftResponseDto = {
+      ...SAMPLE_DRAFT,
+      yearMonth: "2026-10",
+      skippedMonths: ["2026-09"],
+      transactions: [],
+      accountFlows: SAMPLE_DRAFT.accountFlows.map((row) => ({
+        ...row,
+        yearMonth: "2026-10",
+      })),
+    };
+    const novDraft: GetMonthlyCloseDraftResponseDto = {
+      ...SAMPLE_DRAFT,
+      yearMonth: "2026-11",
+      skippedMonths: [],
+      isMonthClosed: false,
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = typeof input === "string" ? input : input.toString();
+
+        if (url === "/api/monthly-close/draft") {
+          // Simula comportamiento real del backend: tras cerrar 2026-10, auto-draft avanza a 2026-11;
+          // tras cerrar 2026-09, auto-draft sugiere 2026-10
+          if (isOctClosed) {
+            return createJsonResponse(novDraft);
+          }
+          return createJsonResponse({
+            ...octDraft,
+            skippedMonths: isSepClosed ? [] : ["2026-09"],
+          } satisfies GetMonthlyCloseDraftResponseDto);
+        }
+
+        if (url === "/api/monthly-close/draft?yearMonth=2026-10") {
+          return createJsonResponse({
+            ...octDraft,
+            isMonthClosed: isOctClosed,
+            skippedMonths: isSepClosed ? [] : ["2026-09"],
+          } satisfies GetMonthlyCloseDraftResponseDto);
+        }
+
+        if (
+          url === "/api/monthly-close/close-empty" &&
+          init?.method === "POST"
+        ) {
+          isSepClosed = true;
+          return createJsonResponse({
+            yearMonth: "2026-09",
+            closedAccountsCount: 1,
+            carriedValuationsCount: 1,
+          } satisfies CloseEmptyMonthResponseDto);
+        }
+
+        if (url === "/api/monthly-close/preview" && init?.method === "POST") {
+          return createJsonResponse({
+            ...SAMPLE_PREVIEW,
+            yearMonth: "2026-10",
+          } satisfies PreviewMonthlyCloseResponseDto);
+        }
+
+        if (url === "/api/monthly-close/execute" && init?.method === "POST") {
+          isOctClosed = true;
+          return createJsonResponse({
+            yearMonth: "2026-10",
+            closedAccountsCount: 1,
+            savedValuationsCount: 1,
+            summary: { ...SAMPLE_PREVIEW, yearMonth: "2026-10" },
+          } satisfies ExecuteMonthlyCloseResponseDto);
+        }
+
+        return createJsonResponse({}, 404);
+      }),
+    );
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/Cierre Mensual — Octubre 2026/i),
+    ).toBeInTheDocument();
+
+    // Cerrar mes saltado 2026-09 mantiene anclado Octubre 2026
+    await user.click(
+      screen.getByRole("button", {
+        name: /Cerrar Septiembre 2026 sin actividad/i,
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", {
+          name: /Cerrar Septiembre 2026 sin actividad/i,
+        }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Cierre Mensual — Octubre 2026/i),
+    ).toBeInTheDocument();
+
+    // Avanzar al Paso 4 y confirmar cierre de Octubre 2026
+    await user.click(
+      screen.getByRole("button", { name: /Siguiente: Cuentas bancarias/i }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Siguiente: Valorar cartera/i }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Siguiente: Revisar y cerrar/i }),
+    );
+
+    const confirmBtn = await screen.findByRole("button", {
+      name: /Confirmar y cerrar mes/i,
+    });
+    await waitFor(() => {
+      expect(confirmBtn).toBeEnabled();
+    });
+    await user.click(confirmBtn);
+    await user.click(
+      await screen.findByRole("button", { name: /Sí, cerrar mes/i }),
+    );
+
+    expect(
+      await screen.findByText(/Mes cerrado correctamente \(Octubre 2026\)/i),
+    ).toBeInTheDocument();
+
+    // La pantalla debe seguir anclada en Octubre 2026 (NUNCA saltar a Noviembre 2026)
+    expect(
+      screen.getByText(/Cierre Mensual — Octubre 2026/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Cierre Mensual — Noviembre 2026/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("muestra vehículos archivados como solo lectura en Paso 3 y los omite del payload de preview/execute", async () => {
+    const user = userEvent.setup();
+    const ARCHIVED_VEHICLE_ID = "44444444-4444-4444-8444-444444444444";
+    const captured: { preview: Record<string, unknown> | null } = {
+      preview: null,
+    };
+
+    const draftWithArchivedVehicle: GetMonthlyCloseDraftResponseDto = {
+      ...SAMPLE_DRAFT,
+      skippedMonths: [],
+      vehicleValuations: [
+        ...SAMPLE_DRAFT.vehicleValuations,
+        {
+          vehicleId: ARCHIVED_VEHICLE_ID,
+          vehicleName: "Fondo Liquidado",
+          isinOrTicker: null,
+          institution: "MyInvestor",
+          isArchived: true,
+          previousValueCents: 500_000,
+          netVehicleFlowsInMonthCents: -500_000,
+          totalValueCents: 0,
+          hasExplicitValuation: true,
+          infoUnits: null,
+          infoUnitPriceCents: null,
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.startsWith("/api/monthly-close/draft")) {
+          return createJsonResponse(draftWithArchivedVehicle);
+        }
+        if (url === "/api/monthly-close/preview" && init?.method === "POST") {
+          captured.preview = JSON.parse(String(init.body)) as Record<
+            string,
+            unknown
+          >;
+          return createJsonResponse(SAMPLE_PREVIEW);
+        }
+        return createJsonResponse({}, 404);
+      }),
+    );
+
+    renderPage();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: /Siguiente: Cuentas bancarias/i,
+      }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Siguiente: Valorar cartera/i }),
+    );
+
+    expect(await screen.findByText("Archivado")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Valoración de Fondo Liquidado" }),
+    ).toBeDisabled();
+
+    await user.click(
+      screen.getByRole("button", { name: /Siguiente: Revisar y cerrar/i }),
+    );
+
+    await waitFor(() => {
+      expect(captured.preview).not.toBeNull();
+    });
+    expect(captured.preview?.valuations).toEqual([
+      {
+        vehicleId: VEHICLE_ID,
+        totalValueCents: 1_000_000,
+        infoUnits: null,
+        infoUnitPriceCents: null,
+      },
+    ]);
   });
 });

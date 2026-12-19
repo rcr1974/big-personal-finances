@@ -1,11 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  CloseEmptyMonthUseCase,
+  type CloseEmptyMonthRepositories,
+} from "@/application/use-cases/monthly-close/CloseEmptyMonth";
+import {
   ExecuteMonthlyCloseUseCase,
   type ExecuteMonthlyCloseRepositories,
 } from "@/application/use-cases/monthly-close/ExecuteMonthlyClose";
 import { createMonthlyFlow } from "@/domain/entities/MonthlyFlow";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -386,6 +394,99 @@ describe("Casos de uso de Cierre Mensual S16 sobre SQLite :memory:", () => {
       ).toHaveLength(0);
       expect(
         await container.repositories.valuations.findAll(USER_A),
+      ).toHaveLength(0);
+    });
+
+    it("lanza ConflictError ante vehículo archivado (incluyendo liquidado en el mismo mes) o cuenta archivada antes de targetMonth", async () => {
+      const checking = await container.useCases.accounts.create.execute(
+        USER_A,
+        {
+          name: "Cuenta Principal",
+          institution: "BBVA",
+          type: "checking",
+          initialBalanceCents: 100_000,
+          startMonth: "2026-09",
+        },
+      );
+      const archivedAcc = await container.useCases.accounts.create.execute(
+        USER_A,
+        {
+          name: "Cuenta Cerrada",
+          institution: "ING",
+          type: "checking",
+          initialBalanceCents: 0,
+          startMonth: "2026-09",
+        },
+      );
+      const liquidatedVeh = await container.useCases.vehicles.create.execute(
+        USER_A,
+        {
+          name: "Fondo Liquidado",
+          type: "fund",
+          institution: "MyInvestor",
+          initialValueCents: 500_000,
+          startMonth: "2026-09",
+        },
+      );
+
+      clock.setIso("2026-09-25T10:00:00.000Z");
+      await container.useCases.accounts.archive.execute(USER_A, archivedAcc.id);
+
+      clock.setIso("2026-11-10T10:00:00.000Z");
+      await container.useCases.transactions.record.execute(USER_A, {
+        date: "2026-11-10",
+        type: "sell",
+        sourceVehicleId: liquidatedVeh.id,
+        targetAccountId: checking.id,
+        amountCents: 520_000,
+        isFullLiquidation: true,
+      });
+
+      await expect(
+        container.useCases.monthlyClose.execute.execute(USER_A, {
+          yearMonth: "2026-11",
+          flows: [
+            {
+              accountId: checking.id,
+              incomeCents: 100_000,
+              expenseCents: 50_000,
+              adjustmentCents: 0,
+            },
+          ],
+          valuations: [
+            {
+              vehicleId: liquidatedVeh.id,
+              totalValueCents: 100_000,
+            },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      await expect(
+        container.useCases.monthlyClose.execute.execute(USER_A, {
+          yearMonth: "2026-11",
+          flows: [
+            {
+              accountId: archivedAcc.id,
+              incomeCents: 10_000,
+              expenseCents: 0,
+              adjustmentCents: 0,
+            },
+          ],
+          valuations: [],
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      // Verificamos que la valoración de liquidación (0 €) sigue intacta y ningún flujo se cerró
+      const liqVal =
+        await container.repositories.valuations.findByVehicleAndMonth(
+          USER_A,
+          liquidatedVeh.id,
+          "2026-11",
+        );
+      expect(liqVal?.totalValueCents).toBe(0);
+      expect(
+        await container.repositories.monthlyFlows.findAll(USER_A),
       ).toHaveLength(0);
     });
 
@@ -850,6 +951,80 @@ describe("Casos de uso de Cierre Mensual S16 sobre SQLite :memory:", () => {
         infoUnits: "75",
         infoUnitPriceCents: 10_000,
       });
+
+      // Tras CloseEmptyMonth("2026-10") sin cuentas, 2026-10 ya NO figura como mes saltado al consultar 2026-11
+      const novDraft = await container.useCases.monthlyClose.getDraft.execute(
+        USER_A,
+        "2026-11",
+      );
+      expect(novDraft.skippedMonths).toEqual([]);
+    });
+
+    it("ROLLBACK REAL: si falla al arrastrar una valoración tras cerrar cuentas, revierte 100% en SQLite", async () => {
+      await container.useCases.accounts.create.execute(USER_A, {
+        name: "Cuenta Rollback Empty",
+        institution: "BBVA",
+        type: "checking",
+        initialBalanceCents: 100_000,
+        startMonth: "2026-09",
+      });
+      await container.useCases.vehicles.create.execute(USER_A, {
+        name: "Fondo Rollback Empty",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 500_000,
+        startMonth: "2026-09",
+      });
+
+      let flowsClosed = 0;
+
+      const failingUow = new DrizzleUnitOfWork<CloseEmptyMonthRepositories>(
+        container.db,
+        (tx) => {
+          const flowRepo = new DrizzleMonthlyFlowRepository(tx);
+          const valRepo = new DrizzleValuationRepository(tx);
+          return {
+            accounts: new DrizzleAccountRepository(tx),
+            monthlyFlows: {
+              findUpToMonth: (uid, ym) => flowRepo.findUpToMonth(uid, ym),
+              upsert: async (uid, flow) => {
+                await flowRepo.upsert(uid, flow);
+                flowsClosed += 1;
+              },
+            },
+            vehicles: new DrizzleVehicleRepository(tx),
+            valuations: {
+              findAll: (uid) => valRepo.findAll(uid),
+              findLatestByVehicle: (uid, vid) =>
+                valRepo.findLatestByVehicle(uid, vid),
+              upsert: async () => {
+                throw new Error("Fallo real al arrastrar valoración en CloseEmptyMonth");
+              },
+            },
+            transactions: new DrizzleCapitalTransactionRepository(tx),
+          };
+        },
+      );
+
+      const useCase = new CloseEmptyMonthUseCase(failingUow, clock);
+
+      await expect(
+        useCase.execute(USER_A, { yearMonth: "2026-10" }),
+      ).rejects.toThrow("Fallo real al arrastrar valoración en CloseEmptyMonth");
+
+      expect(flowsClosed).toBe(1);
+
+      const persistedFlows = await container.db
+        .select()
+        .from(monthlyFlows)
+        .where(eq(monthlyFlows.userId, USER_A));
+      expect(persistedFlows).toHaveLength(0);
+
+      const persistedVals = await container.db
+        .select()
+        .from(valuations)
+        .where(eq(valuations.userId, USER_A));
+      expect(persistedVals).toHaveLength(0);
     });
   });
 });

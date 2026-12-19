@@ -1,5 +1,21 @@
 import type { AccountType } from "@/shared/contracts/enums.contract";
+import type { MonthlyFlowRowDto } from "@/shared/contracts/monthly-flows.contract";
 import type { TransactionDto } from "@/shared/contracts/transactions.contract";
+
+export interface EditableFlowDraft {
+  incomeCents: number;
+  expenseCents: number;
+  adjustmentCents: number;
+}
+
+export interface ComputedDraftFlowRow {
+  row: MonthlyFlowRowDto;
+  incomeCents: number;
+  expenseCents: number;
+  adjustmentCents: number;
+  baseBalanceCents: number;
+  closingBalanceCents: number;
+}
 
 export type WizardStep = 1 | 2 | 3 | 4;
 
@@ -88,4 +104,36 @@ export function getTransactionSourceName(tx: TransactionDto): string {
 
 export function getTransactionTargetName(tx: TransactionDto): string {
   return tx.targetAccountName ?? tx.targetVehicleName ?? "—";
+}
+
+export function computeDraftFlowRowPreview(
+  row: MonthlyFlowRowDto,
+  draft: EditableFlowDraft | undefined,
+): ComputedDraftFlowRow {
+  const incomeCents = draft?.incomeCents ?? row.incomeCents;
+  const expenseCents = draft?.expenseCents ?? row.expenseCents;
+  const adjustmentCents = draft?.adjustmentCents ?? row.adjustmentCents;
+  const baseBalanceCents =
+    row.openingBalanceCents +
+    incomeCents -
+    expenseCents +
+    row.netCapitalMovementsCents;
+  const closingBalanceCents = baseBalanceCents + adjustmentCents;
+
+  return {
+    row,
+    incomeCents,
+    expenseCents,
+    adjustmentCents,
+    baseBalanceCents,
+    closingBalanceCents,
+  };
+}
+
+export function sumDraftCents(values: readonly number[]): number {
+  let total = 0;
+  for (const value of values) {
+    total += value;
+  }
+  return total;
 }

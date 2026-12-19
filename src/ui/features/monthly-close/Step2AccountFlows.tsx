@@ -14,14 +14,15 @@ import { ReconcilePopover } from "@/ui/components/domain/ReconcilePopover";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineMoneyCell } from "@/ui/components/InlineMoneyCell";
 import { Badge } from "@/ui/components/ui/badge";
-import { ACCOUNT_TYPE_LABELS } from "@/ui/features/monthly-close/utils";
+import {
+  ACCOUNT_TYPE_LABELS,
+  computeDraftFlowRowPreview,
+  type EditableFlowDraft,
+  sumDraftCents,
+} from "@/ui/features/monthly-close/utils";
 import { cn } from "@/ui/lib/utils";
 
-export interface EditableFlowDraft {
-  incomeCents: number;
-  expenseCents: number;
-  adjustmentCents: number;
-}
+export type { EditableFlowDraft };
 
 export interface Step2AccountFlowsProps {
   rows: readonly MonthlyFlowRowDto[];
@@ -36,31 +37,12 @@ export function Step2AccountFlows({
   disabled = false,
   onUpdateFlow,
 }: Step2AccountFlowsProps) {
-  const computedRows = rows.map((row) => {
-    const draft = draftsByAccountId[row.accountId];
-    const incomeCents = draft?.incomeCents ?? row.incomeCents;
-    const expenseCents = draft?.expenseCents ?? row.expenseCents;
-    const adjustmentCents = draft?.adjustmentCents ?? row.adjustmentCents;
-    const baseBalanceCents =
-      row.openingBalanceCents +
-      incomeCents -
-      expenseCents +
-      row.netCapitalMovementsCents;
-    const closingBalanceCents = baseBalanceCents + adjustmentCents;
+  const computedRows = rows.map((row) =>
+    computeDraftFlowRowPreview(row, draftsByAccountId[row.accountId]),
+  );
 
-    return {
-      row,
-      incomeCents,
-      expenseCents,
-      adjustmentCents,
-      baseBalanceCents,
-      closingBalanceCents,
-    };
-  });
-
-  const totalClosingCents = computedRows.reduce(
-    (sum, item) => sum + item.closingBalanceCents,
-    0,
+  const totalClosingCents = sumDraftCents(
+    computedRows.map((item) => item.closingBalanceCents),
   );
 
   return (

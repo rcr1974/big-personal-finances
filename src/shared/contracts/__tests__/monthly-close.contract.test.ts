@@ -119,6 +119,7 @@ describe("monthly-close.contract (Spec 07)", () => {
       vehicleName: "MSCI World",
       isinOrTicker: "IE00B03HD191",
       institution: "MyInvestor",
+      isArchived: false,
       previousValueCents: 1_000_000,
       netVehicleFlowsInMonthCents: 200_000,
       totalValueCents: 1_200_000,
@@ -127,6 +128,7 @@ describe("monthly-close.contract (Spec 07)", () => {
       infoUnitPriceCents: 11_429,
     });
     expect(draftVehicle.hasExplicitValuation).toBe(false);
+    expect(draftVehicle.isArchived).toBe(false);
 
     const draftResponse = GetMonthlyCloseDraftResponseSchema.parse({
       yearMonth: "2026-11",

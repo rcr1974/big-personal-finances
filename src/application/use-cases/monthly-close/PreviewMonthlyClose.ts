@@ -3,7 +3,7 @@ import {
   type MonthlyFlow,
 } from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -20,7 +20,9 @@ import {
   type PreviewMonthlyCloseResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
 import {
+  assertAccountAllowedForMonth,
   assertNoDuplicatePayloadIds,
+  assertVehicleAllowedForValuation,
   buildMonthlyCloseSummary,
 } from "./monthly-close-helpers";
 
@@ -95,16 +97,11 @@ export class PreviewMonthlyCloseUseCase {
           accountId: flowInput.accountId,
         });
       }
-      if (targetMonth.isBefore(YearMonth.parse(account.startMonth))) {
-        throw new ValidationError(
-          "No se puede previsualizar un flujo anterior al mes de inicio de la cuenta.",
-          {
-            accountId: account.id,
-            yearMonth: targetMonthStr,
-            startMonth: account.startMonth,
-          },
-        );
-      }
+      assertAccountAllowedForMonth(
+        account,
+        targetMonth,
+        "No se puede previsualizar un flujo anterior al mes de inicio de la cuenta.",
+      );
     }
 
     const vehiclesById = new Map(vehicles.map((veh) => [veh.id, veh]));
@@ -115,16 +112,11 @@ export class PreviewMonthlyCloseUseCase {
           vehicleId: valInput.vehicleId,
         });
       }
-      if (targetMonth.isBefore(YearMonth.parse(vehicle.startMonth))) {
-        throw new ValidationError(
-          "No se puede previsualizar una valoración anterior al mes de inicio del vehículo.",
-          {
-            vehicleId: vehicle.id,
-            yearMonth: targetMonthStr,
-            startMonth: vehicle.startMonth,
-          },
-        );
-      }
+      assertVehicleAllowedForValuation(
+        vehicle,
+        targetMonth,
+        "No se puede previsualizar una valoración anterior al mes de inicio del vehículo.",
+      );
     }
 
     // Simulación en memoria de flujos para targetMonth (cero escrituras en SQLite)

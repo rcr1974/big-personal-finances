@@ -59,6 +59,7 @@ const SAMPLE_DRAFT: GetMonthlyCloseDraftResponseDto = {
       vehicleName: "MSCI World ETF",
       isinOrTicker: "IE00B4L5Y983",
       institution: "MyInvestor",
+      isArchived: false,
       previousValueCents: 1000000,
       netVehicleFlowsInMonthCents: 50000,
       totalValueCents: 1000000,

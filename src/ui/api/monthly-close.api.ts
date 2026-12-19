@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import {
   type QueryClient,
   useMutation,
@@ -54,6 +55,17 @@ export function useMonthlyCloseDraft(yearMonth?: string) {
     queryFn: () =>
       apiFetch(buildDraftUrl(yearMonth), GetMonthlyCloseDraftResponseSchema),
   });
+}
+
+export function usePinMonthlyCloseDraftCache() {
+  const queryClient = useQueryClient();
+
+  return useCallback(
+    (draft: GetMonthlyCloseDraftResponseDto) => {
+      queryClient.setQueryData(monthlyCloseKeys.draft(draft.yearMonth), draft);
+    },
+    [queryClient],
+  );
 }
 
 export function usePreviewMonthlyClose() {

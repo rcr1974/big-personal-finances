@@ -13,6 +13,7 @@ import {
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineMoneyCell } from "@/ui/components/InlineMoneyCell";
 import { Badge } from "@/ui/components/ui/badge";
+import { sumDraftCents } from "@/ui/features/monthly-close/utils";
 import { cn } from "@/ui/lib/utils";
 
 export interface EditableValuationDraft {
@@ -34,10 +35,13 @@ export function Step3Valuations({
   disabled = false,
   onUpdateValuation,
 }: Step3ValuationsProps) {
-  const totalPortfolioCents = valuations.reduce((sum, item) => {
-    const draft = draftsByVehicleId[item.vehicleId];
-    return sum + (draft?.totalValueCents ?? item.totalValueCents);
-  }, 0);
+  const totalPortfolioCents = sumDraftCents(
+    valuations.map(
+      (item) =>
+        draftsByVehicleId[item.vehicleId]?.totalValueCents ??
+        item.totalValueCents,
+    ),
+  );
 
   return (
     <DataTableCard
@@ -90,12 +94,20 @@ export function Step3Valuations({
               override?.totalValueCents ?? row.totalValueCents;
 
             return (
-              <DataTableRow key={row.vehicleId}>
+              <DataTableRow
+                key={row.vehicleId}
+                className={cn(row.isArchived && "bg-surface-subtle/20")}
+              >
                 <DataTableCell>
                   <div className="space-y-0.5">
-                    <p className="font-medium text-ink-primary">
-                      {row.vehicleName}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-ink-primary">
+                        {row.vehicleName}
+                      </p>
+                      {row.isArchived && (
+                        <Badge variant="neutral">Archivado</Badge>
+                      )}
+                    </div>
                     <p className="text-xs text-ink-muted">
                       {row.isinOrTicker !== null
                         ? `${row.isinOrTicker} · ${row.institution}`
@@ -141,9 +153,12 @@ export function Step3Valuations({
                   <InlineMoneyCell
                     valueCents={totalValueCents}
                     allowNegative={false}
-                    disabled={disabled}
+                    disabled={disabled || row.isArchived}
                     ariaLabel={`Valoración de ${row.vehicleName}`}
                     onSave={(nextTotalValueCents) => {
+                      if (row.isArchived) {
+                        return;
+                      }
                       onUpdateValuation(row.vehicleId, {
                         totalValueCents: nextTotalValueCents,
                         infoUnits: row.infoUnits,

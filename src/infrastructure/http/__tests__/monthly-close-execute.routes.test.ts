@@ -321,5 +321,87 @@ describe("Rutas HTTP /api/monthly-close (S16)", () => {
     expect(ApiErrorSchema.parse(await foreignExecuteRes.json()).code).toBe(
       "NOT_FOUND",
     );
+
+    const badJsonExecuteRes = await app.request("/api/monthly-close/execute", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: "not-valid-json",
+    });
+    expect(badJsonExecuteRes.status).toBe(400);
+    const badJsonExecuteRaw = await badJsonExecuteRes.text();
+    expect(badJsonExecuteRaw).not.toContain("stack");
+    expect(ApiErrorSchema.parse(JSON.parse(badJsonExecuteRaw)).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const foreignVeh = await container.useCases.vehicles.create.execute(
+      "other-user",
+      {
+        name: "Fondo Ajeno",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 500_000,
+        startMonth: "2026-10",
+      },
+    );
+
+    const foreignVehExecuteRes = await app.request(
+      "/api/monthly-close/execute",
+      {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          yearMonth: "2026-11",
+          flows: [],
+          valuations: [
+            {
+              vehicleId: foreignVeh.id,
+              totalValueCents: 520_000,
+            },
+          ],
+        }),
+      },
+    );
+    expect(foreignVehExecuteRes.status).toBe(404);
+    expect(ApiErrorSchema.parse(await foreignVehExecuteRes.json()).code).toBe(
+      "NOT_FOUND",
+    );
+
+    // Vehículo archivado -> 409 CONFLICT (Zero-Balance Gate)
+    const archivedVehRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Fondo Archivado HTTP",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 0,
+        startMonth: "2026-10",
+      }),
+    });
+    const archivedVeh = VehicleDtoSchema.parse(await archivedVehRes.json());
+    await app.request(`/api/vehicles/${archivedVeh.id}/archive`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
+
+    const archivedExecuteRes = await app.request("/api/monthly-close/execute", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        yearMonth: "2026-11",
+        flows: [],
+        valuations: [
+          {
+            vehicleId: archivedVeh.id,
+            totalValueCents: 100_000,
+          },
+        ],
+      }),
+    });
+    expect(archivedExecuteRes.status).toBe(409);
+    expect(ApiErrorSchema.parse(await archivedExecuteRes.json()).code).toBe(
+      "CONFLICT",
+    );
   });
 });

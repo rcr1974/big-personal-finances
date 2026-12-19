@@ -1,5 +1,7 @@
 import type { Account } from "@/domain/entities/Account";
+import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
+import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -19,7 +21,9 @@ import type {
 } from "@/shared/contracts/monthly-close.contract";
 import {
   findLatestPriorValuation,
+  findVisibleAccountsInMonth,
   groupValuationsByVehicle,
+  isAccountVisibleInMonth,
   isVehicleVisibleInMonth,
   resolvePreviousVehicleValueCents,
 } from "./monthly-close-helpers";
@@ -43,17 +47,48 @@ function lastIsoDateOfMonth(ym: YearMonth): string {
   return `${ym.toString()}-${String(day).padStart(2, "0")}`;
 }
 
-function findLatestClosedMonth(flows: readonly MonthlyFlow[]): YearMonth | null {
-  let latest: YearMonth | null = null;
+function findLatestClosedMonth(
+  accounts: readonly Account[],
+  flows: readonly MonthlyFlow[],
+): YearMonth | null {
+  const flowsByMonth = new Map<string, MonthlyFlow[]>();
+  const closedKeys = new Set<string>();
+
   for (const flow of flows) {
-    if (!flow.isClosed) {
+    const list = flowsByMonth.get(flow.yearMonth);
+    if (list !== undefined) {
+      list.push(flow);
+    } else {
+      flowsByMonth.set(flow.yearMonth, [flow]);
+    }
+    if (flow.isClosed) {
+      closedKeys.add(`${flow.accountId}:${flow.yearMonth}`);
+    }
+  }
+
+  let latest: YearMonth | null = null;
+  for (const [ymStr, monthFlows] of flowsByMonth.entries()) {
+    if (!monthFlows.some((flow) => flow.isClosed)) {
       continue;
     }
-    const ym = YearMonth.parse(flow.yearMonth);
-    if (latest === null || ym.isAfter(latest)) {
+
+    const ym = YearMonth.parse(ymStr);
+    const flowAccountIds = new Set(monthFlows.map((flow) => flow.accountId));
+    const visibleAccounts = accounts.filter((account) =>
+      isAccountVisibleInMonth(account, ym, flowAccountIds.has(account.id)),
+    );
+
+    const isFullyClosed =
+      visibleAccounts.length > 0 &&
+      visibleAccounts.every((account) =>
+        closedKeys.has(`${account.id}:${ymStr}`),
+      );
+
+    if (isFullyClosed && (latest === null || ym.isAfter(latest))) {
       latest = ym;
     }
   }
+
   return latest;
 }
 
@@ -97,6 +132,8 @@ function resolveSkippedMonths(
   accounts: readonly Account[],
   vehicles: readonly Vehicle[],
   allFlows: readonly MonthlyFlow[],
+  allValuations: readonly Valuation[],
+  transactionsUpToMonth: readonly CapitalTransaction[],
 ): string[] {
   const anchor =
     latestClosed !== null
@@ -107,24 +144,48 @@ function resolveSkippedMonths(
     return [];
   }
 
-  const flowsByMonth = new Map<string, MonthlyFlow[]>();
+  const closedFlowKeys = new Set<string>();
   for (const flow of allFlows) {
-    const list = flowsByMonth.get(flow.yearMonth);
-    if (list !== undefined) {
-      list.push(flow);
-    } else {
-      flowsByMonth.set(flow.yearMonth, [flow]);
+    if (flow.isClosed) {
+      closedFlowKeys.add(`${flow.accountId}:${flow.yearMonth}`);
     }
+  }
+
+  const explicitValuationKeys = new Set<string>();
+  for (const valuation of allValuations) {
+    explicitValuationKeys.add(`${valuation.vehicleId}:${valuation.yearMonth}`);
   }
 
   const skipped: string[] = [];
   for (const month of anchor.rangeTo(targetMonth.previous())) {
     const ymStr = month.toString();
-    const monthFlows = flowsByMonth.get(ymStr) ?? [];
-    const isClosed =
-      monthFlows.length > 0 && monthFlows.every((flow) => flow.isClosed);
-    if (!isClosed) {
-      skipped.push(ymStr);
+    const visibleAccounts = findVisibleAccountsInMonth(
+      accounts,
+      allFlows,
+      transactionsUpToMonth,
+      month,
+    );
+
+    if (visibleAccounts.length > 0) {
+      const allAccountsClosed = visibleAccounts.every((account) =>
+        closedFlowKeys.has(`${account.id}:${ymStr}`),
+      );
+      if (!allAccountsClosed) {
+        skipped.push(ymStr);
+      }
+      continue;
+    }
+
+    const visibleVehicles = vehicles.filter((vehicle) =>
+      isVehicleVisibleInMonth(vehicle, month),
+    );
+    if (visibleVehicles.length > 0) {
+      const allVehiclesValued = visibleVehicles.every((vehicle) =>
+        explicitValuationKeys.has(`${vehicle.id}:${ymStr}`),
+      );
+      if (!allVehiclesValued) {
+        skipped.push(ymStr);
+      }
     }
   }
 
@@ -177,7 +238,7 @@ export class GetMonthlyCloseDraftUseCase {
       this.valuationRepository.findAll(userId),
     ]);
 
-    const latestClosed = findLatestClosedMonth(allFlows);
+    const latestClosed = findLatestClosedMonth(accounts, allFlows);
     const targetMonth =
       requestedYearMonth !== undefined
         ? YearMonth.parse(requestedYearMonth)
@@ -199,6 +260,8 @@ export class GetMonthlyCloseDraftUseCase {
       accounts,
       vehicles,
       allFlows,
+      allValuations,
+      transactionsUpToMonth,
     );
 
     const flowsUpToTarget = allFlows.filter(
@@ -251,6 +314,7 @@ export class GetMonthlyCloseDraftUseCase {
             vehicleName: vehicle.name,
             isinOrTicker: vehicle.isinOrTicker,
             institution: vehicle.institution,
+            isArchived: vehicle.archivedAt !== null,
             previousValueCents,
             netVehicleFlowsInMonthCents,
             totalValueCents: explicitValuation.totalValueCents,
@@ -269,6 +333,7 @@ export class GetMonthlyCloseDraftUseCase {
           vehicleName: vehicle.name,
           isinOrTicker: vehicle.isinOrTicker,
           institution: vehicle.institution,
+          isArchived: vehicle.archivedAt !== null,
           previousValueCents,
           netVehicleFlowsInMonthCents,
           totalValueCents: previousValueCents,
@@ -284,9 +349,15 @@ export class GetMonthlyCloseDraftUseCase {
       toTransactionDto(item.transaction, item),
     );
 
+    const isMonthClosed =
+      monthlyFlowsResult.rows.length > 0
+        ? monthlyFlowsResult.isMonthClosed
+        : vehicleValuations.length > 0 &&
+          vehicleValuations.every((valuation) => valuation.hasExplicitValuation);
+
     return {
       yearMonth: targetMonthStr,
-      isMonthClosed: monthlyFlowsResult.isMonthClosed,
+      isMonthClosed,
       skippedMonths,
       transactions,
       accountFlows: monthlyFlowsResult.rows,

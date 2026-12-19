@@ -20,6 +20,7 @@ import {
   useCloseEmptyMonth,
   useExecuteMonthlyClose,
   useMonthlyCloseDraft,
+  usePinMonthlyCloseDraftCache,
   usePreviewMonthlyClose,
   useSaveMonthlyCloseDraft,
 } from "@/ui/api/monthly-close.api";
@@ -73,12 +74,20 @@ export function MonthlyClosePage() {
   const [closedMonthLabel, setClosedMonthLabel] = useState<string | null>(null);
 
   const draftQuery = useMonthlyCloseDraft(selectedYearMonth);
+  const pinDraftCache = usePinMonthlyCloseDraftCache();
   const previewMutation = usePreviewMonthlyClose();
   const saveDraftMutation = useSaveMonthlyCloseDraft();
   const executeMutation = useExecuteMonthlyClose();
   const closeEmptyMutation = useCloseEmptyMonth();
 
   const draft = draftQuery.data;
+
+  const pinActiveDraftMonth = useCallback(() => {
+    if (selectedYearMonth === undefined && draft !== undefined) {
+      pinDraftCache(draft);
+      setSelectedYearMonth(draft.yearMonth);
+    }
+  }, [draft, pinDraftCache, selectedYearMonth]);
   const activeYearMonth = selectedYearMonth ?? draft?.yearMonth ?? "";
   const activeMonthLabel =
     activeYearMonth.length > 0 ? formatYearMonthLong(activeYearMonth) : "";
@@ -104,16 +113,18 @@ export function MonthlyClosePage() {
           adjustmentCents: override?.adjustmentCents ?? row.adjustmentCents,
         };
       }),
-      valuations: draft.vehicleValuations.map((row) => {
-        const override = valuationOverrides[row.vehicleId];
-        return {
-          vehicleId: row.vehicleId,
-          totalValueCents: override?.totalValueCents ?? row.totalValueCents,
-          infoUnits: override?.infoUnits ?? row.infoUnits,
-          infoUnitPriceCents:
-            override?.infoUnitPriceCents ?? row.infoUnitPriceCents,
-        };
-      }),
+      valuations: draft.vehicleValuations
+        .filter((row) => !row.isArchived)
+        .map((row) => {
+          const override = valuationOverrides[row.vehicleId];
+          return {
+            vehicleId: row.vehicleId,
+            totalValueCents: override?.totalValueCents ?? row.totalValueCents,
+            infoUnits: override?.infoUnits ?? row.infoUnits,
+            infoUnitPriceCents:
+              override?.infoUnitPriceCents ?? row.infoUnitPriceCents,
+          };
+        }),
     };
   }, [draft, flowOverrides, valuationOverrides]);
 
@@ -140,6 +151,9 @@ export function MonthlyClosePage() {
 
       if (step === 3) {
         for (const row of draft.vehicleValuations) {
+          if (row.isArchived) {
+            continue;
+          }
           const override = valuationOverrides[row.vehicleId];
           const parsed = MonthlyCloseValuationInputSchema.safeParse({
             vehicleId: row.vehicleId,
@@ -278,6 +292,7 @@ export function MonthlyClosePage() {
 
     setValidationError(null);
     setActionError(null);
+    pinActiveDraftMonth();
 
     try {
       await saveDraftMutation.mutateAsync(parsed.data);
@@ -300,6 +315,7 @@ export function MonthlyClosePage() {
     }
 
     setActionError(null);
+    pinActiveDraftMonth();
     try {
       await closeEmptyMutation.mutateAsync({ yearMonth: skippedYm });
       toast.success(
@@ -331,9 +347,13 @@ export function MonthlyClosePage() {
 
     setExecuteError(null);
     setActionError(null);
+    pinActiveDraftMonth();
 
     try {
       const result = await executeMutation.mutateAsync(parsed.data);
+      setSelectedYearMonth(result.yearMonth);
+      setFlowOverrides({});
+      setValuationOverrides({});
       setPreviewData(result.summary);
       setClosedMonthLabel(formatYearMonthLong(result.yearMonth));
       setLastSavedAt(null);

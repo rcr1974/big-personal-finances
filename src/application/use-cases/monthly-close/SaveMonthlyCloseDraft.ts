@@ -1,7 +1,7 @@
 import { createMonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import { createValuation } from "@/domain/entities/Valuation";
 import { updateVehicle, type Vehicle } from "@/domain/entities/Vehicle";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -16,7 +16,11 @@ import {
   type MonthlyClosePayloadInput,
   type SaveMonthlyCloseDraftResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
-import { assertNoDuplicatePayloadIds } from "./monthly-close-helpers";
+import {
+  assertAccountAllowedForMonth,
+  assertNoDuplicatePayloadIds,
+  assertVehicleAllowedForValuation,
+} from "./monthly-close-helpers";
 
 export interface SaveMonthlyCloseDraftRepositories {
   readonly accounts: Pick<AccountRepository, "findById">;
@@ -66,16 +70,11 @@ export class SaveMonthlyCloseDraftUseCase {
             accountId: flowInput.accountId,
           });
         }
-        if (targetMonth.isBefore(YearMonth.parse(account.startMonth))) {
-          throw new ValidationError(
-            "No se puede guardar un borrador anterior al mes de inicio de la cuenta.",
-            {
-              accountId: account.id,
-              yearMonth: targetMonthStr,
-              startMonth: account.startMonth,
-            },
-          );
-        }
+        assertAccountAllowedForMonth(
+          account,
+          targetMonth,
+          "No se puede guardar un borrador anterior al mes de inicio de la cuenta.",
+        );
       }
 
       // Validación previa de vehículos
@@ -90,16 +89,11 @@ export class SaveMonthlyCloseDraftUseCase {
             vehicleId: valInput.vehicleId,
           });
         }
-        if (targetMonth.isBefore(YearMonth.parse(vehicle.startMonth))) {
-          throw new ValidationError(
-            "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
-            {
-              vehicleId: vehicle.id,
-              yearMonth: targetMonthStr,
-              startMonth: vehicle.startMonth,
-            },
-          );
-        }
+        assertVehicleAllowedForValuation(
+          vehicle,
+          targetMonth,
+          "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
+        );
         validatedVehicles.set(vehicle.id, vehicle);
       }
 

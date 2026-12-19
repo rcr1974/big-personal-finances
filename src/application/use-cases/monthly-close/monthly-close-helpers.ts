@@ -4,7 +4,7 @@ import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
-import { ValidationError } from "@/domain/errors/DomainError";
+import { ConflictError, ValidationError } from "@/domain/errors/DomainError";
 import {
   AnomalyDetector,
   DEFAULT_ANOMALY_CONFIG,
@@ -91,6 +91,74 @@ export function isVehicleVisibleInMonth(
   }
   const archivedMonth = YearMonth.fromIsoDate(vehicle.archivedAt.slice(0, 10));
   return !archivedMonth.isBefore(targetMonth);
+}
+
+export function isVehicleArchivedAtOrBeforeMonth(
+  vehicle: Vehicle,
+  targetMonth: YearMonth,
+): boolean {
+  if (vehicle.archivedAt === null) {
+    return false;
+  }
+  const archivedMonth = YearMonth.fromIsoDate(vehicle.archivedAt.slice(0, 10));
+  return !targetMonth.isBefore(archivedMonth);
+}
+
+export function assertAccountAllowedForMonth(
+  account: Account,
+  targetMonth: YearMonth,
+  beforeStartMessage: string,
+): void {
+  const targetMonthStr = targetMonth.toString();
+  if (targetMonth.isBefore(YearMonth.parse(account.startMonth))) {
+    throw new ValidationError(beforeStartMessage, {
+      accountId: account.id,
+      yearMonth: targetMonthStr,
+      startMonth: account.startMonth,
+    });
+  }
+
+  if (account.archivedAt !== null) {
+    const archivedMonth = YearMonth.fromIsoDate(
+      account.archivedAt.slice(0, 10),
+    );
+    if (targetMonth.isAfter(archivedMonth)) {
+      throw new ConflictError(
+        "La cuenta está archivada en un mes anterior; debe reactivarse antes de registrar flujos en meses posteriores.",
+        {
+          accountId: account.id,
+          yearMonth: targetMonthStr,
+          archivedAt: account.archivedAt,
+        },
+      );
+    }
+  }
+}
+
+export function assertVehicleAllowedForValuation(
+  vehicle: Vehicle,
+  targetMonth: YearMonth,
+  beforeStartMessage: string,
+): void {
+  const targetMonthStr = targetMonth.toString();
+  if (vehicle.archivedAt !== null) {
+    throw new ConflictError(
+      "El vehículo está archivado; debe reactivarse antes de registrar o editar valoraciones.",
+      {
+        vehicleId: vehicle.id,
+        yearMonth: targetMonthStr,
+        archivedAt: vehicle.archivedAt,
+      },
+    );
+  }
+
+  if (targetMonth.isBefore(YearMonth.parse(vehicle.startMonth))) {
+    throw new ValidationError(beforeStartMessage, {
+      vehicleId: vehicle.id,
+      yearMonth: targetMonthStr,
+      startMonth: vehicle.startMonth,
+    });
+  }
 }
 
 export function findLatestPriorValuation(
