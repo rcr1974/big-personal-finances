@@ -1,4 +1,5 @@
 import { AlertCircle, AlertTriangle, Info, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/ui/components/ui/button";
 import { cn } from "@/ui/lib/utils";
 
@@ -9,6 +10,7 @@ export interface InlineBannerProps {
   title?: string;
   message: string;
   onRetry?: () => void;
+  action?: ReactNode;
   className?: string;
 }
 
@@ -35,6 +37,7 @@ export function InlineBanner({
   title,
   message,
   onRetry,
+  action,
   className,
 }: InlineBannerProps) {
   const styles = VARIANT_STYLES[variant];
@@ -49,7 +52,7 @@ export function InlineBanner({
     <div
       role={variant === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start justify-between gap-4 rounded-card border px-4 py-3 text-sm",
+        "flex flex-wrap items-start justify-between gap-4 rounded-card border px-4 py-3 text-sm",
         styles.container,
         className,
       )}
@@ -61,17 +64,22 @@ export function InlineBanner({
           <p className="text-[13px] leading-5">{message}</p>
         </div>
       </div>
-      {onRetry !== undefined && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onRetry}
-          className="shrink-0"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Reintentar
-        </Button>
+      {(onRetry !== undefined || action !== undefined) && (
+        <div className="flex shrink-0 items-center gap-2">
+          {action}
+          {onRetry !== undefined && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onRetry}
+              className="shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Reintentar
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -12,7 +12,7 @@ import type {
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
 import { Toaster } from "@/ui/components/ui/sonner";
-import { TransactionDrawer } from "@/ui/features/transactions/TransactionDrawer";
+import { TransactionDrawer } from "@/ui/components/domain/TransactionDrawer";
 
 beforeAll(() => {
   if (typeof globalThis.ResizeObserver === "undefined") {

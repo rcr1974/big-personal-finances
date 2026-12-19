@@ -11,6 +11,16 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  CloseEmptyMonthUseCase,
+  ExecuteMonthlyCloseUseCase,
+  GetMonthlyCloseDraftUseCase,
+  PreviewMonthlyCloseUseCase,
+  SaveMonthlyCloseDraftUseCase,
+  type CloseEmptyMonthRepositories,
+  type ExecuteMonthlyCloseRepositories,
+  type SaveMonthlyCloseDraftRepositories,
+} from "@/application/use-cases/monthly-close";
+import {
   DeleteTransactionUseCase,
   ListTransactionsUseCase,
   RecordTransactionUseCase,
@@ -36,6 +46,7 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  AppSettingsRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -48,6 +59,7 @@ import {
   type DatabaseConnection,
 } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import {
   DrizzleCapitalTransactionRepository,
   type ImplementedCapitalTransactionRepository,
@@ -104,12 +116,21 @@ export interface PortfolioUseCases {
   readonly getVehicleDetail: GetVehicleDetailUseCase;
 }
 
+export interface MonthlyCloseUseCases {
+  readonly getDraft: GetMonthlyCloseDraftUseCase;
+  readonly preview: PreviewMonthlyCloseUseCase;
+  readonly saveDraft: SaveMonthlyCloseDraftUseCase;
+  readonly execute: ExecuteMonthlyCloseUseCase;
+  readonly closeEmpty: CloseEmptyMonthUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
   readonly transactions: ImplementedCapitalTransactionRepository;
   readonly valuations: ValuationRepository;
+  readonly appSettings: AppSettingsRepository;
 }
 
 export interface AppUseCases {
@@ -119,6 +140,7 @@ export interface AppUseCases {
   readonly transactions: TransactionsUseCases;
   readonly valuations: ValuationsUseCases;
   readonly portfolio: PortfolioUseCases;
+  readonly monthlyClose: MonthlyCloseUseCases;
 }
 
 export interface AppContainer {
@@ -148,6 +170,7 @@ export async function createContainer(
     connection.db,
   );
   const valuationRepository = new DrizzleValuationRepository(connection.db);
+  const appSettingsRepository = new DrizzleAppSettingsRepository(connection.db);
 
   const transactionUnitOfWork =
     new DrizzleUnitOfWork<RecordTransactionRepositories>(connection.db, (tx) => ({
@@ -171,12 +194,26 @@ export async function createContainer(
     valuations: new DrizzleValuationRepository(tx),
   }));
 
+  const monthlyCloseUnitOfWork = new DrizzleUnitOfWork<
+    SaveMonthlyCloseDraftRepositories &
+      ExecuteMonthlyCloseRepositories &
+      CloseEmptyMonthRepositories
+  >(connection.db, (tx) => ({
+    accounts: new DrizzleAccountRepository(tx),
+    monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+    transactions: new DrizzleCapitalTransactionRepository(tx),
+    appSettings: new DrizzleAppSettingsRepository(tx),
+  }));
+
   const repositories: AppRepositories = {
     accounts: accountRepository,
     monthlyFlows: monthlyFlowRepository,
     vehicles: vehicleRepository,
     transactions: transactionRepository,
     valuations: valuationRepository,
+    appSettings: appSettingsRepository,
   };
 
   const useCases: AppUseCases = {
@@ -235,6 +272,31 @@ export async function createContainer(
         transactionRepository,
         clock,
       ),
+    },
+    monthlyClose: {
+      getDraft: new GetMonthlyCloseDraftUseCase(
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      preview: new PreviewMonthlyCloseUseCase(
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        appSettingsRepository,
+        clock,
+      ),
+      saveDraft: new SaveMonthlyCloseDraftUseCase(
+        monthlyCloseUnitOfWork,
+        clock,
+      ),
+      execute: new ExecuteMonthlyCloseUseCase(monthlyCloseUnitOfWork, clock),
+      closeEmpty: new CloseEmptyMonthUseCase(monthlyCloseUnitOfWork, clock),
     },
   };
 

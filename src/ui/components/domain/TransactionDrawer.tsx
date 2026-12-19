@@ -37,14 +37,34 @@ import {
 } from "@/ui/components/ui/select";
 import { Switch } from "@/ui/components/ui/switch";
 import { Textarea } from "@/ui/components/ui/textarea";
-import {
-  getErrorMessage,
-  getTodayIsoDate,
-  TRANSACTION_TYPE_OPTIONS,
-} from "@/ui/features/transactions/utils";
 import { cn } from "@/ui/lib/utils";
 
 const FORM_ID = "transaction-drawer-form";
+
+const TRANSACTION_TYPE_OPTIONS: ReadonlyArray<{
+  value: TransactionType;
+  label: string;
+}> = [
+  { value: "transfer", label: "Transferencia" },
+  { value: "buy", label: "Compra" },
+  { value: "sell", label: "Venta" },
+  { value: "switch", label: "Traspaso" },
+];
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+  return fallback;
+}
 
 const TransactionFormSchema = z
   .object({

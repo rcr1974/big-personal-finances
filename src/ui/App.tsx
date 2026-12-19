@@ -6,6 +6,7 @@ import { bootstrapSession } from "@/ui/api/http-client";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
+import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
@@ -69,10 +70,7 @@ export function App() {
                 path="/"
                 element={<PendingRoutePlaceholder title="Resumen patrimonial" />}
               />
-              <Route
-                path="/monthly-close"
-                element={<PendingRoutePlaceholder title="Cierre Mensual" />}
-              />
+              <Route path="/monthly-close" element={<MonthlyClosePage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/portfolio" element={<PortfolioPage />} />
               <Route path="/portfolio/:id" element={<VehicleDetailPage />} />

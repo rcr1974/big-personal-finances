@@ -15,6 +15,7 @@ export interface ReconcilePopoverProps {
   baseBalanceCents: number;
   currentAdjustmentCents: number;
   isPending?: boolean;
+  triggerLabel?: string;
   onReconcile: (nextAdjustmentCents: number) => Promise<void> | void;
 }
 
@@ -23,6 +24,7 @@ export function ReconcilePopover({
   baseBalanceCents,
   currentAdjustmentCents,
   isPending = false,
+  triggerLabel,
   onReconcile,
 }: ReconcilePopoverProps) {
   const inputId = useId();
@@ -58,20 +60,37 @@ export function ReconcilePopover({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`Cuadrar saldo de ${accountName}`}
-          title="Cuadrar saldo"
-          className="h-7 w-7 text-ink-muted hover:text-brand"
-        >
-          <Scale className="h-3.5 w-3.5" />
-        </Button>
+        {triggerLabel !== undefined ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label={`Cuadrar saldo de ${accountName}`}
+            title="Cuadrar saldo"
+            className="h-8 gap-1.5 border-action/20 bg-brand-soft/60 text-xs font-medium text-brand hover:bg-brand-soft"
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>{triggerLabel}</span>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Cuadrar saldo de ${accountName}`}
+            title="Cuadrar saldo"
+            className="h-7 w-7 text-ink-muted hover:text-brand"
+          >
+            <Scale className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </PopoverTrigger>
 
       <PopoverContent align="end" className="w-80">
-        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+        <form
+          onSubmit={(event) => void handleSubmit(event)}
+          className="space-y-4"
+        >
           <div className="space-y-0.5">
             <h3 className="font-display text-sm font-semibold text-ink-primary">
               Cuadrar saldo
@@ -80,7 +99,9 @@ export function ReconcilePopover({
           </div>
 
           <div className="flex items-center justify-between rounded-control bg-surface-subtle/60 px-3 py-2 text-xs">
-            <span className="text-ink-secondary">Saldo calculado sin ajuste</span>
+            <span className="text-ink-secondary">
+              Saldo calculado sin ajuste
+            </span>
             <span className="font-semibold text-ink-primary tabular-nums">
               {formatCentsToEur(baseBalanceCents)}
             </span>

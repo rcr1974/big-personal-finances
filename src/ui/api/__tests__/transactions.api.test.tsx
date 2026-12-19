@@ -7,6 +7,7 @@ import type {
   TransactionDto,
 } from "@/shared/contracts/transactions.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
+import { monthlyCloseKeys } from "@/ui/api/monthly-close.api";
 import {
   transactionsKeys,
   useDeleteTransaction,
@@ -140,9 +141,12 @@ describe("transactions.api", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: vehiclesKeys.all,
     });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: monthlyCloseKeys.all,
+    });
   });
 
-  it("useUpdateTransaction invalida transactions, accounts y vehicles", async () => {
+  it("useUpdateTransaction invalida transactions, accounts, vehicles y monthlyClose", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       createJsonResponse(SAMPLE_TX, 200),
     );
@@ -175,9 +179,12 @@ describe("transactions.api", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: vehiclesKeys.all,
     });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: monthlyCloseKeys.all,
+    });
   });
 
-  it("useDeleteTransaction invalida transactions, accounts y vehicles", async () => {
+  it("useDeleteTransaction invalida transactions, accounts, vehicles y monthlyClose", async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () => new Response(null, { status: 204 }),
     );
@@ -206,6 +213,9 @@ describe("transactions.api", () => {
     });
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: vehiclesKeys.all,
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: monthlyCloseKeys.all,
     });
   });
 });
