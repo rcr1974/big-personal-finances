@@ -1,4 +1,7 @@
-import { createMonthlyFlow, type MonthlyFlow } from "@/domain/entities/MonthlyFlow";
+import {
+  createMonthlyFlow,
+  type MonthlyFlow,
+} from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -10,15 +13,6 @@ import type {
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
-import {
-  AnomalyDetector,
-  DEFAULT_ANOMALY_CONFIG,
-  calculateNetVehicleFlowsInMonthCents,
-  type VehicleAnomalyInput,
-} from "@/domain/services/AnomalyDetector";
-import { BalanceCalculator } from "@/domain/services/BalanceCalculator";
-import { PortfolioCalculator } from "@/domain/services/PortfolioCalculator";
-import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   MonthlyClosePayloadSchema,
@@ -27,9 +21,7 @@ import {
 } from "@/shared/contracts/monthly-close.contract";
 import {
   assertNoDuplicatePayloadIds,
-  groupValuationsByVehicle,
-  isVehicleVisibleInMonth,
-  resolvePreviousVehicleValueCents,
+  buildMonthlyCloseSummary,
 } from "./monthly-close-helpers";
 
 export class PreviewMonthlyCloseUseCase {
@@ -77,7 +69,6 @@ export class PreviewMonthlyCloseUseCase {
 
     const targetMonth = YearMonth.parse(parsed.yearMonth);
     const targetMonthStr = targetMonth.toString();
-    const prevMonth = targetMonth.previous();
     const nowIso = this.clock.nowIso();
 
     const [
@@ -136,25 +127,6 @@ export class PreviewMonthlyCloseUseCase {
       }
     }
 
-    // Snapshot ANTES (mes inmediatamente anterior: targetMonth.previous())
-    const beforeFlows = BalanceCalculator.calculateAllAccountsForMonth(
-      accounts,
-      flowsUpToMonth,
-      transactionsUpToMonth,
-      prevMonth,
-    );
-    const beforeLiquidity = Money.fromCents(
-      beforeFlows.totals.closingBalanceCents,
-    );
-    const beforePortfolio = Money.fromCents(
-      PortfolioCalculator.calculatePortfolioTotalValueAtMonth(
-        vehicles,
-        valuations,
-        prevMonth,
-      ),
-    );
-    const beforeNetWorth = beforeLiquidity.add(beforePortfolio);
-
     // Simulación en memoria de flujos para targetMonth (cero escrituras en SQLite)
     const simulatedFlowByKey = new Map<string, MonthlyFlow>();
     for (const flow of flowsUpToMonth) {
@@ -178,7 +150,6 @@ export class PreviewMonthlyCloseUseCase {
         }),
       );
     }
-    const simulatedFlows = Array.from(simulatedFlowByKey.values());
 
     // Simulación en memoria de valoraciones para targetMonth (cero escrituras en SQLite)
     const simulatedValuationByKey = new Map<string, Valuation>();
@@ -202,108 +173,17 @@ export class PreviewMonthlyCloseUseCase {
         }),
       );
     }
-    const simulatedValuations = Array.from(simulatedValuationByKey.values());
 
-    // Snapshot DESPUÉS (targetMonth simulado)
-    const afterFlows = BalanceCalculator.calculateAllAccountsForMonth(
+    return buildMonthlyCloseSummary({
       accounts,
-      simulatedFlows,
+      existingFlowsUpToMonth: flowsUpToMonth,
+      appliedFlowsUpToMonth: Array.from(simulatedFlowByKey.values()),
+      vehicles,
+      existingValuations: valuations,
+      appliedValuations: Array.from(simulatedValuationByKey.values()),
       transactionsUpToMonth,
+      settings,
       targetMonth,
-    );
-    const afterLiquidity = Money.fromCents(
-      afterFlows.totals.closingBalanceCents,
-    );
-    const afterPortfolio = Money.fromCents(
-      PortfolioCalculator.calculatePortfolioTotalValueAtMonth(
-        vehicles,
-        simulatedValuations,
-        targetMonth,
-      ),
-    );
-    const afterNetWorth = afterLiquidity.add(afterPortfolio);
-
-    const netWorthDelta = afterNetWorth.subtract(beforeNetWorth);
-    const netWorthDeltaRatio = beforeNetWorth.isPositive()
-      ? netWorthDelta.ratioTo(beforeNetWorth)
-      : null;
-
-    // Detección de anomalías (no bloqueante)
-    const anomalyConfig =
-      settings !== null
-        ? {
-            enabled: settings.anomalyAlertsEnabled,
-            thresholdPct: settings.anomalyThresholdPct,
-          }
-        : DEFAULT_ANOMALY_CONFIG;
-
-    const existingValuationsByVehicle = groupValuationsByVehicle(valuations);
-    const simulatedValuationsByVehicle =
-      groupValuationsByVehicle(simulatedValuations);
-
-    const vehicleAnomalyInputs: VehicleAnomalyInput[] = [];
-    for (const vehicle of vehicles) {
-      if (!isVehicleVisibleInMonth(vehicle, targetMonth)) {
-        continue;
-      }
-      const existingVehicleVals =
-        existingValuationsByVehicle.get(vehicle.id) ?? [];
-      const simulatedVehicleVals =
-        simulatedValuationsByVehicle.get(vehicle.id) ?? [];
-
-      const previousValueCents = resolvePreviousVehicleValueCents(
-        vehicle,
-        existingVehicleVals,
-        targetMonth,
-      );
-      const netVehicleFlowsInMonthCents = calculateNetVehicleFlowsInMonthCents(
-        vehicle.id,
-        transactionsUpToMonth,
-        targetMonthStr,
-      );
-      const proposedValueCents = PortfolioCalculator.resolveVehicleValueAtMonth(
-        vehicle,
-        simulatedVehicleVals,
-        targetMonth,
-      ).valueCents;
-
-      vehicleAnomalyInputs.push({
-        vehicleId: vehicle.id,
-        vehicleName: vehicle.name,
-        previousValueCents,
-        netVehicleFlowsInMonthCents,
-        proposedValueCents,
-      });
-    }
-
-    const anomalies = AnomalyDetector.detect({
-      config: anomalyConfig,
-      accounts: afterFlows.rows.map((row) => ({
-        accountId: row.accountId,
-        accountName: row.accountName,
-        openingBalanceCents: row.openingBalanceCents,
-        closingBalanceCents: row.closingBalanceCents,
-      })),
-      vehicles: vehicleAnomalyInputs,
     });
-
-    return {
-      yearMonth: targetMonthStr,
-      before: {
-        liquidityCents: beforeLiquidity.cents,
-        portfolioCents: beforePortfolio.cents,
-        netWorthCents: beforeNetWorth.cents,
-      },
-      after: {
-        liquidityCents: afterLiquidity.cents,
-        portfolioCents: afterPortfolio.cents,
-        netWorthCents: afterNetWorth.cents,
-      },
-      netWorthDeltaCents: netWorthDelta.cents,
-      netWorthDeltaRatio,
-      monthlySavingsCents: afterFlows.totals.netSavingsCents,
-      savingsRateRatio: afterFlows.totals.savingsRateRatio,
-      anomalies,
-    };
   }
 }

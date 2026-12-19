@@ -1,6 +1,5 @@
 import type { Account } from "@/domain/entities/Account";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
-import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -19,6 +18,7 @@ import type {
   GetMonthlyCloseDraftResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
 import {
+  findLatestPriorValuation,
   groupValuationsByVehicle,
   isVehicleVisibleInMonth,
   resolvePreviousVehicleValueCents,
@@ -129,22 +129,6 @@ function resolveSkippedMonths(
   }
 
   return skipped;
-}
-
-function findLatestPriorValuation(
-  vehicleValuations: readonly Valuation[],
-  targetMonthStr: string,
-): Valuation | null {
-  let latest: Valuation | null = null;
-  for (const val of vehicleValuations) {
-    if (val.yearMonth >= targetMonthStr) {
-      continue;
-    }
-    if (latest === null || val.yearMonth > latest.yearMonth) {
-      latest = val;
-    }
-  }
-  return latest;
 }
 
 export class GetMonthlyCloseDraftUseCase {

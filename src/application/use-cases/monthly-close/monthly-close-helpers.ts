@@ -1,9 +1,82 @@
+import type { Account } from "@/domain/entities/Account";
+import type { AppSettings } from "@/domain/entities/AppSettings";
+import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
+import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import { ValidationError } from "@/domain/errors/DomainError";
+import {
+  AnomalyDetector,
+  DEFAULT_ANOMALY_CONFIG,
+  calculateNetVehicleFlowsInMonthCents,
+  type VehicleAnomalyInput,
+} from "@/domain/services/AnomalyDetector";
+import { BalanceCalculator } from "@/domain/services/BalanceCalculator";
 import { PortfolioCalculator } from "@/domain/services/PortfolioCalculator";
+import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
-import type { MonthlyClosePayload } from "@/shared/contracts/monthly-close.contract";
+import type {
+  MonthlyClosePayload,
+  PreviewMonthlyCloseResponseDto,
+} from "@/shared/contracts/monthly-close.contract";
+
+export function isAccountVisibleInMonth(
+  account: Account,
+  targetMonth: YearMonth,
+  hasActivityInTargetMonth: boolean,
+): boolean {
+  const startMonth = YearMonth.parse(account.startMonth);
+  if (targetMonth.isBefore(startMonth)) {
+    return false;
+  }
+
+  if (account.archivedAt === null) {
+    return true;
+  }
+
+  const archivedMonth = YearMonth.fromIsoDate(account.archivedAt.slice(0, 10));
+  if (!archivedMonth.isBefore(targetMonth)) {
+    return true;
+  }
+
+  return hasActivityInTargetMonth;
+}
+
+export function findVisibleAccountsInMonth(
+  accounts: readonly Account[],
+  flowsUpToMonth: readonly MonthlyFlow[],
+  transactionsUpToMonth: readonly CapitalTransaction[],
+  targetMonth: YearMonth,
+): Account[] {
+  const targetMonthStr = targetMonth.toString();
+  const accountsWithActivity = new Set<string>();
+
+  for (const flow of flowsUpToMonth) {
+    if (flow.yearMonth === targetMonthStr) {
+      accountsWithActivity.add(flow.accountId);
+    }
+  }
+
+  for (const tx of transactionsUpToMonth) {
+    if (tx.yearMonth !== targetMonthStr) {
+      continue;
+    }
+    if (tx.sourceAccountId !== null) {
+      accountsWithActivity.add(tx.sourceAccountId);
+    }
+    if (tx.targetAccountId !== null) {
+      accountsWithActivity.add(tx.targetAccountId);
+    }
+  }
+
+  return accounts.filter((account) =>
+    isAccountVisibleInMonth(
+      account,
+      targetMonth,
+      accountsWithActivity.has(account.id),
+    ),
+  );
+}
 
 export function isVehicleVisibleInMonth(
   vehicle: Vehicle,
@@ -18,6 +91,22 @@ export function isVehicleVisibleInMonth(
   }
   const archivedMonth = YearMonth.fromIsoDate(vehicle.archivedAt.slice(0, 10));
   return !archivedMonth.isBefore(targetMonth);
+}
+
+export function findLatestPriorValuation(
+  vehicleValuations: readonly Valuation[],
+  targetMonthStr: string,
+): Valuation | null {
+  let latest: Valuation | null = null;
+  for (const val of vehicleValuations) {
+    if (val.yearMonth >= targetMonthStr) {
+      continue;
+    }
+    if (latest === null || val.yearMonth > latest.yearMonth) {
+      latest = val;
+    }
+  }
+  return latest;
 }
 
 export function resolvePreviousVehicleValueCents(
@@ -75,4 +164,153 @@ export function groupValuationsByVehicle(
     }
   }
   return map;
+}
+
+export interface BuildMonthlyCloseSummaryParams {
+  readonly accounts: readonly Account[];
+  readonly existingFlowsUpToMonth: readonly MonthlyFlow[];
+  readonly appliedFlowsUpToMonth: readonly MonthlyFlow[];
+  readonly vehicles: readonly Vehicle[];
+  readonly existingValuations: readonly Valuation[];
+  readonly appliedValuations: readonly Valuation[];
+  readonly transactionsUpToMonth: readonly CapitalTransaction[];
+  readonly settings: AppSettings | null;
+  readonly targetMonth: YearMonth;
+}
+
+export function buildMonthlyCloseSummary(
+  params: BuildMonthlyCloseSummaryParams,
+): PreviewMonthlyCloseResponseDto {
+  const {
+    accounts,
+    existingFlowsUpToMonth,
+    appliedFlowsUpToMonth,
+    vehicles,
+    existingValuations,
+    appliedValuations,
+    transactionsUpToMonth,
+    settings,
+    targetMonth,
+  } = params;
+
+  const targetMonthStr = targetMonth.toString();
+  const prevMonth = targetMonth.previous();
+
+  // Snapshot ANTES (mes inmediatamente anterior: targetMonth.previous())
+  const beforeFlows = BalanceCalculator.calculateAllAccountsForMonth(
+    accounts,
+    existingFlowsUpToMonth,
+    transactionsUpToMonth,
+    prevMonth,
+  );
+  const beforeLiquidity = Money.fromCents(
+    beforeFlows.totals.closingBalanceCents,
+  );
+  const beforePortfolio = Money.fromCents(
+    PortfolioCalculator.calculatePortfolioTotalValueAtMonth(
+      vehicles,
+      existingValuations,
+      prevMonth,
+    ),
+  );
+  const beforeNetWorth = beforeLiquidity.add(beforePortfolio);
+
+  // Snapshot DESPUÉS (targetMonth con flujos y valoraciones aplicadas)
+  const afterFlows = BalanceCalculator.calculateAllAccountsForMonth(
+    accounts,
+    appliedFlowsUpToMonth,
+    transactionsUpToMonth,
+    targetMonth,
+  );
+  const afterLiquidity = Money.fromCents(afterFlows.totals.closingBalanceCents);
+  const afterPortfolio = Money.fromCents(
+    PortfolioCalculator.calculatePortfolioTotalValueAtMonth(
+      vehicles,
+      appliedValuations,
+      targetMonth,
+    ),
+  );
+  const afterNetWorth = afterLiquidity.add(afterPortfolio);
+
+  const netWorthDelta = afterNetWorth.subtract(beforeNetWorth);
+  const netWorthDeltaRatio = beforeNetWorth.isPositive()
+    ? netWorthDelta.ratioTo(beforeNetWorth)
+    : null;
+
+  const anomalyConfig =
+    settings !== null
+      ? {
+          enabled: settings.anomalyAlertsEnabled,
+          thresholdPct: settings.anomalyThresholdPct,
+        }
+      : DEFAULT_ANOMALY_CONFIG;
+
+  const existingValuationsByVehicle =
+    groupValuationsByVehicle(existingValuations);
+  const appliedValuationsByVehicle =
+    groupValuationsByVehicle(appliedValuations);
+
+  const vehicleAnomalyInputs: VehicleAnomalyInput[] = [];
+  for (const vehicle of vehicles) {
+    if (!isVehicleVisibleInMonth(vehicle, targetMonth)) {
+      continue;
+    }
+    const existingVehicleVals =
+      existingValuationsByVehicle.get(vehicle.id) ?? [];
+    const appliedVehicleVals = appliedValuationsByVehicle.get(vehicle.id) ?? [];
+
+    const previousValueCents = resolvePreviousVehicleValueCents(
+      vehicle,
+      existingVehicleVals,
+      targetMonth,
+    );
+    const netVehicleFlowsInMonthCents = calculateNetVehicleFlowsInMonthCents(
+      vehicle.id,
+      transactionsUpToMonth,
+      targetMonthStr,
+    );
+    const proposedValueCents = PortfolioCalculator.resolveVehicleValueAtMonth(
+      vehicle,
+      appliedVehicleVals,
+      targetMonth,
+    ).valueCents;
+
+    vehicleAnomalyInputs.push({
+      vehicleId: vehicle.id,
+      vehicleName: vehicle.name,
+      previousValueCents,
+      netVehicleFlowsInMonthCents,
+      proposedValueCents,
+    });
+  }
+
+  const anomalies = AnomalyDetector.detect({
+    config: anomalyConfig,
+    accounts: afterFlows.rows.map((row) => ({
+      accountId: row.accountId,
+      accountName: row.accountName,
+      openingBalanceCents: row.openingBalanceCents,
+      closingBalanceCents: row.closingBalanceCents,
+    })),
+    vehicles: vehicleAnomalyInputs,
+  });
+
+  return {
+    yearMonth: targetMonthStr,
+    before: {
+      liquidityCents: beforeLiquidity.cents,
+      portfolioCents: beforePortfolio.cents,
+      netWorthCents: beforeNetWorth.cents,
+    },
+    after: {
+      liquidityCents: afterLiquidity.cents,
+      portfolioCents: afterPortfolio.cents,
+      netWorthCents: afterNetWorth.cents,
+    },
+    netWorthDeltaCents: netWorthDelta.cents,
+    netWorthDeltaRatio,
+    monthlySavingsCents: afterFlows.totals.netSavingsCents,
+    savingsRateRatio: afterFlows.totals.savingsRateRatio,
+    anomalies,
+  };
 }

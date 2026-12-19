@@ -3,6 +3,9 @@ import type { MonthlyCloseUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
+  CloseEmptyMonthInputSchema,
+  CloseEmptyMonthResponseSchema,
+  ExecuteMonthlyCloseResponseSchema,
   GetMonthlyCloseDraftQuerySchema,
   GetMonthlyCloseDraftResponseSchema,
   MonthlyClosePayloadSchema,
@@ -50,6 +53,24 @@ export function createMonthlyCloseRoutes(
     const result = await useCases.saveDraft.execute(userId, payload);
 
     return c.json(SaveMonthlyCloseDraftResponseSchema.parse(result), 200);
+  });
+
+  router.post("/execute", async (c) => {
+    const userId = c.get("userId");
+    const payload = await parseJsonBody(c, MonthlyClosePayloadSchema);
+
+    const result = await useCases.execute.execute(userId, payload);
+
+    return c.json(ExecuteMonthlyCloseResponseSchema.parse(result), 200);
+  });
+
+  router.post("/close-empty", async (c) => {
+    const userId = c.get("userId");
+    const payload = await parseJsonBody(c, CloseEmptyMonthInputSchema);
+
+    const result = await useCases.closeEmpty.execute(userId, payload);
+
+    return c.json(CloseEmptyMonthResponseSchema.parse(result), 200);
   });
 
   return router;

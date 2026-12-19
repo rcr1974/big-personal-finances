@@ -11,9 +11,13 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  CloseEmptyMonthUseCase,
+  ExecuteMonthlyCloseUseCase,
   GetMonthlyCloseDraftUseCase,
   PreviewMonthlyCloseUseCase,
   SaveMonthlyCloseDraftUseCase,
+  type CloseEmptyMonthRepositories,
+  type ExecuteMonthlyCloseRepositories,
   type SaveMonthlyCloseDraftRepositories,
 } from "@/application/use-cases/monthly-close";
 import {
@@ -116,6 +120,8 @@ export interface MonthlyCloseUseCases {
   readonly getDraft: GetMonthlyCloseDraftUseCase;
   readonly preview: PreviewMonthlyCloseUseCase;
   readonly saveDraft: SaveMonthlyCloseDraftUseCase;
+  readonly execute: ExecuteMonthlyCloseUseCase;
+  readonly closeEmpty: CloseEmptyMonthUseCase;
 }
 
 export interface AppRepositories {
@@ -188,16 +194,18 @@ export async function createContainer(
     valuations: new DrizzleValuationRepository(tx),
   }));
 
-  const monthlyCloseUnitOfWork =
-    new DrizzleUnitOfWork<SaveMonthlyCloseDraftRepositories>(
-      connection.db,
-      (tx) => ({
-        accounts: new DrizzleAccountRepository(tx),
-        monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
-        vehicles: new DrizzleVehicleRepository(tx),
-        valuations: new DrizzleValuationRepository(tx),
-      }),
-    );
+  const monthlyCloseUnitOfWork = new DrizzleUnitOfWork<
+    SaveMonthlyCloseDraftRepositories &
+      ExecuteMonthlyCloseRepositories &
+      CloseEmptyMonthRepositories
+  >(connection.db, (tx) => ({
+    accounts: new DrizzleAccountRepository(tx),
+    monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+    transactions: new DrizzleCapitalTransactionRepository(tx),
+    appSettings: new DrizzleAppSettingsRepository(tx),
+  }));
 
   const repositories: AppRepositories = {
     accounts: accountRepository,
@@ -287,6 +295,8 @@ export async function createContainer(
         monthlyCloseUnitOfWork,
         clock,
       ),
+      execute: new ExecuteMonthlyCloseUseCase(monthlyCloseUnitOfWork, clock),
+      closeEmpty: new CloseEmptyMonthUseCase(monthlyCloseUnitOfWork, clock),
     },
   };
 
