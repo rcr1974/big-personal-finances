@@ -1,16 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  CreateGoalUseCase,
-  DeleteGoalUseCase,
-  GetAnnualGoalsUseCase,
-  UpdateGoalUseCase,
-} from "@/application/use-cases/goals";
 import { createAnnualGoal } from "@/domain/entities/AnnualGoal";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import type { AnnualGoalRepository } from "@/domain/ports/repositories";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
   type AppContainer,
+  type GoalsUseCases,
 } from "@/infrastructure/di/container";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -22,11 +18,11 @@ const MISSING_UUID = "99999999-9999-4999-8999-999999999999";
 describe("Casos de uso de Objetivos Anuales + DrizzleAnnualGoalRepository sobre SQLite :memory: (S18)", () => {
   let container: AppContainer;
   let clock: FakeClock;
-  let goalRepo: DrizzleAnnualGoalRepository;
-  let getAnnualGoals: GetAnnualGoalsUseCase;
-  let createGoal: CreateGoalUseCase;
-  let updateGoal: UpdateGoalUseCase;
-  let deleteGoal: DeleteGoalUseCase;
+  let goalRepo: AnnualGoalRepository;
+  let getAnnualGoals: GoalsUseCases["getAnnual"];
+  let createGoal: GoalsUseCases["create"];
+  let updateGoal: GoalsUseCases["update"];
+  let deleteGoal: GoalsUseCases["remove"];
 
   beforeEach(async () => {
     clock = new FakeClock("2026-06-15T10:00:00.000Z");
@@ -35,35 +31,11 @@ describe("Casos de uso de Objetivos Anuales + DrizzleAnnualGoalRepository sobre 
       clock,
     });
 
-    goalRepo = new DrizzleAnnualGoalRepository(container.db);
-    getAnnualGoals = new GetAnnualGoalsUseCase(
-      goalRepo,
-      container.repositories.accounts,
-      container.repositories.monthlyFlows,
-      container.repositories.vehicles,
-      container.repositories.valuations,
-      container.repositories.transactions,
-      clock,
-    );
-    createGoal = new CreateGoalUseCase(
-      goalRepo,
-      container.repositories.accounts,
-      container.repositories.monthlyFlows,
-      container.repositories.vehicles,
-      container.repositories.valuations,
-      container.repositories.transactions,
-      clock,
-    );
-    updateGoal = new UpdateGoalUseCase(
-      goalRepo,
-      container.repositories.accounts,
-      container.repositories.monthlyFlows,
-      container.repositories.vehicles,
-      container.repositories.valuations,
-      container.repositories.transactions,
-      clock,
-    );
-    deleteGoal = new DeleteGoalUseCase(goalRepo);
+    goalRepo = container.repositories.goals;
+    getAnnualGoals = container.useCases.goals.getAnnual;
+    createGoal = container.useCases.goals.create;
+    updateGoal = container.useCases.goals.update;
+    deleteGoal = container.useCases.goals.remove;
   });
 
   afterEach(async () => {

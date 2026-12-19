@@ -132,14 +132,18 @@ function resolveScopeLabels(
       for (const account of context.accounts) {
         accountNameById.set(account.id, account.name);
       }
-      return goal.scopeIds.map((id) => accountNameById.get(id) ?? id);
+      return goal.scopeIds.map(
+        (id) => accountNameById.get(id) ?? "Cuenta eliminada",
+      );
     }
     case "vehicles": {
       const vehicleNameById = new Map<string, string>();
       for (const vehicle of context.vehicles) {
         vehicleNameById.set(vehicle.id, vehicle.name);
       }
-      return goal.scopeIds.map((id) => vehicleNameById.get(id) ?? id);
+      return goal.scopeIds.map(
+        (id) => vehicleNameById.get(id) ?? "Vehículo eliminado",
+      );
     }
     case "vehicle_types":
       return goal.scopeIds.map((id) =>

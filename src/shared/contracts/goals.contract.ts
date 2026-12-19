@@ -9,6 +9,10 @@ import {
 import { NonNegativeCentsSchema } from "./vehicles.contract";
 
 const UuidSchema = z.string().uuid();
+const MAX_GOAL_SCOPE_IDS = 100;
+const GoalScopeIdsSchema = z
+  .array(z.string())
+  .max(MAX_GOAL_SCOPE_IDS, `Máximo ${MAX_GOAL_SCOPE_IDS} elementos seleccionados`);
 
 export const GoalYearSchema = z.coerce
   .number()
@@ -74,7 +78,7 @@ const GoalFieldsSchema = z.object({
     .max(100, "Máximo 100 caracteres"),
   type: GoalTypeSchema,
   scope: GoalScopeSchema,
-  scopeIds: z.array(z.string()).default([]),
+  scopeIds: GoalScopeIdsSchema.default([]),
   targetCents: GoalTargetCentsSchema,
   priorAccumulatedCents: NonNegativeCentsSchema.default(0),
 });
@@ -163,7 +167,7 @@ export const UpdateGoalInputSchema = z
       .optional(),
     type: GoalTypeSchema.optional(),
     scope: GoalScopeSchema.optional(),
-    scopeIds: z.array(z.string()).optional(),
+    scopeIds: GoalScopeIdsSchema.optional(),
     targetCents: GoalTargetCentsSchema.optional(),
     priorAccumulatedCents: NonNegativeCentsSchema.optional(),
   })

@@ -214,6 +214,26 @@ describe("AnnualGoal (invariantes de dominio)", () => {
     expect(() =>
       updateAnnualGoal(savingsGoal, {}, "2026-02-01T10:00:00.000Z"),
     ).toThrow(ValidationError);
+
+    const tooManyUniqueIds = Array.from(
+      { length: 101 },
+      (_, idx) =>
+        `11111111-1111-4111-8111-${String(idx).padStart(12, "0")}`,
+    );
+    expect(() =>
+      createAnnualGoal({
+        id: "33333333-3333-4333-8333-333333333331",
+        userId: USER_ID,
+        year: 2026,
+        name: "Exceso de scopeIds",
+        type: "annual_savings",
+        scope: "accounts",
+        scopeIds: tooManyUniqueIds,
+        targetCents: 500_000,
+        priorAccumulatedCents: 0,
+        nowIso: "2026-01-01T10:00:00.000Z",
+      }),
+    ).toThrow(ValidationError);
   });
 });
 
@@ -805,6 +825,31 @@ describe("GoalCalculator (S18)", () => {
         onTrackOrCompletedCount: 2,
         attentionNeededCount: 1,
       });
+    });
+
+    it("usa etiquetas legibles en scopeLabels cuando una cuenta o vehículo ya fue eliminado", () => {
+      const deletedAccountGoal = makeGoal({
+        type: "annual_savings",
+        scope: "accounts",
+        scopeIds: [ACC_1_ID],
+      });
+      const deletedVehicleGoal = makeGoal({
+        type: "net_worth_target",
+        scope: "vehicles",
+        scopeIds: [VEH_FUND_1],
+      });
+
+      const accProgress = GoalCalculator.calculateGoalProgress(
+        deletedAccountGoal,
+        emptyContext(YearMonth.of(2026, 6)),
+      );
+      expect(accProgress.scopeLabels).toEqual(["Cuenta eliminada"]);
+
+      const vehProgress = GoalCalculator.calculateGoalProgress(
+        deletedVehicleGoal,
+        emptyContext(YearMonth.of(2026, 6)),
+      );
+      expect(vehProgress.scopeLabels).toEqual(["Vehículo eliminado"]);
     });
   });
 });

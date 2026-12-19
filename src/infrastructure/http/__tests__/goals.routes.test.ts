@@ -164,6 +164,50 @@ describe("Rutas HTTP /api/goals (S18)", () => {
       body: JSON.stringify({ name: "Editado" }),
     });
     expect(badIdPatch.status).toBe(400);
+    expect(ApiErrorSchema.parse(await badIdPatch.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const badIdDelete = await app.request("/api/goals/not-a-uuid", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    expect(badIdDelete.status).toBe(400);
+    expect(ApiErrorSchema.parse(await badIdDelete.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const ownGoal = await container.useCases.goals.create.execute(
+      "local-user",
+      {
+        year: 2026,
+        name: "Ahorro con previo",
+        type: "annual_savings",
+        scope: "global",
+        targetCents: 1_000_000,
+        priorAccumulatedCents: 100_000,
+      },
+    );
+
+    const emptyPatch = await app.request(`/api/goals/${ownGoal.id}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({}),
+    });
+    expect(emptyPatch.status).toBe(400);
+    expect(ApiErrorSchema.parse(await emptyPatch.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const incompatiblePatch = await app.request(`/api/goals/${ownGoal.id}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ type: "net_worth_target" }),
+    });
+    expect(incompatiblePatch.status).toBe(400);
+    expect(ApiErrorSchema.parse(await incompatiblePatch.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
 
     // Objetivo de otro usuario -> 404 en PATCH y DELETE
     const foreignGoal = await container.useCases.goals.create.execute(

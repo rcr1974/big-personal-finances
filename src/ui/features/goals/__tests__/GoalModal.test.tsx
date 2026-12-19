@@ -338,4 +338,87 @@ describe("GoalModal", () => {
       priorAccumulatedCents: 200000,
     });
   });
+
+  it("en modo edición permite visualizar y desmarcar cuentas o vehículos huérfanos eliminados", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateGoalInput) => void>();
+    const DELETED_ACCOUNT_ID = "55555555-5555-4555-8555-555555555555";
+
+    const goalWithDeletedAccount: GoalDto = {
+      ...EXISTING_GOAL,
+      name: "Ahorro con cuenta borrada",
+      scope: "accounts",
+      scopeIds: [DELETED_ACCOUNT_ID, ACCOUNT_1.id],
+      scopeLabels: ["Cuenta eliminada", ACCOUNT_1.name],
+    };
+
+    render(
+      <GoalModal
+        open={true}
+        onOpenChange={vi.fn()}
+        defaultYear={2026}
+        goal={goalWithDeletedAccount}
+        accounts={[ACCOUNT_1]}
+        vehicles={[VEHICLE_1]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const orphanCheckbox = screen.getByRole("checkbox", {
+      name: /Cuenta eliminada/i,
+    });
+    expect(orphanCheckbox).toBeChecked();
+
+    await user.click(orphanCheckbox);
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      year: 2026,
+      name: "Ahorro con cuenta borrada",
+      type: "annual_savings",
+      scope: "accounts",
+      scopeIds: [ACCOUNT_1.id],
+      targetCents: 1200000,
+      priorAccumulatedCents: 200000,
+    });
+  });
+
+  it("muestra submitError y errores de carga del catálogo de cuentas/vehículos con opción de reintentar", async () => {
+    const user = userEvent.setup();
+    const onRetryAccounts = vi.fn();
+
+    render(
+      <GoalModal
+        open={true}
+        onOpenChange={vi.fn()}
+        defaultYear={2026}
+        accounts={[]}
+        vehicles={[VEHICLE_1]}
+        accountsError="Error al cargar el catálogo de cuentas"
+        onRetryAccounts={onRetryAccounts}
+        submitError="Error de negocio del servidor"
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("Error de negocio del servidor"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Ámbito"));
+    await user.click(
+      await screen.findByRole("option", { name: "Cuentas específicas" }),
+    );
+
+    expect(
+      await screen.findByText("Error al cargar el catálogo de cuentas"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetryAccounts).toHaveBeenCalledTimes(1);
+  });
 });

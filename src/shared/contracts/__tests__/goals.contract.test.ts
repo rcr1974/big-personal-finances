@@ -243,6 +243,27 @@ describe("goals.contract (S18)", () => {
         }).success,
       ).toBe(false);
     });
+
+    it("rechaza scopeIds con más de 100 elementos en creación y actualización", () => {
+      const tooManyIds = Array.from({ length: 101 }, () => ACCOUNT_ID_1);
+
+      expect(
+        CreateGoalInputSchema.safeParse({
+          year: 2026,
+          name: "Demasiadas cuentas",
+          type: "annual_savings",
+          scope: "accounts",
+          scopeIds: tooManyIds,
+          targetCents: 500_000,
+        }).success,
+      ).toBe(false);
+
+      expect(
+        UpdateGoalInputSchema.safeParse({
+          scopeIds: tooManyIds,
+        }).success,
+      ).toBe(false);
+    });
   });
 
   describe("UpdateGoalInputSchema, Query y Response DTOs", () => {

@@ -336,6 +336,28 @@ export function GoalsPage() {
         goal={editingGoal}
         accounts={accounts}
         vehicles={vehicles}
+        accountsError={
+          accountsQuery.isError
+            ? getGoalErrorMessage(
+                accountsQuery.error,
+                "No se pudo cargar el catálogo de cuentas.",
+              )
+            : null
+        }
+        vehiclesError={
+          vehiclesQuery.isError
+            ? getGoalErrorMessage(
+                vehiclesQuery.error,
+                "No se pudo cargar el catálogo de vehículos.",
+              )
+            : null
+        }
+        onRetryAccounts={() => {
+          void accountsQuery.refetch();
+        }}
+        onRetryVehicles={() => {
+          void vehiclesQuery.refetch();
+        }}
         onSubmit={handleModalSubmit}
         isSubmitting={isMutatingGoal}
         submitError={modalError}

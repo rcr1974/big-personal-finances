@@ -132,6 +132,10 @@ export interface GoalModalProps {
   goal?: GoalDto | null;
   accounts: readonly AccountDto[];
   vehicles: readonly VehicleDto[];
+  accountsError?: string | null;
+  vehiclesError?: string | null;
+  onRetryAccounts?: () => void;
+  onRetryVehicles?: () => void;
   onSubmit: (values: CreateGoalInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -144,6 +148,10 @@ export function GoalModal({
   goal = null,
   accounts,
   vehicles,
+  accountsError = null,
+  vehiclesError = null,
+  onRetryAccounts,
+  onRetryVehicles,
   onSubmit,
   isSubmitting = false,
   submitError = null,
@@ -248,27 +256,69 @@ export function GoalModal({
     await onSubmit(payload);
   }
 
+  const activeCatalogError =
+    watchedScope === "accounts"
+      ? accountsError
+      : watchedScope === "vehicles"
+        ? vehiclesError
+        : null;
+
+  const activeCatalogRetry =
+    watchedScope === "accounts"
+      ? onRetryAccounts
+      : watchedScope === "vehicles"
+        ? onRetryVehicles
+        : undefined;
+
   const scopeOptions = useMemo(() => {
     if (watchedScope === "accounts") {
-      return selectableAccounts.map((account) => ({
-        id: account.id,
-        label:
-          account.archivedAt !== null
-            ? `${account.name} (Archivada)`
-            : account.name,
-        subtitle: account.institution,
-      }));
+      const knownAccountIds = new Set(accounts.map((account) => account.id));
+      const orphanOptions = watchedScopeIds
+        .filter((id) => !knownAccountIds.has(id))
+        .map((id) => ({
+          id,
+          label: "Cuenta eliminada",
+          subtitle: "Ya no existe — desmárcala para poder guardar",
+          isOrphan: true,
+        }));
+
+      return [
+        ...orphanOptions,
+        ...selectableAccounts.map((account) => ({
+          id: account.id,
+          label:
+            account.archivedAt !== null
+              ? `${account.name} (Archivada)`
+              : account.name,
+          subtitle: account.institution,
+          isOrphan: false,
+        })),
+      ];
     }
 
     if (watchedScope === "vehicles") {
-      return selectableVehicles.map((vehicle) => ({
-        id: vehicle.id,
-        label:
-          vehicle.archivedAt !== null
-            ? `${vehicle.name} (Archivado)`
-            : vehicle.name,
-        subtitle: vehicle.institution,
-      }));
+      const knownVehicleIds = new Set(vehicles.map((vehicle) => vehicle.id));
+      const orphanOptions = watchedScopeIds
+        .filter((id) => !knownVehicleIds.has(id))
+        .map((id) => ({
+          id,
+          label: "Vehículo eliminado",
+          subtitle: "Ya no existe — desmárcalo para poder guardar",
+          isOrphan: true,
+        }));
+
+      return [
+        ...orphanOptions,
+        ...selectableVehicles.map((vehicle) => ({
+          id: vehicle.id,
+          label:
+            vehicle.archivedAt !== null
+              ? `${vehicle.name} (Archivado)`
+              : vehicle.name,
+          subtitle: vehicle.institution,
+          isOrphan: false,
+        })),
+      ];
     }
 
     if (watchedScope === "vehicle_types") {
@@ -276,11 +326,19 @@ export function GoalModal({
         id: option.value,
         label: option.label,
         subtitle: undefined,
+        isOrphan: false,
       }));
     }
 
     return [];
-  }, [watchedScope, selectableAccounts, selectableVehicles]);
+  }, [
+    watchedScope,
+    watchedScopeIds,
+    accounts,
+    vehicles,
+    selectableAccounts,
+    selectableVehicles,
+  ]);
 
   const emptyScopeMessage =
     watchedScope === "accounts"
@@ -483,7 +541,15 @@ export function GoalModal({
               <legend className="text-[13px] font-medium text-ink-primary">
                 {scopeFieldLabel}
               </legend>
-              {scopeOptions.length === 0 ? (
+              {activeCatalogError !== null && activeCatalogError.length > 0 ? (
+                <InlineBanner
+                  variant="error"
+                  message={activeCatalogError}
+                  {...(activeCatalogRetry !== undefined
+                    ? { onRetry: activeCatalogRetry }
+                    : {})}
+                />
+              ) : scopeOptions.length === 0 ? (
                 <p className="rounded-control border border-dashed border-border bg-surface-subtle/40 px-3 py-3 text-xs text-ink-muted">
                   {emptyScopeMessage}
                 </p>
@@ -503,7 +569,10 @@ export function GoalModal({
                         key={option.id}
                         className={cn(
                           "flex cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm transition-colors hover:bg-surface-hover",
-                          checked && "bg-brand-soft/60",
+                          checked &&
+                            (option.isOrphan
+                              ? "bg-warning-soft/70"
+                              : "bg-brand-soft/60"),
                         )}
                       >
                         <input
@@ -513,7 +582,14 @@ export function GoalModal({
                           className="h-4 w-4 rounded border-border-strong accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/30"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-ink-primary">
+                          <span
+                            className={cn(
+                              "block truncate font-medium",
+                              option.isOrphan
+                                ? "text-warning-text"
+                                : "text-ink-primary",
+                            )}
+                          >
                             {option.label}
                           </span>
                           {option.subtitle !== undefined && (

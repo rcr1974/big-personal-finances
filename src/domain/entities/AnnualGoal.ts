@@ -11,6 +11,7 @@ import {
 const MIN_GOAL_YEAR = 2000;
 const MAX_GOAL_YEAR = 2100;
 const MAX_GOAL_NAME_LENGTH = 100;
+const MAX_GOAL_SCOPE_IDS = 100;
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -135,6 +136,12 @@ export function validateAnnualGoalInvariants(fields: {
 
   const type = parsedType.data;
   const scope = parsedScope.data;
+  if (fields.scopeIds.length > MAX_GOAL_SCOPE_IDS) {
+    throw new ValidationError(
+      `Máximo ${MAX_GOAL_SCOPE_IDS} elementos seleccionados.`,
+      { field: "scopeIds", maxItems: MAX_GOAL_SCOPE_IDS },
+    );
+  }
   const scopeIds = Array.from(new Set(fields.scopeIds));
 
   if (

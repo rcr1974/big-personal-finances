@@ -433,4 +433,101 @@ describe("GoalsPage", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("muestra 'Techo superado' en objetivos exceeded y expone errores de API al editar o eliminar", async () => {
+    const user = userEvent.setup();
+    const exceededGoal: GoalDto = {
+      ...SPENDING_GOAL,
+      name: "Techo superado en ocio",
+      currentCents: 2600000,
+      remainingCents: 0,
+      progressRatio: 2600000 / 2400000,
+      status: "exceeded",
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+
+      if (url.startsWith("/api/goals") && method === "GET") {
+        return createJsonResponse({
+          ...POPULATED_RESPONSE,
+          goals: [exceededGoal],
+          summary: {
+            totalCount: 1,
+            onTrackOrCompletedCount: 0,
+            attentionNeededCount: 1,
+          },
+        } satisfies GetAnnualGoalsResponseDto);
+      }
+
+      if (url === `/api/goals/${exceededGoal.id}` && method === "PATCH") {
+        return createJsonResponse(
+          {
+            code: "VALIDATION_ERROR",
+            message: "No se pudo actualizar el objetivo en servidor",
+          },
+          400,
+        );
+      }
+
+      if (url === `/api/goals/${exceededGoal.id}` && method === "DELETE") {
+        return createJsonResponse(
+          {
+            code: "INTERNAL_ERROR",
+            message: "Fallo temporal al eliminar el objetivo",
+          },
+          500,
+        );
+      }
+
+      if (url.startsWith("/api/accounts")) {
+        return createJsonResponse(EMPTY_ACCOUNTS);
+      }
+
+      return createJsonResponse(EMPTY_VEHICLES);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+
+    expect(
+      await screen.findByText("Techo superado en ocio"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Superado")).toBeInTheDocument();
+    expect(screen.getByText("Techo superado")).toBeInTheDocument();
+
+    // Error en PATCH mantiene el modal abierto y muestra InlineBanner con el mensaje
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones de Techo superado en ocio",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(
+      await screen.findByText("No se pudo actualizar el objetivo en servidor"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Editar objetivo" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // Error en DELETE muestra actionError en página
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones de Techo superado en ocio",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+    await user.click(
+      screen.getByRole("button", { name: "Eliminar objetivo" }),
+    );
+
+    expect(
+      await screen.findByText("Fallo temporal al eliminar el objetivo"),
+    ).toBeInTheDocument();
+  });
 });
