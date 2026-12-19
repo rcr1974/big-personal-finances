@@ -237,4 +237,25 @@ export class DrizzleVehicleRepository implements VehicleRepository {
 
     return valuesMap;
   }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(vehicles).where(eq(vehicles.userId, userId));
+  }
+
+  async insertMany(userId: string, items: readonly Vehicle[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(vehicles)
+      .values(items.map((vehicle) => mapVehicleToRow(userId, vehicle)));
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(vehicles)
+      .where(eq(vehicles.userId, userId));
+    return Number(rows[0]?.count ?? 0);
+  }
 }

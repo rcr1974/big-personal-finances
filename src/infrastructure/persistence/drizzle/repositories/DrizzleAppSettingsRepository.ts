@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { AppSettings } from "@/domain/entities/AppSettings";
 import type { AppSettingsRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -40,5 +40,29 @@ export class DrizzleAppSettingsRepository implements AppSettingsRepository {
           updatedAt: settings.updatedAt,
         },
       });
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(appSettings).where(eq(appSettings.userId, userId));
+  }
+
+  async insertMany(
+    userId: string,
+    items: readonly AppSettings[],
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(appSettings)
+      .values(items.map((settings) => mapAppSettingsToRow(userId, settings)));
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(appSettings)
+      .where(eq(appSettings.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

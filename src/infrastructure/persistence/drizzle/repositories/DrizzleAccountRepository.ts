@@ -274,4 +274,25 @@ export class DrizzleAccountRepository implements AccountRepository {
 
     return balances;
   }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(accounts).where(eq(accounts.userId, userId));
+  }
+
+  async insertMany(userId: string, items: readonly Account[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(accounts)
+      .values(items.map((account) => mapAccountToRow(userId, account)));
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(accounts)
+      .where(eq(accounts.userId, userId));
+    return Number(rows[0]?.count ?? 0);
+  }
 }

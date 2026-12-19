@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { AnnualGoal } from "@/domain/entities/AnnualGoal";
 import type { AnnualGoalRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -74,5 +74,29 @@ export class DrizzleAnnualGoalRepository implements AnnualGoalRepository {
     await this.db
       .delete(annualGoals)
       .where(and(eq(annualGoals.userId, userId), eq(annualGoals.id, id)));
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(annualGoals).where(eq(annualGoals.userId, userId));
+  }
+
+  async insertMany(
+    userId: string,
+    items: readonly AnnualGoal[],
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(annualGoals)
+      .values(items.map((goal) => mapGoalToRow(userId, goal)));
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(annualGoals)
+      .where(eq(annualGoals.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { ValuationRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -104,5 +104,26 @@ export class DrizzleValuationRepository implements ValuationRepository {
           eq(valuations.yearMonth, yearMonth),
         ),
       );
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(valuations).where(eq(valuations.userId, userId));
+  }
+
+  async insertMany(userId: string, items: readonly Valuation[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(valuations)
+      .values(items.map((valuation) => mapValuationToRow(userId, valuation)));
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(valuations)
+      .where(eq(valuations.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

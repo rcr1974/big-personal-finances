@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type {
@@ -17,24 +17,77 @@ import {
   vehicles,
 } from "@/infrastructure/persistence/drizzle/schema";
 
-export type ImplementedCapitalTransactionRepository = Pick<
-  CapitalTransactionRepository,
-  | "save"
-  | "findById"
-  | "findAllWithNames"
-  | "findUpToMonth"
-  | "findByAccountUpToMonth"
-  | "update"
-  | "delete"
->;
-
 export class DrizzleCapitalTransactionRepository
-  implements ImplementedCapitalTransactionRepository
+  implements CapitalTransactionRepository
 {
   private readonly db: DbExecutor;
 
   constructor(db: DbExecutor) {
     this.db = db;
+  }
+
+  async findAll(userId: string): Promise<CapitalTransaction[]> {
+    const rows = await this.db
+      .select()
+      .from(capitalTransactions)
+      .where(eq(capitalTransactions.userId, userId))
+      .orderBy(
+        asc(capitalTransactions.date),
+        asc(capitalTransactions.createdAt),
+        asc(capitalTransactions.id),
+      );
+
+    return rows.map(mapRowToCapitalTransaction);
+  }
+
+  async findByAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<CapitalTransaction[]> {
+    const rows = await this.db
+      .select()
+      .from(capitalTransactions)
+      .where(
+        and(
+          eq(capitalTransactions.userId, userId),
+          or(
+            eq(capitalTransactions.sourceAccountId, accountId),
+            eq(capitalTransactions.targetAccountId, accountId),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(capitalTransactions.yearMonth),
+        asc(capitalTransactions.date),
+        asc(capitalTransactions.id),
+      );
+
+    return rows.map(mapRowToCapitalTransaction);
+  }
+
+  async findByVehicle(
+    userId: string,
+    vehicleId: string,
+  ): Promise<CapitalTransaction[]> {
+    const rows = await this.db
+      .select()
+      .from(capitalTransactions)
+      .where(
+        and(
+          eq(capitalTransactions.userId, userId),
+          or(
+            eq(capitalTransactions.sourceVehicleId, vehicleId),
+            eq(capitalTransactions.targetVehicleId, vehicleId),
+          ),
+        ),
+      )
+      .orderBy(
+        asc(capitalTransactions.yearMonth),
+        asc(capitalTransactions.date),
+        asc(capitalTransactions.id),
+      );
+
+    return rows.map(mapRowToCapitalTransaction);
   }
 
   async save(userId: string, transaction: CapitalTransaction): Promise<void> {
@@ -234,5 +287,35 @@ export class DrizzleCapitalTransactionRepository
           eq(capitalTransactions.id, id),
         ),
       );
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db
+      .delete(capitalTransactions)
+      .where(eq(capitalTransactions.userId, userId));
+  }
+
+  async insertMany(
+    userId: string,
+    items: readonly CapitalTransaction[],
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    await this.db
+      .insert(capitalTransactions)
+      .values(
+        items.map((transaction) =>
+          mapCapitalTransactionToRow(userId, transaction),
+        ),
+      );
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(capitalTransactions)
+      .where(eq(capitalTransactions.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }
