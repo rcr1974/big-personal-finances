@@ -385,10 +385,23 @@ describe("DashboardPage", () => {
       1,
     );
     expect(screen.getByText(/Cierre mensual pendiente/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Todavía hay cuentas o valoraciones sin cerrar en el mes anterior/i,
+      ),
+    ).toBeInTheDocument();
     const closeLink = screen.getByRole("link", {
       name: "Ir a Cierre Mensual",
     });
     expect(closeLink).toHaveAttribute("href", "/monthly-close");
+
+    // Mientras el drawer está cerrado no debe consultar /api/accounts ni /api/vehicles
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/accounts")),
+    ).toBe(false);
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/vehicles")),
+    ).toBe(false);
 
     // 4 KPIs formateados en es-ES con tabular-nums
     expect(screen.getAllByText("142.850,00 €")[0]).toHaveClass("tabular-nums");
@@ -449,12 +462,46 @@ describe("DashboardPage", () => {
     });
   });
 
-  it("permite abrir TransactionDrawer desde '+ Añadir movimiento' y oculta el aviso si pendingCloseMonth es null", async () => {
+  it("permite abrir TransactionDrawer desde '+ Añadir movimiento', carga catálogos bajo demanda, invalida dashboard al guardar y oculta el aviso si pendingCloseMonth es null", async () => {
     const user = userEvent.setup();
+    let dashboardFetches = 0;
 
-    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    const activeAccounts: ListAccountsResponseDto = {
+      accounts: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          name: "Cuenta Nómina",
+          institution: "ING",
+          type: "checking",
+          initialBalanceCents: 1000000,
+          currentBalanceCents: 1000000,
+          startMonth: "2026-01",
+          hasHistory: false,
+          archivedAt: null,
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          name: "Cuenta Remunerada",
+          institution: "Trade Republic",
+          type: "savings",
+          initialBalanceCents: 500000,
+          currentBalanceCents: 500000,
+          startMonth: "2026-01",
+          hasHistory: false,
+          archivedAt: null,
+          createdAt: "2026-01-01T10:00:00.000Z",
+          updatedAt: "2026-01-01T10:00:00.000Z",
+        },
+      ],
+      totalActiveBalanceCents: 1500000,
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
       if (url.startsWith("/api/dashboard")) {
+        dashboardFetches += 1;
         return createJsonResponse({
           ...POPULATED_SNAPSHOT,
           pendingCloseMonth: null,
@@ -467,9 +514,35 @@ describe("DashboardPage", () => {
         } satisfies GetDashboardSnapshotResponseDto);
       }
       if (url.startsWith("/api/accounts")) {
-        return createJsonResponse(SAMPLE_ACCOUNTS);
+        return createJsonResponse(activeAccounts);
       }
-      return createJsonResponse(SAMPLE_VEHICLES);
+      if (url.startsWith("/api/vehicles")) {
+        return createJsonResponse(SAMPLE_VEHICLES);
+      }
+      if (url === "/api/transactions" && init?.method === "POST") {
+        return createJsonResponse(
+          {
+            id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            date: "2026-12-10",
+            yearMonth: "2026-12",
+            type: "transfer",
+            sourceAccountId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            sourceAccountName: "Cuenta Nómina",
+            targetAccountId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            targetAccountName: "Cuenta Remunerada",
+            sourceVehicleId: null,
+            sourceVehicleName: null,
+            targetVehicleId: null,
+            targetVehicleName: null,
+            amountCents: 10000,
+            isFullLiquidation: false,
+            notes: null,
+            createdAt: "2026-12-10T10:00:00.000Z",
+          },
+          201,
+        );
+      }
+      return createJsonResponse({}, 404);
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -483,12 +556,111 @@ describe("DashboardPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("Sin cuentas activas todavía")).toBeInTheDocument();
 
+    // No debe cargar cuentas/vehículos antes de abrir el drawer
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/accounts")),
+    ).toBe(false);
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/vehicles")),
+    ).toBe(false);
+
     await user.click(
       screen.getByRole("button", { name: /Añadir movimiento/i }),
     );
 
     expect(
       await screen.findByRole("dialog", { name: "Nueva Transacción" }),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([url]) =>
+          String(url).startsWith("/api/accounts"),
+        ),
+      ).toBe(true);
+    });
+
+    // Seleccionar cuenta origen, destino, importe y enviar
+    const comboboxes = screen.getAllByRole("combobox");
+    await user.click(comboboxes[0]!);
+    await user.click(
+      await screen.findByRole("option", { name: "Cuenta Nómina — ING" }),
+    );
+
+    await user.click(comboboxes[1]!);
+    await user.click(
+      await screen.findByRole("option", {
+        name: "Cuenta Remunerada — Trade Republic",
+      }),
+    );
+
+    const amountInput = screen.getByLabelText(/Importe/i);
+    await user.clear(amountInput);
+    await user.type(amountInput, "100,00");
+
+    const dashboardFetchesBeforeSubmit = dashboardFetches;
+    await user.click(
+      screen.getByRole("button", { name: /Guardar movimiento/i }),
+    );
+
+    await waitFor(() => {
+      expect(dashboardFetches).toBeGreaterThan(dashboardFetchesBeforeSubmit);
+    });
+  });
+
+  it("muestra estados límite de KPIs: sin mes previo, ahorro negativo en curso y sin flujos registrados", async () => {
+    let callCount = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.startsWith("/api/dashboard")) {
+        callCount += 1;
+        if (callCount === 1) {
+          return createJsonResponse({
+            ...POPULATED_SNAPSHOT,
+            pendingCloseMonth: null,
+            kpis: {
+              ...POPULATED_SNAPSHOT.kpis,
+              netWorthMoMDeltaCents: null,
+              netWorthMoMDeltaRatio: null,
+              hasEstimatedValues: false,
+              liquidityShareRatio: null,
+              monthlySavingsCents: -35000,
+              savingsRateRatio: -0.15,
+              savingsReferenceMonth: "2026-12",
+              isSavingsMonthClosed: false,
+            },
+          } satisfies GetDashboardSnapshotResponseDto);
+        }
+        return createJsonResponse({
+          ...POPULATED_SNAPSHOT,
+          pendingCloseMonth: null,
+          kpis: {
+            ...POPULATED_SNAPSHOT.kpis,
+            monthlySavingsCents: 0,
+            savingsRateRatio: null,
+            savingsReferenceMonth: null,
+            isSavingsMonthClosed: false,
+          },
+        } satisfies GetDashboardSnapshotResponseDto);
+      }
+      return createJsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(
+      await screen.findByText("Sin mes anterior de referencia"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sin patrimonio positivo")).toBeInTheDocument();
+    expect(screen.getByText("-350,00 €")).toHaveClass("text-negative");
+    expect(screen.getByText("Diciembre 2026 (en curso)")).toBeInTheDocument();
+
+    // Cambiar rango para recibir el segundo snapshot sin flujos registrados
+    await user.click(screen.getByRole("button", { name: "6M" }));
+    expect(
+      await screen.findByText("Sin flujos registrados todavía"),
     ).toBeInTheDocument();
   });
 });

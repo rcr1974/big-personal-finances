@@ -1,17 +1,13 @@
-import type {
-  AccountType,
-  GoalStatus,
-} from "@/shared/contracts/enums.contract";
+import type { GoalStatus } from "@/shared/contracts/enums.contract";
+import {
+  ACCOUNT_TYPE_LABELS,
+  GOAL_STATUS_LABELS,
+} from "@/shared/formatters";
 import type { KpiCardTone } from "@/ui/components/KpiCard";
 import type { PercentBadgeVariant } from "@/ui/components/PercentBadge";
 import type { BadgeProps } from "@/ui/components/ui/badge";
 
-export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
-  checking: "Corriente",
-  savings: "Remunerada",
-  cash: "Efectivo",
-  broker_cash: "Efectivo Bróker",
-};
+export { ACCOUNT_TYPE_LABELS };
 
 export const GOAL_STATUS_CONFIG: Readonly<
   Record<
@@ -22,12 +18,12 @@ export const GOAL_STATUS_CONFIG: Readonly<
     }
   >
 > = {
-  completed: { label: "Completado", badgeVariant: "positive" },
-  ahead: { label: "Adelantado", badgeVariant: "positive" },
-  on_track: { label: "En ritmo", badgeVariant: "brand" },
-  behind: { label: "Atrasado", badgeVariant: "warning" },
-  warning: { label: "En alerta", badgeVariant: "warning" },
-  exceeded: { label: "Superado", badgeVariant: "negative" },
+  completed: { label: GOAL_STATUS_LABELS.completed, badgeVariant: "positive" },
+  ahead: { label: GOAL_STATUS_LABELS.ahead, badgeVariant: "positive" },
+  on_track: { label: GOAL_STATUS_LABELS.on_track, badgeVariant: "brand" },
+  behind: { label: GOAL_STATUS_LABELS.behind, badgeVariant: "warning" },
+  warning: { label: GOAL_STATUS_LABELS.warning, badgeVariant: "warning" },
+  exceeded: { label: GOAL_STATUS_LABELS.exceeded, badgeVariant: "negative" },
 };
 
 const ASSET_TYPE_COLORS: Readonly<Record<string, string>> = {

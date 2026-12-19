@@ -1,6 +1,6 @@
-import type { AccountType } from "@/shared/contracts/enums.contract";
 import type { MonthlyFlowRowDto } from "@/shared/contracts/monthly-flows.contract";
 import type { TransactionDto } from "@/shared/contracts/transactions.contract";
+import { ACCOUNT_TYPE_LABELS } from "@/shared/formatters";
 
 export interface EditableFlowDraft {
   incomeCents: number;
@@ -56,12 +56,7 @@ export const WIZARD_STEPS: readonly WizardStepMeta[] = [
   },
 ];
 
-export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  checking: "Corriente",
-  savings: "Remunerada",
-  cash: "Efectivo",
-  broker_cash: "Efectivo Bróker",
-};
+export { ACCOUNT_TYPE_LABELS };
 
 export function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.length > 0) {

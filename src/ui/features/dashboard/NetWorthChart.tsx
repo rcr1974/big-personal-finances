@@ -145,6 +145,7 @@ export function NetWorthChart({
       >
         <AreaChart
           data={chartData}
+          stackOffset="sign"
           margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
         >
           <defs>

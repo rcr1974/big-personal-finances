@@ -192,7 +192,7 @@ export function DashboardPage() {
               <InlineBanner
                 variant="warning"
                 title={`Cierre mensual pendiente (${formatYearMonthLong(snapshot.pendingCloseMonth)})`}
-                message="Todavía hay cuentas sin cerrar en el mes anterior. Completa el ritual para fijar tu foto histórica."
+                message="Todavía hay cuentas o valoraciones sin cerrar en el mes anterior. Completa el ritual para fijar tu foto histórica."
                 action={
                   <Button size="sm" asChild>
                     <Link to="/monthly-close">Ir a Cierre Mensual</Link>

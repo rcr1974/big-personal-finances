@@ -1,11 +1,7 @@
 import type { AccountType } from "@/shared/contracts/enums.contract";
+import { ACCOUNT_TYPE_LABELS } from "@/shared/formatters";
 
-export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  checking: "Corriente",
-  savings: "Remunerada",
-  cash: "Efectivo",
-  broker_cash: "Efectivo Bróker",
-};
+export { ACCOUNT_TYPE_LABELS };
 
 export const ACCOUNT_TYPE_OPTIONS: readonly {
   value: AccountType;

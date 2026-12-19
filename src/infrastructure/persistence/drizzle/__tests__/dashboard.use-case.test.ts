@@ -581,7 +581,7 @@ describe("GetDashboardSnapshotUseCase sobre SQLite :memory: (S20)", () => {
       },
     ]);
 
-    // 3. Usuario con solo vehículos valorados en 2026-05 y 2026-06 -> no estimado ni cierre pendiente
+    // 3. Usuario con solo vehículos: sin valoración en 2026-05 -> cierre pendiente; tras valorar 2026-05 y 2026-06 -> no estimado ni cierre pendiente
     const USER_VEH_ONLY = "user-veh-only";
     const veh = await container.useCases.vehicles.create.execute(
       USER_VEH_ONLY,
@@ -593,6 +593,12 @@ describe("GetDashboardSnapshotUseCase sobre SQLite :memory: (S20)", () => {
         startMonth: "2026-05",
       },
     );
+
+    const vehOnlyUnvaluedSnap =
+      await container.useCases.dashboard.getSnapshot.execute(USER_VEH_ONLY);
+    expect(vehOnlyUnvaluedSnap.kpis.hasEstimatedValues).toBe(true);
+    expect(vehOnlyUnvaluedSnap.pendingCloseMonth).toBe("2026-05");
+
     await container.useCases.valuations.upsert.execute(
       USER_VEH_ONLY,
       veh.id,

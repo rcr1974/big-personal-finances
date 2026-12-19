@@ -147,4 +147,34 @@ describe("NetWorthChart (Gráfica 1)", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("renderiza correctamente puntos con liquidez negativa (descubierto) y cartera positiva", () => {
+    const overdraftPoint: NetWorthHistoryPointDto = {
+      yearMonth: "2026-12",
+      liquidityCents: -100000,
+      portfolioCents: 500000,
+      netWorthCents: 400000,
+      isEstimated: false,
+    };
+
+    render(
+      <NetWorthChart
+        points={[overdraftPoint]}
+        range="1y"
+        onRangeChange={vi.fn()}
+        isLoading={false}
+      />,
+    );
+    expect(screen.getByText("Evolución del patrimonio")).toBeInTheDocument();
+
+    render(
+      <NetWorthTooltipContent
+        active={true}
+        payload={[{ payload: overdraftPoint }]}
+      />,
+    );
+    expect(screen.getByText("-1.000,00 €")).toBeInTheDocument();
+    expect(screen.getByText("5.000,00 €")).toBeInTheDocument();
+    expect(screen.getByText("4.000,00 €")).toBeInTheDocument();
+  });
 });

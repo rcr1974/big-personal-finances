@@ -261,8 +261,11 @@ export function TransactionDrawer({
   const [pendingLiquidationPayload, setPendingLiquidationPayload] =
     useState<RecordTransactionInput | null>(null);
 
-  const accountsQuery = useAccounts(false);
-  const vehiclesQuery = useVehicles({ includeArchived: false });
+  const accountsQuery = useAccounts(false, { enabled: open });
+  const vehiclesQuery = useVehicles(
+    { includeArchived: false },
+    { enabled: open },
+  );
   const recordMutation = useRecordTransaction();
   const updateMutation = useUpdateTransaction();
 

@@ -54,11 +54,19 @@ async function invalidateVehicleQueries(
   ]);
 }
 
-export function useVehicles(filters: ListVehiclesQuery) {
+export interface UseVehiclesOptions {
+  readonly enabled?: boolean;
+}
+
+export function useVehicles(
+  filters: ListVehiclesQuery,
+  options?: UseVehiclesOptions,
+) {
   return useQuery<ListVehiclesResponseDto>({
     queryKey: vehiclesKeys.list(filters),
     queryFn: () =>
       apiFetch(buildVehiclesListUrl(filters), ListVehiclesResponseSchema),
+    enabled: options?.enabled ?? true,
   });
 }
 
