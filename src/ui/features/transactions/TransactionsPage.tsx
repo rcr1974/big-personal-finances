@@ -56,7 +56,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import { TransactionDrawer } from "@/ui/features/transactions/TransactionDrawer";
+import { TransactionDrawer } from "@/ui/components/domain/TransactionDrawer";
 import {
   formatIsoDateToEs,
   getErrorMessage,

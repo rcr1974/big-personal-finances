@@ -38,7 +38,7 @@ import {
   getCurrentYearMonth,
 } from "@/ui/features/accounts/account-labels";
 import { IncomeExpenseChart } from "@/ui/features/accounts/IncomeExpenseChart";
-import { ReconcilePopover } from "@/ui/features/accounts/ReconcilePopover";
+import { ReconcilePopover } from "@/ui/components/domain/ReconcilePopover";
 import { cn } from "@/ui/lib/utils";
 
 function getErrorMessage(error: unknown, fallback: string): string {
