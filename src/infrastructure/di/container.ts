@@ -26,6 +26,8 @@ import {
   ArchiveVehicleUseCase,
   CreateVehicleUseCase,
   DeleteVehicleUseCase,
+  GetPortfolioOverviewUseCase,
+  GetVehicleDetailUseCase,
   ListVehiclesUseCase,
   UnarchiveVehicleUseCase,
   UpdateVehicleUseCase,
@@ -96,6 +98,11 @@ export interface ValuationsUseCases {
   readonly remove: DeleteValuationUseCase;
 }
 
+export interface PortfolioUseCases {
+  readonly getOverview: GetPortfolioOverviewUseCase;
+  readonly getVehicleDetail: GetVehicleDetailUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
@@ -110,6 +117,7 @@ export interface AppUseCases {
   readonly vehicles: VehiclesUseCases;
   readonly transactions: TransactionsUseCases;
   readonly valuations: ValuationsUseCases;
+  readonly portfolio: PortfolioUseCases;
 }
 
 export interface AppContainer {
@@ -213,6 +221,20 @@ export async function createContainer(
       remove: new DeleteValuationUseCase(
         vehicleRepository,
         valuationRepository,
+      ),
+    },
+    portfolio: {
+      getOverview: new GetPortfolioOverviewUseCase(
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      getVehicleDetail: new GetVehicleDetailUseCase(
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
       ),
     },
   };
