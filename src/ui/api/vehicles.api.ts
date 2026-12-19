@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { z } from "zod";
 import {
   type CreateVehicleInput,
@@ -36,6 +41,17 @@ function buildVehiclesListUrl(filters: ListVehiclesQuery): string {
   return `/api/vehicles?${params.toString()}`;
 }
 
+const PORTFOLIO_QUERY_ROOT = ["portfolio"] as const;
+
+async function invalidateVehicleQueries(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
+    queryClient.invalidateQueries({ queryKey: PORTFOLIO_QUERY_ROOT }),
+  ]);
+}
+
 export function useVehicles(filters: ListVehiclesQuery) {
   return useQuery<ListVehiclesResponseDto>({
     queryKey: vehiclesKeys.list(filters),
@@ -54,7 +70,7 @@ export function useCreateVehicle() {
         body: JSON.stringify(input),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+      await invalidateVehicleQueries(queryClient);
     },
   });
 }
@@ -74,7 +90,7 @@ export function useUpdateVehicle() {
         body: JSON.stringify(input),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+      await invalidateVehicleQueries(queryClient);
     },
   });
 }
@@ -90,7 +106,7 @@ export function useArchiveVehicle() {
         { method: "POST" },
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+      await invalidateVehicleQueries(queryClient);
     },
   });
 }
@@ -106,7 +122,7 @@ export function useUnarchiveVehicle() {
         { method: "POST" },
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+      await invalidateVehicleQueries(queryClient);
     },
   });
 }
@@ -120,7 +136,7 @@ export function useDeleteVehicle() {
         method: "DELETE",
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: vehiclesKeys.all });
+      await invalidateVehicleQueries(queryClient);
     },
   });
 }
