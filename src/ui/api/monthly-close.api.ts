@@ -20,6 +20,7 @@ import {
   SaveMonthlyCloseDraftResponseSchema,
 } from "@/shared/contracts/monthly-close.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
 import { portfolioKeys } from "@/ui/api/portfolio.api";
@@ -46,6 +47,7 @@ async function invalidateMonthlyCloseQueries(
     queryClient.invalidateQueries({ queryKey: accountsKeys.all }),
     queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
     queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
+    queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
   ]);
 }
 

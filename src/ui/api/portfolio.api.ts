@@ -11,6 +11,7 @@ import {
   type ValuationDto,
   ValuationDtoSchema,
 } from "@/shared/contracts/portfolio.contract";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 import { vehiclesKeys } from "@/ui/api/vehicles.api";
 
@@ -111,6 +112,7 @@ export function useUpsertValuation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
         queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
       ]);
     },
   });
@@ -137,6 +139,7 @@ export function useDeleteValuation() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
         queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
       ]);
     },
   });

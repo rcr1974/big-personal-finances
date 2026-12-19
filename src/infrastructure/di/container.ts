@@ -11,6 +11,12 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  CreateGoalUseCase,
+  DeleteGoalUseCase,
+  GetAnnualGoalsUseCase,
+  UpdateGoalUseCase,
+} from "@/application/use-cases/goals";
+import {
   CloseEmptyMonthUseCase,
   ExecuteMonthlyCloseUseCase,
   GetMonthlyCloseDraftUseCase,
@@ -46,6 +52,7 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  AnnualGoalRepository,
   AppSettingsRepository,
   MonthlyFlowRepository,
   ValuationRepository,
@@ -59,6 +66,7 @@ import {
   type DatabaseConnection,
 } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import {
   DrizzleCapitalTransactionRepository,
@@ -124,12 +132,20 @@ export interface MonthlyCloseUseCases {
   readonly closeEmpty: CloseEmptyMonthUseCase;
 }
 
+export interface GoalsUseCases {
+  readonly getAnnual: GetAnnualGoalsUseCase;
+  readonly create: CreateGoalUseCase;
+  readonly update: UpdateGoalUseCase;
+  readonly remove: DeleteGoalUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
   readonly transactions: ImplementedCapitalTransactionRepository;
   readonly valuations: ValuationRepository;
+  readonly goals: AnnualGoalRepository;
   readonly appSettings: AppSettingsRepository;
 }
 
@@ -141,6 +157,7 @@ export interface AppUseCases {
   readonly valuations: ValuationsUseCases;
   readonly portfolio: PortfolioUseCases;
   readonly monthlyClose: MonthlyCloseUseCases;
+  readonly goals: GoalsUseCases;
 }
 
 export interface AppContainer {
@@ -170,6 +187,7 @@ export async function createContainer(
     connection.db,
   );
   const valuationRepository = new DrizzleValuationRepository(connection.db);
+  const annualGoalRepository = new DrizzleAnnualGoalRepository(connection.db);
   const appSettingsRepository = new DrizzleAppSettingsRepository(connection.db);
 
   const transactionUnitOfWork =
@@ -213,6 +231,7 @@ export async function createContainer(
     vehicles: vehicleRepository,
     transactions: transactionRepository,
     valuations: valuationRepository,
+    goals: annualGoalRepository,
     appSettings: appSettingsRepository,
   };
 
@@ -297,6 +316,36 @@ export async function createContainer(
       ),
       execute: new ExecuteMonthlyCloseUseCase(monthlyCloseUnitOfWork, clock),
       closeEmpty: new CloseEmptyMonthUseCase(monthlyCloseUnitOfWork, clock),
+    },
+    goals: {
+      getAnnual: new GetAnnualGoalsUseCase(
+        annualGoalRepository,
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      create: new CreateGoalUseCase(
+        annualGoalRepository,
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      update: new UpdateGoalUseCase(
+        annualGoalRepository,
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      remove: new DeleteGoalUseCase(annualGoalRepository),
     },
   };
 

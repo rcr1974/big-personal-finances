@@ -6,6 +6,7 @@ import { bootstrapSession } from "@/ui/api/http-client";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
+import { GoalsPage } from "@/ui/features/goals/GoalsPage";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
@@ -75,10 +76,7 @@ export function App() {
               <Route path="/portfolio" element={<PortfolioPage />} />
               <Route path="/portfolio/:id" element={<VehicleDetailPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
-              <Route
-                path="/goals"
-                element={<PendingRoutePlaceholder title="Objetivos" />}
-              />
+              <Route path="/goals" element={<GoalsPage />} />
               <Route
                 path="/settings"
                 element={<PendingRoutePlaceholder title="Ajustes y Datos" />}

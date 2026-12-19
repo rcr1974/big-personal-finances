@@ -14,6 +14,7 @@ import {
   type VehicleDto,
   VehicleDtoSchema,
 } from "@/shared/contracts/vehicles.contract";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 
 export const vehiclesKeys = {
@@ -49,6 +50,7 @@ async function invalidateVehicleQueries(
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
     queryClient.invalidateQueries({ queryKey: PORTFOLIO_QUERY_ROOT }),
+    queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
   ]);
 }
 
