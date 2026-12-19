@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { z } from "zod";
 import {
   type AccountDto,
@@ -8,6 +13,7 @@ import {
   ListAccountsResponseSchema,
   type UpdateAccountInput,
 } from "@/shared/contracts/accounts.contract";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 
 export const accountsKeys = {
@@ -15,6 +21,15 @@ export const accountsKeys = {
   list: (includeArchived: boolean) =>
     ["accounts", { includeArchived }] as const,
 };
+
+async function invalidateAccountQueries(
+  queryClient: QueryClient,
+): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: accountsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+  ]);
+}
 
 export function useAccounts(includeArchived: boolean) {
   return useQuery<ListAccountsResponseDto>({
@@ -37,7 +52,7 @@ export function useCreateAccount() {
         body: JSON.stringify(input),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
+      await invalidateAccountQueries(queryClient);
     },
   });
 }
@@ -57,7 +72,7 @@ export function useUpdateAccount() {
         body: JSON.stringify(input),
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
+      await invalidateAccountQueries(queryClient);
     },
   });
 }
@@ -73,7 +88,7 @@ export function useArchiveAccount() {
         { method: "POST" },
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
+      await invalidateAccountQueries(queryClient);
     },
   });
 }
@@ -89,7 +104,7 @@ export function useUnarchiveAccount() {
         { method: "POST" },
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
+      await invalidateAccountQueries(queryClient);
     },
   });
 }
@@ -103,7 +118,7 @@ export function useDeleteAccount() {
         method: "DELETE",
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountsKeys.all });
+      await invalidateAccountQueries(queryClient);
     },
   });
 }

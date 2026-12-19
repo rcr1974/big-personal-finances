@@ -10,6 +10,7 @@ import {
   UpsertMonthlyFlowResponseSchema,
 } from "@/shared/contracts/monthly-flows.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 
 export const monthlyFlowsKeys = {
@@ -67,6 +68,7 @@ export function useUpsertMonthlyFlow() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: monthlyFlowsKeys.all }),
         queryClient.invalidateQueries({ queryKey: accountsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
       ]);
     },
   });

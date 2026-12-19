@@ -15,6 +15,7 @@ import {
   type UpdateTransactionInput,
 } from "@/shared/contracts/transactions.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
+import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 import { monthlyCloseKeys } from "@/ui/api/monthly-close.api";
 import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
@@ -61,6 +62,7 @@ async function invalidateCapitalQueries(
     queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
     queryClient.invalidateQueries({ queryKey: monthlyFlowsKeys.all }),
     queryClient.invalidateQueries({ queryKey: monthlyCloseKeys.all }),
+    queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
   ]);
 }
 
