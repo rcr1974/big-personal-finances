@@ -40,9 +40,12 @@ export function PreferencesCard({ settings }: PreferencesCardProps) {
   const updateMutation = useUpdateSettings();
 
   const {
+    clearErrors,
     control,
+    getValues,
     handleSubmit,
     reset,
+    setValue,
     watch,
     formState: { errors, isDirty },
   } = useForm<PreferencesFormValues>({
@@ -171,7 +174,24 @@ export function PreferencesCard({ settings }: PreferencesCardProps) {
                 <Switch
                   id={alertsSwitchId}
                   checked={field.value}
-                  onCheckedChange={field.onChange}
+                  onCheckedChange={(checked) => {
+                    field.onChange(checked);
+                    if (!checked) {
+                      const currentThreshold = getValues("anomalyThresholdPct");
+                      const isThresholdValid =
+                        Number.isSafeInteger(currentThreshold) &&
+                        currentThreshold >= 5 &&
+                        currentThreshold <= 100;
+                      if (!isThresholdValid) {
+                        setValue(
+                          "anomalyThresholdPct",
+                          settings.anomalyThresholdPct,
+                          { shouldDirty: false, shouldValidate: false },
+                        );
+                        clearErrors("anomalyThresholdPct");
+                      }
+                    }
+                  }}
                   disabled={updateMutation.isPending}
                   aria-label="Activar alertas de variación brusca en Cierre Mensual"
                 />

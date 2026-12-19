@@ -2,6 +2,8 @@ import type { BackupFileDto } from "@/shared/contracts/backup.contract";
 import type { DataCountsDto } from "@/shared/contracts/settings.contract";
 import { ApiClientError } from "@/ui/api/http-client";
 
+export const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024;
+
 export interface BackupCountRowMeta {
   readonly key: keyof DataCountsDto;
   readonly label: string;

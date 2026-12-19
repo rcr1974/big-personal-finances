@@ -8,6 +8,7 @@ import {
   mapAccountToRow,
   mapRowToAccount,
 } from "@/infrastructure/persistence/drizzle/mappers/account.mapper";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import {
   accounts,
   capitalTransactions,
@@ -283,9 +284,10 @@ export class DrizzleAccountRepository implements AccountRepository {
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(accounts)
-      .values(items.map((account) => mapAccountToRow(userId, account)));
+    const rows = items.map((account) => mapAccountToRow(userId, account));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(accounts).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

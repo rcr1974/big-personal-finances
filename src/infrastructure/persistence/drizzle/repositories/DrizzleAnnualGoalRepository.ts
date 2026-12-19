@@ -7,6 +7,7 @@ import {
   mapRowToGoal,
 } from "@/infrastructure/persistence/drizzle/mappers/goal.mapper";
 import { annualGoals } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 
 export class DrizzleAnnualGoalRepository implements AnnualGoalRepository {
   private readonly db: DbExecutor;
@@ -87,9 +88,10 @@ export class DrizzleAnnualGoalRepository implements AnnualGoalRepository {
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(annualGoals)
-      .values(items.map((goal) => mapGoalToRow(userId, goal)));
+    const rows = items.map((goal) => mapGoalToRow(userId, goal));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(annualGoals).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

@@ -7,6 +7,7 @@ import {
   mapRowToAppSettings,
 } from "@/infrastructure/persistence/drizzle/mappers/settings.mapper";
 import { appSettings } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 
 export class DrizzleAppSettingsRepository implements AppSettingsRepository {
   private readonly db: DbExecutor;
@@ -53,9 +54,10 @@ export class DrizzleAppSettingsRepository implements AppSettingsRepository {
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(appSettings)
-      .values(items.map((settings) => mapAppSettingsToRow(userId, settings)));
+    const rows = items.map((settings) => mapAppSettingsToRow(userId, settings));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(appSettings).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

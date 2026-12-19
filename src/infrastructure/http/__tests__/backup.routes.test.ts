@@ -339,5 +339,16 @@ describe("Rutas HTTP de Previsualización e Importación Backup S23", () => {
     expect(ApiErrorSchema.parse(await settingsOver1Mb.json()).code).toBe(
       "PAYLOAD_TOO_LARGE",
     );
+
+    // Métodos distintos de POST en /api/backup/preview no saltan el límite global de 1 MB
+    const putPreviewOver1Mb = await app.request("/api/backup/preview", {
+      method: "PUT",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: largeValidJson,
+    });
+    expect(putPreviewOver1Mb.status).toBe(413);
+    expect(ApiErrorSchema.parse(await putPreviewOver1Mb.json()).code).toBe(
+      "PAYLOAD_TOO_LARGE",
+    );
   });
 });

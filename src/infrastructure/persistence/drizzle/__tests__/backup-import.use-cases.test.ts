@@ -580,4 +580,95 @@ describe("PreviewBackupImport e ImportBackupJson sobre SQLite :memory: (S23)", (
       ),
     ).not.toBeNull();
   });
+
+  it("ImportBackupJson normaliza textos (trim, isinOrTicker, notes) y deduplica goal.scopeIds al restaurar backups editados manualmente", async () => {
+    const validBackup = buildPortableBackup(clock, "normalize-import-seed");
+    const firstAccount = validBackup.data.accounts[0];
+    const firstVehicle = validBackup.data.vehicles[0];
+    const firstTx = validBackup.data.transactions[0];
+    const accountsGoal = validBackup.data.goals.find(
+      (g) => g.scope === "accounts",
+    );
+    expect(firstAccount).toBeDefined();
+    expect(firstVehicle).toBeDefined();
+    expect(firstTx).toBeDefined();
+    expect(accountsGoal).toBeDefined();
+    if (!firstAccount || !firstVehicle || !firstTx || !accountsGoal) {
+      return;
+    }
+
+    const paddedBackup: BackupFileDto = {
+      ...validBackup,
+      data: {
+        ...validBackup.data,
+        accounts: [
+          {
+            ...firstAccount,
+            name: "  Cuenta Nómina  ",
+            institution: "  BBVA  ",
+          },
+          ...validBackup.data.accounts.slice(1),
+        ],
+        vehicles: [
+          {
+            ...firstVehicle,
+            name: "  Vanguard Global  ",
+            institution: "  MyInvestor  ",
+            isinOrTicker: "  ie00b03hd191  ",
+          },
+          ...validBackup.data.vehicles.slice(1),
+        ],
+        transactions: [
+          {
+            ...firstTx,
+            notes: "   ",
+          },
+          ...validBackup.data.transactions.slice(1),
+        ],
+        goals: validBackup.data.goals.map((g) =>
+          g.id === accountsGoal.id
+            ? {
+                ...g,
+                name: "  Techo de gasto  ",
+                scopeIds: [firstAccount.id, firstAccount.id],
+              }
+            : g,
+        ),
+      },
+    };
+
+    const result = await container.useCases.backup.importJson.execute(
+      USER_A,
+      paddedBackup,
+    );
+    expect(result.imported).toBe(true);
+
+    const restoredAccount = await container.repositories.accounts.findById(
+      USER_A,
+      firstAccount.id,
+    );
+    expect(restoredAccount?.name).toBe("Cuenta Nómina");
+    expect(restoredAccount?.institution).toBe("BBVA");
+
+    const restoredVehicle = await container.repositories.vehicles.findById(
+      USER_A,
+      firstVehicle.id,
+    );
+    expect(restoredVehicle?.name).toBe("Vanguard Global");
+    expect(restoredVehicle?.institution).toBe("MyInvestor");
+    expect(restoredVehicle?.isinOrTicker).toBe("IE00B03HD191");
+
+    const restoredTx = await container.repositories.transactions.findById(
+      USER_A,
+      firstTx.id,
+    );
+    expect(restoredTx?.notes).toBeNull();
+
+    const restoredGoal = await container.repositories.goals.findById(
+      USER_A,
+      accountsGoal.id,
+    );
+    expect(restoredGoal?.name).toBe("Techo de gasto");
+    expect(restoredGoal?.scopeIds).toEqual([firstAccount.id]);
+  });
 });

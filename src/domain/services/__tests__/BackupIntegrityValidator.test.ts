@@ -439,4 +439,43 @@ describe("BackupIntegrityValidator (S23)", () => {
     });
     expect(unsafeCents.length).toBeGreaterThan(0);
   });
+
+  it("rechaza cadenas de solo espacios en name e institution de accounts y vehicles", () => {
+    const backup = buildValidDemoBackup();
+    const firstAccount = backup.data.accounts[0];
+    const firstVehicle = backup.data.vehicles[0];
+    if (!firstAccount || !firstVehicle) {
+      return;
+    }
+
+    const blankAccountErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        accounts: [
+          { ...firstAccount, name: "   ", institution: " \t " },
+          ...backup.data.accounts.slice(1),
+        ],
+      },
+    });
+    expect(blankAccountErrors.some((e) => e.includes("name"))).toBe(true);
+    expect(blankAccountErrors.some((e) => e.includes("institution"))).toBe(
+      true,
+    );
+
+    const blankVehicleErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        vehicles: [
+          { ...firstVehicle, name: "   ", institution: "   " },
+          ...backup.data.vehicles.slice(1),
+        ],
+      },
+    });
+    expect(blankVehicleErrors.some((e) => e.includes("name"))).toBe(true);
+    expect(blankVehicleErrors.some((e) => e.includes("institution"))).toBe(
+      true,
+    );
+  });
 });

@@ -122,7 +122,10 @@ export function createApiBodyLimitMiddleware(): MiddlewareHandler<AppEnv> {
   });
 
   return async (c, next) => {
-    if (BACKUP_LARGE_PAYLOAD_PATHS.has(c.req.path)) {
+    if (
+      c.req.method.toUpperCase() === "POST" &&
+      BACKUP_LARGE_PAYLOAD_PATHS.has(c.req.path)
+    ) {
       await next();
       return undefined;
     }

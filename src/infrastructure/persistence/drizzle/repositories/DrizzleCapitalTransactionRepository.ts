@@ -16,6 +16,7 @@ import {
   capitalTransactions,
   vehicles,
 } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 
 export class DrizzleCapitalTransactionRepository
   implements CapitalTransactionRepository
@@ -302,13 +303,12 @@ export class DrizzleCapitalTransactionRepository
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(capitalTransactions)
-      .values(
-        items.map((transaction) =>
-          mapCapitalTransactionToRow(userId, transaction),
-        ),
-      );
+    const rows = items.map((transaction) =>
+      mapCapitalTransactionToRow(userId, transaction),
+    );
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(capitalTransactions).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

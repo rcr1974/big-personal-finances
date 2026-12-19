@@ -7,6 +7,7 @@ import {
   mapRowToMonthlyFlow,
 } from "@/infrastructure/persistence/drizzle/mappers/monthly-flow.mapper";
 import { monthlyFlows } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import type { YearMonthString } from "@/shared/contracts/common.contract";
 
 export class DrizzleMonthlyFlowRepository implements MonthlyFlowRepository {
@@ -181,9 +182,10 @@ export class DrizzleMonthlyFlowRepository implements MonthlyFlowRepository {
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(monthlyFlows)
-      .values(items.map((flow) => mapMonthlyFlowToRow(userId, flow)));
+    const rows = items.map((flow) => mapMonthlyFlowToRow(userId, flow));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(monthlyFlows).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

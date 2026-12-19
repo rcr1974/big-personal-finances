@@ -5,6 +5,7 @@ import {
   type LoadDemoDataRepositories,
   type ResetAppDataRepositories,
 } from "@/application/use-cases/settings";
+import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -557,6 +558,52 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     );
     expect(await container.repositories.appSettings.countByUser(USER_B)).toBe(
       1,
+    );
+  });
+
+  it("insertMany inserta por lotes superando el límite SQLITE_MAX_VARIABLE_NUMBER (3.000 movimientos)", async () => {
+    const account = await container.useCases.accounts.create.execute(USER_A, {
+      name: "Cuenta Lote",
+      institution: "BBVA",
+      type: "checking",
+      initialBalanceCents: 100_000,
+      startMonth: "2026-01",
+    });
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Fondo Lote",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
+
+    const bulkCount = 3_000;
+    const bulkTransactions: CapitalTransaction[] = Array.from(
+      { length: bulkCount },
+      (_, index) => ({
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        userId: USER_A,
+        date: "2026-06-15",
+        yearMonth: "2026-06",
+        type: "buy",
+        sourceAccountId: account.id,
+        targetAccountId: null,
+        sourceVehicleId: null,
+        targetVehicleId: vehicle.id,
+        amountCents: 1_000,
+        isFullLiquidation: false,
+        notes: null,
+        createdAt: "2026-06-15T10:00:00.000Z",
+      }),
+    );
+
+    await container.repositories.transactions.insertMany(
+      USER_A,
+      bulkTransactions,
+    );
+
+    expect(await container.repositories.transactions.countByUser(USER_A)).toBe(
+      bulkCount,
     );
   });
 });

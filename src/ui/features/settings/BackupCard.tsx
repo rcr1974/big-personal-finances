@@ -29,6 +29,7 @@ import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   BACKUP_COUNT_ITEMS,
+  MAX_BACKUP_FILE_BYTES,
   buildBackupFilename,
   extractApiValidationErrors,
   formatBackupDateTime,
@@ -127,6 +128,13 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
     setPreviewResult(null);
     setImportError(null);
     setImportErrorDetails([]);
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      setLocalFileError(
+        "El archivo supera el tamaño máximo permitido (10 MB).",
+      );
+      return;
+    }
 
     setIsReadingFile(true);
     let rawText: string;

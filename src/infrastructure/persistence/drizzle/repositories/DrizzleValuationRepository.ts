@@ -7,6 +7,7 @@ import {
   mapValuationToRow,
 } from "@/infrastructure/persistence/drizzle/mappers/valuation.mapper";
 import { valuations } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 
 export class DrizzleValuationRepository implements ValuationRepository {
   private readonly db: DbExecutor;
@@ -114,9 +115,12 @@ export class DrizzleValuationRepository implements ValuationRepository {
     if (items.length === 0) {
       return;
     }
-    await this.db
-      .insert(valuations)
-      .values(items.map((valuation) => mapValuationToRow(userId, valuation)));
+    const rows = items.map((valuation) =>
+      mapValuationToRow(userId, valuation),
+    );
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(valuations).values(batch);
+    }
   }
 
   async countByUser(userId: string): Promise<number> {

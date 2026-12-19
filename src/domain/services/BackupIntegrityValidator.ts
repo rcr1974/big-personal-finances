@@ -43,6 +43,16 @@ function validateYearMonthField(
   }
 }
 
+function validateNonBlankText(
+  errors: string[],
+  context: string,
+  value: string,
+): void {
+  if (value.trim().length === 0) {
+    errors.push(`${context}: no puede estar vacío ni contener solo espacios.`);
+  }
+}
+
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
     const errors: string[] = [];
@@ -64,6 +74,12 @@ export class BackupIntegrityValidator {
         accountIds.add(account.id);
       }
 
+      validateNonBlankText(errors, `Cuenta "${account.id}" (name)`, account.name);
+      validateNonBlankText(
+        errors,
+        `Cuenta "${account.id}" (institution)`,
+        account.institution,
+      );
       validateMoneyField(
         errors,
         `Cuenta "${account.id}" (initialBalanceCents)`,
@@ -86,6 +102,12 @@ export class BackupIntegrityValidator {
         vehicleIds.add(vehicle.id);
       }
 
+      validateNonBlankText(errors, `Vehículo "${vehicle.id}" (name)`, vehicle.name);
+      validateNonBlankText(
+        errors,
+        `Vehículo "${vehicle.id}" (institution)`,
+        vehicle.institution,
+      );
       validateMoneyField(
         errors,
         `Vehículo "${vehicle.id}" (initialValueCents)`,

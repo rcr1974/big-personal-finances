@@ -75,7 +75,7 @@ Este documento describe la arquitectura hexagonal, los flujos de ejecución y la
 - **Motivo:** Experiencia de aplicación de escritorio local sin dependencias de red externa ni procesos huérfanos.
 
 ### ADR-07: Seguridad Local-First, OWASP y Token de Sesión Efímero
-- **Decisión:** Proteger la API local (`127.0.0.1`) mediante defensa en profundidad sin fricción de login: validación estricta de `Host` (anti DNS Rebinding), validación de `Origin` + cabecera `X-Cierre-Client: web` en mutaciones (anti CSRF), cabeceras OWASP (`secureHeaders`), `bodyLimit` (`1 MB` general, `10 MB` en `/api/backup/*`), ocultación estricta de *stack traces* y un **token de sesión efímero de 256 bits** en RAM emitido como cookie `HttpOnly; SameSite=Strict` vía `POST /api/auth/bootstrap` y validado con `crypto.timingSafeEqual`.
+- **Decisión:** Proteger la API local (`127.0.0.1`) mediante defensa en profundidad sin fricción de login: validación estricta de `Host` (anti DNS Rebinding), validación de `Origin` + cabecera `X-Cierre-Client: web` en mutaciones (anti CSRF), cabeceras OWASP (`secureHeaders`), `bodyLimit` (`1 MB` general, `10 MB` en `POST /api/backup/preview` y `POST /api/backup/import`), ocultación estricta de *stack traces* y un **token de sesión efímero de 256 bits** en RAM emitido como cookie `HttpOnly; SameSite=Strict` vía `POST /api/auth/bootstrap` y validado con `crypto.timingSafeEqual`.
 - **Motivo:** Impide que pestañas web maliciosas externas interactúen con `127.0.0.1:3456` (por ejemplo, contra `/api/settings/reset` o `/api/shutdown`), cumple las salvaguardas aplicables de OWASP API Top 10 y deja listo `sessionAuthMiddleware` + `c.get("userId")` para sustituirlo en el futuro por JWT sin modificar rutas ni casos de uso.
 
 ---

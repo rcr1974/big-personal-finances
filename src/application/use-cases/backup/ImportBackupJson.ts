@@ -81,12 +81,22 @@ export class ImportBackupJsonUseCase {
 
     const accounts: Account[] = backup.data.accounts.map((item) => ({
       ...item,
+      name: item.name.trim(),
+      institution: item.institution.trim(),
       userId,
     }));
-    const vehicles: Vehicle[] = backup.data.vehicles.map((item) => ({
-      ...item,
-      userId,
-    }));
+    const vehicles: Vehicle[] = backup.data.vehicles.map((item) => {
+      const normalizedTicker =
+        item.isinOrTicker !== null ? item.isinOrTicker.trim() : "";
+      return {
+        ...item,
+        name: item.name.trim(),
+        institution: item.institution.trim(),
+        isinOrTicker:
+          normalizedTicker.length > 0 ? normalizedTicker.toUpperCase() : null,
+        userId,
+      };
+    });
     const monthlyFlows: MonthlyFlow[] = backup.data.monthlyFlows.map(
       (item) => ({
         ...item,
@@ -98,15 +108,20 @@ export class ImportBackupJsonUseCase {
       userId,
     }));
     const transactions: CapitalTransaction[] = backup.data.transactions.map(
-      (item) => ({
-        ...item,
-        userId,
-      }),
+      (item) => {
+        const normalizedNotes = item.notes !== null ? item.notes.trim() : "";
+        return {
+          ...item,
+          notes: normalizedNotes.length > 0 ? normalizedNotes : null,
+          userId,
+        };
+      },
     );
     const goals: AnnualGoal[] = backup.data.goals.map((item) => ({
       ...item,
+      name: item.name.trim(),
       userId,
-      scopeIds: [...item.scopeIds],
+      scopeIds: Array.from(new Set(item.scopeIds)),
     }));
 
     await this.unitOfWork.run(async (repos) => {

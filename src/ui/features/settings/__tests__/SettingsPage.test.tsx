@@ -569,4 +569,179 @@ describe("SettingsPage", () => {
     expect(invalidateSpy).toHaveBeenCalledWith();
     expect(queryClient.getQueryState(["accounts"])?.isInvalidated).toBe(true);
   });
+
+  it("PreferencesCard restaura el último umbral válido al apagar alertas si el campo contenía un valor inválido y permite guardar", async () => {
+    const user = userEvent.setup();
+    const updatedSettings: AppSettingsDto = {
+      ...DEFAULT_SETTINGS,
+      anomalyThresholdPct: 25,
+      anomalyAlertsEnabled: false,
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === "/api/settings" && init?.method === "PATCH") {
+        return createJsonResponse(updatedSettings);
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderSettingsPage();
+
+    const thresholdInput = await screen.findByLabelText(/Umbral de variación/i);
+    await user.clear(thresholdInput);
+    await user.type(thresholdInput, "4");
+    await user.click(
+      screen.getByRole("button", { name: /Guardar preferencias/i }),
+    );
+    expect(await screen.findByText(/Mínimo 5%/i)).toBeInTheDocument();
+
+    const alertsSwitch = screen.getByRole("switch", {
+      name: /Activar alertas de variación brusca/i,
+    });
+    await user.click(alertsSwitch);
+
+    expect(thresholdInput).toBeDisabled();
+    expect(thresholdInput).toHaveValue(25);
+    expect(screen.queryByText(/Mínimo 5%/i)).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /Guardar preferencias/i }),
+    );
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/settings",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({
+            anomalyThresholdPct: 25,
+            anomalyAlertsEnabled: false,
+          }),
+        }),
+      );
+    });
+  });
+
+  it("BackupCard rechaza en cliente archivos > 10 MB sin llamar a la API, y muestra banners de error con Reintentar en preview y error en export", async () => {
+    const user = userEvent.setup();
+    let previewAttempts = 0;
+
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/backup/export") {
+        return createJsonResponse(
+          {
+            code: "INTERNAL_ERROR",
+            message: "Error temporal al generar el archivo JSON",
+          },
+          500,
+        );
+      }
+      if (url === "/api/backup/preview") {
+        previewAttempts += 1;
+        if (previewAttempts === 1) {
+          return createJsonResponse(
+            {
+              code: "INTERNAL_ERROR",
+              message: "Fallo temporal al analizar la copia",
+            },
+            500,
+          );
+        }
+        return createJsonResponse(VALID_PREVIEW);
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderSettingsPage();
+    await screen.findByText(/Copia de Seguridad Portable JSON/i);
+
+    // 1. Archivo > 10 MB rechazado en cliente antes de leer o llamar a la API
+    const fileInput = screen.getByLabelText(/Seleccionar archivo JSON/i);
+    const oversizedFile = new File(["{}"], "enorme.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(oversizedFile, "size", {
+      value: 10 * 1024 * 1024 + 1,
+    });
+    fireEvent.change(fileInput, { target: { files: [oversizedFile] } });
+
+    expect(
+      await screen.findByText(/supera el tamaño máximo permitido \(10 MB\)/i),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(
+        (call) => String(call[0]) === "/api/backup/preview",
+      ),
+    ).toBe(false);
+
+    // 2. Error en /api/backup/export muestra InlineBanner con el mensaje del servidor
+    await user.click(
+      screen.getByRole("button", { name: /Exportar copia JSON/i }),
+    );
+    expect(
+      await screen.findByText("Error temporal al generar el archivo JSON"),
+    ).toBeInTheDocument();
+
+    // 3. Error HTTP en /api/backup/preview muestra InlineBanner y botón Reintentar recupera la vista previa
+    const validFile = new File(
+      [JSON.stringify(SAMPLE_BACKUP)],
+      "valido.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+
+    expect(
+      await screen.findByText("Fallo temporal al analizar la copia"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Reintentar/i }));
+
+    expect(
+      await screen.findByRole("table", {
+        name: /Comparativa de datos del backup/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("DangerZoneCard muestra el error del servidor en InlineBanner si falla el reset", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/settings/reset") {
+        return createJsonResponse(
+          {
+            code: "INTERNAL_ERROR",
+            message: "No se pudo completar el borrado local",
+          },
+          500,
+        );
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderSettingsPage();
+
+    const resetButton = await screen.findByRole("button", {
+      name: /Borrar todos los datos/i,
+    });
+    await user.click(resetButton);
+
+    const dialog = await screen.findByRole("dialog");
+    await user.type(
+      within(dialog).getByLabelText(/Escribe BORRAR para confirmar/i),
+      "BORRAR",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: /Borrar todo/i }),
+    );
+
+    expect(
+      await screen.findByText("No se pudo completar el borrado local"),
+    ).toBeInTheDocument();
+  });
 });
