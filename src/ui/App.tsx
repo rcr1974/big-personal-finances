@@ -6,6 +6,7 @@ import { bootstrapSession } from "@/ui/api/http-client";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
+import { DashboardPage } from "@/ui/features/dashboard/DashboardPage";
 import { GoalsPage } from "@/ui/features/goals/GoalsPage";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
@@ -67,10 +68,7 @@ export function App() {
         <AppShell>
           <div data-session-ready={sessionReady ? "true" : "false"}>
             <Routes>
-              <Route
-                path="/"
-                element={<PendingRoutePlaceholder title="Resumen patrimonial" />}
-              />
+              <Route path="/" element={<DashboardPage />} />
               <Route path="/monthly-close" element={<MonthlyClosePage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/portfolio" element={<PortfolioPage />} />
