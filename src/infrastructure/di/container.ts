@@ -18,9 +18,17 @@ import {
   type RecordTransactionRepositories,
 } from "@/application/use-cases/transactions";
 import {
+  DeleteValuationUseCase,
+  UpsertValuationUseCase,
+  type DeleteValuationRepositories,
+  type UpsertValuationRepositories,
+} from "@/application/use-cases/valuations";
+import {
   ArchiveVehicleUseCase,
   CreateVehicleUseCase,
   DeleteVehicleUseCase,
+  GetPortfolioOverviewUseCase,
+  GetVehicleDetailUseCase,
   ListVehiclesUseCase,
   UnarchiveVehicleUseCase,
   UpdateVehicleUseCase,
@@ -86,12 +94,22 @@ export interface MonthlyFlowsUseCases {
   readonly upsert: UpsertMonthlyFlowUseCase;
 }
 
+export interface ValuationsUseCases {
+  readonly upsert: UpsertValuationUseCase;
+  readonly remove: DeleteValuationUseCase;
+}
+
+export interface PortfolioUseCases {
+  readonly getOverview: GetPortfolioOverviewUseCase;
+  readonly getVehicleDetail: GetVehicleDetailUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
   readonly transactions: ImplementedCapitalTransactionRepository;
-  readonly valuations: Pick<ValuationRepository, "upsert">;
+  readonly valuations: ValuationRepository;
 }
 
 export interface AppUseCases {
@@ -99,6 +117,8 @@ export interface AppUseCases {
   readonly monthlyFlows: MonthlyFlowsUseCases;
   readonly vehicles: VehiclesUseCases;
   readonly transactions: TransactionsUseCases;
+  readonly valuations: ValuationsUseCases;
+  readonly portfolio: PortfolioUseCases;
 }
 
 export interface AppContainer {
@@ -143,6 +163,13 @@ export async function createContainer(
       monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
       transactions: new DrizzleCapitalTransactionRepository(tx),
     }));
+
+  const valuationUnitOfWork = new DrizzleUnitOfWork<
+    UpsertValuationRepositories & DeleteValuationRepositories
+  >(connection.db, (tx) => ({
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+  }));
 
   const repositories: AppRepositories = {
     accounts: accountRepository,
@@ -190,6 +217,24 @@ export async function createContainer(
         vehicleRepository,
       ),
       remove: new DeleteTransactionUseCase(transactionRepository),
+    },
+    valuations: {
+      upsert: new UpsertValuationUseCase(valuationUnitOfWork, clock),
+      remove: new DeleteValuationUseCase(valuationUnitOfWork, clock),
+    },
+    portfolio: {
+      getOverview: new GetPortfolioOverviewUseCase(
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
+      getVehicleDetail: new GetVehicleDetailUseCase(
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        clock,
+      ),
     },
   };
 

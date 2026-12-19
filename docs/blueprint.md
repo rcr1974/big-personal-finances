@@ -196,7 +196,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **05** | `GET /api/monthly-flows` | `GetMonthlyFlows` | `?yearMonth=YYYY-MM` |
 | **05** | `GET /api/monthly-flows/history` | `GetMonthlyFlowsHistory` | `?range=6m\|1y\|all` (Gráfica 2). |
 | **05** | `PUT /api/monthly-flows/:accountId/:yearMonth` | `UpsertMonthlyFlow` | Devuelve fila actualizada + `warnings[]`. |
-| **06** | `GET /api/portfolio` | `GetPortfolioOverview` | `?asOfMonth=YYYY-MM&range=6m\|1y\|all` (KPIs + Gráfica 3). |
+| **06** | `GET /api/portfolio` | `GetPortfolioOverview` | `?asOfMonth=YYYY-MM&range=6m\|1y\|all&includeArchived=true\|false` (KPIs + Gráfica 3). |
 | **06** | `GET /api/portfolio/:id` | `GetVehicleDetail` | `?asOfMonth=YYYY-MM&range=6m\|1y\|all` (Ficha + Gráfica 4). |
 | **06** | `PUT /api/valuations/:vehicleId/:yearMonth` | `UpsertValuation` | Atómico (`UnitOfWork`); sincroniza info en `vehicles`. |
 | **06** | `DELETE /api/valuations/:vehicleId/:yearMonth` | `DeleteValuation` | HTTP `204`. |

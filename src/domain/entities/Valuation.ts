@@ -2,6 +2,8 @@ import { ValidationError } from "@/domain/errors/DomainError";
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 
+const INFO_UNITS_REGEX = /^\d+(\.\d{1,8})?$/;
+
 export interface Valuation {
   readonly id: string;
   readonly userId: string;
@@ -24,6 +26,19 @@ export interface CreateValuationParams {
   readonly nowIso: string;
 }
 
+function normalizeInfoUnits(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (!INFO_UNITS_REGEX.test(trimmed)) {
+    throw new ValidationError("Formato decimal inválido (ej. 12.3456).", {
+      field: "infoUnits",
+    });
+  }
+  return trimmed;
+}
+
 export function createValuation(params: CreateValuationParams): Valuation {
   const yearMonth = YearMonth.parse(params.yearMonth).toString();
   const totalValue = Money.fromCents(params.totalValueCents);
@@ -33,6 +48,8 @@ export function createValuation(params: CreateValuationParams): Valuation {
       cents: params.totalValueCents,
     });
   }
+
+  const infoUnits = normalizeInfoUnits(params.infoUnits);
 
   let infoUnitPriceCents: number | null = null;
   if (
@@ -58,7 +75,7 @@ export function createValuation(params: CreateValuationParams): Valuation {
     vehicleId: params.vehicleId,
     yearMonth,
     totalValueCents: totalValue.cents,
-    infoUnits: params.infoUnits ?? null,
+    infoUnits,
     infoUnitPriceCents,
     updatedAt: params.nowIso,
   };

@@ -7,6 +7,7 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
+import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
 import { AppShell } from "@/ui/layout/AppShell";
 
@@ -74,10 +75,7 @@ export function App() {
               />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/portfolio" element={<PortfolioPage />} />
-              <Route
-                path="/portfolio/:id"
-                element={<PendingRoutePlaceholder title="Detalle del vehículo" />}
-              />
+              <Route path="/portfolio/:id" element={<VehicleDetailPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route
                 path="/goals"

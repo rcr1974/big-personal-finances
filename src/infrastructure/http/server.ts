@@ -15,7 +15,9 @@ import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.rout
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
+import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
+import { createValuationsRoutes } from "@/infrastructure/http/routes/valuations.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
 import type { AppEnv } from "@/infrastructure/http/types";
 
@@ -64,6 +66,14 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/transactions",
       createTransactionsRoutes(options.container.useCases.transactions),
+    );
+    app.route(
+      "/api/valuations",
+      createValuationsRoutes(options.container.useCases.valuations),
+    );
+    app.route(
+      "/api/portfolio",
+      createPortfolioRoutes(options.container.useCases.portfolio),
     );
   }
 

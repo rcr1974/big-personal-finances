@@ -80,3 +80,48 @@ export function computeInformativeTotalCents(
 
   return Number(rounded);
 }
+
+export function formatIsoDateToEs(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (
+    match === null ||
+    match[1] === undefined ||
+    match[2] === undefined ||
+    match[3] === undefined
+  ) {
+    return isoDate;
+  }
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function getPortfolioErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+  return fallback;
+}
+
+export function getGainTone(cents: number): "default" | "positive" | "negative" {
+  if (cents > 0) {
+    return "positive";
+  }
+  if (cents < 0) {
+    return "negative";
+  }
+  return "default";
+}
+
+export function getGainBadgeVariant(
+  cents: number,
+): "neutral" | "positive" | "negative" {
+  if (cents > 0) {
+    return "positive";
+  }
+  if (cents < 0) {
+    return "negative";
+  }
+  return "neutral";
+}
