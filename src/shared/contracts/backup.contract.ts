@@ -7,6 +7,7 @@ import {
   TransactionTypeSchema,
   VehicleTypeSchema,
 } from "./enums.contract";
+import { DataCountsSchema } from "./settings.contract";
 import { InfoUnitsSchema, NonNegativeCentsSchema } from "./vehicles.contract";
 
 export const BackupSettingsSchema = z.object({
@@ -108,3 +109,23 @@ export const BackupFileSchema = z.object({
 });
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;
+
+export const PreviewBackupImportResponseSchema = z.object({
+  isValid: z.boolean(),
+  schemaVersion: z.number().int().nullable(),
+  exportedAt: z.string().nullable(),
+  incomingCounts: DataCountsSchema.nullable(),
+  currentCounts: DataCountsSchema,
+  errors: z.array(z.string()),
+});
+
+export type PreviewBackupImportResponseDto = z.infer<
+  typeof PreviewBackupImportResponseSchema
+>;
+
+export const ImportBackupResponseSchema = z.object({
+  imported: z.literal(true),
+  counts: DataCountsSchema,
+});
+
+export type ImportBackupResponseDto = z.infer<typeof ImportBackupResponseSchema>;

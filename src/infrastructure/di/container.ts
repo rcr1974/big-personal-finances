@@ -11,6 +11,10 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  ImportBackupJsonUseCase,
+  PreviewBackupImportUseCase,
+} from "@/application/use-cases/backup";
+import {
   GetDashboardSnapshotUseCase,
 } from "@/application/use-cases/dashboard";
 import {
@@ -162,6 +166,8 @@ export interface SettingsUseCases {
 
 export interface BackupUseCases {
   readonly exportJson: ExportBackupJsonUseCase;
+  readonly previewImport: PreviewBackupImportUseCase;
+  readonly importJson: ImportBackupJsonUseCase;
 }
 
 export interface AppRepositories {
@@ -411,6 +417,15 @@ export async function createContainer(
         clock,
         APP_VERSION,
       ),
+      previewImport: new PreviewBackupImportUseCase({
+        accounts: accountRepository,
+        monthlyFlows: monthlyFlowRepository,
+        vehicles: vehicleRepository,
+        valuations: valuationRepository,
+        transactions: transactionRepository,
+        goals: annualGoalRepository,
+      }),
+      importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },
   };
 

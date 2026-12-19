@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BackupFileSchema } from "@/shared/contracts/backup.contract";
+import {
+  BackupFileSchema,
+  ImportBackupResponseSchema,
+  PreviewBackupImportResponseSchema,
+} from "@/shared/contracts/backup.contract";
 import {
   AppSettingsDtoSchema,
   LoadDemoDataResponseSchema,
@@ -166,6 +170,99 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
       expect(
         BackupFileSchema.safeParse({ ...validPayload, schemaVersion: 2 })
           .success,
+      ).toBe(false);
+    });
+  });
+
+  describe("PreviewBackupImportResponseSchema e ImportBackupResponseSchema (S23)", () => {
+    it("valida respuestas válidas e inválidas de PreviewBackupImport", () => {
+      const validPreview = PreviewBackupImportResponseSchema.parse({
+        isValid: true,
+        schemaVersion: 1,
+        exportedAt: "2026-11-15T10:00:00.000Z",
+        incomingCounts: {
+          accounts: 3,
+          monthlyFlows: 18,
+          vehicles: 4,
+          valuations: 24,
+          transactions: 8,
+          goals: 3,
+        },
+        currentCounts: {
+          accounts: 1,
+          monthlyFlows: 2,
+          vehicles: 1,
+          valuations: 1,
+          transactions: 0,
+          goals: 0,
+        },
+        errors: [],
+      });
+      expect(validPreview.isValid).toBe(true);
+
+      const invalidPreview = PreviewBackupImportResponseSchema.parse({
+        isValid: false,
+        schemaVersion: 2,
+        exportedAt: null,
+        incomingCounts: null,
+        currentCounts: {
+          accounts: 0,
+          monthlyFlows: 0,
+          vehicles: 0,
+          valuations: 0,
+          transactions: 0,
+          goals: 0,
+        },
+        errors: ["schemaVersion: Versión no soportada"],
+      });
+      expect(invalidPreview.isValid).toBe(false);
+      expect(invalidPreview.incomingCounts).toBeNull();
+
+      expect(
+        PreviewBackupImportResponseSchema.safeParse({
+          isValid: true,
+          schemaVersion: 1.5,
+          exportedAt: null,
+          incomingCounts: null,
+          currentCounts: {
+            accounts: 0,
+            monthlyFlows: 0,
+            vehicles: 0,
+            valuations: 0,
+            transactions: 0,
+            goals: 0,
+          },
+          errors: [],
+        }).success,
+      ).toBe(false);
+    });
+
+    it("valida ImportBackupResponseSchema y exige imported: true", () => {
+      const imported = ImportBackupResponseSchema.parse({
+        imported: true,
+        counts: {
+          accounts: 3,
+          monthlyFlows: 18,
+          vehicles: 4,
+          valuations: 24,
+          transactions: 8,
+          goals: 3,
+        },
+      });
+      expect(imported.imported).toBe(true);
+
+      expect(
+        ImportBackupResponseSchema.safeParse({
+          imported: false,
+          counts: {
+            accounts: 0,
+            monthlyFlows: 0,
+            vehicles: 0,
+            valuations: 0,
+            transactions: 0,
+            goals: 0,
+          },
+        }).success,
       ).toBe(false);
     });
   });
