@@ -159,3 +159,7 @@ vite.config.ts.timestamp-*
 # Local SQLite database
 data/
 
+# Playwright artifacts
+test-results/
+playwright-report/
+

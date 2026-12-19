@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   CalendarCheck2,
@@ -6,12 +7,15 @@ import {
   LayoutGrid,
   Menu,
   PieChart,
+  Power,
   Settings,
   WalletCards,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { useHealth } from "@/ui/api/health.api";
+import { toast } from "sonner";
+import { useHealth, useShutdown } from "@/ui/api/health.api";
+import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { Button } from "@/ui/components/ui/button";
 import {
   Sheet,
@@ -19,6 +23,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/ui/components/ui/sheet";
+import { ShutdownScreen } from "@/ui/layout/ShutdownScreen";
 import { cn } from "@/ui/lib/utils";
 
 interface NavItem {
@@ -36,8 +41,8 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/goals", label: "Objetivos", icon: Flag },
 ];
 
-function HealthIndicator() {
-  const { data, isLoading, isError } = useHealth();
+function HealthIndicator({ enabled }: { enabled: boolean }) {
+  const { data, isLoading, isError } = useHealth({ enabled });
 
   const isHealthy = !isLoading && !isError && data?.status === "ok";
 
@@ -64,7 +69,17 @@ function HealthIndicator() {
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+interface SidebarContentProps {
+  onNavigate?: () => void;
+  onRequestShutdown: () => void;
+  healthEnabled: boolean;
+}
+
+function SidebarContent({
+  onNavigate,
+  onRequestShutdown,
+  healthEnabled,
+}: SidebarContentProps) {
   return (
     <div className="flex h-full flex-col justify-between">
       <div className="space-y-6 p-4">
@@ -119,7 +134,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
       </div>
 
-      <div className="border-t border-border p-4 space-y-2">
+      <div className="border-t border-border p-4 space-y-1.5">
         <NavLink
           to="/settings"
           {...(onNavigate !== undefined ? { onClick: onNavigate } : {})}
@@ -135,7 +150,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <Settings className="h-4 w-4 shrink-0" />
           <span>Ajustes y Datos</span>
         </NavLink>
-        <HealthIndicator />
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            onRequestShutdown();
+          }}
+          className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-[13px] text-ink-secondary transition-colors duration-150 hover:bg-negative/10 hover:text-negative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 cursor-pointer"
+        >
+          <Power className="h-4 w-4 shrink-0" />
+          <span>Apagar aplicación</span>
+        </button>
+        <HealthIndicator enabled={healthEnabled} />
       </div>
     </div>
   );
@@ -146,12 +172,38 @@ export interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
+  const queryClient = useQueryClient();
+  const shutdownMutation = useShutdown();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [shutdownDialogOpen, setShutdownDialogOpen] = useState(false);
+  const [isShutDown, setIsShutDown] = useState(false);
+
+  async function handleConfirmShutdown() {
+    try {
+      await shutdownMutation.mutateAsync();
+      await queryClient.cancelQueries();
+      setShutdownDialogOpen(false);
+      setIsShutDown(true);
+    } catch {
+      setShutdownDialogOpen(false);
+      toast.info(
+        "No se pudo conectar con el servidor local; es posible que la conexión ya esté cerrada.",
+      );
+    }
+  }
+
+  if (isShutDown) {
+    return <ShutdownScreen />;
+  }
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink-primary">
       <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface lg:sticky lg:top-0 lg:h-screen">
-        <SidebarContent />
+        <SidebarContent
+          onRequestShutdown={() => setShutdownDialogOpen(true)}
+          healthEnabled={!isShutDown}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -180,7 +232,11 @@ export function AppShell({ children }: AppShellProps) {
             <SheetHeader className="sr-only">
               <SheetTitle>Menú de navegación</SheetTitle>
             </SheetHeader>
-            <SidebarContent onNavigate={() => setMobileMenuOpen(false)} />
+            <SidebarContent
+              onNavigate={() => setMobileMenuOpen(false)}
+              onRequestShutdown={() => setShutdownDialogOpen(true)}
+              healthEnabled={!isShutDown}
+            />
           </SheetContent>
         </Sheet>
 
@@ -190,6 +246,17 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </main>
       </div>
+
+      <ConfirmDialog
+        open={shutdownDialogOpen}
+        onOpenChange={setShutdownDialogOpen}
+        title="¿Apagar la aplicación?"
+        description="El servidor local y la base de datos se cerrarán de forma segura."
+        confirmLabel="Apagar"
+        variant="destructive"
+        isLoading={shutdownMutation.isPending}
+        onConfirm={handleConfirmShutdown}
+      />
     </div>
   );
 }

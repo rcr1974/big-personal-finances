@@ -1,0 +1,157 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "@/infrastructure/http/server";
+import {
+  TEST_SESSION_TOKEN,
+  authHeaders,
+} from "@/infrastructure/http/__tests__/test-auth";
+import { ApiErrorSchema } from "@/shared/contracts/common.contract";
+import { ShutdownResponseSchema } from "@/shared/contracts/shutdown.contract";
+
+describe("Runtime local único: POST /api/shutdown, 404 API y SPA fallback", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function createTempStaticDir(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cierre-static-test-"));
+    tempDirs.push(dir);
+    fs.writeFileSync(
+      path.join(dir, "index.html"),
+      "<!doctype html><html><body><div id=\"root\">Cierre SPA</div></body></html>",
+      "utf8",
+    );
+    fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "assets", "app.js"),
+      "console.log('cierre-bundle');",
+      "utf8",
+    );
+    return dir;
+  }
+
+  it("POST /api/shutdown exige sesión válida y cabecera anti-CSRF", async () => {
+    const onShutdown = vi.fn();
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      onShutdown,
+      shutdownDelayMs: 0,
+    });
+
+    const noCsrf = await app.request("/api/shutdown", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+      },
+    });
+    expect(noCsrf.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noCsrf.json()).code).toBe("FORBIDDEN");
+
+    const noCookie = await app.request("/api/shutdown", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+      },
+    });
+    expect(noCookie.status).toBe(401);
+    expect(ApiErrorSchema.parse(await noCookie.json()).code).toBe(
+      "UNAUTHORIZED",
+    );
+    expect(onShutdown).not.toHaveBeenCalled();
+  });
+
+  it("POST /api/shutdown responde 200 { shuttingDown: true } e invoca onShutdown una sola vez", async () => {
+    const onShutdown = vi.fn();
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      onShutdown,
+      shutdownDelayMs: 10,
+    });
+
+    const firstRes = await app.request("/api/shutdown", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(firstRes.status).toBe(200);
+    const parsedFirst = ShutdownResponseSchema.parse(await firstRes.json());
+    expect(parsedFirst).toEqual({ shuttingDown: true });
+
+    const secondRes = await app.request("/api/shutdown", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(secondRes.status).toBe(200);
+    expect(ShutdownResponseSchema.parse(await secondRes.json())).toEqual({
+      shuttingDown: true,
+    });
+
+    await vi.waitFor(() => {
+      expect(onShutdown).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("GET /api/ruta-inexistente devuelve 404 JSON (ApiErrorSchema) incluso con staticDir activo", async () => {
+    const staticDir = createTempStaticDir();
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      staticDir,
+    });
+
+    const res = await app.request("/api/ruta-inexistente", {
+      headers: authHeaders(),
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const parsed = ApiErrorSchema.parse(await res.json());
+    expect(parsed.code).toBe("NOT_FOUND");
+  });
+
+  it("sirve archivos estáticos reales y devuelve index.html como SPA fallback en rutas no-API", async () => {
+    const staticDir = createTempStaticDir();
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      staticDir,
+    });
+
+    const rootRes = await app.request("/", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get("content-type")).toContain("text/html");
+    expect(await rootRes.text()).toContain("Cierre SPA");
+
+    const accountsRes = await app.request("/accounts", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(accountsRes.status).toBe(200);
+    expect(accountsRes.headers.get("content-type")).toContain("text/html");
+    expect(await accountsRes.text()).toContain("Cierre SPA");
+
+    const vehicleDetailRes = await app.request("/portfolio/abc", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(vehicleDetailRes.status).toBe(200);
+    expect(vehicleDetailRes.headers.get("content-type")).toContain("text/html");
+    expect(await vehicleDetailRes.text()).toContain("Cierre SPA");
+
+    const assetRes = await app.request("/assets/app.js", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(assetRes.status).toBe(200);
+    expect(await assetRes.text()).toContain("cierre-bundle");
+
+    const missingAssetRes = await app.request("/assets/inexistente.js", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(missingAssetRes.status).toBe(404);
+  });
+});
