@@ -31,7 +31,14 @@ async function invalidateAccountQueries(
   ]);
 }
 
-export function useAccounts(includeArchived: boolean) {
+export interface UseAccountsOptions {
+  readonly enabled?: boolean;
+}
+
+export function useAccounts(
+  includeArchived: boolean,
+  options?: UseAccountsOptions,
+) {
   return useQuery<ListAccountsResponseDto>({
     queryKey: accountsKeys.list(includeArchived),
     queryFn: () =>
@@ -39,6 +46,7 @@ export function useAccounts(includeArchived: boolean) {
         `/api/accounts?includeArchived=${includeArchived ? "true" : "false"}`,
         ListAccountsResponseSchema,
       ),
+    enabled: options?.enabled ?? true,
   });
 }
 

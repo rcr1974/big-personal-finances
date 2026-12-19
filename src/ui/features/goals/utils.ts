@@ -4,6 +4,7 @@ import type {
   GoalType,
   VehicleType,
 } from "@/shared/contracts/enums.contract";
+import { GOAL_STATUS_LABELS } from "@/shared/formatters";
 import type { BadgeProps } from "@/ui/components/ui/badge";
 
 export const GOAL_TYPE_LABELS: Readonly<Record<GoalType, string>> = {
@@ -62,12 +63,12 @@ export const GOAL_STATUS_CONFIG: Readonly<
     }
   >
 > = {
-  completed: { label: "Completado", badgeVariant: "positive" },
-  ahead: { label: "Adelantado", badgeVariant: "positive" },
-  on_track: { label: "En ritmo", badgeVariant: "brand" },
-  behind: { label: "Atrasado", badgeVariant: "warning" },
-  warning: { label: "En alerta", badgeVariant: "warning" },
-  exceeded: { label: "Superado", badgeVariant: "negative" },
+  completed: { label: GOAL_STATUS_LABELS.completed, badgeVariant: "positive" },
+  ahead: { label: GOAL_STATUS_LABELS.ahead, badgeVariant: "positive" },
+  on_track: { label: GOAL_STATUS_LABELS.on_track, badgeVariant: "brand" },
+  behind: { label: GOAL_STATUS_LABELS.behind, badgeVariant: "warning" },
+  warning: { label: GOAL_STATUS_LABELS.warning, badgeVariant: "warning" },
+  exceeded: { label: GOAL_STATUS_LABELS.exceeded, badgeVariant: "negative" },
 };
 
 export const GOAL_VEHICLE_TYPE_OPTIONS: ReadonlyArray<{

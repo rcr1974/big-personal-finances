@@ -11,6 +11,9 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  GetDashboardSnapshotUseCase,
+} from "@/application/use-cases/dashboard";
+import {
   CreateGoalUseCase,
   DeleteGoalUseCase,
   GetAnnualGoalsUseCase,
@@ -139,6 +142,10 @@ export interface GoalsUseCases {
   readonly remove: DeleteGoalUseCase;
 }
 
+export interface DashboardUseCases {
+  readonly getSnapshot: GetDashboardSnapshotUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
@@ -158,6 +165,7 @@ export interface AppUseCases {
   readonly portfolio: PortfolioUseCases;
   readonly monthlyClose: MonthlyCloseUseCases;
   readonly goals: GoalsUseCases;
+  readonly dashboard: DashboardUseCases;
 }
 
 export interface AppContainer {
@@ -346,6 +354,17 @@ export async function createContainer(
         clock,
       ),
       remove: new DeleteGoalUseCase(annualGoalRepository),
+    },
+    dashboard: {
+      getSnapshot: new GetDashboardSnapshotUseCase(
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        annualGoalRepository,
+        clock,
+      ),
     },
   };
 

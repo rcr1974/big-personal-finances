@@ -166,7 +166,7 @@ Todas las gráficas se envuelven en `<ChartCard>` con `<ChartRangeSelector>` (`6
 
 | # | Gráfica | Spec / Ruta | Tipo Recharts | Series y detalle visual |
 |---|---|---|---|---|
-| **1** | Evolución Patrimonio Neto | `Spec 09` (`/`) | `AreaChart` apilado | `liquidityCents` (`--color-positive` suave) + `portfolioCents` (`--color-action`), `stackId="netWorth"`. |
+| **1** | Evolución Patrimonio Neto | `Spec 09` (`/`) | `AreaChart` apilado | `liquidityCents` (`--color-positive` suave) + `portfolioCents` (`--color-brand` en trazo/leyenda con degradado `--color-action`), `stackId="netWorth"`. |
 | **2** | Ingresos, Gastos y Ahorro | `Spec 05` (`/accounts`) | `ComposedChart` | Barras `incomeCents` (`--color-positive`) y `expenseCents` (`--color-negative`), radio superior `4px` + línea `netSavingsCents` (`--color-brand`, `2px`). |
 | **3** | Evolución de Cartera | `Spec 06` (`/portfolio`) | `ComposedChart` | Área `totalValueCents` (`--color-action` con degradado suave) + línea discontinua `netContributedCents` (`--color-ink-muted`, `4 4`). **Punto hueco** si `isEstimated === true`. |
 | **4** | Histórico del Vehículo | `Spec 06` (`/portfolio/:id`) | `ComposedChart` | Misma gramática que Gráfica 3 + `monthlyChangeCents` en `ChartTooltip`. **Punto hueco** si `isEstimated === true`. |
