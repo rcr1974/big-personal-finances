@@ -80,6 +80,10 @@ export interface ValuationRepository {
     vehicleId: string,
     yearMonth: string,
   ): Promise<Valuation | null>;
+  findLatestByVehicle(
+    userId: string,
+    vehicleId: string,
+  ): Promise<Valuation | null>;
   upsert(userId: string, valuation: Valuation): Promise<void>;
   deleteByVehicleAndMonth(
     userId: string,

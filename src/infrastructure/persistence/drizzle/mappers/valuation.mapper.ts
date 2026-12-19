@@ -4,6 +4,19 @@ import type { valuations } from "@/infrastructure/persistence/drizzle/schema";
 export type ValuationRow = typeof valuations.$inferSelect;
 export type NewValuationRow = typeof valuations.$inferInsert;
 
+export function mapRowToValuation(row: ValuationRow): Valuation {
+  return {
+    id: row.id,
+    userId: row.userId,
+    vehicleId: row.vehicleId,
+    yearMonth: row.yearMonth,
+    totalValueCents: row.totalValueCents,
+    infoUnits: row.infoUnits,
+    infoUnitPriceCents: row.infoUnitPriceCents,
+    updatedAt: row.updatedAt,
+  };
+}
+
 export function mapValuationToRow(
   userId: string,
   valuation: Valuation,

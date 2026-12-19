@@ -18,6 +18,11 @@ import {
   type RecordTransactionRepositories,
 } from "@/application/use-cases/transactions";
 import {
+  DeleteValuationUseCase,
+  UpsertValuationUseCase,
+  type UpsertValuationRepositories,
+} from "@/application/use-cases/valuations";
+import {
   ArchiveVehicleUseCase,
   CreateVehicleUseCase,
   DeleteVehicleUseCase,
@@ -86,12 +91,17 @@ export interface MonthlyFlowsUseCases {
   readonly upsert: UpsertMonthlyFlowUseCase;
 }
 
+export interface ValuationsUseCases {
+  readonly upsert: UpsertValuationUseCase;
+  readonly remove: DeleteValuationUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
   readonly transactions: ImplementedCapitalTransactionRepository;
-  readonly valuations: Pick<ValuationRepository, "upsert">;
+  readonly valuations: ValuationRepository;
 }
 
 export interface AppUseCases {
@@ -99,6 +109,7 @@ export interface AppUseCases {
   readonly monthlyFlows: MonthlyFlowsUseCases;
   readonly vehicles: VehiclesUseCases;
   readonly transactions: TransactionsUseCases;
+  readonly valuations: ValuationsUseCases;
 }
 
 export interface AppContainer {
@@ -142,6 +153,12 @@ export async function createContainer(
       accounts: new DrizzleAccountRepository(tx),
       monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
       transactions: new DrizzleCapitalTransactionRepository(tx),
+    }));
+
+  const valuationUnitOfWork =
+    new DrizzleUnitOfWork<UpsertValuationRepositories>(connection.db, (tx) => ({
+      vehicles: new DrizzleVehicleRepository(tx),
+      valuations: new DrizzleValuationRepository(tx),
     }));
 
   const repositories: AppRepositories = {
@@ -190,6 +207,13 @@ export async function createContainer(
         vehicleRepository,
       ),
       remove: new DeleteTransactionUseCase(transactionRepository),
+    },
+    valuations: {
+      upsert: new UpsertValuationUseCase(valuationUnitOfWork, clock),
+      remove: new DeleteValuationUseCase(
+        vehicleRepository,
+        valuationRepository,
+      ),
     },
   };
 
