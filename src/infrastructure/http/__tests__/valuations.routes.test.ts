@@ -360,4 +360,55 @@ describe("Rutas HTTP /api/valuations (S12)", () => {
       "NOT_FOUND",
     );
   });
+
+  it("devuelve 409 CONFLICT al intentar crear, editar o borrar valoraciones de un vehículo archivado", async () => {
+    const vehicle = await createVehicleViaHttp({
+      initialValueCents: 100_000,
+      startMonth: "2026-09",
+    });
+
+    const zeroValRes = await app.request(
+      `/api/valuations/${vehicle.id}/2026-10`,
+      {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ totalValueCents: 0 }),
+      },
+    );
+    expect(zeroValRes.status).toBe(200);
+
+    const archiveRes = await app.request(
+      `/api/vehicles/${vehicle.id}/archive`,
+      {
+        method: "POST",
+        headers: authHeaders(),
+      },
+    );
+    expect(archiveRes.status).toBe(200);
+
+    const putArchivedRes = await app.request(
+      `/api/valuations/${vehicle.id}/2026-11`,
+      {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ totalValueCents: 50_000 }),
+      },
+    );
+    expect(putArchivedRes.status).toBe(409);
+    expect(ApiErrorSchema.parse(await putArchivedRes.json()).code).toBe(
+      "CONFLICT",
+    );
+
+    const deleteArchivedRes = await app.request(
+      `/api/valuations/${vehicle.id}/2026-10`,
+      {
+        method: "DELETE",
+        headers: authHeaders(),
+      },
+    );
+    expect(deleteArchivedRes.status).toBe(409);
+    expect(ApiErrorSchema.parse(await deleteArchivedRes.json()).code).toBe(
+      "CONFLICT",
+    );
+  });
 });

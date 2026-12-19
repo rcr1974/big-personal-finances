@@ -199,6 +199,48 @@ describe("portfolio.api", () => {
     );
   });
 
+  it("useVehicleDetail incluye asOfMonth en la queryKey y evita colisiones de caché entre meses", async () => {
+    const detailOct: GetVehicleDetailResponseDto = {
+      ...SAMPLE_DETAIL,
+      asOfMonth: "2026-10",
+    };
+    const detailNov: GetVehicleDetailResponseDto = {
+      ...SAMPLE_DETAIL,
+      asOfMonth: "2026-11",
+    };
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(createJsonResponse(detailOct))
+      .mockResolvedValueOnce(createJsonResponse(detailNov));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { Wrapper } = createWrapper();
+    const { result, rerender } = renderHook(
+      ({ asOfMonth }: { asOfMonth: string }) =>
+        useVehicleDetail(VEHICLE_ID, "6m", asOfMonth),
+      {
+        wrapper: Wrapper,
+        initialProps: { asOfMonth: "2026-10" },
+      },
+    );
+
+    await waitFor(() => {
+      expect(result.current.data?.asOfMonth).toBe("2026-10");
+    });
+
+    rerender({ asOfMonth: "2026-11" });
+
+    await waitFor(() => {
+      expect(result.current.data?.asOfMonth).toBe("2026-11");
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(portfolioKeys.detail(VEHICLE_ID, "6m", "2026-10")).not.toEqual(
+      portfolioKeys.detail(VEHICLE_ID, "6m", "2026-11"),
+    );
+  });
+
   it("useUpsertValuation ejecuta PUT e invalida portfolioKeys.all y vehiclesKeys.all", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () =>
       createJsonResponse(SAMPLE_VALUATION),

@@ -582,7 +582,7 @@ export class PortfolioCalculator {
         const gainLossRatio = computeGainLossRatio(gainLoss, netContributed);
         const monthlyChangeCents =
           previousValue === null
-            ? 0
+            ? null
             : totalValue.subtract(previousValue).cents;
 
         vehicleHistory.push({

@@ -85,6 +85,7 @@ export function VehicleDetailPage() {
   const detail = detailQuery.data;
   const position = detail?.position;
   const vehicle = position?.vehicle ?? null;
+  const isArchived = vehicle !== null && vehicle.archivedAt !== null;
   const valuations = detail?.valuations ?? [];
   const transactions = detail?.transactions ?? [];
 
@@ -317,7 +318,12 @@ export function VehicleDetailPage() {
               </Button>
               <Button
                 type="button"
-                disabled={vehicle === null}
+                disabled={vehicle === null || isArchived}
+                title={
+                  isArchived
+                    ? "Reactiva el vehículo para registrar valoraciones"
+                    : undefined
+                }
                 onClick={handleOpenCreateValuation}
               >
                 <Plus className="h-4 w-4" />
@@ -325,6 +331,14 @@ export function VehicleDetailPage() {
               </Button>
             </div>
           </header>
+
+          {isArchived && (
+            <InlineBanner
+              variant="info"
+              title="Vehículo archivado"
+              message="Las valoraciones están en modo solo lectura mientras el vehículo permanezca archivado. Reactívalo desde Cartera para modificarlas."
+            />
+          )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <KpiCard
@@ -401,10 +415,14 @@ export function VehicleDetailPage() {
                 icon={<CalendarPlus className="h-5 w-5" />}
                 title="Aún no hay valoraciones registradas"
                 description="Registra el valor mensual de este vehículo para seguir su evolución histórica."
-                action={{
-                  label: "+ Registrar primera valoración",
-                  onClick: handleOpenCreateValuation,
-                }}
+                {...(!isArchived
+                  ? {
+                      action: {
+                        label: "+ Registrar primera valoración",
+                        onClick: handleOpenCreateValuation,
+                      },
+                    }
+                  : {})}
               />
             }
           >
@@ -504,6 +522,12 @@ export function VehicleDetailPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
+                            disabled={isArchived}
+                            title={
+                              isArchived
+                                ? "Reactiva el vehículo para editar valoraciones"
+                                : undefined
+                            }
                             aria-label={`Editar valoración de ${monthLabel}`}
                             onClick={() => handleOpenEditValuation(valuation)}
                           >
@@ -514,6 +538,12 @@ export function VehicleDetailPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-negative hover:bg-negative-soft hover:text-negative"
+                            disabled={isArchived}
+                            title={
+                              isArchived
+                                ? "Reactiva el vehículo para eliminar valoraciones"
+                                : undefined
+                            }
                             aria-label={`Eliminar valoración de ${monthLabel}`}
                             onClick={() => {
                               setActionError(null);

@@ -18,8 +18,8 @@ export const portfolioKeys = {
   all: ["portfolio"] as const,
   overview: (query: PortfolioQuery) =>
     ["portfolio", "overview", query] as const,
-  detail: (id: string, range: ChartRange) =>
-    ["portfolio", "detail", id, range] as const,
+  detail: (id: string, range: ChartRange, asOfMonth?: string) =>
+    ["portfolio", "detail", id, range, asOfMonth ?? null] as const,
 };
 
 function normalizePortfolioQuery(
@@ -78,7 +78,7 @@ export function useVehicleDetail(
   const validId = id !== undefined && id.length > 0 ? id : "";
 
   return useQuery<GetVehicleDetailResponseDto>({
-    queryKey: portfolioKeys.detail(validId, range),
+    queryKey: portfolioKeys.detail(validId, range, asOfMonth),
     queryFn: () =>
       apiFetch(
         buildVehicleDetailUrl(validId, range, asOfMonth),

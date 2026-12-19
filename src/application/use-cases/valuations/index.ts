@@ -1,4 +1,7 @@
-export { DeleteValuationUseCase } from "./DeleteValuation";
+export {
+  DeleteValuationUseCase,
+  type DeleteValuationRepositories,
+} from "./DeleteValuation";
 export {
   UpsertValuationUseCase,
   type UpsertValuationRepositories,

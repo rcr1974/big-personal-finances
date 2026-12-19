@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  DeleteValuationUseCase,
+  type DeleteValuationRepositories,
+} from "@/application/use-cases/valuations/DeleteValuation";
+import {
   UpsertValuationUseCase,
   type UpsertValuationRepositories,
 } from "@/application/use-cases/valuations/UpsertValuation";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -294,6 +302,30 @@ describe("Casos de uso de Valoraciones y DrizzleValuationRepository (S12 — SQL
         ),
       ).rejects.toThrow(NotFoundError);
     });
+
+    it("rechaza con ConflictError registrar o editar valoraciones en un vehículo archivado (protege Zero-Balance Gate)", async () => {
+      const vehicle = await createSampleVehicle(USER_ID, {
+        initialValueCents: 0,
+        startMonth: "2026-09",
+      });
+      await container.useCases.vehicles.archive.execute(USER_ID, vehicle.id);
+
+      await expect(
+        container.useCases.valuations.upsert.execute(
+          USER_ID,
+          vehicle.id,
+          "2026-11",
+          { totalValueCents: 50_000 },
+        ),
+      ).rejects.toThrow(ConflictError);
+
+      expect(
+        await container.repositories.valuations.findByVehicle(
+          USER_ID,
+          vehicle.id,
+        ),
+      ).toHaveLength(0);
+    });
   });
 
   describe("UpsertValuationUseCase — Rollback real de UnitOfWork en SQLite", () => {
@@ -535,6 +567,183 @@ describe("Casos de uso de Valoraciones y DrizzleValuationRepository (S12 — SQL
       ).rejects.toThrow(ValidationError);
 
       // La valoración original sigue intacta tras el intento ajeno
+      expect(
+        await container.repositories.valuations.findByVehicleAndMonth(
+          USER_ID,
+          vehicle.id,
+          "2026-11",
+        ),
+      ).not.toBeNull();
+    });
+
+    it("rechaza con ConflictError eliminar valoraciones de un vehículo archivado (mantiene valoración 0,00 €)", async () => {
+      const vehicle = await createSampleVehicle(USER_ID, {
+        initialValueCents: 100_000,
+        startMonth: "2026-09",
+      });
+      await container.useCases.valuations.upsert.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-10",
+        { totalValueCents: 0 },
+      );
+      await container.useCases.vehicles.archive.execute(USER_ID, vehicle.id);
+
+      await expect(
+        container.useCases.valuations.remove.execute(
+          USER_ID,
+          vehicle.id,
+          "2026-10",
+        ),
+      ).rejects.toThrow(ConflictError);
+
+      expect(
+        await container.repositories.valuations.findByVehicleAndMonth(
+          USER_ID,
+          vehicle.id,
+          "2026-10",
+        ),
+      ).not.toBeNull();
+      expect(
+        await container.repositories.vehicles.getCurrentValueCents(
+          USER_ID,
+          vehicle.id,
+        ),
+      ).toBe(0);
+    });
+
+    it("al borrar la valoración más reciente resincroniza info en vehicles con la valoración previa (o limpia a null si no quedan) y no toca vehicles si se borra un mes antiguo", async () => {
+      const vehicle = await createSampleVehicle(USER_ID, {
+        initialValueCents: 100_000,
+        startMonth: "2026-09",
+      });
+
+      clock.setIso("2026-09-30T10:00:00.000Z");
+      await container.useCases.valuations.upsert.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-09",
+        {
+          totalValueCents: 105_000,
+          infoUnits: "10.5",
+          infoUnitPriceCents: 10_000,
+        },
+      );
+
+      clock.setIso("2026-10-31T10:00:00.000Z");
+      await container.useCases.valuations.upsert.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-10",
+        {
+          totalValueCents: 112_000,
+          infoUnits: "11.2",
+          infoUnitPriceCents: 10_000,
+        },
+      );
+
+      clock.setIso("2026-11-30T10:00:00.000Z");
+      await container.useCases.valuations.upsert.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-11",
+        {
+          totalValueCents: 120_000,
+          infoUnits: "12",
+          infoUnitPriceCents: 10_000,
+        },
+      );
+
+      // Borrar un mes antiguo (2026-09) NO sobrescribe la info actual de 2026-11
+      clock.setIso("2026-12-01T10:00:00.000Z");
+      await container.useCases.valuations.remove.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-09",
+      );
+      let persistedVehicle = await container.repositories.vehicles.findById(
+        USER_ID,
+        vehicle.id,
+      );
+      expect(persistedVehicle).toMatchObject({
+        infoUnits: "12",
+        infoUnitPriceCents: 10_000,
+        infoUpdatedAt: "2026-11-30T10:00:00.000Z",
+      });
+
+      // Borrar la valoración más reciente (2026-11) resincroniza con 2026-10
+      clock.setIso("2026-12-02T10:00:00.000Z");
+      await container.useCases.valuations.remove.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-11",
+      );
+      persistedVehicle = await container.repositories.vehicles.findById(
+        USER_ID,
+        vehicle.id,
+      );
+      expect(persistedVehicle).toMatchObject({
+        infoUnits: "11.2",
+        infoUnitPriceCents: 10_000,
+        infoUpdatedAt: "2026-12-02T10:00:00.000Z",
+      });
+
+      // Borrar la última valoración restante (2026-10) limpia info a null
+      clock.setIso("2026-12-03T10:00:00.000Z");
+      await container.useCases.valuations.remove.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-10",
+      );
+      persistedVehicle = await container.repositories.vehicles.findById(
+        USER_ID,
+        vehicle.id,
+      );
+      expect(persistedVehicle?.infoUnits).toBeNull();
+      expect(persistedVehicle?.infoUnitPriceCents).toBeNull();
+      expect(persistedVehicle?.infoUpdatedAt).toBeNull();
+    });
+
+    it("ROLLBACK REAL en DeleteValuationUseCase: si falla vehicles.update al resincronizar, conserva la valoración eliminada", async () => {
+      const vehicle = await createSampleVehicle(USER_ID, {
+        initialValueCents: 100_000,
+        startMonth: "2026-09",
+      });
+
+      await container.useCases.valuations.upsert.execute(
+        USER_ID,
+        vehicle.id,
+        "2026-11",
+        {
+          totalValueCents: 130_000,
+          infoUnits: "13",
+          infoUnitPriceCents: 10_000,
+        },
+      );
+
+      const failingUow = new DrizzleUnitOfWork<DeleteValuationRepositories>(
+        container.db,
+        (tx) => {
+          const valRepo = new DrizzleValuationRepository(tx);
+          const vehRepo = new DrizzleVehicleRepository(tx);
+          return {
+            valuations: valRepo,
+            vehicles: {
+              findById: (uid, id) => vehRepo.findById(uid, id),
+              update: async () => {
+                throw new Error("Fallo controlado al resincronizar tras borrar");
+              },
+            },
+          };
+        },
+      );
+
+      const useCase = new DeleteValuationUseCase(failingUow, clock);
+
+      await expect(
+        useCase.execute(USER_ID, vehicle.id, "2026-11"),
+      ).rejects.toThrow("Fallo controlado al resincronizar tras borrar");
+
       expect(
         await container.repositories.valuations.findByVehicleAndMonth(
           USER_ID,

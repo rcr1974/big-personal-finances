@@ -578,7 +578,7 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
   });
 
   describe("calculateVehicleDetail (Gráfica 4, monthlyChangeCents y tabla de valoraciones)", () => {
-    it("devuelve monthlyChangeCents=0 en el mes de inicio, calcula variaciones reales incluso tras recorte 6m, y construye valuations DESC con weightRatio", () => {
+    it("devuelve monthlyChangeCents=null en el mes de inicio, calcula variaciones reales incluso tras recorte 6m, y construye valuations DESC con weightRatio", () => {
       const vehicle = makeVehicle({
         id: VEH_A_ID,
         name: "Vanguard S&P 500",
@@ -623,14 +623,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
       expect(detailAll.position.weightRatio).toBeCloseTo(0.5, 10);
 
       expect(detailAll.vehicleHistory).toHaveLength(8);
-      // Primer punto sin mes previo (startMonth = 2026-04) -> monthlyChangeCents = 0
+      // Primer punto sin mes previo (startMonth = 2026-04) -> monthlyChangeCents = null
       expect(detailAll.vehicleHistory[0]).toEqual({
         yearMonth: "2026-04",
         totalValueCents: 100_000,
         netContributedCents: 100_000,
         gainLossCents: 0,
         gainLossRatio: 0,
-        monthlyChangeCents: 0,
+        monthlyChangeCents: null,
         isEstimated: true,
       });
       // 2026-05: 105k - 100k = +5k (explícita)
@@ -811,9 +811,9 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
       expect(detail.position.gainLossRatio).toBeCloseTo(-0.05, 10);
       expect(detail.position.weightRatio).toBe(1);
 
-      // Caída de 110k -> 95k = -15_000
+      // Caída de 110k -> 95k = -15_000 (primer punto sin mes previo -> null)
       expect(detail.vehicleHistory.map((p) => p.monthlyChangeCents)).toEqual([
-        0, 110_000, -15_000,
+        null, 110_000, -15_000,
       ]);
 
       // En tabla valuations: 2026-10 respecto a 2026-09 (0€) -> monthlyChangeRatio=null (sin Infinity)

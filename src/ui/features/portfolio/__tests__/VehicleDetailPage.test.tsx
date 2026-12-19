@@ -338,4 +338,49 @@ describe("VehicleDetailPage", () => {
       (await screen.findAllByText("47.000,00 €")).length,
     ).toBeGreaterThanOrEqual(1);
   });
+
+  it("deshabilita registrar, editar y eliminar valoraciones cuando el vehículo está archivado", async () => {
+    const archivedDetail = buildDetail({
+      position: {
+        ...buildDetail().position,
+        vehicle: {
+          ...SAMPLE_VEHICLE,
+          currentValueCents: 0,
+          archivedAt: "2026-11-20T12:00:00.000Z",
+        },
+        currentValueCents: 0,
+      },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => createJsonResponse(archivedDetail)),
+    );
+
+    renderVehicleDetailPage();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Fidelity MSCI World Index Fund",
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText(/vehículo archivado/i),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: /Registrar valoración/i }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", {
+        name: "Editar valoración de Noviembre 2026",
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", {
+        name: "Eliminar valoración de Noviembre 2026",
+      }),
+    ).toBeDisabled();
+  });
 });

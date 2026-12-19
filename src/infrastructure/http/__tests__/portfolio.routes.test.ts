@@ -327,7 +327,7 @@ describe("Rutas HTTP /api/portfolio (S13)", () => {
       "2026-11",
     ]);
     expect(detailA.vehicleHistory.map((p) => p.monthlyChangeCents)).toEqual([
-      0, 20_000, 0,
+      null, 20_000, 0,
     ]);
     expect(detailA.valuations.map((v) => v.yearMonth)).toEqual([
       "2026-10",

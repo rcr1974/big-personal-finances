@@ -20,6 +20,7 @@ import {
 import {
   DeleteValuationUseCase,
   UpsertValuationUseCase,
+  type DeleteValuationRepositories,
   type UpsertValuationRepositories,
 } from "@/application/use-cases/valuations";
 import {
@@ -163,11 +164,12 @@ export async function createContainer(
       transactions: new DrizzleCapitalTransactionRepository(tx),
     }));
 
-  const valuationUnitOfWork =
-    new DrizzleUnitOfWork<UpsertValuationRepositories>(connection.db, (tx) => ({
-      vehicles: new DrizzleVehicleRepository(tx),
-      valuations: new DrizzleValuationRepository(tx),
-    }));
+  const valuationUnitOfWork = new DrizzleUnitOfWork<
+    UpsertValuationRepositories & DeleteValuationRepositories
+  >(connection.db, (tx) => ({
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+  }));
 
   const repositories: AppRepositories = {
     accounts: accountRepository,
@@ -218,10 +220,7 @@ export async function createContainer(
     },
     valuations: {
       upsert: new UpsertValuationUseCase(valuationUnitOfWork, clock),
-      remove: new DeleteValuationUseCase(
-        vehicleRepository,
-        valuationRepository,
-      ),
+      remove: new DeleteValuationUseCase(valuationUnitOfWork, clock),
     },
     portfolio: {
       getOverview: new GetPortfolioOverviewUseCase(

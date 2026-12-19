@@ -1,6 +1,10 @@
 import { createValuation } from "@/domain/entities/Valuation";
 import { updateVehicle } from "@/domain/entities/Vehicle";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   ValuationRepository,
@@ -53,6 +57,12 @@ export class UpsertValuationUseCase {
       const vehicle = await repos.vehicles.findById(userId, vehicleId);
       if (vehicle === null) {
         throw new NotFoundError("Vehículo no encontrado.", { vehicleId });
+      }
+      if (vehicle.archivedAt !== null) {
+        throw new ConflictError(
+          "El vehículo está archivado; debe reactivarse antes de registrar o editar valoraciones.",
+          { vehicleId },
+        );
       }
 
       const startMonth = YearMonth.parse(vehicle.startMonth);

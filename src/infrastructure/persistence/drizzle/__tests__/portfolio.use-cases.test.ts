@@ -219,7 +219,7 @@ describe("Casos de uso de Cartera (S13 — SQLite :memory: con migraciones reale
       "2026-11",
     ]);
     expect(detailA.vehicleHistory.map((p) => p.monthlyChangeCents)).toEqual([
-      0, 10_000, 0,
+      null, 10_000, 0,
     ]);
     expect(detailA.valuations.map((v) => v.yearMonth)).toEqual([
       "2026-10",
