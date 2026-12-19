@@ -56,6 +56,15 @@ const ON_TRACK_OR_COMPLETED_STATUSES: ReadonlySet<GoalStatus> = new Set([
   "on_track",
 ]);
 
+const GOAL_PULSE_PRIORITY: Readonly<Record<GoalStatus, number>> = {
+  exceeded: 0,
+  warning: 0,
+  behind: 0,
+  on_track: 1,
+  ahead: 1,
+  completed: 2,
+};
+
 function isVehicleType(value: string): value is VehicleType {
   return value in VEHICLE_TYPE_LABELS;
 }
@@ -463,5 +472,29 @@ export class GoalCalculator {
         attentionNeededCount,
       },
     };
+  }
+
+  static prioritizeTopGoals(
+    goals: readonly GoalDto[],
+    limit = 4,
+  ): GoalDto[] {
+    if (limit <= 0 || goals.length === 0) {
+      return [];
+    }
+
+    return [...goals]
+      .sort((a, b) => {
+        const priorityDiff =
+          GOAL_PULSE_PRIORITY[a.status] - GOAL_PULSE_PRIORITY[b.status];
+        if (priorityDiff !== 0) {
+          return priorityDiff;
+        }
+        const createdCmp = a.createdAt.localeCompare(b.createdAt);
+        if (createdCmp !== 0) {
+          return createdCmp;
+        }
+        return a.id.localeCompare(b.id);
+      })
+      .slice(0, limit);
   }
 }
