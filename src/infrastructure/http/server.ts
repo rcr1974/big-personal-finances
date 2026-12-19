@@ -13,6 +13,7 @@ import {
 import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/session-auth";
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
+import { createGoalsRoutes } from "@/infrastructure/http/routes/goals.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
 import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-close.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
@@ -80,6 +81,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
       "/api/monthly-close",
       createMonthlyCloseRoutes(options.container.useCases.monthlyClose),
     );
+    app.route("/api/goals", createGoalsRoutes(options.container.useCases.goals));
   }
 
   app.notFound((c) => {
