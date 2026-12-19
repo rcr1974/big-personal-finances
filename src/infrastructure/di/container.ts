@@ -11,6 +11,10 @@ import {
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import {
+  ImportBackupJsonUseCase,
+  PreviewBackupImportUseCase,
+} from "@/application/use-cases/backup";
+import {
   GetDashboardSnapshotUseCase,
 } from "@/application/use-cases/dashboard";
 import {
@@ -29,6 +33,13 @@ import {
   type ExecuteMonthlyCloseRepositories,
   type SaveMonthlyCloseDraftRepositories,
 } from "@/application/use-cases/monthly-close";
+import {
+  ExportBackupJsonUseCase,
+  GetSettingsUseCase,
+  LoadDemoDataUseCase,
+  ResetAppDataUseCase,
+  UpdateSettingsUseCase,
+} from "@/application/use-cases/settings";
 import {
   DeleteTransactionUseCase,
   ListTransactionsUseCase,
@@ -57,11 +68,14 @@ import type {
   AccountRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  CapitalTransactionRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import type { TransactionalRepositories } from "@/domain/ports/UnitOfWork";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
+import { APP_VERSION } from "@/infrastructure/http/routes/health.routes";
 import {
   createDatabase,
   runMigrations,
@@ -71,10 +85,7 @@ import {
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
-import {
-  DrizzleCapitalTransactionRepository,
-  type ImplementedCapitalTransactionRepository,
-} from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -146,11 +157,24 @@ export interface DashboardUseCases {
   readonly getSnapshot: GetDashboardSnapshotUseCase;
 }
 
+export interface SettingsUseCases {
+  readonly get: GetSettingsUseCase;
+  readonly update: UpdateSettingsUseCase;
+  readonly loadDemoData: LoadDemoDataUseCase;
+  readonly resetAppData: ResetAppDataUseCase;
+}
+
+export interface BackupUseCases {
+  readonly exportJson: ExportBackupJsonUseCase;
+  readonly previewImport: PreviewBackupImportUseCase;
+  readonly importJson: ImportBackupJsonUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
   readonly vehicles: VehicleRepository;
-  readonly transactions: ImplementedCapitalTransactionRepository;
+  readonly transactions: CapitalTransactionRepository;
   readonly valuations: ValuationRepository;
   readonly goals: AnnualGoalRepository;
   readonly appSettings: AppSettingsRepository;
@@ -166,6 +190,8 @@ export interface AppUseCases {
   readonly monthlyClose: MonthlyCloseUseCases;
   readonly goals: GoalsUseCases;
   readonly dashboard: DashboardUseCases;
+  readonly settings: SettingsUseCases;
+  readonly backup: BackupUseCases;
 }
 
 export interface AppContainer {
@@ -232,6 +258,19 @@ export async function createContainer(
     transactions: new DrizzleCapitalTransactionRepository(tx),
     appSettings: new DrizzleAppSettingsRepository(tx),
   }));
+
+  const settingsUnitOfWork = new DrizzleUnitOfWork<TransactionalRepositories>(
+    connection.db,
+    (tx) => ({
+      accounts: new DrizzleAccountRepository(tx),
+      monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+      vehicles: new DrizzleVehicleRepository(tx),
+      valuations: new DrizzleValuationRepository(tx),
+      transactions: new DrizzleCapitalTransactionRepository(tx),
+      goals: new DrizzleAnnualGoalRepository(tx),
+      settings: new DrizzleAppSettingsRepository(tx),
+    }),
+  );
 
   const repositories: AppRepositories = {
     accounts: accountRepository,
@@ -365,6 +404,28 @@ export async function createContainer(
         annualGoalRepository,
         clock,
       ),
+    },
+    settings: {
+      get: new GetSettingsUseCase(appSettingsRepository, clock),
+      update: new UpdateSettingsUseCase(appSettingsRepository, clock),
+      loadDemoData: new LoadDemoDataUseCase(settingsUnitOfWork, clock),
+      resetAppData: new ResetAppDataUseCase(settingsUnitOfWork, clock),
+    },
+    backup: {
+      exportJson: new ExportBackupJsonUseCase(
+        settingsUnitOfWork,
+        clock,
+        APP_VERSION,
+      ),
+      previewImport: new PreviewBackupImportUseCase({
+        accounts: accountRepository,
+        monthlyFlows: monthlyFlowRepository,
+        vehicles: vehicleRepository,
+        valuations: valuationRepository,
+        transactions: transactionRepository,
+        goals: annualGoalRepository,
+      }),
+      importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },
   };
 

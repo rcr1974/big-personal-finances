@@ -1,0 +1,513 @@
+import { createAccount, type Account } from "@/domain/entities/Account";
+import {
+  createAnnualGoal,
+  type AnnualGoal,
+} from "@/domain/entities/AnnualGoal";
+import {
+  createDefaultAppSettings,
+  type AppSettings,
+} from "@/domain/entities/AppSettings";
+import {
+  createCapitalTransaction,
+  type CapitalTransaction,
+} from "@/domain/entities/CapitalTransaction";
+import {
+  createMonthlyFlow,
+  type MonthlyFlow,
+} from "@/domain/entities/MonthlyFlow";
+import { createValuation, type Valuation } from "@/domain/entities/Valuation";
+import { createVehicle, type Vehicle } from "@/domain/entities/Vehicle";
+import type { Clock } from "@/domain/ports/Clock";
+import type { YearMonth } from "@/domain/value-objects/YearMonth";
+
+export interface DemoDataSet {
+  readonly settings: AppSettings;
+  readonly accounts: readonly Account[];
+  readonly vehicles: readonly Vehicle[];
+  readonly monthlyFlows: readonly MonthlyFlow[];
+  readonly valuations: readonly Valuation[];
+  readonly transactions: readonly CapitalTransaction[];
+  readonly goals: readonly AnnualGoal[];
+}
+
+function fnv1a32(input: string, seed: number): number {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+function toHex8(value: number): string {
+  return (value >>> 0).toString(16).padStart(8, "0");
+}
+
+function deterministicUuid(userId: string, key: string): string {
+  const base = `${userId}::demo::${key}`;
+  const h1 = fnv1a32(`${base}:0`, 0x811c9dc5);
+  const h2 = fnv1a32(`${base}:1`, 0x9e3779b9);
+  const h3 = fnv1a32(`${base}:2`, 0x85ebca6b);
+  const h4 = fnv1a32(`${base}:3`, 0xc2b2ae35);
+
+  const part1 = toHex8(h1);
+  const part2 = toHex8(h2).slice(0, 4);
+  const part3 = `4${toHex8(h2).slice(5, 8)}`;
+  const variantNibble = ((h3 >>> 28) & 0x3) | 0x8;
+  const part4 = `${variantNibble.toString(16)}${toHex8(h3).slice(1, 4)}`;
+  const part5 = `${toHex8(h3).slice(4, 8)}${toHex8(h4)}`;
+
+  return `${part1}-${part2}-${part3}-${part4}-${part5}`;
+}
+
+type SixMonthsTuple = readonly [
+  YearMonth,
+  YearMonth,
+  YearMonth,
+  YearMonth,
+  YearMonth,
+  YearMonth,
+];
+
+function buildSixMonthsWindow(currentMonth: YearMonth): SixMonthsTuple {
+  const m5 = currentMonth;
+  const m4 = m5.previous();
+  const m3 = m4.previous();
+  const m2 = m3.previous();
+  const m1 = m2.previous();
+  const m0 = m1.previous();
+  return [m0, m1, m2, m3, m4, m5];
+}
+
+export class DemoDataBuilder {
+  static build(userId: string, clock: Clock): DemoDataSet {
+    const nowIso = clock.nowIso();
+    const currentMonth = clock.currentYearMonth();
+    const months = buildSixMonthsWindow(currentMonth);
+    const [m0, m1, m2, m3, m4, m5] = months;
+    const startMonth = m0.toString();
+
+    const id = (key: string): string => deterministicUuid(userId, key);
+
+    const settings = createDefaultAppSettings(userId, nowIso);
+
+    const checkingAccount = createAccount({
+      id: id("account:checking"),
+      userId,
+      name: "Cuenta Nómina",
+      institution: "BBVA",
+      type: "checking",
+      initialBalanceCents: 450_000,
+      startMonth,
+      nowIso,
+    });
+
+    const savingsAccount = createAccount({
+      id: id("account:savings"),
+      userId,
+      name: "Cuenta Remunerada",
+      institution: "MyInvestor",
+      type: "savings",
+      initialBalanceCents: 1_200_000,
+      startMonth,
+      nowIso,
+    });
+
+    const brokerCashAccount = createAccount({
+      id: id("account:broker_cash"),
+      userId,
+      name: "Efectivo Bróker",
+      institution: "MyInvestor",
+      type: "broker_cash",
+      initialBalanceCents: 150_000,
+      startMonth,
+      nowIso,
+    });
+
+    const accounts: readonly Account[] = [
+      checkingAccount,
+      savingsAccount,
+      brokerCashAccount,
+    ];
+
+    const fundVehicle = createVehicle({
+      id: id("vehicle:fund"),
+      userId,
+      name: "Vanguard Global Stock Index",
+      isinOrTicker: "IE00B03HD191",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 1_800_000,
+      startMonth,
+      infoUnits: "420.5000",
+      infoUnitPriceCents: 5_422,
+      nowIso,
+    });
+
+    const etfVehicle = createVehicle({
+      id: id("vehicle:etf"),
+      userId,
+      name: "iShares Core MSCI World ETF",
+      isinOrTicker: "IE00B4L5Y983",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 950_000,
+      startMonth,
+      infoUnits: "115.0000",
+      infoUnitPriceCents: 10_087,
+      nowIso,
+    });
+
+    const stockVehicle = createVehicle({
+      id: id("vehicle:stock"),
+      userId,
+      name: "Inditex S.A.",
+      isinOrTicker: "ITX.MC",
+      type: "stock",
+      institution: "DEGIRO",
+      initialValueCents: 400_000,
+      startMonth,
+      infoUnits: "70.0000",
+      infoUnitPriceCents: 5_214,
+      nowIso,
+    });
+
+    const pensionVehicle = createVehicle({
+      id: id("vehicle:pension_plan"),
+      userId,
+      name: "Plan Pensiones Indexado Global",
+      isinOrTicker: "N5394",
+      type: "pension_plan",
+      institution: "Indexa Capital",
+      initialValueCents: 650_000,
+      startMonth,
+      infoUnits: "495.2500",
+      infoUnitPriceCents: 1_555,
+      nowIso,
+    });
+
+    const vehicles: readonly Vehicle[] = [
+      fundVehicle,
+      etfVehicle,
+      stockVehicle,
+      pensionVehicle,
+    ];
+
+    // 6 meses de flujos mensuales (m0..m4 cerrados, m5 abierto)
+    const checkingIncomes = [
+      320_000, 320_000, 325_000, 325_000, 330_000, 330_000,
+    ] as const;
+    const checkingExpenses = [
+      185_000, 192_000, 178_000, 189_000, 184_000, 175_000,
+    ] as const;
+    const savingsInterests = [2_500, 2_600, 2_750, 2_900, 3_050, 3_200] as const;
+
+    const monthlyFlows: MonthlyFlow[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const month = months[i];
+      const incomeCents = checkingIncomes[i];
+      const expenseCents = checkingExpenses[i];
+      const interestCents = savingsInterests[i];
+      if (
+        month === undefined ||
+        incomeCents === undefined ||
+        expenseCents === undefined ||
+        interestCents === undefined
+      ) {
+        continue;
+      }
+      const ym = month.toString();
+      const isClosed = i < 5;
+
+      monthlyFlows.push(
+        createMonthlyFlow({
+          id: id(`flow:checking:${i}`),
+          userId,
+          accountId: checkingAccount.id,
+          yearMonth: ym,
+          incomeCents,
+          expenseCents,
+          adjustmentCents: 0,
+          isClosed,
+          nowIso,
+        }),
+      );
+
+      monthlyFlows.push(
+        createMonthlyFlow({
+          id: id(`flow:savings:${i}`),
+          userId,
+          accountId: savingsAccount.id,
+          yearMonth: ym,
+          incomeCents: interestCents,
+          expenseCents: 0,
+          adjustmentCents: 0,
+          isClosed,
+          nowIso,
+        }),
+      );
+
+      monthlyFlows.push(
+        createMonthlyFlow({
+          id: id(`flow:broker_cash:${i}`),
+          userId,
+          accountId: brokerCashAccount.id,
+          yearMonth: ym,
+          incomeCents: 0,
+          expenseCents: 0,
+          adjustmentCents: 0,
+          isClosed,
+          nowIso,
+        }),
+      );
+    }
+
+    // 6 meses de valoraciones coherentes para los 4 vehículos
+    const fundSeries = [
+      { total: 1_890_000, units: "370.0000", price: 5_108 },
+      { total: 1_960_000, units: "380.0000", price: 5_158 },
+      { total: 2_050_000, units: "395.0000", price: 5_190 },
+      { total: 2_010_000, units: "380.0000", price: 5_289 },
+      { total: 2_190_000, units: "410.0000", price: 5_341 },
+      { total: 2_280_000, units: "420.5000", price: 5_422 },
+    ] as const;
+
+    const etfSeries = [
+      { total: 965_000, units: "100.0000", price: 9_650 },
+      { total: 1_030_000, units: "105.0000", price: 9_810 },
+      { total: 1_045_000, units: "105.0000", price: 9_952 },
+      { total: 1_125_000, units: "112.0000", price: 10_045 },
+      { total: 1_140_000, units: "115.0000", price: 9_913 },
+      { total: 1_160_000, units: "115.0000", price: 10_087 },
+    ] as const;
+
+    const stockSeries = [
+      { total: 410_000, units: "85.0000", price: 4_824 },
+      { total: 425_000, units: "85.0000", price: 5_000 },
+      { total: 432_000, units: "85.0000", price: 5_082 },
+      { total: 440_000, units: "85.0000", price: 5_176 },
+      { total: 355_000, units: "70.0000", price: 5_071 },
+      { total: 365_000, units: "70.0000", price: 5_214 },
+    ] as const;
+
+    const pensionSeries = [
+      { total: 662_000, units: "450.0000", price: 1_471 },
+      { total: 678_000, units: "460.0000", price: 1_474 },
+      { total: 705_000, units: "475.0000", price: 1_484 },
+      { total: 720_000, units: "480.0000", price: 1_500 },
+      { total: 745_000, units: "490.0000", price: 1_520 },
+      { total: 770_000, units: "495.2500", price: 1_555 },
+    ] as const;
+
+    const valuations: Valuation[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const month = months[i];
+      const fundPoint = fundSeries[i];
+      const etfPoint = etfSeries[i];
+      const stockPoint = stockSeries[i];
+      const pensionPoint = pensionSeries[i];
+      if (
+        month === undefined ||
+        fundPoint === undefined ||
+        etfPoint === undefined ||
+        stockPoint === undefined ||
+        pensionPoint === undefined
+      ) {
+        continue;
+      }
+      const ym = month.toString();
+
+      valuations.push(
+        createValuation({
+          id: id(`val:fund:${i}`),
+          userId,
+          vehicleId: fundVehicle.id,
+          yearMonth: ym,
+          totalValueCents: fundPoint.total,
+          infoUnits: fundPoint.units,
+          infoUnitPriceCents: fundPoint.price,
+          nowIso,
+        }),
+      );
+      valuations.push(
+        createValuation({
+          id: id(`val:etf:${i}`),
+          userId,
+          vehicleId: etfVehicle.id,
+          yearMonth: ym,
+          totalValueCents: etfPoint.total,
+          infoUnits: etfPoint.units,
+          infoUnitPriceCents: etfPoint.price,
+          nowIso,
+        }),
+      );
+      valuations.push(
+        createValuation({
+          id: id(`val:stock:${i}`),
+          userId,
+          vehicleId: stockVehicle.id,
+          yearMonth: ym,
+          totalValueCents: stockPoint.total,
+          infoUnits: stockPoint.units,
+          infoUnitPriceCents: stockPoint.price,
+          nowIso,
+        }),
+      );
+      valuations.push(
+        createValuation({
+          id: id(`val:pension:${i}`),
+          userId,
+          vehicleId: pensionVehicle.id,
+          yearMonth: ym,
+          totalValueCents: pensionPoint.total,
+          infoUnits: pensionPoint.units,
+          infoUnitPriceCents: pensionPoint.price,
+          nowIso,
+        }),
+      );
+    }
+
+    // Movimientos de capital cubriendo los 4 tipos: transfer, buy, sell, switch
+    const transactions: readonly CapitalTransaction[] = [
+      createCapitalTransaction({
+        id: id("tx:transfer:savings"),
+        userId,
+        date: `${m0.toString()}-05`,
+        type: "transfer",
+        sourceAccountId: checkingAccount.id,
+        targetAccountId: savingsAccount.id,
+        amountCents: 50_000,
+        notes: "Ahorro mensual a cuenta remunerada",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:transfer:broker"),
+        userId,
+        date: `${m1.toString()}-08`,
+        type: "transfer",
+        sourceAccountId: checkingAccount.id,
+        targetAccountId: brokerCashAccount.id,
+        amountCents: 120_000,
+        notes: "Traspaso de liquidez al bróker",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:buy:fund"),
+        userId,
+        date: `${m1.toString()}-12`,
+        type: "buy",
+        sourceAccountId: brokerCashAccount.id,
+        targetVehicleId: fundVehicle.id,
+        amountCents: 60_000,
+        notes: "Aportación periódica fondo indexado",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:buy:etf"),
+        userId,
+        date: `${m2.toString()}-10`,
+        type: "buy",
+        sourceAccountId: brokerCashAccount.id,
+        targetVehicleId: etfVehicle.id,
+        amountCents: 50_000,
+        notes: "Compra ETF MSCI World",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:buy:pension"),
+        userId,
+        date: `${m2.toString()}-20`,
+        type: "buy",
+        sourceAccountId: checkingAccount.id,
+        targetVehicleId: pensionVehicle.id,
+        amountCents: 25_000,
+        notes: "Aportación plan de pensiones",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:switch:fund_to_etf"),
+        userId,
+        date: `${m3.toString()}-14`,
+        type: "switch",
+        sourceVehicleId: fundVehicle.id,
+        targetVehicleId: etfVehicle.id,
+        amountCents: 75_000,
+        notes: "Rebalanceo parcial entre vehículos",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:sell:stock"),
+        userId,
+        date: `${m4.toString()}-18`,
+        type: "sell",
+        sourceVehicleId: stockVehicle.id,
+        targetAccountId: brokerCashAccount.id,
+        amountCents: 80_000,
+        isFullLiquidation: false,
+        notes: "Toma parcial de beneficios en renta variable",
+        nowIso,
+      }),
+      createCapitalTransaction({
+        id: id("tx:buy:fund_latest"),
+        userId,
+        date: `${m5.toString()}-06`,
+        type: "buy",
+        sourceAccountId: brokerCashAccount.id,
+        targetVehicleId: fundVehicle.id,
+        amountCents: 55_000,
+        notes: "Aportación del mes en curso",
+        nowIso,
+      }),
+    ];
+
+    const goalYear = currentMonth.year;
+    const goals: readonly AnnualGoal[] = [
+      createAnnualGoal({
+        id: id("goal:annual_savings"),
+        userId,
+        year: goalYear,
+        name: `Ahorro anual ${goalYear}`,
+        type: "annual_savings",
+        scope: "global",
+        scopeIds: [],
+        targetCents: 1_500_000,
+        priorAccumulatedCents: 0,
+        nowIso,
+      }),
+      createAnnualGoal({
+        id: id("goal:net_worth_target"),
+        userId,
+        year: goalYear,
+        name: "Meta de patrimonio neto",
+        type: "net_worth_target",
+        scope: "global",
+        scopeIds: [],
+        targetCents: 7_500_000,
+        priorAccumulatedCents: 0,
+        nowIso,
+      }),
+      createAnnualGoal({
+        id: id("goal:spending_cap"),
+        userId,
+        year: goalYear,
+        name: "Techo de gasto cuenta principal",
+        type: "spending_cap",
+        scope: "accounts",
+        scopeIds: [checkingAccount.id],
+        targetCents: 2_400_000,
+        priorAccumulatedCents: 0,
+        nowIso,
+      }),
+    ];
+
+    return {
+      settings,
+      accounts,
+      vehicles,
+      monthlyFlows,
+      valuations,
+      transactions,
+      goals,
+    };
+  }
+}

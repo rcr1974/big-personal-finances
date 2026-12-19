@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { AnnualGoal } from "@/domain/entities/AnnualGoal";
 import type { AnnualGoalRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -7,6 +7,7 @@ import {
   mapRowToGoal,
 } from "@/infrastructure/persistence/drizzle/mappers/goal.mapper";
 import { annualGoals } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 
 export class DrizzleAnnualGoalRepository implements AnnualGoalRepository {
   private readonly db: DbExecutor;
@@ -74,5 +75,30 @@ export class DrizzleAnnualGoalRepository implements AnnualGoalRepository {
     await this.db
       .delete(annualGoals)
       .where(and(eq(annualGoals.userId, userId), eq(annualGoals.id, id)));
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(annualGoals).where(eq(annualGoals.userId, userId));
+  }
+
+  async insertMany(
+    userId: string,
+    items: readonly AnnualGoal[],
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    const rows = items.map((goal) => mapGoalToRow(userId, goal));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(annualGoals).values(batch);
+    }
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(annualGoals)
+      .where(eq(annualGoals.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

@@ -77,4 +77,99 @@ describe("ConfirmDialog", () => {
       screen.getByRole("button", { name: /Procesando/i }),
     ).toBeDisabled();
   });
+
+  it("con confirmKeyword deshabilita confirmar hasta escribir la palabra exacta", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+
+    render(
+      <ConfirmDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        title="Borrar todos los datos"
+        description="Esta acción eliminará todo tu historial local."
+        confirmLabel="Borrar todo"
+        variant="destructive"
+        confirmKeyword="BORRAR"
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const confirmButton = screen.getByRole("button", { name: "Borrar todo" });
+    const keywordInput = screen.getByLabelText(/Escribe BORRAR para confirmar/i);
+
+    expect(confirmButton).toBeDisabled();
+
+    await user.type(keywordInput, "borrar");
+    expect(confirmButton).toBeDisabled();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    await user.clear(keywordInput);
+    await user.type(keywordInput, "BORRA");
+    expect(confirmButton).toBeDisabled();
+
+    await user.type(keywordInput, "R");
+    expect(confirmButton).toBeEnabled();
+
+    await user.click(confirmButton);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("limpia el input de confirmKeyword al cerrar y volver a abrir el diálogo", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+
+    const { rerender } = render(
+      <ConfirmDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        title="Borrar todos los datos"
+        description="Esta acción eliminará todo tu historial local."
+        confirmLabel="Borrar todo"
+        variant="destructive"
+        confirmKeyword="BORRAR"
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const input = screen.getByLabelText(/Escribe BORRAR para confirmar/i);
+    await user.type(input, "BORRAR");
+    expect(screen.getByRole("button", { name: "Borrar todo" })).toBeEnabled();
+
+    rerender(
+      <ConfirmDialog
+        open={false}
+        onOpenChange={onOpenChange}
+        title="Borrar todos los datos"
+        description="Esta acción eliminará todo tu historial local."
+        confirmLabel="Borrar todo"
+        variant="destructive"
+        confirmKeyword="BORRAR"
+        onConfirm={onConfirm}
+      />,
+    );
+
+    rerender(
+      <ConfirmDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        title="Borrar todos los datos"
+        description="Esta acción eliminará todo tu historial local."
+        confirmLabel="Borrar todo"
+        variant="destructive"
+        confirmKeyword="BORRAR"
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const reopenedInput = screen.getByLabelText(
+      /Escribe BORRAR para confirmar/i,
+    );
+    expect(reopenedInput).toHaveValue("");
+    expect(
+      screen.getByRole("button", { name: "Borrar todo" }),
+    ).toBeDisabled();
+  });
 });

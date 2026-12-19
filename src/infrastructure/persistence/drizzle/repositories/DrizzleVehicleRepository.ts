@@ -10,6 +10,7 @@ import {
   mapRowToVehicle,
   mapVehicleToRow,
 } from "@/infrastructure/persistence/drizzle/mappers/vehicle.mapper";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import {
   capitalTransactions,
   valuations,
@@ -236,5 +237,27 @@ export class DrizzleVehicleRepository implements VehicleRepository {
     }
 
     return valuesMap;
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(vehicles).where(eq(vehicles.userId, userId));
+  }
+
+  async insertMany(userId: string, items: readonly Vehicle[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    const rows = items.map((vehicle) => mapVehicleToRow(userId, vehicle));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(vehicles).values(batch);
+    }
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(vehicles)
+      .where(eq(vehicles.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

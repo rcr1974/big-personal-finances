@@ -1,0 +1,76 @@
+import { validateBackupPayload } from "@/application/use-cases/backup/backup-validation";
+import type {
+  AccountRepository,
+  AnnualGoalRepository,
+  CapitalTransactionRepository,
+  MonthlyFlowRepository,
+  ValuationRepository,
+  VehicleRepository,
+} from "@/domain/ports/repositories";
+import {
+  PreviewBackupImportResponseSchema,
+  type PreviewBackupImportResponseDto,
+} from "@/shared/contracts/backup.contract";
+
+export interface PreviewBackupRepositories {
+  readonly accounts: Pick<AccountRepository, "countByUser">;
+  readonly monthlyFlows: Pick<MonthlyFlowRepository, "countByUser">;
+  readonly vehicles: Pick<VehicleRepository, "countByUser">;
+  readonly valuations: Pick<ValuationRepository, "countByUser">;
+  readonly transactions: Pick<CapitalTransactionRepository, "countByUser">;
+  readonly goals: Pick<AnnualGoalRepository, "countByUser">;
+}
+
+export class PreviewBackupImportUseCase {
+  private readonly repositories: PreviewBackupRepositories;
+
+  constructor(repositories: PreviewBackupRepositories) {
+    this.repositories = repositories;
+  }
+
+  async execute(
+    userId: string,
+    rawPayload: unknown,
+  ): Promise<PreviewBackupImportResponseDto> {
+    const [accounts, monthlyFlows, vehicles, valuations, transactions, goals] =
+      await Promise.all([
+        this.repositories.accounts.countByUser(userId),
+        this.repositories.monthlyFlows.countByUser(userId),
+        this.repositories.vehicles.countByUser(userId),
+        this.repositories.valuations.countByUser(userId),
+        this.repositories.transactions.countByUser(userId),
+        this.repositories.goals.countByUser(userId),
+      ]);
+
+    const currentCounts = {
+      accounts,
+      monthlyFlows,
+      vehicles,
+      valuations,
+      transactions,
+      goals,
+    };
+
+    const validation = validateBackupPayload(rawPayload);
+
+    if (!validation.ok) {
+      return PreviewBackupImportResponseSchema.parse({
+        isValid: false,
+        schemaVersion: validation.schemaVersion,
+        exportedAt: validation.exportedAt,
+        incomingCounts: validation.incomingCounts,
+        currentCounts,
+        errors: validation.errors,
+      });
+    }
+
+    return PreviewBackupImportResponseSchema.parse({
+      isValid: true,
+      schemaVersion: validation.backup.schemaVersion,
+      exportedAt: validation.backup.exportedAt,
+      incomingCounts: validation.counts,
+      currentCounts,
+      errors: [],
+    });
+  }
+}

@@ -1,0 +1,202 @@
+import type { Hono } from "hono";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
+import {
+  createContainer,
+  type AppContainer,
+} from "@/infrastructure/di/container";
+import {
+  TEST_SESSION_TOKEN,
+  authHeaders,
+} from "@/infrastructure/http/__tests__/test-auth";
+import { createApp } from "@/infrastructure/http/server";
+import type { AppEnv } from "@/infrastructure/http/types";
+import { BackupFileSchema } from "@/shared/contracts/backup.contract";
+import { ApiErrorSchema } from "@/shared/contracts/common.contract";
+import {
+  AppSettingsDtoSchema,
+  LoadDemoDataResponseSchema,
+  ResetAppDataResponseSchema,
+} from "@/shared/contracts/settings.contract";
+
+describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
+  let container: AppContainer;
+  let clock: FakeClock;
+  let app: Hono<AppEnv>;
+
+  beforeEach(async () => {
+    clock = new FakeClock("2026-11-15T10:00:00.000Z");
+    container = await createContainer({
+      databaseUrl: ":memory:",
+      clock,
+    });
+    app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      container,
+    });
+  });
+
+  afterEach(async () => {
+    await container.close();
+  });
+
+  it("exige cookie de sesión (401) en GET /api/settings y GET /api/backup/export, y cabecera CSRF (403) en mutaciones", async () => {
+    const resSettings = await app.request("/api/settings", {
+      method: "GET",
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(resSettings.status).toBe(401);
+    expect(ApiErrorSchema.parse(await resSettings.json()).code).toBe(
+      "UNAUTHORIZED",
+    );
+
+    const resExport = await app.request("/api/backup/export", {
+      method: "GET",
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(resExport.status).toBe(401);
+    expect(ApiErrorSchema.parse(await resExport.json()).code).toBe(
+      "UNAUTHORIZED",
+    );
+
+    const resResetNoCsrf = await app.request("/api/settings/reset", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+      },
+    });
+    expect(resResetNoCsrf.status).toBe(403);
+    expect(ApiErrorSchema.parse(await resResetNoCsrf.json()).code).toBe(
+      "FORBIDDEN",
+    );
+  });
+
+  it("devuelve 400 VALIDATION_ERROR sin stack trace en PATCH /api/settings con umbral inválido o cuerpo vacío", async () => {
+    const resOutOfRange = await app.request("/api/settings", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ anomalyThresholdPct: 4 }),
+    });
+    expect(resOutOfRange.status).toBe(400);
+    const raw = await resOutOfRange.text();
+    expect(raw).not.toContain("stack");
+    expect(ApiErrorSchema.parse(JSON.parse(raw)).code).toBe("VALIDATION_ERROR");
+
+    const resEmpty = await app.request("/api/settings", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({}),
+    });
+    expect(resEmpty.status).toBe(400);
+    expect(ApiErrorSchema.parse(await resEmpty.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+  });
+
+  it("ejecuta el flujo completo HTTP: GET/PATCH /api/settings, POST /api/settings/demo-data, GET /api/backup/export y POST /api/settings/reset", async () => {
+    // 1. GET /api/settings devuelve defaults
+    const getInitial = await app.request("/api/settings", {
+      headers: authHeaders(),
+    });
+    expect(getInitial.status).toBe(200);
+    const initialSettings = AppSettingsDtoSchema.parse(await getInitial.json());
+    expect(initialSettings).toEqual({
+      currency: "EUR",
+      anomalyThresholdPct: 25,
+      anomalyAlertsEnabled: true,
+      lastBackupAt: null,
+      updatedAt: "2026-11-15T10:00:00.000Z",
+    });
+
+    // 2. PATCH /api/settings actualiza preferencias
+    clock.setIso("2026-11-16T11:00:00.000Z");
+    const patchRes = await app.request("/api/settings", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        anomalyThresholdPct: 35,
+        anomalyAlertsEnabled: false,
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = AppSettingsDtoSchema.parse(await patchRes.json());
+    expect(patched.anomalyThresholdPct).toBe(35);
+    expect(patched.anomalyAlertsEnabled).toBe(false);
+    expect(patched.lastBackupAt).toBeNull();
+    expect(patched.updatedAt).toBe("2026-11-16T11:00:00.000Z");
+
+    // 3. POST /api/settings/demo-data puebla las 6 tablas
+    clock.setIso("2026-11-17T09:00:00.000Z");
+    const demoRes = await app.request("/api/settings/demo-data", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(demoRes.status).toBe(200);
+    const demoBody = LoadDemoDataResponseSchema.parse(await demoRes.json());
+    expect(demoBody.loaded).toBe(true);
+    expect(demoBody.counts).toEqual({
+      accounts: 3,
+      monthlyFlows: 18,
+      vehicles: 4,
+      valuations: 24,
+      transactions: 8,
+      goals: 3,
+    });
+
+    // 4. GET /api/backup/export devuelve BackupFileSchema v1 y actualiza lastBackupAt
+    clock.setIso("2026-11-18T14:20:00.000Z");
+    const exportRes = await app.request("/api/backup/export", {
+      headers: authHeaders(),
+    });
+    expect(exportRes.status).toBe(200);
+    const backup = BackupFileSchema.parse(await exportRes.json());
+    expect(backup.schemaVersion).toBe(1);
+    expect(backup.exportedAt).toBe("2026-11-18T14:20:00.000Z");
+    expect(backup.data.accounts).toHaveLength(3);
+    expect(backup.data.vehicles).toHaveLength(4);
+    expect(backup.data.monthlyFlows).toHaveLength(18);
+    expect(backup.data.valuations).toHaveLength(24);
+    expect(backup.data.transactions).toHaveLength(8);
+    expect(backup.data.goals).toHaveLength(3);
+
+    const afterExportSettingsRes = await app.request("/api/settings", {
+      headers: authHeaders(),
+    });
+    expect(afterExportSettingsRes.status).toBe(200);
+    const afterExportSettings = AppSettingsDtoSchema.parse(
+      await afterExportSettingsRes.json(),
+    );
+    expect(afterExportSettings.lastBackupAt).toBe("2026-11-18T14:20:00.000Z");
+
+    // 5. POST /api/settings/reset borra todo y restablece defaults
+    clock.setIso("2026-11-19T18:00:00.000Z");
+    const resetRes = await app.request("/api/settings/reset", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(resetRes.status).toBe(200);
+    expect(ResetAppDataResponseSchema.parse(await resetRes.json())).toEqual({
+      reset: true,
+    });
+
+    const afterResetExportRes = await app.request("/api/backup/export", {
+      headers: authHeaders(),
+    });
+    expect(afterResetExportRes.status).toBe(200);
+    const emptyBackup = BackupFileSchema.parse(
+      await afterResetExportRes.json(),
+    );
+    expect(emptyBackup.data.accounts).toEqual([]);
+    expect(emptyBackup.data.monthlyFlows).toEqual([]);
+    expect(emptyBackup.data.vehicles).toEqual([]);
+    expect(emptyBackup.data.valuations).toEqual([]);
+    expect(emptyBackup.data.transactions).toEqual([]);
+    expect(emptyBackup.data.goals).toEqual([]);
+    expect(emptyBackup.data.settings).toEqual({
+      currency: "EUR",
+      anomalyThresholdPct: 25,
+      anomalyAlertsEnabled: true,
+    });
+  });
+});

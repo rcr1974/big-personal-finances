@@ -6,6 +6,11 @@ import type { AppEnv } from "@/infrastructure/http/types";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ONE_MEGABYTE = 1024 * 1024;
+const TEN_MEGABYTES = 10 * 1024 * 1024;
+const BACKUP_LARGE_PAYLOAD_PATHS = new Set([
+  "/api/backup/preview",
+  "/api/backup/import",
+]);
 
 export interface SecurityOptions {
   allowedPort: number;
@@ -104,13 +109,38 @@ export function createCsrfMiddleware(
 }
 
 export function createApiBodyLimitMiddleware(): MiddlewareHandler<AppEnv> {
-  return bodyLimit({
+  const defaultBodyLimit = bodyLimit({
     maxSize: ONE_MEGABYTE,
     onError: (c) =>
       c.json(
         createApiErrorPayload(
           "PAYLOAD_TOO_LARGE",
           "El tamaño de la petición supera el límite permitido (1 MB).",
+        ),
+        413,
+      ),
+  });
+
+  return async (c, next) => {
+    if (
+      c.req.method.toUpperCase() === "POST" &&
+      BACKUP_LARGE_PAYLOAD_PATHS.has(c.req.path)
+    ) {
+      await next();
+      return undefined;
+    }
+    return defaultBodyLimit(c, next);
+  };
+}
+
+export function createBackupBodyLimitMiddleware(): MiddlewareHandler<AppEnv> {
+  return bodyLimit({
+    maxSize: TEN_MEGABYTES,
+    onError: (c) =>
+      c.json(
+        createApiErrorPayload(
+          "PAYLOAD_TOO_LARGE",
+          "El tamaño de la copia de seguridad supera el límite permitido (10 MB).",
         ),
         413,
       ),

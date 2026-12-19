@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import type { MonthlyFlowRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -7,6 +7,7 @@ import {
   mapRowToMonthlyFlow,
 } from "@/infrastructure/persistence/drizzle/mappers/monthly-flow.mapper";
 import { monthlyFlows } from "@/infrastructure/persistence/drizzle/schema";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import type { YearMonthString } from "@/shared/contracts/common.contract";
 
 export class DrizzleMonthlyFlowRepository implements MonthlyFlowRepository {
@@ -168,5 +169,30 @@ export class DrizzleMonthlyFlowRepository implements MonthlyFlowRepository {
           eq(monthlyFlows.accountId, accountId),
         ),
       );
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(monthlyFlows).where(eq(monthlyFlows.userId, userId));
+  }
+
+  async insertMany(
+    userId: string,
+    items: readonly MonthlyFlow[],
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    const rows = items.map((flow) => mapMonthlyFlowToRow(userId, flow));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(monthlyFlows).values(batch);
+    }
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(monthlyFlows)
+      .where(eq(monthlyFlows.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }

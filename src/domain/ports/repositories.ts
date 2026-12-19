@@ -26,6 +26,9 @@ export interface AccountRepository {
   getHistoryAccountIds(userId: string): Promise<Set<string>>;
   getCurrentBalanceCents(userId: string, id: string): Promise<number>;
   getCurrentBalancesByAccount(userId: string): Promise<Map<string, number>>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly Account[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface MonthlyFlowRepository {
@@ -50,6 +53,9 @@ export interface MonthlyFlowRepository {
   ): Promise<YearMonthString[]>;
   upsert(userId: string, flow: MonthlyFlow): Promise<void>;
   deleteByAccount(userId: string, accountId: string): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly MonthlyFlow[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface VehicleListFilters {
@@ -70,6 +76,9 @@ export interface VehicleRepository {
   getHistoryVehicleIds(userId: string): Promise<Set<string>>;
   getCurrentValueCents(userId: string, id: string): Promise<number>;
   getCurrentValuesMap(userId: string): Promise<Map<string, number>>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly Vehicle[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface ValuationRepository {
@@ -90,6 +99,9 @@ export interface ValuationRepository {
     vehicleId: string,
     yearMonth: string,
   ): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly Valuation[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface CapitalTransactionListFilters {
@@ -135,6 +147,12 @@ export interface CapitalTransactionRepository {
   save(userId: string, transaction: CapitalTransaction): Promise<void>;
   update(userId: string, transaction: CapitalTransaction): Promise<void>;
   delete(userId: string, id: string): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(
+    userId: string,
+    items: readonly CapitalTransaction[],
+  ): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface AnnualGoalRepository {
@@ -144,9 +162,15 @@ export interface AnnualGoalRepository {
   save(userId: string, goal: AnnualGoal): Promise<void>;
   update(userId: string, goal: AnnualGoal): Promise<void>;
   delete(userId: string, id: string): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly AnnualGoal[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }
 
 export interface AppSettingsRepository {
   findByUserId(userId: string): Promise<AppSettings | null>;
   upsert(userId: string, settings: AppSettings): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly AppSettings[]): Promise<void>;
+  countByUser(userId: string): Promise<number>;
 }

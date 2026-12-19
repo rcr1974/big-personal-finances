@@ -13,12 +13,14 @@ import {
 import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/session-auth";
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
+import { createBackupRoutes } from "@/infrastructure/http/routes/backup.routes";
 import { createDashboardRoutes } from "@/infrastructure/http/routes/dashboard.routes";
 import { createGoalsRoutes } from "@/infrastructure/http/routes/goals.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
 import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-close.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
+import { createSettingsRoutes } from "@/infrastructure/http/routes/settings.routes";
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
 import { createValuationsRoutes } from "@/infrastructure/http/routes/valuations.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
@@ -86,6 +88,14 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/dashboard",
       createDashboardRoutes(options.container.useCases.dashboard),
+    );
+    app.route(
+      "/api/settings",
+      createSettingsRoutes(options.container.useCases.settings),
+    );
+    app.route(
+      "/api/backup",
+      createBackupRoutes(options.container.useCases.backup),
     );
   }
 

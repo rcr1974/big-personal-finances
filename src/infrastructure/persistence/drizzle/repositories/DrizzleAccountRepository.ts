@@ -8,6 +8,7 @@ import {
   mapAccountToRow,
   mapRowToAccount,
 } from "@/infrastructure/persistence/drizzle/mappers/account.mapper";
+import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import {
   accounts,
   capitalTransactions,
@@ -273,5 +274,27 @@ export class DrizzleAccountRepository implements AccountRepository {
     }
 
     return balances;
+  }
+
+  async deleteAllByUser(userId: string): Promise<void> {
+    await this.db.delete(accounts).where(eq(accounts.userId, userId));
+  }
+
+  async insertMany(userId: string, items: readonly Account[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+    const rows = items.map((account) => mapAccountToRow(userId, account));
+    for (const batch of chunkArray(rows)) {
+      await this.db.insert(accounts).values(batch);
+    }
+  }
+
+  async countByUser(userId: string): Promise<number> {
+    const rows = await this.db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(accounts)
+      .where(eq(accounts.userId, userId));
+    return Number(rows[0]?.count ?? 0);
   }
 }
