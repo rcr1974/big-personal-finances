@@ -12,12 +12,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "e2e:install": "playwright install chromium",
+    "postinstall": "playwright install chromium",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/infrastructure/persistence/drizzle/migrate.ts",
     "build:web": "vite build",
     "build:server": "tsup src/infrastructure/http/entry.ts --format esm --platform node --target node22 --out-dir dist/server --clean",
     "build": "pnpm run build:web && pnpm run build:server",
-    "verify": "pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build"
+    "start": "cross-env SERVE_STATIC=true node dist/server/entry.js",
+    "verify": "pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.8",
@@ -47,6 +51,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.14",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
@@ -56,6 +61,7 @@
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
+    "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.22.0",
     "eslint-import-resolver-typescript": "^3.8.3",

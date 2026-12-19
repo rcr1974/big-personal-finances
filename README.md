@@ -52,7 +52,7 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 ## 4. Comandos Principales
 
 ```bash
-# Instalación de dependencias
+# Instalación de dependencias (incluye descarga automática de Chromium para Playwright)
 pnpm install
 
 # Desarrollo (Hono en 127.0.0.1:3456 + Vite en 127.0.0.1:5173)
@@ -61,16 +61,17 @@ pnpm dev
 # Ciclo TDD interactivo y suite completa
 pnpm test          # Vitest watch
 pnpm test:run      # Vitest ejecución única (dominio + integración SQLite :memory: + UI)
-pnpm test:e2e      # Playwright E2E sobre build real (a partir de Spec 11)
+pnpm test:e2e      # Playwright E2E sobre build real (usa data/e2e-test.db temporal)
+pnpm run e2e:install  # Reinstala manualmente Chromium de Playwright si fuese necesario
 
 # Base de datos (Drizzle)
 pnpm db:generate   # Genera migraciones SQL desde schema.ts
 pnpm db:migrate    # Aplica migraciones sobre data/finanzas.db
 
 # Verificación continua y producción
-pnpm verify        # lint + typecheck + test:run + build (+ test:e2e en Spec 11)
+pnpm verify        # guardrails + lint + typecheck + test:run + build + test:e2e
 pnpm build         # Compila dist/web y dist/server
-pnpm start         # Arranca servidor único local en [http://127.0.0.1:3456](http://127.0.0.1:3456)
+pnpm start         # Arranca servidor único local en http://127.0.0.1:3456
 ```
 
 ### Lanzador diario en Windows (Spec 11)

@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import type { AppContainer } from "@/infrastructure/di/container";
 import {
@@ -21,6 +24,7 @@ import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-c
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
 import { createSettingsRoutes } from "@/infrastructure/http/routes/settings.routes";
+import { createShutdownRoutes } from "@/infrastructure/http/routes/shutdown.routes";
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
 import { createValuationsRoutes } from "@/infrastructure/http/routes/valuations.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
@@ -31,6 +35,9 @@ export interface CreateAppOptions {
   container?: AppContainer;
   allowedPort?: number;
   allowTestHost?: boolean;
+  onShutdown?: () => void | Promise<void>;
+  shutdownDelayMs?: number;
+  staticDir?: string;
 }
 
 const DEFAULT_PORT = 3456;
@@ -54,6 +61,13 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
 
   app.route("/api/health", createHealthRoutes());
   app.route("/api/auth", createAuthRoutes(options.sessionToken));
+  app.route(
+    "/api/shutdown",
+    createShutdownRoutes({
+      onShutdown: options.onShutdown,
+      delayMs: options.shutdownDelayMs,
+    }),
+  );
 
   if (options.container !== undefined) {
     app.route(
@@ -99,8 +113,45 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     );
   }
 
+  if (options.staticDir !== undefined) {
+    const resolvedStaticDir = path.resolve(options.staticDir);
+    const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
+    const staticMiddleware = serveStatic({ root: resolvedStaticDir });
+
+    app.use("*", async (c, next) => {
+      if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
+        await next();
+        return undefined;
+      }
+      if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+        await next();
+        return undefined;
+      }
+      return staticMiddleware(c, next);
+    });
+
+    app.get("*", async (c, next) => {
+      if (
+        c.req.path === "/api" ||
+        c.req.path.startsWith("/api/") ||
+        c.req.path.startsWith("/assets/")
+      ) {
+        await next();
+        return undefined;
+      }
+
+      try {
+        const html = await fs.promises.readFile(indexHtmlPath, "utf8");
+        return c.html(html, 200);
+      } catch {
+        await next();
+        return undefined;
+      }
+    });
+  }
+
   app.notFound((c) => {
-    if (c.req.path.startsWith("/api/")) {
+    if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
       return c.json(
         createApiErrorPayload("NOT_FOUND", "Ruta de API no encontrada."),
         404,

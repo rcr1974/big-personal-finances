@@ -54,6 +54,13 @@ export async function createDatabase(
     db,
     client,
     async close(): Promise<void> {
+      if (url !== ":memory:") {
+        try {
+          await client.execute("PRAGMA wal_checkpoint(TRUNCATE);");
+        } catch {
+          // Si la conexión ya estaba cerrada o no aplica WAL, continuamos el cierre.
+        }
+      }
       client.close();
     },
   };
