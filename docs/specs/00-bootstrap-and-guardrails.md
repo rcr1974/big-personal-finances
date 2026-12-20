@@ -1,7 +1,7 @@
 # Spec 00 — Bootstrap, Guardrails Hexagonales, Seguridad Local, Tailwind v4 y Base UI (`S01`)
 
 > **Sesión asignada:** `S01` (1 commit único: `feat(s01-spec00): bootstrap, guardrails hexagonales, seguridad local, tailwind v4 y base ui`)
-> **Referencia visual:** `docs/design/design.md` + `docs/design/screens/01-dashboard.png` (exclusivamente para estructura de `AppShell`, sidebar, tipografía y tokens).
+> **Referencia visual:** `docs/design/design.md` + `docs/design/screens/01-dashboard.png` (exclusivamente para estructura de `AppShell`, sidebar, tipografía y tokens). 
 
 ---
 
