@@ -46,8 +46,10 @@ const VehicleFormSchema = z.object({
     .max(80, "Máximo 80 caracteres"),
   initialValueCents: z
     .number({
-      required_error: "El valor inicial es obligatorio",
-      invalid_type_error: "Introduce un importe válido",
+      error: (issue) =>
+        issue.input === undefined
+          ? "El valor inicial es obligatorio"
+          : "Introduce un importe válido",
     })
     .int("El importe debe ser un entero en céntimos")
     .min(0, "El importe no puede ser negativo"),
@@ -60,7 +62,7 @@ const VehicleFormSchema = z.object({
     const parsed = InfoUnitsSchema.safeParse(normalized);
     if (!parsed.success) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message:
           parsed.error.issues[0]?.message ??
           "Formato decimal inválido (ej. 12.3456)",

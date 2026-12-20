@@ -27,8 +27,10 @@ import {
 const AccountFormSchema = CreateAccountInputSchema.extend({
   initialBalanceCents: z
     .number({
-      required_error: "El saldo inicial es obligatorio",
-      invalid_type_error: "Introduce un importe válido",
+      error: (issue) =>
+        issue.input === undefined
+          ? "El saldo inicial es obligatorio"
+          : "Introduce un importe válido",
     })
     .int("El importe debe ser un entero en céntimos"),
 });

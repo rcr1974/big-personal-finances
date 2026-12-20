@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { AppEnv } from "@/infrastructure/http/types";
 
@@ -11,9 +11,9 @@ export async function parseRawJsonBody(c: Context<AppEnv>): Promise<unknown> {
   }
 }
 
-export async function parseJsonBody<TOutput, TInput = TOutput>(
+export async function parseJsonBody<TOutput>(
   c: Context<AppEnv>,
-  schema: ZodType<TOutput, ZodTypeDef, TInput>,
+  schema: ZodType<TOutput>,
 ): Promise<TOutput> {
   const raw = await parseRawJsonBody(c);
   return schema.parse(raw);

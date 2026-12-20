@@ -84,7 +84,7 @@ const TransactionFormSchema = z
       !PositiveCentsSchema.safeParse(data.amountCents).success
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["amountCents"],
         message: "El importe debe ser mayor que 0,00 €",
       });
@@ -92,7 +92,7 @@ const TransactionFormSchema = z
 
     if (data.isFullLiquidation && data.type !== "sell") {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["isFullLiquidation"],
         message: "La liquidación total solo aplica a ventas/reembolsos",
       });
@@ -101,20 +101,20 @@ const TransactionFormSchema = z
     if (data.type === "transfer") {
       if (data.sourceAccountId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["sourceAccountId"],
           message: "Selecciona la cuenta origen",
         });
       }
       if (data.targetAccountId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetAccountId"],
           message: "Selecciona la cuenta destino",
         });
       } else if (data.sourceAccountId === data.targetAccountId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetAccountId"],
           message: "La cuenta destino debe ser distinta de la origen",
         });
@@ -124,14 +124,14 @@ const TransactionFormSchema = z
     if (data.type === "buy") {
       if (data.sourceAccountId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["sourceAccountId"],
           message: "Selecciona la cuenta origen",
         });
       }
       if (data.targetVehicleId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetVehicleId"],
           message: "Selecciona el vehículo destino",
         });
@@ -141,14 +141,14 @@ const TransactionFormSchema = z
     if (data.type === "sell") {
       if (data.sourceVehicleId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["sourceVehicleId"],
           message: "Selecciona el vehículo origen",
         });
       }
       if (data.targetAccountId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetAccountId"],
           message: "Selecciona la cuenta destino",
         });
@@ -158,20 +158,20 @@ const TransactionFormSchema = z
     if (data.type === "switch") {
       if (data.sourceVehicleId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["sourceVehicleId"],
           message: "Selecciona el vehículo origen",
         });
       }
       if (data.targetVehicleId.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetVehicleId"],
           message: "Selecciona el vehículo destino",
         });
       } else if (data.sourceVehicleId === data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetVehicleId"],
           message: "El vehículo destino debe ser distinto del origen",
         });

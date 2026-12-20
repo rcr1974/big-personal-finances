@@ -93,7 +93,7 @@ export const RecordTransactionInputSchema =
   TransactionBasePayloadSchema.superRefine((data, ctx) => {
     if (data.isFullLiquidation && data.type !== "sell") {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["isFullLiquidation"],
         message: "La liquidación total solo aplica a ventas/reembolsos",
       });
@@ -101,19 +101,19 @@ export const RecordTransactionInputSchema =
     if (data.type === "transfer") {
       if (!data.sourceAccountId || !data.targetAccountId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Requiere cuenta origen y cuenta destino",
         });
       } else if (data.sourceAccountId === data.targetAccountId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetAccountId"],
           message: "La cuenta destino debe ser distinta de la origen",
         });
       }
       if (data.sourceVehicleId || data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Una transferencia no puede incluir vehículos",
         });
       }
@@ -121,13 +121,13 @@ export const RecordTransactionInputSchema =
     if (data.type === "buy") {
       if (!data.sourceAccountId || !data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Requiere cuenta origen y vehículo destino",
         });
       }
       if (data.targetAccountId || data.sourceVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Una compra solo admite cuenta origen y vehículo destino",
         });
       }
@@ -135,13 +135,13 @@ export const RecordTransactionInputSchema =
     if (data.type === "sell") {
       if (!data.sourceVehicleId || !data.targetAccountId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Requiere vehículo origen y cuenta destino",
         });
       }
       if (data.sourceAccountId || data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Una venta solo admite vehículo origen y cuenta destino",
         });
       }
@@ -149,19 +149,19 @@ export const RecordTransactionInputSchema =
     if (data.type === "switch") {
       if (!data.sourceVehicleId || !data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Requiere vehículo origen y vehículo destino",
         });
       } else if (data.sourceVehicleId === data.targetVehicleId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["targetVehicleId"],
           message: "El vehículo destino debe ser distinto del origen",
         });
       }
       if (data.sourceAccountId || data.targetAccountId) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Un traspaso no puede incluir cuentas bancarias",
         });
       }
