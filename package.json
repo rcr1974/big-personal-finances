@@ -24,7 +24,7 @@
     "verify": "pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
-    "@hono/node-server": "^1.13.8",
+    "@hono/node-server": "^2.1.6",
     "@hookform/resolvers": "^7.0.22",
     "@libsql/client": "^0.18.0",
     "@radix-ui/react-dialog": "^1.1.6",
@@ -47,7 +47,7 @@
     "recharts": "^3.11.3",
     "sonner": "^2.0.1",
     "tailwind-merge": "^3.0.2",
-    "zod": "^3.24.2"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
@@ -76,6 +76,6 @@
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.0",
     "vite": "^6.2.0",
-    "vitest": "^3.0.9"
+    "vitest": "^4.1.11"
   }
 }

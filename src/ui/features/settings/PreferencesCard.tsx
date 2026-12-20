@@ -16,8 +16,7 @@ const PreferencesFormSchema = z.object({
   anomalyAlertsEnabled: z.boolean(),
   anomalyThresholdPct: z
     .number({
-      required_error: "Introduce un porcentaje entero entre 5 y 100",
-      invalid_type_error: "Introduce un porcentaje entero entre 5 y 100",
+      error: "Introduce un porcentaje entero entre 5 y 100",
     })
     .int("Debe ser un porcentaje entero")
     .min(5, "Mínimo 5%")

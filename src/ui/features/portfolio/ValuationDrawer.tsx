@@ -33,8 +33,7 @@ function createValuationFormSchema(startMonth: string) {
     }),
     totalValueCents: z
       .number({
-        required_error: "Introduce un importe válido",
-        invalid_type_error: "Introduce un importe válido",
+        error: "Introduce un importe válido",
       })
       .int("El importe debe ser un entero en céntimos")
       .min(0, "El importe no puede ser negativo"),
@@ -46,7 +45,7 @@ function createValuationFormSchema(startMonth: string) {
       const parsed = InfoUnitsSchema.safeParse(normalized);
       if (!parsed.success) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message:
             parsed.error.issues[0]?.message ??
             "Formato decimal inválido (ej. 12.3456)",

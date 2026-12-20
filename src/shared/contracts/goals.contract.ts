@@ -15,7 +15,7 @@ const GoalScopeIdsSchema = z
   .max(MAX_GOAL_SCOPE_IDS, `Máximo ${MAX_GOAL_SCOPE_IDS} elementos seleccionados`);
 
 export const GoalYearSchema = z.coerce
-  .number()
+  .number<number>()
   .int("El año debe ser un número entero")
   .min(2000, "Año mínimo 2000")
   .max(2100, "Año máximo 2100");
@@ -97,7 +97,7 @@ function validateGoalCompatibility(
     (data.scope === "vehicles" || data.scope === "vehicle_types")
   ) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["scope"],
       message:
         "Un techo de gasto solo puede aplicarse a ámbito global o cuentas bancarias",
@@ -105,21 +105,21 @@ function validateGoalCompatibility(
   }
   if (data.type === "net_worth_target" && data.priorAccumulatedCents !== 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["priorAccumulatedCents"],
       message: "Una meta de patrimonio no admite acumulado previo a la app",
     });
   }
   if (data.scope === "global" && data.scopeIds.length > 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["scopeIds"],
       message: "El ámbito global no debe incluir elementos seleccionados",
     });
   }
   if (data.scope !== "global" && data.scopeIds.length === 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["scopeIds"],
       message: "Debe seleccionar al menos un elemento para este ámbito",
     });
@@ -130,7 +130,7 @@ function validateGoalCompatibility(
     );
     if (invalid) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["scopeIds"],
         message: "Contiene tipos de vehículo no válidos",
       });
@@ -142,7 +142,7 @@ function validateGoalCompatibility(
     );
     if (invalid) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["scopeIds"],
         message: "Todos los identificadores del ámbito deben ser UUID válidos",
       });

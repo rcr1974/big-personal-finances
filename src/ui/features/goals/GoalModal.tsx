@@ -48,8 +48,10 @@ const GoalFormSchema = z
   .object({
     year: z
       .number({
-        required_error: "El año es obligatorio",
-        invalid_type_error: "El año debe ser un número entero",
+        error: (issue) =>
+          issue.input === undefined
+            ? "El año es obligatorio"
+            : "El año debe ser un número entero",
       })
       .int("El año debe ser un número entero")
       .min(2000, "Año mínimo 2000")
@@ -71,7 +73,7 @@ const GoalFormSchema = z
   .superRefine((data, ctx) => {
     if (data.targetCents === null || data.targetCents < 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["targetCents"],
         message: "El importe objetivo debe ser mayor que 0,00 €",
       });
@@ -88,7 +90,7 @@ const GoalFormSchema = z
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: issue.path,
           message: issue.message,
         });
