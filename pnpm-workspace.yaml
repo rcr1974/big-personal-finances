@@ -1,2 +1,9 @@
 allowBuilds:
   esbuild: true
+
+overrides:
+  handlebars: ">=4.7.10"
+  tsup>esbuild: ">=0.28.2"
+  bundle-require>esbuild: ">=0.28.2"
+  "@esbuild-kit/core-utils>esbuild": ">=0.25.12"
+
