@@ -48,3 +48,22 @@ export const GoalStatusSchema = z.enum([
   "exceeded",
 ]);
 export type GoalStatus = z.infer<typeof GoalStatusSchema>;
+
+export const InstrumentTypeSchema = z.enum([
+  "fund",
+  "etf",
+  "stock",
+  "pension_plan",
+  "index",
+]);
+export type InstrumentType = z.infer<typeof InstrumentTypeSchema>;
+
+export const ReturnSourceSchema = z.enum(["manual", "csv", "system_seed"]);
+export type ReturnSource = z.infer<typeof ReturnSourceSchema>;
+
+export const AnnualReturnOriginSchema = z.enum([
+  "explicit",
+  "computed_monthly",
+  "missing",
+]);
+export type AnnualReturnOrigin = z.infer<typeof AnnualReturnOriginSchema>;

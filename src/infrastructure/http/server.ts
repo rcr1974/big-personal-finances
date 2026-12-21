@@ -20,6 +20,7 @@ import { createBackupRoutes } from "@/infrastructure/http/routes/backup.routes";
 import { createDashboardRoutes } from "@/infrastructure/http/routes/dashboard.routes";
 import { createGoalsRoutes } from "@/infrastructure/http/routes/goals.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
+import { createInstrumentsRoutes } from "@/infrastructure/http/routes/instruments.routes";
 import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-close.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
@@ -110,6 +111,10 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/backup",
       createBackupRoutes(options.container.useCases.backup),
+    );
+    app.route(
+      "/api/instruments",
+      createInstrumentsRoutes(options.container.useCases.instruments),
     );
   }
 

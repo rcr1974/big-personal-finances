@@ -3,6 +3,8 @@ import type {
   AccountType,
   GoalScope,
   GoalType,
+  InstrumentType,
+  ReturnSource,
   TransactionType,
   VehicleType,
 } from "@/shared/contracts/enums.contract";
@@ -131,6 +133,55 @@ export const appSettings = sqliteTable("app_settings", {
   updatedAt: text("updated_at").notNull(),
 });
 
+export const analysisInstruments = sqliteTable(
+  "analysis_instruments",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    name: text("name").notNull(),
+    isinOrTicker: text("isin_or_ticker"),
+    type: text("type").$type<InstrumentType>().notNull(),
+    linkedVehicleId: text("linked_vehicle_id").references(() => vehicles.id, {
+      onDelete: "set null",
+    }),
+    benchmarkKey: text("benchmark_key"),
+    isBenchmark: integer("is_benchmark", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("analysis_instruments_user_benchmark_key_idx").on(
+      table.userId,
+      table.benchmarkKey,
+    ),
+  ],
+);
+
+export const instrumentAnnualReturns = sqliteTable(
+  "instrument_annual_returns",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    instrumentId: text("instrument_id")
+      .notNull()
+      .references(() => analysisInstruments.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    returnBps: integer("return_bps").notNull(),
+    source: text("source").$type<ReturnSource>().notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("instrument_annual_returns_user_instrument_year_idx").on(
+      table.userId,
+      table.instrumentId,
+      table.year,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -139,4 +190,6 @@ export const schema = {
   capitalTransactions,
   annualGoals,
   appSettings,
+  analysisInstruments,
+  instrumentAnnualReturns,
 };

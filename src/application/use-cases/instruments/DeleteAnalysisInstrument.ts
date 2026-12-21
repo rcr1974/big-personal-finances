@@ -1,0 +1,56 @@
+import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
+import type {
+  AnalysisInstrumentRepository,
+  InstrumentAnnualReturnRepository,
+} from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
+
+export interface DeleteAnalysisInstrumentRepositories {
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "findById" | "delete"
+  >;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "deleteByInstrument"
+  >;
+}
+
+export class DeleteAnalysisInstrumentUseCase {
+  private readonly unitOfWork: UnitOfWork<DeleteAnalysisInstrumentRepositories>;
+
+  constructor(unitOfWork: UnitOfWork<DeleteAnalysisInstrumentRepositories>) {
+    this.unitOfWork = unitOfWork;
+  }
+
+  async execute(userId: string, instrumentId: string): Promise<void> {
+    await this.unitOfWork.run(async (repos) => {
+      const existing = await repos.analysisInstruments.findById(
+        userId,
+        instrumentId,
+      );
+
+      if (existing === null) {
+        throw new NotFoundError("Instrumento de análisis no encontrado.", {
+          instrumentId,
+        });
+      }
+
+      if (existing.isBenchmark) {
+        throw new ConflictError(
+          "No se puede eliminar un índice de referencia del sistema.",
+          {
+            instrumentId,
+            benchmarkKey: existing.benchmarkKey,
+          },
+        );
+      }
+
+      await repos.instrumentAnnualReturns.deleteByInstrument(
+        userId,
+        instrumentId,
+      );
+      await repos.analysisInstruments.delete(userId, instrumentId);
+    });
+  }
+}

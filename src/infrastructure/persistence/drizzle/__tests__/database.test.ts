@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createContainer } from "@/infrastructure/di/container";
 import {
@@ -7,6 +8,8 @@ import {
 } from "@/infrastructure/persistence/drizzle/client";
 import {
   accounts,
+  analysisInstruments,
+  instrumentAnnualReturns,
   monthlyFlows,
   valuations,
   vehicles,
@@ -15,9 +18,11 @@ import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-
 
 const EXPECTED_TABLES = [
   "accounts",
+  "analysis_instruments",
   "annual_goals",
   "app_settings",
   "capital_transactions",
+  "instrument_annual_returns",
   "monthly_flows",
   "valuations",
   "vehicles",
@@ -35,7 +40,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     await connection.close();
   });
 
-  it("crea las 7 tablas exactas del blueprint mediante migraciones reales y sin columnas REAL", async () => {
+  it("crea las 9 tablas exactas del blueprint (Specs 01 + 12) mediante migraciones reales y sin columnas REAL", async () => {
     const tablesResult = await connection.client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name",
     );
@@ -226,5 +231,127 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     } finally {
       await container.close();
     }
+  });
+
+  it("aplica índices únicos y FKs ON DELETE SET NULL / ON DELETE CASCADE en analysis_instruments e instrument_annual_returns", async () => {
+    await connection.db.insert(vehicles).values({
+      id: "veh-link-1",
+      userId: "local-user",
+      name: "Fondo Cartera",
+      isinOrTicker: "IE00B03HCZ61",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+      infoUpdatedAt: null,
+      archivedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    await connection.db.insert(analysisInstruments).values([
+      {
+        id: "inst-bench-1",
+        userId: "local-user",
+        name: "MSCI World (EUR, Acumulación)",
+        isinOrTicker: "NDDUWI · Índice neto EUR",
+        type: "index",
+        linkedVehicleId: null,
+        benchmarkKey: "msci_world_eur",
+        isBenchmark: true,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "inst-user-1",
+        userId: "local-user",
+        name: "Fondo 1",
+        isinOrTicker: null,
+        type: "fund",
+        linkedVehicleId: "veh-link-1",
+        benchmarkKey: null,
+        isBenchmark: false,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "inst-user-2",
+        userId: "local-user",
+        name: "Fondo 2",
+        isinOrTicker: null,
+        type: "fund",
+        linkedVehicleId: null,
+        benchmarkKey: null,
+        isBenchmark: false,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+
+    // Duplicar (user_id, benchmark_key) no nulo debe fallar
+    await expect(
+      connection.db.insert(analysisInstruments).values({
+        id: "inst-bench-dup",
+        userId: "local-user",
+        name: "MSCI World Duplicado",
+        isinOrTicker: null,
+        type: "index",
+        linkedVehicleId: null,
+        benchmarkKey: "msci_world_eur",
+        isBenchmark: true,
+        notes: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+
+    await connection.db.insert(instrumentAnnualReturns).values({
+      id: "ann-1",
+      userId: "local-user",
+      instrumentId: "inst-user-1",
+      year: 2025,
+      returnBps: 1234,
+      source: "manual",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    // Duplicar (user_id, instrument_id, year) debe fallar
+    await expect(
+      connection.db.insert(instrumentAnnualReturns).values({
+        id: "ann-dup",
+        userId: "local-user",
+        instrumentId: "inst-user-1",
+        year: 2025,
+        returnBps: 500,
+        source: "manual",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+
+    // ON DELETE SET NULL al borrar vehículo vinculado
+    await connection.db
+      .delete(vehicles)
+      .where(eq(vehicles.id, "veh-link-1"));
+    const afterVehicleDelete = await connection.db
+      .select()
+      .from(analysisInstruments)
+      .where(eq(analysisInstruments.id, "inst-user-1"));
+    expect(afterVehicleDelete).toHaveLength(1);
+    expect(afterVehicleDelete[0]?.linkedVehicleId).toBeNull();
+
+    // ON DELETE CASCADE al borrar instrumento
+    await connection.db
+      .delete(analysisInstruments)
+      .where(eq(analysisInstruments.id, "inst-user-1"));
+    const remainingReturns = await connection.db
+      .select()
+      .from(instrumentAnnualReturns)
+      .where(eq(instrumentAnnualReturns.instrumentId, "inst-user-1"));
+    expect(remainingReturns).toHaveLength(0);
   });
 });
