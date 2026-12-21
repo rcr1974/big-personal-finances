@@ -88,7 +88,7 @@ src/
 ## 5. Metodología de Trabajo (SDD + TDD Estricto)
 
 1. **Alcance estricto por Spec / Sesión:**
-   - Implementar únicamente el alcance y los casos de uso indicados para la sesión activa (`S01`–`S25`).
+   - Implementar únicamente el alcance y los casos de uso indicados para la sesión activa (`S01`–`S31`).
    - Prohibido introducir datos *mock* permanentes o adelantar funcionalidades fuera de alcance (`README.md` sección 3).
 2. **TDD estricto (Red → Green → Refactor) con ejecución acotada:**
    - Escribir siempre el test **primero** (formateadores, dominio, casos de uso, rutas Hono y componentes con lógica).
@@ -103,13 +103,13 @@ src/
    - Cualquier cambio transversal en tablas, enums, endpoints o tokens debe actualizar `docs/blueprint.md` / `docs/design/design.md` en el mismo lote de cambios que el código.
 4. **Mantenimiento de documentos vivos (`Doc-Sync`) y Auditoría:**
    - **Actualización quirúrgica en el plan:** Si una tarea modifica `schema.ts`, enums, endpoints REST, tokens de diseño o componentes compartidos en `src/ui/components/`, incluye en el `/plan` la actualización mínima necesaria en `docs/blueprint.md`, `docs/design/design.md`, `docs/architecture.md` o `README.md`.
-   - **Inmutabilidad del histórico:** Nunca reescribas ni alteres las Specs ya cerradas (`docs/specs/00..11-*.md`) ni migraciones SQLite anteriores en `drizzle/`.
+   - **Inmutabilidad del histórico:** Nunca reescribas ni alteres las Specs ya cerradas (`docs/specs/00..13-*.md` una vez cerradas) ni migraciones SQLite anteriores en `drizzle/`.
    - **Protección de guardrails:** Nunca modifiques `AGENTS.md` ni `scripts/check-guardrails.mjs` por iniciativa propia; si detectas que una regla necesita ajuste, proponlo en el plan y espera aprobación explícita del usuario.
    - **Auditoría de cierre de Spec:** Antes de fusionar una rama `feat/specXX-*` a `main` (especialmente en Specs complejas `04`, `06`, `07` y `10`), el usuario puede invocar la skill `.agent/skills/close-spec-audit/SKILL.md` en un hilo limpio para auditar calidad TDD, seguridad OWASP semántica y sincronización de documentos vivos.
 5. **Control de ramas y seguridad en Git:**
    - **Validación obligatoria al inicio:** Antes de proponer cambios en `/plan`, comprueba `git branch --show-current` y `git status --short`.
    - **Protección de `main`:** Nunca edites archivos estando en la rama `main`. Todo cambio debe hacerse en una rama creada desde `main` siguiendo estas convenciones:
-     - Desarrollo de Spec: `feat/specXX-nombre` (1 rama por Spec, 1 commit manual por sesión `S01`–`S25`).
+     - Desarrollo de Spec: `feat/specXX-nombre` (1 rama por Spec, 1 commit manual por sesión `S01`–`S31`).
      - Corrección de errores tras cerrar una Spec: `fix/descripcion-corta`.
      - Pequeñas modificaciones, mejoras o refactors: `refactor/descripcion-corta`, `chore/descripcion-corta` o `feat/descripcion-corta`.
      - Cambios puramente documentales (`Doc-Sync`): `docs/descripcion-corta`.

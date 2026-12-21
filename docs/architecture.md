@@ -7,7 +7,7 @@ Este documento describe la arquitectura hexagonal, los flujos de ejecución y la
 ## 1. Principios Arquitectónicos
 
 1. **Arquitectura Hexagonal (Puertos y Adaptadores):** El núcleo de negocio (`src/domain/` + `src/application/`) desconoce por completo SQLite, Drizzle, Hono y React. Toda entrada/salida se abstrae tras puertos `async`.
-2. **Cortes Verticales (SDD):** Cada Spec (`00`–`11`) entrega funcionalidad real de extremo a extremo (Contrato Zod → Dominio → Aplicación → Infraestructura → UI conectada a la API), evitando capas muertas o datos *mock*.
+2. **Cortes Verticales (SDD):** Cada Spec (`00`–`13`) entrega funcionalidad real de extremo a extremo (Contrato Zod → Dominio → Aplicación → Infraestructura → UI conectada a la API), evitando capas muertas o datos *mock*.
 3. **Local-First con puerta abierta a evolución futura:** Aunque el MVP corre 100% en local (`127.0.0.1` + SQLite), todos los puertos son `async` y todas las tablas/consultas filtran por `userId` (`"local-user"`), permitiendo migrar en el futuro a un ejecutable Tauri o a un backend remoto (p. ej. Supabase/PostgreSQL) sustituyendo únicamente la capa `src/infrastructure/`.
 4. **Fronteras verificadas por máquina:** Las dependencias entre capas no dependen de disciplina manual; se imponen con `eslint-plugin-boundaries` en `eslint.config.js`.
 
@@ -78,13 +78,17 @@ Este documento describe la arquitectura hexagonal, los flujos de ejecución y la
 - **Decisión:** Proteger la API local (`127.0.0.1`) mediante defensa en profundidad sin fricción de login: validación estricta de `Host` (anti DNS Rebinding), validación de `Origin` + cabecera `X-Cierre-Client: web` en mutaciones (anti CSRF), cabeceras OWASP (`secureHeaders`), `bodyLimit` (`1 MB` general, `10 MB` en `POST /api/backup/preview` y `POST /api/backup/import`), ocultación estricta de *stack traces* y un **token de sesión efímero de 256 bits** en RAM emitido como cookie `HttpOnly; SameSite=Strict` vía `POST /api/auth/bootstrap` y validado con `crypto.timingSafeEqual`.
 - **Motivo:** Impide que pestañas web maliciosas externas interactúen con `127.0.0.1:3456` (por ejemplo, contra `/api/settings/reset` o `/api/shutdown`), cumple las salvaguardas aplicables de OWASP API Top 10 y deja listo `sessionAuthMiddleware` + `c.get("userId")` para sustituirlo en el futuro por JWT sin modificar rutas ni casos de uso.
 
+### ADR-08: Aislamiento Patrimonial de Análisis Histórico, Precisión en `bps` y Carga CSV Segura (Specs 12–13)
+- **Decisión:** El módulo de análisis histórico de instrumentos (`analysis_instruments`, `instrument_annual_returns`, `instrument_monthly_returns`) opera como un contexto desacoplado de las 7 tablas patrimoniales (con solo una referencia informativa opcional `linked_vehicle_id ON DELETE SET NULL`). Las rentabilidades se almacenan como enteros en puntos básicos (`INTEGER *_bps`, 1 bps = `0,01%`) y los precios mensuales de cierre como `TEXT` decimal exacto (`close_price`), parseados en `src/domain/` mediante aritmética entera/`BigInt` sin `parseFloat`. La importación CSV usa un parser RFC-4180 puro en dominio en 2 fases (`preview` sin escritura → `apply` atómico en `UnitOfWork`) bajo el `bodyLimit` general de `1 MB`.
+- **Motivo:** Garantiza que explorar o importar históricos de mercado jamás altera el patrimonio personal, mantiene el cumplimiento estricto de `scripts/check-guardrails.mjs` sin columnas `REAL` y preserva la operación 100 % offline/local-first.
+
 ---
 
 ## 5. Estrategia de Testing y Puerta de Calidad
 
 1. **TDD estricto (Red → Green → Refactor):** Ninguna unidad de negocio o endpoint se escribe antes que su test.
 2. **Pirámide real sin *mocks* de BD:**
-   - **Unitarios puros (`domain/` y `shared/formatters/`):** Instantáneos, sin I/O (`Money`, `YearMonth`, `BalanceCalculator`, `PortfolioCalculator`, `AnomalyDetector`, `GoalCalculator`, `DistributionCalculator`, `BackupIntegrityValidator`).
+   - **Unitarios puros (`domain/` y `shared/formatters/`):** Instantáneos, sin I/O (`Money`, `YearMonth`, `BalanceCalculator`, `PortfolioCalculator`, `AnomalyDetector`, `GoalCalculator`, `DistributionCalculator`, `BackupIntegrityValidator`, `ReturnMath`, `InstrumentCsvParser`, `InstrumentAnalyticsCalculator`).
    - **Integración (`application/` + `infrastructure/`):** Ejecutados contra **SQLite `:memory:` con las migraciones reales de `drizzle/`**, validando claves foráneas, índices únicos y rollbacks reales de `UnitOfWork`.
    - **Componentes UI (`src/ui/`):** Vitest + Testing Library centrados en comportamiento (`MoneyInput`, `InlineMoneyCell`, `ReconcilePopover`, `ProgressBarWithPace`, `ConfirmDialog`, drawers).
    - **E2E (`e2e/` — Spec 11):** Playwright contra el servidor compilado real (`dist/server/entry.js` + `dist/web`) y BD temporal `data/e2e-test.db`.
