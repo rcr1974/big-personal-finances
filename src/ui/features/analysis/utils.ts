@@ -192,6 +192,18 @@ export function matchesInstrumentSearch(
   return false;
 }
 
+export function parseYearInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) {
+    return null;
+  }
+  const year = Number(trimmed);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    return null;
+  }
+  return year;
+}
+
 export function formatBase100Value(value: number | null): string {
   if (value === null || !Number.isFinite(value)) {
     return "N/D";

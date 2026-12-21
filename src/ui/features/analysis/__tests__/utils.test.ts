@@ -11,6 +11,7 @@ import {
   getReturnSourceLabel,
   getReturnToneClass,
   matchesInstrumentSearch,
+  parseYearInput,
   reconcileBarSelection,
   resolveInitialBarSelection,
 } from "@/ui/features/analysis/utils";
@@ -167,5 +168,16 @@ describe("analysis/utils", () => {
     expect(getReturnToneClass(-100)).toBe("text-negative");
     expect(getReturnToneClass(0)).toBe("text-ink-primary");
     expect(getReturnToneClass(null)).toBe("text-ink-muted");
+  });
+
+  it("parsea años válidos de 4 dígitos entre 1900 y 2100 con parseYearInput", () => {
+    expect(parseYearInput("1900")).toBe(1900);
+    expect(parseYearInput(" 2025 ")).toBe(2025);
+    expect(parseYearInput("2100")).toBe(2100);
+    expect(parseYearInput("1899")).toBeNull();
+    expect(parseYearInput("2101")).toBeNull();
+    expect(parseYearInput("202")).toBeNull();
+    expect(parseYearInput("abcd")).toBeNull();
+    expect(parseYearInput("")).toBeNull();
   });
 });

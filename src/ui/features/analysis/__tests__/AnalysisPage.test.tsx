@@ -442,4 +442,73 @@ describe("AnalysisPage (/analysis)", () => {
       await screen.findByText(/Aún no hay instrumentos para analizar/i),
     ).toBeInTheDocument();
   });
+
+  it("evita mostrar años fuera del preset 10A en el arranque y avisa de sobrescritura en + Añadir año para años fuera de la ventana visible", async () => {
+    const user = userEvent.setup();
+    const fullHistoryResponse = createComparisonResponse({
+      years: [2010, 2023, 2024, 2025],
+      availableMinYear: 2010,
+      availableMaxYear: 2025,
+      rows: [
+        {
+          ...createComparisonResponse().rows[0]!,
+          cellsByYear: {
+            ...createComparisonResponse().rows[0]!.cellsByYear,
+            "2010": {
+              year: 2010,
+              returnBps: 2050,
+              origin: "explicit",
+              source: "system_seed",
+            },
+          },
+        },
+        createComparisonResponse().rows[1]!,
+      ],
+    });
+    const tenYearResponse = createComparisonResponse({
+      years: [2023, 2024, 2025],
+      availableMinYear: 2010,
+      availableMaxYear: 2025,
+    });
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/instruments/comparison") {
+        if (url.searchParams.has("fromYear")) {
+          return createJsonResponse(tenYearResponse);
+        }
+        return createJsonResponse(fullHistoryResponse);
+      }
+      return createJsonResponse({
+        vehicles: [],
+        totalActiveValueCents: 0,
+        availableInstitutions: [],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderAnalysisPage();
+
+    expect(
+      await screen.findByText("Rentabilidades anuales por instrumento"),
+    ).toBeInTheDocument();
+
+    // La tabla inicial en preset 10A no debe mostrar 2010
+    const table = screen.getByRole("table");
+    expect(within(table).queryByText("2010")).not.toBeInTheDocument();
+    expect(within(table).getByText("2025")).toBeInTheDocument();
+
+    // Abrir + Añadir año e introducir 2010 (existe en histórico completo aunque no en 10A)
+    await user.click(screen.getByRole("button", { name: /Añadir año/i }));
+    const batchDialog = screen.getByRole("dialog");
+    const yearInput = within(batchDialog).getByLabelText(/^Año$/i);
+    await user.clear(yearInput);
+    await user.type(yearInput, "2010");
+
+    expect(
+      await within(batchDialog).findByText(
+        /El año 2010 ya tiene registros/i,
+      ),
+    ).toBeInTheDocument();
+  });
 });

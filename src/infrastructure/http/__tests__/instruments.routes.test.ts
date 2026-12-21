@@ -253,6 +253,42 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       "NOT_FOUND",
     );
 
+    // 4b. :id que no es UUID en PATCH / DELETE / PUT -> 400 VALIDATION_ERROR uniforme
+    const invalidIdPatch = await app.request("/api/instruments/no-es-uuid", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ name: "Invalido" }),
+    });
+    expect(invalidIdPatch.status).toBe(400);
+    expect(ApiErrorSchema.parse(await invalidIdPatch.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const invalidIdDelete = await app.request("/api/instruments/no-es-uuid", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    expect(invalidIdDelete.status).toBe(400);
+    expect(ApiErrorSchema.parse(await invalidIdDelete.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const invalidIdPut = await app.request(
+      "/api/instruments/no-es-uuid/annual-returns",
+      {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          entries: [{ year: 2025, returnBps: 500 }],
+          deletions: [],
+        }),
+      },
+    );
+    expect(invalidIdPut.status).toBe(400);
+    expect(ApiErrorSchema.parse(await invalidIdPut.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
     // 5. Borrar vehículo en Cartera -> ON DELETE SET NULL en análisis
     const deleteVehRes = await app.request(`/api/vehicles/${vehicle.id}`, {
       method: "DELETE",

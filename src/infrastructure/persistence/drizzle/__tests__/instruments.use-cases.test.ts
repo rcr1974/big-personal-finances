@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import {
+  DeleteAnalysisInstrumentUseCase,
   EnsureDefaultBenchmarkUseCase,
   UpsertAnnualReturnsByYearUseCase,
   UpsertAnnualReturnsUseCase,
+  type DeleteAnalysisInstrumentRepositories,
   type EnsureDefaultBenchmarkRepositories,
   type UpsertAnnualReturnsByYearRepositories,
   type UpsertAnnualReturnsRepositories,
@@ -326,6 +329,46 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       container.useCases.instruments.remove.execute(USER_B, linked.id),
     ).rejects.toThrow(NotFoundError);
 
+    // Rollback real en UnitOfWork si falla delete del instrumento tras borrar sus anuales
+    const failingDeleteUow =
+      new DrizzleUnitOfWork<DeleteAnalysisInstrumentRepositories>(
+        container.db,
+        (tx) => {
+          const realInstruments = new DrizzleAnalysisInstrumentRepository(tx);
+          const realReturns = new DrizzleInstrumentAnnualReturnRepository(tx);
+          return {
+            analysisInstruments: {
+              findById: (uId, id) => realInstruments.findById(uId, id),
+              delete: async () => {
+                throw new Error(
+                  "Fallo controlado al eliminar instrumento tras borrar anuales",
+                );
+              },
+            },
+            instrumentAnnualReturns: {
+              deleteByInstrument: (uId, instId) =>
+                realReturns.deleteByInstrument(uId, instId),
+            },
+          };
+        },
+      );
+    const failingDeleteUseCase = new DeleteAnalysisInstrumentUseCase(
+      failingDeleteUow,
+    );
+    await expect(
+      failingDeleteUseCase.execute(USER_A, linked.id),
+    ).rejects.toThrow(
+      "Fallo controlado al eliminar instrumento tras borrar anuales",
+    );
+
+    const afterFailedDeleteReturns =
+      await container.repositories.instrumentAnnualReturns.findByInstrument(
+        USER_A,
+        linked.id,
+      );
+    expect(afterFailedDeleteReturns).toHaveLength(1);
+    expect(afterFailedDeleteReturns[0]?.year).toBe(2025);
+
     // Borrar instrumento de usuario -> elimina instrumento + sus anuales
     await container.useCases.instruments.remove.execute(USER_A, linked.id);
     const remainingInstrument = await container.db
@@ -451,6 +494,19 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       ),
     ).rejects.toThrow(ValidationError);
 
+    // Validación Zod directa en caso de uso: límite máximo de 200 entradas
+    const tooManyEntries = Array.from({ length: 201 }, (_, idx) => ({
+      year: 1900 + idx,
+      returnBps: 100,
+    }));
+    await expect(
+      container.useCases.instruments.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        { entries: tooManyEntries, deletions: [] },
+      ),
+    ).rejects.toThrow(ZodError);
+
     // 5. Rollback real en UnitOfWork si falla upsertMany tras deleteByInstrumentAndYears
     const failingUow = new DrizzleUnitOfWork<UpsertAnnualReturnsRepositories>(
       container.db,
@@ -550,6 +606,14 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
         ],
       }),
     ).rejects.toThrow(ValidationError);
+
+    // 3b. Validación Zod directa en caso de uso: instrumentId no UUID
+    await expect(
+      container.useCases.instruments.upsertAnnualReturnsByYear.execute(USER_A, {
+        year: 2026,
+        entries: [{ instrumentId: "no-es-uuid", returnBps: 100 }],
+      }),
+    ).rejects.toThrow(ZodError);
 
     // 4. Batch válido -> guarda todos los instrumentos en el mismo año
     const saved =

@@ -39,20 +39,9 @@ import {
   assignInstrumentColors,
   computePresetYearRange,
   matchesInstrumentSearch,
+  parseYearInput,
 } from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
-
-function parseYearField(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^\d{4}$/.test(trimmed)) {
-    return null;
-  }
-  const year = Number(trimmed);
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return null;
-  }
-  return year;
-}
 
 export function AnalysisPage() {
   const commonSwitchId = useId();
@@ -64,6 +53,7 @@ export function AnalysisPage() {
     minYear: number | null;
     maxYear: number | null;
   }>({ minYear: null, maxYear: null });
+  const [hasSettledInitialView, setHasSettledInitialView] = useState(false);
   const [customRange, setCustomRange] = useState<{
     fromYear: number;
     toYear: number;
@@ -123,13 +113,27 @@ export function AnalysisPage() {
     };
   }, [rangePreset, customRange, anchorRange, onlyCommonYears]);
 
-  const comparisonQuery = useInstrumentComparison(comparisonQueryParams);
+  const needsPresetAnchor =
+    (rangePreset === "5y" || rangePreset === "10y") &&
+    anchorRange.maxYear === null;
 
-  // Histórico completo para precargar ManualAnnualReturnsDrawer sin recortar años
+  const comparisonQuery = useInstrumentComparison(comparisonQueryParams, {
+    keepPrevious: hasSettledInitialView,
+  });
+
+  // Histórico completo para precargar ManualAnnualReturnsDrawer y detectar años existentes en AddYearBatchDrawer
   const fullHistoryQuery = useInstrumentComparison(
     { onlyCommonYears: false },
-    { enabled: manualDrawerInstrument !== null, keepPrevious: false },
+    {
+      enabled: manualDrawerInstrument !== null || batchDrawerOpen,
+      keepPrevious: false,
+    },
   );
+
+  const isAwaitingPresetAnchor =
+    needsPresetAnchor &&
+    comparisonQuery.data !== undefined &&
+    comparisonQuery.data.availableMaxYear !== null;
 
   useEffect(() => {
     const data = comparisonQuery.data;
@@ -148,7 +152,10 @@ export function AnalysisPage() {
         maxYear: data.availableMaxYear,
       };
     });
-  }, [comparisonQuery.data]);
+    if (!isAwaitingPresetAnchor) {
+      setHasSettledInitialView(true);
+    }
+  }, [comparisonQuery.data, isAwaitingPresetAnchor]);
 
   // Mutaciones
   const createInstrumentMutation = useCreateAnalysisInstrument();
@@ -192,6 +199,19 @@ export function AnalysisPage() {
     }
     return new Date().getFullYear();
   }, [comparisonQuery.data?.availableMaxYear]);
+
+  const batchExistingYears = useMemo(() => {
+    const sourceRows = fullHistoryQuery.data?.rows ?? allRows;
+    const recordedYears = new Set<number>();
+    for (const row of sourceRows) {
+      for (const cell of Object.values(row.cellsByYear)) {
+        if (cell.returnBps !== null) {
+          recordedYears.add(cell.year);
+        }
+      }
+    }
+    return Array.from(recordedYears).sort((a, b) => a - b);
+  }, [fullHistoryQuery.data, allRows]);
 
   const manualDrawerCells = useMemo(() => {
     if (manualDrawerInstrument === null) {
@@ -244,8 +264,8 @@ export function AnalysisPage() {
 
   function handleApplyCustomRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fromYear = parseYearField(customFromDraft);
-    const toYear = parseYearField(customToDraft);
+    const fromYear = parseYearInput(customFromDraft);
+    const toYear = parseYearInput(customToDraft);
     if (fromYear === null || toYear === null) {
       setCustomError("Introduce años válidos entre 1900 y 2100.");
       return;
@@ -375,7 +395,8 @@ export function AnalysisPage() {
   }
 
   const isInitialLoading =
-    comparisonQuery.isLoading && comparisonQuery.data === undefined;
+    (comparisonQuery.isLoading && comparisonQuery.data === undefined) ||
+    isAwaitingPresetAnchor;
   const pageError =
     comparisonQuery.isError && comparisonQuery.data === undefined
       ? comparisonQuery.error instanceof Error
@@ -715,7 +736,7 @@ export function AnalysisPage() {
           }
         }}
         instruments={allInstruments}
-        existingYears={years}
+        existingYears={batchExistingYears}
         defaultYear={defaultBatchYear}
         onSubmit={handleSubmitBatchYear}
         isSubmitting={upsertByYearMutation.isPending}

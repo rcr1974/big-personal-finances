@@ -6,9 +6,10 @@ import type {
   InstrumentAnnualReturnRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
-import type {
-  UpsertAnnualReturnsInput,
-  UpsertAnnualReturnsResponseDto,
+import {
+  UpsertAnnualReturnsInputSchema,
+  type UpsertAnnualReturnsInput,
+  type UpsertAnnualReturnsResponseDto,
 } from "@/shared/contracts/instruments.contract";
 
 const MIN_ANALYSIS_YEAR = 1900;
@@ -39,14 +40,9 @@ export class UpsertAnnualReturnsUseCase {
     instrumentId: string,
     input: UpsertAnnualReturnsInput,
   ): Promise<UpsertAnnualReturnsResponseDto> {
-    const entries = input.entries ?? [];
-    const rawDeletions = input.deletions ?? [];
-
-    if (entries.length === 0 && rawDeletions.length === 0) {
-      throw new ValidationError(
-        "Debe incluir al menos un año a guardar o eliminar.",
-      );
-    }
+    const parsed = UpsertAnnualReturnsInputSchema.parse(input);
+    const entries = parsed.entries;
+    const rawDeletions = parsed.deletions;
 
     const entryYears = new Set<number>();
     for (const entry of entries) {

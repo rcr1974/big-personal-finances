@@ -271,7 +271,7 @@ export function AnnualComparisonLineChart({
                   className="h-7 rounded-full px-3 text-xs font-medium text-brand border-action/25 bg-action-soft/40 hover:bg-action-soft/70"
                 >
                   <Plus className="h-3 w-3" />
-                  <span>+ Mostrar ocultos ({hiddenRows.length})</span>
+                  <span>Mostrar ocultos ({hiddenRows.length})</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-72 p-3">

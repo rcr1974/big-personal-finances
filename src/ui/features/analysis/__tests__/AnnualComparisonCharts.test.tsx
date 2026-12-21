@@ -117,7 +117,7 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
     expect(screen.getByText("Rentabilidad anual comparada")).toBeInTheDocument();
     expect(screen.getByText("Máx. 5 instrumentos")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /\+ Elegir \(5\/5\)/i }),
+      screen.getByRole("button", { name: /^Elegir \(5\/5\)$/i }),
     ).toBeInTheDocument();
 
     // Los 5 primeros tienen chip activo y el 6.º (Groupama) no
@@ -132,7 +132,7 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
 
     // Abrir selector con 5/5: el 6.º está deshabilitado por límite máximo
     await user.click(
-      screen.getByRole("button", { name: /\+ Elegir \(5\/5\)/i }),
+      screen.getByRole("button", { name: /^Elegir \(5\/5\)$/i }),
     );
     const groupamaOption = screen.getByRole("checkbox", {
       name: /Groupama Trésorerie IC/i,
@@ -153,12 +153,12 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
       }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /\+ Elegir \(4\/5\)/i }),
+      screen.getByRole("button", { name: /^Elegir \(4\/5\)$/i }),
     ).toBeInTheDocument();
 
     // Ahora sí se puede seleccionar Groupama (5/5)
     await user.click(
-      screen.getByRole("button", { name: /\+ Elegir \(4\/5\)/i }),
+      screen.getByRole("button", { name: /^Elegir \(4\/5\)$/i }),
     );
     const groupamaEnabled = screen.getByRole("checkbox", {
       name: /Groupama Trésorerie IC/i,
@@ -171,7 +171,7 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
       screen.getByRole("button", { name: /Quitar Groupama Trésorerie IC/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /\+ Elegir \(5\/5\)/i }),
+      screen.getByRole("button", { name: /^Elegir \(5\/5\)$/i }),
     ).toBeInTheDocument();
   });
 
@@ -280,7 +280,7 @@ describe("AnnualComparisonLineChart (Gráfica 6)", () => {
     );
 
     const hiddenBtn = screen.getByRole("button", {
-      name: /\+ Mostrar ocultos \(2\)/i,
+      name: /^Mostrar ocultos \(2\)$/i,
     });
     expect(hiddenBtn).toBeInTheDocument();
 

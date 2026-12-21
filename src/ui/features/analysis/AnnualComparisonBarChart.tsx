@@ -219,7 +219,7 @@ export function AnnualComparisonBarChart({
               >
                 <Plus className="h-3 w-3" />
                 <span>
-                  + Elegir ({selectedRows.length}/{MAX_BAR_CHART_INSTRUMENTS})
+                  Elegir ({selectedRows.length}/{MAX_BAR_CHART_INSTRUMENTS})
                 </span>
               </Button>
             </PopoverTrigger>

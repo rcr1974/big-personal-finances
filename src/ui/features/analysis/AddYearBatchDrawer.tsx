@@ -13,21 +13,12 @@ import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
-import { getInstrumentBadgeLabel } from "@/ui/features/analysis/utils";
+import {
+  getInstrumentBadgeLabel,
+  parseYearInput,
+} from "@/ui/features/analysis/utils";
 
 const FORM_ID = "add-year-batch-form";
-
-function parseYearString(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^\d{4}$/.test(trimmed)) {
-    return null;
-  }
-  const year = Number(trimmed);
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return null;
-  }
-  return year;
-}
 
 const AddYearBatchFormSchema = z
   .object({
@@ -40,7 +31,7 @@ const AddYearBatchFormSchema = z
     ),
   })
   .superRefine((data, ctx) => {
-    const year = parseYearString(data.yearInput);
+    const year = parseYearInput(data.yearInput);
     if (year === null) {
       ctx.addIssue({
         code: "custom",
@@ -132,7 +123,7 @@ export function AddYearBatchDrawer({
   }, [open, defaultValues, reset]);
 
   const watchedYearInput = watch("yearInput");
-  const parsedWatchedYear = parseYearString(watchedYearInput);
+  const parsedWatchedYear = parseYearInput(watchedYearInput);
   const yearAlreadyExists =
     parsedWatchedYear !== null && existingYears.includes(parsedWatchedYear);
 
@@ -144,7 +135,7 @@ export function AddYearBatchDrawer({
   }
 
   async function handleFormSubmit(values: AddYearBatchFormValues) {
-    const year = parseYearString(values.yearInput);
+    const year = parseYearInput(values.yearInput);
     if (year === null) {
       return;
     }

@@ -15,20 +15,9 @@ import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { parseYearInput } from "@/ui/features/analysis/utils";
 
 const FORM_ID = "manual-annual-returns-form";
-
-function parseYearString(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^\d{4}$/.test(trimmed)) {
-    return null;
-  }
-  const year = Number(trimmed);
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return null;
-  }
-  return year;
-}
 
 function createManualAnnualReturnsSchema(initialYears: ReadonlySet<number>) {
   return z
@@ -44,7 +33,7 @@ function createManualAnnualReturnsSchema(initialYears: ReadonlySet<number>) {
       const seenYears = new Set<number>();
 
       data.rows.forEach((row, index) => {
-        const year = parseYearString(row.yearInput);
+        const year = parseYearInput(row.yearInput);
         if (year === null) {
           ctx.addIssue({
             code: "custom",
@@ -175,7 +164,7 @@ export function ManualAnnualReturnsDrawer({
 
   function handleAddRow() {
     const usedYears = watchedRows
-      .map((row) => parseYearString(row.yearInput))
+      .map((row) => parseYearInput(row.yearInput))
       .filter((year): year is number => year !== null);
     const maxYear =
       usedYears.length > 0 ? Math.max(...usedYears) : new Date().getFullYear() - 1;
@@ -188,7 +177,7 @@ export function ManualAnnualReturnsDrawer({
     const presentYears = new Set<number>();
 
     for (const row of values.rows) {
-      const year = parseYearString(row.yearInput);
+      const year = parseYearInput(row.yearInput);
       const returnBps = parsePercentInputToBps(row.returnInput);
       if (year !== null && returnBps !== null) {
         entries.push({ year, returnBps });

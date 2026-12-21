@@ -6,9 +6,10 @@ import type {
   InstrumentAnnualReturnRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
-import type {
-  UpsertAnnualReturnsByYearInput,
-  UpsertAnnualReturnsByYearResponseDto,
+import {
+  UpsertAnnualReturnsByYearInputSchema,
+  type UpsertAnnualReturnsByYearInput,
+  type UpsertAnnualReturnsByYearResponseDto,
 } from "@/shared/contracts/instruments.contract";
 
 export interface UpsertAnnualReturnsByYearRepositories {
@@ -35,12 +36,10 @@ export class UpsertAnnualReturnsByYearUseCase {
     userId: string,
     input: UpsertAnnualReturnsByYearInput,
   ): Promise<UpsertAnnualReturnsByYearResponseDto> {
-    if (input.entries.length === 0) {
-      throw new ValidationError("Debe incluir al menos un instrumento.");
-    }
+    const parsed = UpsertAnnualReturnsByYearInputSchema.parse(input);
 
     const seenInstrumentIds = new Set<string>();
-    for (const entry of input.entries) {
+    for (const entry of parsed.entries) {
       if (seenInstrumentIds.has(entry.instrumentId)) {
         throw new ValidationError(
           "No se puede repetir el mismo instrumento en el mismo año.",
@@ -51,12 +50,12 @@ export class UpsertAnnualReturnsByYearUseCase {
     }
 
     const nowIso = this.clock.nowIso();
-    const entities = input.entries.map((entry) =>
+    const entities = parsed.entries.map((entry) =>
       createInstrumentAnnualReturn({
         id: crypto.randomUUID(),
         userId,
         instrumentId: entry.instrumentId,
-        year: input.year,
+        year: parsed.year,
         returnBps: entry.returnBps,
         source: "manual",
         updatedAt: nowIso,
@@ -85,7 +84,7 @@ export class UpsertAnnualReturnsByYearUseCase {
       await repos.instrumentAnnualReturns.upsertMany(userId, entities);
 
       return {
-        year: input.year,
+        year: parsed.year,
         upsertedCount: entities.length,
       };
     });

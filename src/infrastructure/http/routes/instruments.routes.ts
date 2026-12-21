@@ -102,7 +102,7 @@ export function createInstrumentsRoutes(
 
   router.patch("/:id", async (c) => {
     const userId = c.get("userId");
-    const instrumentId = c.req.param("id");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateAnalysisInstrumentInputSchema);
     const updated = await useCases.update.execute(userId, instrumentId, input);
     return c.json(AnalysisInstrumentDtoSchema.parse(updated), 200);
@@ -110,7 +110,7 @@ export function createInstrumentsRoutes(
 
   router.delete("/:id", async (c) => {
     const userId = c.get("userId");
-    const instrumentId = c.req.param("id");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
     await useCases.remove.execute(userId, instrumentId);
     return c.body(null, 204);
   });
