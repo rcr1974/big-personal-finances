@@ -180,6 +180,10 @@ export interface AppSettingsRepository {
 export interface AnalysisInstrumentRepository {
   findAll(userId: string): Promise<AnalysisInstrument[]>;
   findById(userId: string, id: string): Promise<AnalysisInstrument | null>;
+  findByIds(
+    userId: string,
+    ids: readonly string[],
+  ): Promise<AnalysisInstrument[]>;
   findByBenchmarkKey(
     userId: string,
     benchmarkKey: string,
@@ -225,6 +229,11 @@ export interface InstrumentAnnualReturnRepository {
     userId: string,
     instrumentId: string,
     year: number,
+  ): Promise<void>;
+  deleteByInstrumentAndYears(
+    userId: string,
+    instrumentId: string,
+    years: readonly number[],
   ): Promise<void>;
   deleteByInstrument(userId: string, instrumentId: string): Promise<void>;
   deleteAllByUser(userId: string): Promise<void>;

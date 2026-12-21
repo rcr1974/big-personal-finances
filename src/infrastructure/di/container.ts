@@ -26,11 +26,17 @@ import {
 import {
   CreateAnalysisInstrumentUseCase,
   DeleteAnalysisInstrumentUseCase,
+  DeleteAnnualReturnUseCase,
   EnsureDefaultBenchmarkUseCase,
+  GetInstrumentComparisonUseCase,
   ListAnalysisInstrumentsUseCase,
   UpdateAnalysisInstrumentUseCase,
+  UpsertAnnualReturnsByYearUseCase,
+  UpsertAnnualReturnsUseCase,
   type DeleteAnalysisInstrumentRepositories,
   type EnsureDefaultBenchmarkRepositories,
+  type UpsertAnnualReturnsByYearRepositories,
+  type UpsertAnnualReturnsRepositories,
 } from "@/application/use-cases/instruments";
 import {
   CloseEmptyMonthUseCase,
@@ -189,6 +195,10 @@ export interface InstrumentsUseCases {
   readonly create: CreateAnalysisInstrumentUseCase;
   readonly update: UpdateAnalysisInstrumentUseCase;
   readonly remove: DeleteAnalysisInstrumentUseCase;
+  readonly upsertAnnualReturns: UpsertAnnualReturnsUseCase;
+  readonly upsertAnnualReturnsByYear: UpsertAnnualReturnsByYearUseCase;
+  readonly deleteAnnualReturn: DeleteAnnualReturnUseCase;
+  readonly getComparison: GetInstrumentComparisonUseCase;
 }
 
 export interface AppRepositories {
@@ -304,7 +314,10 @@ export async function createContainer(
   );
 
   const instrumentsUnitOfWork = new DrizzleUnitOfWork<
-    EnsureDefaultBenchmarkRepositories & DeleteAnalysisInstrumentRepositories
+    EnsureDefaultBenchmarkRepositories &
+      DeleteAnalysisInstrumentRepositories &
+      UpsertAnnualReturnsRepositories &
+      UpsertAnnualReturnsByYearRepositories
   >(connection.db, (tx) => ({
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
@@ -492,6 +505,24 @@ export async function createContainer(
         clock,
       ),
       remove: new DeleteAnalysisInstrumentUseCase(instrumentsUnitOfWork),
+      upsertAnnualReturns: new UpsertAnnualReturnsUseCase(
+        instrumentsUnitOfWork,
+        clock,
+      ),
+      upsertAnnualReturnsByYear: new UpsertAnnualReturnsByYearUseCase(
+        instrumentsUnitOfWork,
+        clock,
+      ),
+      deleteAnnualReturn: new DeleteAnnualReturnUseCase(
+        analysisInstrumentRepository,
+        instrumentAnnualReturnRepository,
+      ),
+      getComparison: new GetInstrumentComparisonUseCase(
+        ensureDefaultBenchmarkUseCase,
+        analysisInstrumentRepository,
+        instrumentAnnualReturnRepository,
+        vehicleRepository,
+      ),
     },
   };
 

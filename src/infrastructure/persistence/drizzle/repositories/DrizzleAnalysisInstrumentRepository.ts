@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import type { AnalysisInstrumentRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
@@ -49,6 +49,34 @@ export class DrizzleAnalysisInstrumentRepository
 
     const row = rows[0];
     return row !== undefined ? mapRowToAnalysisInstrument(row) : null;
+  }
+
+  async findByIds(
+    userId: string,
+    ids: readonly string[],
+  ): Promise<AnalysisInstrument[]> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+
+    const found: AnalysisInstrument[] = [];
+    for (const batch of chunkArray(uniqueIds)) {
+      const rows = await this.db
+        .select()
+        .from(analysisInstruments)
+        .where(
+          and(
+            eq(analysisInstruments.userId, userId),
+            inArray(analysisInstruments.id, batch),
+          ),
+        );
+      for (const row of rows) {
+        found.push(mapRowToAnalysisInstrument(row));
+      }
+    }
+
+    return found;
   }
 
   async findByBenchmarkKey(

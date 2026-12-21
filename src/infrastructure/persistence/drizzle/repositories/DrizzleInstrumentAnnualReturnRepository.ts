@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import type {
   InstrumentAnnualReturnRepository,
@@ -141,6 +141,29 @@ export class DrizzleInstrumentAnnualReturnRepository
           eq(instrumentAnnualReturns.year, year),
         ),
       );
+  }
+
+  async deleteByInstrumentAndYears(
+    userId: string,
+    instrumentId: string,
+    years: readonly number[],
+  ): Promise<void> {
+    const uniqueYears = [...new Set(years)];
+    if (uniqueYears.length === 0) {
+      return;
+    }
+
+    for (const batch of chunkArray(uniqueYears)) {
+      await this.db
+        .delete(instrumentAnnualReturns)
+        .where(
+          and(
+            eq(instrumentAnnualReturns.userId, userId),
+            eq(instrumentAnnualReturns.instrumentId, instrumentId),
+            inArray(instrumentAnnualReturns.year, batch),
+          ),
+        );
+    }
   }
 
   async deleteByInstrument(
