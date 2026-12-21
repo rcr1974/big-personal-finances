@@ -72,7 +72,11 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     // 2. Ir a /accounts -> crear 2 cuentas (Cuenta Nómina 5.000,00 € y Cuenta Ahorro 10.000,00 €)
     await page.getByRole("link", { name: "Cuentas y Flujo" }).click();
     await expect(
-      page.getByRole("heading", { name: "Cuentas y Flujo" }),
+      page.getByRole("heading", {
+        name: "Cuentas y Flujo",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Nueva cuenta" }).click();
@@ -81,7 +85,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await page.locator("#account-initial-balance").fill("5000,00");
     await page.getByRole("button", { name: "Crear cuenta" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nueva cuenta" }),
+      page.getByRole("heading", { name: "Nueva cuenta", exact: true }),
     ).not.toBeVisible();
 
     await page.getByRole("button", { name: "Nueva cuenta" }).click();
@@ -91,7 +95,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await page.locator("#account-initial-balance").fill("10000,00");
     await page.getByRole("button", { name: "Crear cuenta" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nueva cuenta" }),
+      page.getByRole("heading", { name: "Nueva cuenta", exact: true }),
     ).not.toBeVisible();
 
     await page.getByRole("tab", { name: "Catálogo de Cuentas" }).click();
@@ -105,7 +109,11 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     // 3. Ir a /portfolio -> crear 2 vehículos (Fondo MSCI World 0,00 € y ETF S&P 500 0,00 €)
     await page.getByRole("link", { name: "Cartera" }).click();
     await expect(
-      page.getByRole("heading", { name: "Cartera de Inversiones" }),
+      page.getByRole("heading", {
+        name: "Cartera de Inversiones",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Nuevo vehículo" }).first().click();
@@ -114,7 +122,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await page.locator("#vehicle-initial-value").fill("0,00");
     await page.getByRole("button", { name: "Crear vehículo" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nuevo vehículo" }),
+      page.getByRole("heading", { name: "Nuevo vehículo", exact: true }),
     ).not.toBeVisible();
 
     await page.getByRole("button", { name: "Nuevo vehículo" }).first().click();
@@ -124,7 +132,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await page.locator("#vehicle-initial-value").fill("0,00");
     await page.getByRole("button", { name: "Crear vehículo" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nuevo vehículo" }),
+      page.getByRole("heading", { name: "Nuevo vehículo", exact: true }),
     ).not.toBeVisible();
 
     await expect(
@@ -136,7 +144,11 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     //    y traspaso 500,00 € (Fondo MSCI World -> ETF S&P 500)
     await page.getByRole("link", { name: "Transacciones" }).click();
     await expect(
-      page.getByRole("heading", { name: "Movimientos de Capital" }),
+      page.getByRole("heading", {
+        name: "Movimientos de Capital",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Nuevo movimiento" }).click();
@@ -149,7 +161,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await selectRadixOption(page, "tx-target-vehicle", "Fondo MSCI World");
     await page.getByRole("button", { name: "Guardar movimiento" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nueva Transacción" }),
+      page.getByRole("heading", { name: "Nueva Transacción", exact: true }),
     ).not.toBeVisible();
 
     await page.getByRole("button", { name: "Nuevo movimiento" }).click();
@@ -162,13 +174,13 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await selectRadixOption(page, "tx-target-vehicle", "ETF S&P 500");
     await page.getByRole("button", { name: "Guardar movimiento" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nueva Transacción" }),
+      page.getByRole("heading", { name: "Nueva Transacción", exact: true }),
     ).not.toBeVisible();
 
     // 5. Ir a /monthly-close -> completar los 4 pasos disparando alerta ±25% no bloqueante
     await page.getByRole("link", { name: "Cierre Mensual" }).first().click();
     await expect(
-      page.getByRole("heading", { name: /Cierre Mensual/ }),
+      page.getByRole("heading", { name: /Cierre Mensual/, level: 1 }),
     ).toBeVisible();
 
     // Paso 1 -> Paso 2
@@ -222,7 +234,11 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     // 6. Ir a /goals -> crear objetivo anual de ahorro y verificar barra de progreso con ritmo esperado
     await page.getByRole("link", { name: "Objetivos" }).click();
     await expect(
-      page.getByRole("heading", { name: "Objetivos y Previsiones" }),
+      page.getByRole("heading", {
+        name: "Objetivos y Previsiones",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Nuevo objetivo" }).click();
@@ -230,7 +246,7 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     await page.locator("#goal-target").fill("10000,00");
     await page.getByRole("button", { name: "Crear objetivo" }).click();
     await expect(
-      page.getByRole("heading", { name: "Nuevo objetivo anual" }),
+      page.getByRole("heading", { name: "Nuevo objetivo anual", exact: true }),
     ).not.toBeVisible();
 
     await expect(
@@ -243,7 +259,11 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     //    cuentas activas y pulso de objetivos
     await page.getByRole("link", { name: "Dashboard" }).click();
     await expect(
-      page.getByRole("heading", { name: "Resumen patrimonial" }),
+      page.getByRole("heading", {
+        name: "Resumen patrimonial",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     const netWorthText = await readKpiValue(page, "Patrimonio neto");
@@ -274,6 +294,13 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
     // 8. Ir a /transactions -> Venta Total (isFullLiquidation) sobre ETF S&P 500
     //    -> verificar en /portfolio que quedó archivado y a 0,00 €
     await page.getByRole("link", { name: "Transacciones" }).click();
+    await expect(
+      page.getByRole("heading", {
+        name: "Movimientos de Capital",
+        level: 1,
+        exact: true,
+      }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Nuevo movimiento" }).click();
     await page
       .getByRole("group", { name: "Tipo de operación" })
@@ -294,12 +321,19 @@ test.describe("Escenario E2E 1 — Ciclo financiero completo", () => {
       .click();
     await expect(liquidationDialog).not.toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Nueva Transacción" }),
+      page.getByRole("heading", { name: "Nueva Transacción", exact: true }),
     ).not.toBeVisible();
 
     await page.getByRole("link", { name: "Cartera" }).click();
     await expect(
-      page.getByRole("heading", { name: "Cartera de Inversiones" }),
+      page.getByRole("heading", {
+        name: "Cartera de Inversiones",
+        level: 1,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Fondo MSCI World", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText("ETF S&P 500", { exact: true }),

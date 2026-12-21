@@ -27,7 +27,11 @@ test.describe("Escenario E2E 2 — Backup portable y Reset destructivo", () => {
     // 1. Ir a /settings -> pulsar "Cargar datos de demostración" y confirmar
     await page.goto("/settings");
     await expect(
-      page.getByRole("heading", { name: "Ajustes y Portabilidad" }),
+      page.getByRole("heading", {
+        name: "Ajustes y Portabilidad",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
 
     await page
@@ -41,7 +45,11 @@ test.describe("Escenario E2E 2 — Backup portable y Reset destructivo", () => {
     // 2. Navegar a / y capturar el texto exacto del KPI Patrimonio neto
     await page.getByRole("link", { name: "Dashboard" }).click();
     await expect(
-      page.getByRole("heading", { name: "Resumen patrimonial" }),
+      page.getByRole("heading", {
+        name: "Resumen patrimonial",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
     const originalNetWorth = await readNetWorthKpi(page);
     expect(originalNetWorth).toMatch(/€$/);
@@ -104,7 +112,11 @@ test.describe("Escenario E2E 2 — Backup portable y Reset destructivo", () => {
     // 7. Volver a / y comprobar que Patrimonio neto coincide exactamente al céntimo con paso 2
     await page.getByRole("link", { name: "Dashboard" }).click();
     await expect(
-      page.getByRole("heading", { name: "Resumen patrimonial" }),
+      page.getByRole("heading", {
+        name: "Resumen patrimonial",
+        level: 1,
+        exact: true,
+      }),
     ).toBeVisible();
     const restoredNetWorth = await readNetWorthKpi(page);
     expect(restoredNetWorth).toBe(originalNetWorth);
