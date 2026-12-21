@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import type {
+  AnalysisInstrumentDto,
+  InstrumentComparisonRowDto,
+} from "@/shared/contracts/instruments.contract";
+import {
+  assignInstrumentColors,
+  computePresetYearRange,
+  formatBase100Value,
+  getInstrumentBadgeLabel,
+  getReturnSourceLabel,
+  getReturnToneClass,
+  matchesInstrumentSearch,
+  reconcileBarSelection,
+  resolveInitialBarSelection,
+} from "@/ui/features/analysis/utils";
+
+function makeInstrument(
+  overrides: Partial<AnalysisInstrumentDto> & { id: string; name: string },
+): AnalysisInstrumentDto {
+  return {
+    isinOrTicker: null,
+    type: "fund",
+    linkedVehicleId: null,
+    linkedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    notes: null,
+    annualYearsCount: 0,
+    monthlyRecordsCount: 0,
+    firstYear: null,
+    lastYear: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makeRow(instrument: AnalysisInstrumentDto): InstrumentComparisonRowDto {
+  return {
+    instrument,
+    cellsByYear: {},
+    base100ByYear: {},
+    summary: {
+      yearsWithData: 0,
+      cagrBps: null,
+      bestYear: null,
+      worstYear: null,
+      positiveYearsRatio: null,
+    },
+  };
+}
+
+describe("analysis/utils", () => {
+  it("asigna --color-series-1 siempre al benchmark y colores correlativos al resto", () => {
+    const msci = makeRow(
+      makeInstrument({
+        id: "b1",
+        name: "MSCI World (EUR, Acumulación)",
+        type: "index",
+        isBenchmark: true,
+        benchmarkKey: "msci_world_eur",
+      }),
+    );
+    const f1 = makeRow(makeInstrument({ id: "f1", name: "Fidelity" }));
+    const f2 = makeRow(makeInstrument({ id: "f2", name: "Vanguard" }));
+
+    const colorMap = assignInstrumentColors([f1, msci, f2]);
+    expect(colorMap.get("b1")).toBe("var(--color-series-1)");
+    expect(colorMap.get("f1")).toBe("var(--color-series-2)");
+    expect(colorMap.get("f2")).toBe("var(--color-series-3)");
+  });
+
+  it("selecciona por defecto MSCI World primero y hasta 5 instrumentos para la gráfica de barras", () => {
+    const rows = [
+      makeRow(
+        makeInstrument({
+          id: "b1",
+          name: "MSCI World",
+          isBenchmark: true,
+        }),
+      ),
+      makeRow(makeInstrument({ id: "i1", name: "A" })),
+      makeRow(makeInstrument({ id: "i2", name: "B" })),
+      makeRow(makeInstrument({ id: "i3", name: "C" })),
+      makeRow(makeInstrument({ id: "i4", name: "D" })),
+      makeRow(makeInstrument({ id: "i5", name: "E" })),
+    ];
+
+    expect(resolveInitialBarSelection(rows)).toEqual([
+      "b1",
+      "i1",
+      "i2",
+      "i3",
+      "i4",
+    ]);
+
+    // Si el usuario deselecciona manualmente MSCI World y solo deja 1, se respeta su selección
+    expect(reconcileBarSelection(["i2", "deleted"], rows, true)).toEqual([
+      "i2",
+    ]);
+    // Si aún no ha personalizado y llega un nuevo instrumento con <5, completa hasta 5
+    expect(
+      reconcileBarSelection(["b1", "i1"], rows.slice(0, 3), false),
+    ).toEqual(["b1", "i1", "i2"]);
+  });
+
+  it("calcula el rango de años para los presets 5A, 10A y Todo anclados a availableMaxYear", () => {
+    expect(computePresetYearRange("5y", 2001, 2025)).toEqual({
+      fromYear: 2021,
+      toYear: 2025,
+    });
+    expect(computePresetYearRange("10y", 2001, 2025)).toEqual({
+      fromYear: 2016,
+      toYear: 2025,
+    });
+    expect(computePresetYearRange("10y", 2020, 2025)).toEqual({
+      fromYear: 2020,
+      toYear: 2025,
+    });
+    expect(computePresetYearRange("all", 2001, 2025)).toEqual({
+      fromYear: undefined,
+      toYear: undefined,
+    });
+    expect(computePresetYearRange("10y", null, null)).toEqual({
+      fromYear: undefined,
+      toYear: undefined,
+    });
+  });
+
+  it("filtra por nombre o ISIN sin sensibilidad a mayúsculas ni tildes", () => {
+    const inst = makeInstrument({
+      id: "i1",
+      name: "Indexa Más Rentabilidad",
+      isinOrTicker: "ES0148181003",
+    });
+
+    expect(matchesInstrumentSearch(inst, "")).toBe(true);
+    expect(matchesInstrumentSearch(inst, "indexa mas")).toBe(true);
+    expect(matchesInstrumentSearch(inst, "es014818")).toBe(true);
+    expect(matchesInstrumentSearch(inst, "vanguard")).toBe(false);
+  });
+
+  it("formatea Base 100, badges, orígenes y clases de tono semántico", () => {
+    expect(formatBase100Value(null)).toBe("N/D");
+    expect(formatBase100Value(100)).toBe("100,00");
+    expect(formatBase100Value(142.856)).toBe("142,86");
+    expect(formatBase100Value(1234.5)).toBe("1.234,50");
+
+    expect(
+      getInstrumentBadgeLabel(
+        makeInstrument({ id: "b", name: "MSCI", type: "index", isBenchmark: true }),
+      ),
+    ).toBe("Referencia");
+    expect(
+      getInstrumentBadgeLabel(
+        makeInstrument({ id: "p", name: "Indexa", type: "pension_plan" }),
+      ),
+    ).toBe("Plan Pensiones");
+
+    expect(getReturnSourceLabel("manual")).toBe("Manual");
+    expect(getReturnSourceLabel("system_seed")).toBe("Referencia del sistema");
+    expect(getReturnSourceLabel("csv")).toBe("CSV");
+    expect(getReturnSourceLabel(null)).toBe("Sin dato");
+
+    expect(getReturnToneClass(100)).toBe("text-positive-text");
+    expect(getReturnToneClass(-100)).toBe("text-negative");
+    expect(getReturnToneClass(0)).toBe("text-ink-primary");
+    expect(getReturnToneClass(null)).toBe("text-ink-muted");
+  });
+});

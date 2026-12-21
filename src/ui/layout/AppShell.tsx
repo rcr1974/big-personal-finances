@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   CalendarCheck2,
+  ChartNoAxesCombined,
   Flag,
   Landmark,
   LayoutGrid,
@@ -39,6 +40,7 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/portfolio", label: "Cartera", icon: PieChart },
   { to: "/transactions", label: "Transacciones", icon: ArrowLeftRight },
   { to: "/goals", label: "Objetivos", icon: Flag },
+  { to: "/analysis", label: "Análisis", icon: ChartNoAxesCombined },
 ];
 
 function HealthIndicator({ enabled }: { enabled: boolean }) {
