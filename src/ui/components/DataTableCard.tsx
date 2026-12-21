@@ -4,6 +4,7 @@ import { cn } from "@/ui/lib/utils";
 
 export interface DataTableCardProps {
   title?: string;
+  subtitle?: string;
   badge?: ReactNode;
   headerRight?: ReactNode;
   footer?: ReactNode;
@@ -18,6 +19,7 @@ export interface DataTableCardProps {
 
 export function DataTableCard({
   title,
+  subtitle,
   badge,
   headerRight,
   footer,
@@ -44,7 +46,10 @@ export function DataTableCard({
   }
 
   const hasHeader =
-    title !== undefined || badge !== undefined || headerRight !== undefined;
+    title !== undefined ||
+    subtitle !== undefined ||
+    badge !== undefined ||
+    headerRight !== undefined;
 
   return (
     <section
@@ -55,13 +60,18 @@ export function DataTableCard({
     >
       {hasHeader && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            {title !== undefined && (
-              <h2 className="font-display text-[15px] font-semibold tracking-tight text-ink-primary">
-                {title}
-              </h2>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2.5">
+              {title !== undefined && (
+                <h2 className="font-display text-[15px] font-semibold tracking-tight text-ink-primary">
+                  {title}
+                </h2>
+              )}
+              {badge}
+            </div>
+            {subtitle !== undefined && (
+              <p className="text-[13px] text-ink-secondary">{subtitle}</p>
             )}
-            {badge}
           </div>
           {headerRight !== undefined && (
             <div className="text-[13px] text-ink-muted">{headerRight}</div>

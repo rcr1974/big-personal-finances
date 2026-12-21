@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatRatioToPercent } from "@/shared/formatters/percent";
+import {
+  formatBpsToInput,
+  formatBpsToPercent,
+  formatRatioToPercent,
+  parsePercentInputToBps,
+} from "@/shared/formatters/percent";
 
 describe("formatRatioToPercent", () => {
   it("formatea ratios a porcentajes en es-ES", () => {
@@ -12,5 +17,75 @@ describe("formatRatioToPercent", () => {
     expect(formatRatioToPercent(0)).toBe("0,0%");
     expect(formatRatioToPercent(0, { showSign: true })).toBe("0,0%");
     expect(formatRatioToPercent(-0.0001)).toBe("0,0%");
+  });
+});
+
+describe("formatBpsToPercent", () => {
+  it("devuelve N/D cuando bps es null", () => {
+    expect(formatBpsToPercent(null)).toBe("N/D");
+    expect(formatBpsToPercent(null, { showSign: true, decimals: 1 })).toBe(
+      "N/D",
+    );
+  });
+
+  it("formatea puntos básicos enteros en es-ES con 2 decimales por defecto", () => {
+    expect(formatBpsToPercent(677)).toBe("6,77%");
+    expect(formatBpsToPercent(677, { showSign: true })).toBe("+6,77%");
+    expect(formatBpsToPercent(-1278)).toBe("-12,78%");
+    expect(formatBpsToPercent(-1278, { showSign: true })).toBe("-12,78%");
+    expect(formatBpsToPercent(0)).toBe("0,00%");
+    expect(formatBpsToPercent(0, { showSign: true })).toBe("0,00%");
+    expect(formatBpsToPercent(-10000)).toBe("-100,00%");
+    expect(formatBpsToPercent(1000000, { showSign: true })).toBe("+10.000,00%");
+  });
+
+  it("soporta decimales configurables y evita -0,0%", () => {
+    expect(formatBpsToPercent(2050, { showSign: true, decimals: 1 })).toBe(
+      "+20,5%",
+    );
+    expect(formatBpsToPercent(-1278, { decimals: 1 })).toBe("-12,8%");
+    expect(formatBpsToPercent(-2, { decimals: 1 })).toBe("0,0%");
+    expect(formatBpsToPercent(1250, { showSign: true, decimals: 0 })).toBe(
+      "+13%",
+    );
+    expect(formatBpsToPercent(-40, { decimals: 0 })).toBe("0%");
+    expect(formatBpsToPercent(677, { decimals: 3 })).toBe("6,770%");
+  });
+});
+
+describe("parsePercentInputToBps", () => {
+  it("parsea porcentajes en formato es-ES e internacional a bps enteros", () => {
+    expect(parsePercentInputToBps("+6,62")).toBe(662);
+    expect(parsePercentInputToBps("6,62%")).toBe(662);
+    expect(parsePercentInputToBps("6.62")).toBe(662);
+    expect(parsePercentInputToBps("-12,78")).toBe(-1278);
+    expect(parsePercentInputToBps("\u221212,78%")).toBe(-1278);
+    expect(parsePercentInputToBps("0")).toBe(0);
+    expect(parsePercentInputToBps("-0,00")).toBe(0);
+    expect(parsePercentInputToBps("12,345")).toBe(1235);
+    expect(parsePercentInputToBps("-100")).toBe(-10000);
+    expect(parsePercentInputToBps("+10.000,00%")).toBe(1000000);
+    expect(parsePercentInputToBps("1,200.50")).toBe(120050);
+  });
+
+  it("devuelve null ante cadenas vacías, inválidas o fuera de rango", () => {
+    expect(parsePercentInputToBps("")).toBeNull();
+    expect(parsePercentInputToBps("   ")).toBeNull();
+    expect(parsePercentInputToBps("%")).toBeNull();
+    expect(parsePercentInputToBps("abc")).toBeNull();
+    expect(parsePercentInputToBps("12,34,56")).toBeNull();
+    expect(parsePercentInputToBps("-100,01")).toBeNull();
+    expect(parsePercentInputToBps("10000,01")).toBeNull();
+    expect(parsePercentInputToBps("--5")).toBeNull();
+  });
+});
+
+describe("formatBpsToInput", () => {
+  it("formatea bps para precargar inputs editables sin símbolo %", () => {
+    expect(formatBpsToInput(null)).toBe("");
+    expect(formatBpsToInput(662)).toBe("+6,62");
+    expect(formatBpsToInput(-1278)).toBe("-12,78");
+    expect(formatBpsToInput(0)).toBe("0,00");
+    expect(formatBpsToInput(125000)).toBe("+1.250,00");
   });
 });

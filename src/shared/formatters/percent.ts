@@ -1,3 +1,90 @@
+const MIN_RETURN_BPS_BIGINT = -10000n;
+const MAX_RETURN_BPS_BIGINT = 1000000n;
+
+interface ParsedDecimalParts {
+  readonly integerDigits: string;
+  readonly fractionDigits: string;
+}
+
+function isValidGroupedInteger(value: string, separator: "," | "."): boolean {
+  const escaped = separator === "." ? "\\." : ",";
+  const pattern = new RegExp(`^\\d{1,3}(?:${escaped}\\d{3})+$`);
+  return pattern.test(value);
+}
+
+function splitUnsignedDecimal(raw: string): ParsedDecimalParts | null {
+  if (raw.length === 0) {
+    return null;
+  }
+
+  const hasComma = raw.includes(",");
+  const hasDot = raw.includes(".");
+
+  if (hasComma && hasDot) {
+    const lastComma = raw.lastIndexOf(",");
+    const lastDot = raw.lastIndexOf(".");
+    const decimalSep: "," | "." = lastComma > lastDot ? "," : ".";
+    const thousandsSep: "," | "." = decimalSep === "," ? "." : ",";
+    const decimalIndex = Math.max(lastComma, lastDot);
+
+    const integerPart = raw.slice(0, decimalIndex);
+    const fractionPart = raw.slice(decimalIndex + 1);
+
+    if (
+      fractionPart.length === 0 ||
+      !/^\d+$/.test(fractionPart) ||
+      integerPart.includes(decimalSep) ||
+      !isValidGroupedInteger(integerPart, thousandsSep)
+    ) {
+      return null;
+    }
+
+    return {
+      integerDigits: integerPart.replaceAll(thousandsSep, ""),
+      fractionDigits: fractionPart,
+    };
+  }
+
+  if (hasComma || hasDot) {
+    const sep: "," | "." = hasComma ? "," : ".";
+    const parts = raw.split(sep);
+
+    if (parts.length === 2) {
+      const integerPart = parts[0] ?? "";
+      const fractionPart = parts[1] ?? "";
+      if (!/^\d+$/.test(integerPart) || !/^\d+$/.test(fractionPart)) {
+        return null;
+      }
+      return {
+        integerDigits: integerPart,
+        fractionDigits: fractionPart,
+      };
+    }
+
+    if (!isValidGroupedInteger(raw, sep)) {
+      return null;
+    }
+
+    return {
+      integerDigits: raw.replaceAll(sep, ""),
+      fractionDigits: "",
+    };
+  }
+
+  if (!/^\d+$/.test(raw)) {
+    return null;
+  }
+
+  return {
+    integerDigits: raw,
+    fractionDigits: "",
+  };
+}
+
+function formatIntegerWithDots(whole: number): string {
+  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
 export function formatRatioToPercent(
   ratio: number,
   options?: { showSign?: boolean; decimals?: number },
@@ -20,4 +107,115 @@ export function formatRatioToPercent(
   }
 
   return `${formattedNumber}%`;
+}
+
+export function formatBpsToPercent(
+  bps: number | null,
+  options?: { showSign?: boolean; decimals?: number },
+): string {
+  if (bps === null) {
+    return "N/D";
+  }
+
+  const decimals = Math.max(0, Math.trunc(options?.decimals ?? 2));
+  const safeBps = Math.trunc(bps);
+  const isNegative = safeBps < 0;
+  const absBps = Math.abs(safeBps);
+
+  let whole: number;
+  let fracText: string;
+  let isZeroResult: boolean;
+
+  if (decimals === 0) {
+    whole = Math.floor((absBps + 50) / 100);
+    fracText = "";
+    isZeroResult = whole === 0;
+  } else if (decimals === 1) {
+    const tenths = Math.floor((absBps + 5) / 10);
+    whole = Math.floor(tenths / 10);
+    fracText = String(tenths % 10);
+    isZeroResult = tenths === 0;
+  } else {
+    whole = Math.floor(absBps / 100);
+    const remainder = absBps % 100;
+    fracText = String(remainder).padStart(2, "0").padEnd(decimals, "0");
+    isZeroResult = absBps === 0;
+  }
+
+  let sign = "";
+  if (!isZeroResult) {
+    if (isNegative) {
+      sign = "-";
+    } else if (options?.showSign) {
+      sign = "+";
+    }
+  }
+
+  const wholeText = formatIntegerWithDots(whole);
+  return decimals === 0
+    ? `${sign}${wholeText}%`
+    : `${sign}${wholeText},${fracText}%`;
+}
+
+export function parsePercentInputToBps(raw: string): number | null {
+  const normalized = raw.trim().replaceAll("\u2212", "-");
+  if (normalized.length === 0) {
+    return null;
+  }
+
+  let body = normalized;
+  if (body.endsWith("%")) {
+    body = body.slice(0, -1).trim();
+  }
+
+  if (body.length === 0 || body.includes("%")) {
+    return null;
+  }
+
+  let sign = 1n;
+  if (body.startsWith("+")) {
+    body = body.slice(1).trim();
+  } else if (body.startsWith("-")) {
+    sign = -1n;
+    body = body.slice(1).trim();
+  }
+
+  if (body.startsWith("+") || body.startsWith("-")) {
+    return null;
+  }
+
+  const parts = splitUnsignedDecimal(body);
+  if (parts === null) {
+    return null;
+  }
+
+  const paddedFraction = parts.fractionDigits.padEnd(2, "0");
+  const firstTwoDecimals = paddedFraction.slice(0, 2);
+  const thirdDecimal = parts.fractionDigits[2];
+
+  let bpsAbs = BigInt(parts.integerDigits) * 100n + BigInt(firstTwoDecimals);
+  if (thirdDecimal !== undefined && Number(thirdDecimal) >= 5) {
+    bpsAbs += 1n;
+  }
+
+  const signedBps = bpsAbs === 0n ? 0n : sign * bpsAbs;
+  if (
+    signedBps < MIN_RETURN_BPS_BIGINT ||
+    signedBps > MAX_RETURN_BPS_BIGINT
+  ) {
+    return null;
+  }
+
+  const result = Number(signedBps);
+  return Object.is(result, -0) || result === 0 ? 0 : result;
+}
+
+export function formatBpsToInput(bps: number | null): string {
+  if (bps === null) {
+    return "";
+  }
+  return formatBpsToPercent(bps, { showSign: true, decimals: 2 }).replace(
+    /%$/,
+    "",
+  );
 }

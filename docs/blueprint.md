@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`11`) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`13`) debe alinearse 1:1 con este glosario.
 
 ---
 
-## 1. Roadmap de las 12 Specs y Plan de Sesiones Híbridas (`S01`–`S25`)
+## 1. Roadmap de las 14 Specs y Plan de Sesiones Híbridas (`S01`–`S31`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07` y `10` aíslan sus casos de uso complejos en una subsesión dedicada (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12` y `13` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -22,15 +22,19 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **09** | `09-dashboard.md` | `S20` (A), `S21` (B) | `DistributionCalculator`, `GetDashboardSnapshot` + Dashboard `/` (4 KPIs, gráfica Patrimonio Neto, distribución, pulso objetivos, cuentas). | `01-dashboard.png` |
 | **10** | `10-settings-and-backup.md` | `S22` (A1), `S23` (A2), `S24` (B) | **A1:** `GetSettings`, `UpdateSettings`, `ExportBackupJson`, `LoadDemoData`, `ResetAppData`. **A2:** `PreviewBackupImport`, `ImportBackupJson`. **B:** `/settings`. | `07-settings.png` |
 | **11** | `11-local-runtime-and-e2e.md` | `S25` | Servidor único Hono + `dist/web`, `POST /api/shutdown`, `scripts/start-app.ps1`, botón apagar en sidebar y suite Playwright E2E. | `01-dashboard.png` |
+| **12** | `12-instrument-analysis.md` | `S26` (A1), `S27` (A2), `S28` (B) | **A1:** Catálogo análisis + semilla MSCI World EUR (`2001–2025`). **A2:** Motor anual (`bps`, `N/D`, Base 100), carga batch `+ Añadir año` y comparador. **B:** `/analysis` (tabla Excel, popover inline, Gráficas 5 y 6). | `08-instrument-analysis.png` |
+| **13** | `13-instrument-monthly-and-csv.md` | `S29` (A1), `S30` (A2), `S31` (B) | **A1:** Series mensuales (`Último` / `% var.`), precedencia `2B`, parser CSV Investing.com con autodetección y detalle. **A2:** Backup `schemaVersion: 2`, Reset y Demo. **B:** `/analysis/:id` (matriz mensual, Gráfica 7), modal CSV con ayuda de formato y E2E. | `09-mensual-instrument-analysis.png`, `10-import-csv-instrument-analisis.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 7 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 10 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
+- **Rentabilidades históricas de análisis (Specs 12–13):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
+  - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
   - `date`: cadena ISO sin hora `YYYY-MM-DD` (ej. `"2026-11-05"`).
   - Timestamps (`created_at`, `updated_at`, `archived_at`, `info_updated_at`, `last_backup_at`): cadena ISO 8601 UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`).
@@ -39,7 +43,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 7 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 10 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -144,6 +148,51 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `last_backup_at` | `lastBackupAt` | `TEXT` | `NULL` |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
 
+### 3.8 `analysis_instruments` (Catálogo de instrumentos de análisis histórico — Spec 12)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `name` | `name` | `TEXT` | `NOT NULL` |
+| `isin_or_ticker` | `isinOrTicker` | `TEXT` | `NULL` |
+| `type` | `type` | `TEXT` | `NOT NULL` (`InstrumentType`) |
+| `linked_vehicle_id` | `linkedVehicleId` | `TEXT` | `NULL`, `FK -> vehicles(id) ON DELETE SET NULL` |
+| `benchmark_key` | `benchmarkKey` | `TEXT` | `NULL` (ej. `"msci_world_eur"`) |
+| `is_benchmark` | `isBenchmark` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean) |
+| `notes` | `notes` | `TEXT` | `NULL` |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, benchmark_key)`.
+
+### 3.9 `instrument_annual_returns` (Rentabilidades anuales puras en EUR acumulación — Spec 12)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` |
+| `year` | `year` | `INTEGER` | `NOT NULL` (`1900`–`2100`) |
+| `return_bps` | `returnBps` | `INTEGER` | `NOT NULL` (puntos básicos enteros) |
+| `source` | `source` | `TEXT` | `NOT NULL` (`ReturnSource`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year)`.
+
+### 3.10 `instrument_monthly_returns` (Serie mensual pura: `Último` y/o `% var.` — Spec 13)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` |
+| `year_month` | `yearMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`) |
+| `close_price` | `closePrice` | `TEXT` | `NULL` (decimal exacto positivo, máx. 6 decimales) |
+| `return_bps` | `returnBps` | `INTEGER` | `NULL` (puntos básicos enteros) |
+| `source` | `source` | `TEXT` | `NOT NULL` (`ReturnSource`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year_month)`.
+- **Invariante de dominio:** al menos `close_price` o `return_bps` debe ser no nulo.
+
 ---
 
 ## 4. Enums Cerrados y Etiquetas UI (`es-ES`)
@@ -156,6 +205,14 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `GoalType` | `annual_savings`, `net_worth_target`, `spending_cap` | Ahorro / Aportaciones anuales, Meta de patrimonio / colchón, Techo de gasto |
 | `GoalScope` | `global`, `accounts`, `vehicles`, `vehicle_types` | Global, Cuentas concretas, Vehículos concretos, Tipos de vehículo |
 | `GoalStatus` | `completed`, `ahead`, `on_track`, `behind`, `warning`, `exceeded` | Completado, Adelantado, En ritmo, Atrasado, En alerta, Superado |
+| `InstrumentType` | `fund`, `etf`, `stock`, `pension_plan`, `index` | Fondo de inversión, ETF, Acción, Plan de pensiones, Índice de referencia |
+| `ReturnSource` | `manual`, `csv`, `system_seed` | Manual, CSV, Referencia del sistema |
+| `AnnualReturnOrigin` | `explicit`, `computed_monthly`, `missing` | Anual explícito, Compuesto 12m, N/D |
+| `MonthlyReturnOrigin` | `stored`, `derived_from_price`, `missing` | Registrado, Derivado de precio, N/D |
+| `CsvGranularity` | `auto`, `annual`, `monthly` | Detección automática, Anual, Mensual |
+| `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico, Anual |
+| `CsvConflictPolicy` | `skip_conflicts`, `overwrite_conflicts`, `replace_all` | Omitir existentes, Sobrescribir existentes, Reemplazar serie |
+| `CsvPreviewRowStatus` | `new`, `overwrite`, `skipped`, `ignored_empty`, `error` | Nuevo, Actualiza existente, Omitido, N/D ignorado, Error |
 
 ---
 
@@ -212,18 +269,31 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 1` y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD. |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico de las 7 tablas (`UnitOfWork`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`). |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 2` (10 tablas desde Spec 13) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1` y `2`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + MSCI World e instrumentos demo (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`) preservando/re-sembrando solo el benchmark MSCI World base. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
+| **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
+| **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`. |
+| **12** | `PATCH /api/instruments/:id` | `UpdateAnalysisInstrument` | Metadatos y vínculo informativo opcional `linkedVehicleId`. |
+| **12** | `DELETE /api/instruments/:id` | `DeleteAnalysisInstrument` | HTTP `204`; borrado atómico en cascada (bloqueado `409` si `isBenchmark`). |
+| **12** | `GET /api/instruments/comparison` | `GetInstrumentComparison` | `?fromYear=&toYear=&onlyCommonYears=true\|false` (Tabla Excel + Gráficas 5 y 6). |
+| **12** | `PUT /api/instruments/annual-returns/by-year` | `UpsertAnnualReturnsByYear` | Carga batch atómica de un año para múltiples instrumentos (`+ Añadir año`). |
+| **12** | `PUT /api/instruments/:id/annual-returns` | `UpsertAnnualReturns` | Upsert/eliminación atómica de rentabilidades anuales manuales (`entries` + `deletions`). |
+| **12** | `DELETE /api/instruments/:id/annual-returns/:year` | `DeleteAnnualReturn` | HTTP `204` (soporta `Eliminar dato` en popover inline). |
+| **13** | `GET /api/instruments/:id/detail` | `GetInstrumentDetail` | `?year=YYYY` (Matriz Año × 12 Meses + Gráfica 7). |
+| **13** | `PUT /api/instruments/:id/monthly-returns` | `UpsertMonthlyReturns` | Upsert/eliminación atómica de registros mensuales (`closePrice` y/o `returnBps`, `deletions`). |
+| **13** | `DELETE /api/instruments/:id/monthly-returns/:yearMonth` | `DeleteMonthlyReturn` | HTTP `204`. |
+| **13** | `POST /api/instruments/:id/import-csv/preview` | `PreviewInstrumentCsvImport` | Autodetecta formato y valida CSV (incl. Investing.com ES e `ignored_empty`) sin escribir en BD. |
+| **13** | `POST /api/instruments/:id/import-csv/apply` | `ImportInstrumentCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
 
 ---
 
-## 6. Contratos de Series Históricas (4 Gráficas Recharts)
+## 6. Contratos de Series Históricas (7 Gráficas Recharts)
 
-Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` ascendente) sin rellenar ceros anteriores al primer mes con actividad. El selector de rango (`6m` = últimos 6 meses, `1y` = últimos 12 meses, `all` = todo) se aplica sobre `asOfMonth`.
+Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` o `year` ascendente) sin rellenar ceros ni interpolar datos ausentes (`null` → `N/D`). El selector de rango (`6m` / `1y` / `all` en patrimonio; `5A` / `10A` / `Todo` / rango personalizado en análisis) se aplica sobre la serie disponible.
 
 1. **Gráfica 1 — Evolución del Patrimonio Neto (`Spec 09`, en `GET /api/dashboard`):**
    `netWorthHistory: Array<{ yearMonth, liquidityCents, portfolioCents, netWorthCents, isEstimated }>`
@@ -233,3 +303,9 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
    `portfolioHistory: Array<{ yearMonth, totalValueCents, netContributedCents, gainLossCents, gainLossRatio, isEstimated }>`
 4. **Gráfica 4 — Histórico del Vehículo (`Spec 06`, en `GET /api/portfolio/:id`):**
    `vehicleHistory: Array<{ yearMonth, totalValueCents, netContributedCents, gainLossCents, gainLossRatio, monthlyChangeCents, isEstimated }>`
+5. **Gráfica 5 — Comparativa Anual en Barras (`Spec 12`, en `GET /api/instruments/comparison`):**
+   Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable); `cellsByYear[year].returnBps` (`null` → sin barra, `N/D`).
+6. **Gráfica 6 — Evolución Anual en Líneas (`Spec 12`, en `GET /api/instruments/comparison`):**
+   Todos los instrumentos seleccionados por defecto (deseleccionables, incluido MSCI World); modo `Rentabilidad anual (%)` (`returnBps`) por defecto con toggle a `Base 100 acumulada` (`base100ByYear`), siempre con `connectNulls={false}`.
+7. **Gráfica 7 — Detalle Mensual por Año (`Spec 13`, en `GET /api/instruments/:id/detail`):**
+   `selectedYearSeries: Array<{ month, yearMonth, closePrice, effectiveReturnBps, returnOrigin }>` — barras mensuales `% var.` con opción de ver serie de precio `Último` cuando existan precios de cierre.

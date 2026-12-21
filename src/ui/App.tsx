@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { bootstrapSession } from "@/ui/api/http-client";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
+import { AnalysisPage } from "@/ui/features/analysis/AnalysisPage";
 import { DashboardPage } from "@/ui/features/dashboard/DashboardPage";
 import { GoalsPage } from "@/ui/features/goals/GoalsPage";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
@@ -57,6 +58,7 @@ export function App() {
               <Route path="/portfolio/:id" element={<VehicleDetailPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/goals" element={<GoalsPage />} />
+              <Route path="/analysis" element={<AnalysisPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

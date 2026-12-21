@@ -5,4 +5,9 @@ export {
   formatCentsToEur,
   parseEurInputToCents,
 } from "./money";
-export { formatRatioToPercent } from "./percent";
+export {
+  formatBpsToInput,
+  formatBpsToPercent,
+  formatRatioToPercent,
+  parsePercentInputToBps,
+} from "./percent";
