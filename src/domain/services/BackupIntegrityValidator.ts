@@ -4,6 +4,28 @@ import { ValidationError } from "@/domain/errors/DomainError";
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
+import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
+
+const MIN_ANALYSIS_YEAR = 1900;
+const MAX_ANALYSIS_YEAR = 2100;
+const MIN_RETURN_BPS = -10_000;
+const MAX_RETURN_BPS = 1_000_000;
+
+function validateReturnBpsField(
+  errors: string[],
+  context: string,
+  bps: number,
+): void {
+  if (
+    !Number.isSafeInteger(bps) ||
+    bps < MIN_RETURN_BPS ||
+    bps > MAX_RETURN_BPS
+  ) {
+    errors.push(
+      `${context}: la rentabilidad en puntos básicos (${String(bps)}) debe ser un entero entre ${MIN_RETURN_BPS} y ${MAX_RETURN_BPS}.`,
+    );
+  }
+}
 
 function validateMoneyField(
   errors: string[],
@@ -57,9 +79,10 @@ export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
     const errors: string[] = [];
 
-    if ((backup.schemaVersion as number) !== 1) {
+    const version: number = backup.schemaVersion;
+    if (version !== 1 && version !== 2) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admite schemaVersion = 1.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1 o 2.`,
       );
     }
 
@@ -348,6 +371,169 @@ export class BackupIntegrityValidator {
               `Objetivo "${goal.id}" referencia un vehículo inexistente en scopeIds ("${scopeVehicleId}").`,
             );
           }
+        }
+      }
+    }
+
+    if (backup.schemaVersion === 2) {
+      const {
+        analysisInstruments,
+        instrumentAnnualReturns,
+        instrumentMonthlyReturns,
+      } = backup.data;
+
+      // 7. Instrumentos de análisis: unicidad ID, linkedVehicleId FK, benchmarkKey único y name no vacío
+      const instrumentIds = new Set<string>();
+      const benchmarkKeys = new Set<string>();
+      for (const instrument of analysisInstruments) {
+        if (instrumentIds.has(instrument.id)) {
+          errors.push(
+            `Instrumento de análisis duplicado con id "${instrument.id}".`,
+          );
+        } else {
+          instrumentIds.add(instrument.id);
+        }
+
+        validateNonBlankText(
+          errors,
+          `Instrumento "${instrument.id}" (name)`,
+          instrument.name,
+        );
+
+        if (
+          instrument.linkedVehicleId !== null &&
+          !vehicleIds.has(instrument.linkedVehicleId)
+        ) {
+          errors.push(
+            `Instrumento "${instrument.id}" referencia un vehículo vinculado inexistente ("${instrument.linkedVehicleId}").`,
+          );
+        }
+
+        if (instrument.benchmarkKey !== null) {
+          const normalizedKey = instrument.benchmarkKey.trim();
+          if (normalizedKey.length === 0) {
+            errors.push(
+              `Instrumento "${instrument.id}" (benchmarkKey): no puede contener solo espacios.`,
+            );
+          } else if (benchmarkKeys.has(normalizedKey)) {
+            errors.push(
+              `Clave de benchmark duplicada "${normalizedKey}" en el instrumento "${instrument.id}".`,
+            );
+          } else {
+            benchmarkKeys.add(normalizedKey);
+          }
+        }
+      }
+
+      // 8. Rentabilidades anuales: unicidad ID, FK instrumentId, clave única (instrumentId, year) y rangos
+      const annualIds = new Set<string>();
+      const annualCompositeKeys = new Set<string>();
+      for (const annual of instrumentAnnualReturns) {
+        if (annualIds.has(annual.id)) {
+          errors.push(
+            `Rentabilidad anual duplicada con id "${annual.id}".`,
+          );
+        } else {
+          annualIds.add(annual.id);
+        }
+
+        if (!instrumentIds.has(annual.instrumentId)) {
+          errors.push(
+            `Rentabilidad anual "${annual.id}" referencia un instrumento inexistente ("${annual.instrumentId}").`,
+          );
+        }
+
+        const compositeKey = `${annual.instrumentId}::${String(annual.year)}`;
+        if (annualCompositeKeys.has(compositeKey)) {
+          errors.push(
+            `Rentabilidad anual duplicada para el instrumento "${annual.instrumentId}" en el año ${String(annual.year)}.`,
+          );
+        } else {
+          annualCompositeKeys.add(compositeKey);
+        }
+
+        if (
+          !Number.isSafeInteger(annual.year) ||
+          annual.year < MIN_ANALYSIS_YEAR ||
+          annual.year > MAX_ANALYSIS_YEAR
+        ) {
+          errors.push(
+            `Rentabilidad anual "${annual.id}" (year): el año ${String(annual.year)} debe estar entre ${MIN_ANALYSIS_YEAR} y ${MAX_ANALYSIS_YEAR}.`,
+          );
+        }
+
+        validateReturnBpsField(
+          errors,
+          `Rentabilidad anual "${annual.id}" (returnBps)`,
+          annual.returnBps,
+        );
+      }
+
+      // 9. Rentabilidades mensuales: unicidad ID, FK instrumentId, clave única (instrumentId, yearMonth) e invariante
+      const monthlyIds = new Set<string>();
+      const monthlyCompositeKeys = new Set<string>();
+      for (const monthly of instrumentMonthlyReturns) {
+        if (monthlyIds.has(monthly.id)) {
+          errors.push(
+            `Rentabilidad mensual duplicada con id "${monthly.id}".`,
+          );
+        } else {
+          monthlyIds.add(monthly.id);
+        }
+
+        if (!instrumentIds.has(monthly.instrumentId)) {
+          errors.push(
+            `Rentabilidad mensual "${monthly.id}" referencia un instrumento inexistente ("${monthly.instrumentId}").`,
+          );
+        }
+
+        const compositeKey = `${monthly.instrumentId}::${monthly.yearMonth}`;
+        if (monthlyCompositeKeys.has(compositeKey)) {
+          errors.push(
+            `Rentabilidad mensual duplicada para el instrumento "${monthly.instrumentId}" en el mes "${monthly.yearMonth}".`,
+          );
+        } else {
+          monthlyCompositeKeys.add(compositeKey);
+        }
+
+        const parsedMonth = validateYearMonthField(
+          errors,
+          `Rentabilidad mensual "${monthly.id}" (yearMonth)`,
+          monthly.yearMonth,
+        );
+        if (
+          parsedMonth !== null &&
+          (parsedMonth.year < MIN_ANALYSIS_YEAR ||
+            parsedMonth.year > MAX_ANALYSIS_YEAR)
+        ) {
+          errors.push(
+            `Rentabilidad mensual "${monthly.id}" (yearMonth): el año ${String(parsedMonth.year)} debe estar entre ${MIN_ANALYSIS_YEAR} y ${MAX_ANALYSIS_YEAR}.`,
+          );
+        }
+
+        if (monthly.closePrice === null && monthly.returnBps === null) {
+          errors.push(
+            `Rentabilidad mensual "${monthly.id}" (${monthly.yearMonth}): debe incluir al menos closePrice o returnBps.`,
+          );
+        }
+
+        if (monthly.closePrice !== null) {
+          const parsedPrice = ClosePriceTextSchema.safeParse(
+            monthly.closePrice,
+          );
+          if (!parsedPrice.success) {
+            errors.push(
+              `Rentabilidad mensual "${monthly.id}" (closePrice): precio decimal positivo inválido ("${monthly.closePrice}").`,
+            );
+          }
+        }
+
+        if (monthly.returnBps !== null) {
+          validateReturnBpsField(
+            errors,
+            `Rentabilidad mensual "${monthly.id}" (returnBps)`,
+            monthly.returnBps,
+          );
         }
       }
     }

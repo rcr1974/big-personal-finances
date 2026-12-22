@@ -395,6 +395,14 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
               ) : (
                 previewResult.incomingCounts !== null && (
                   <div className="space-y-4">
+                    {previewResult.schemaVersion === 1 && (
+                      <InlineBanner
+                        variant="info"
+                        title="Copia v1 (retrocompatible)"
+                        message="Este archivo solo incluye datos patrimoniales. Al restaurarlo se limpiará el análisis previo y se mantendrá precargado el índice base MSCI World (2001–2025)."
+                      />
+                    )}
+
                     <div className="overflow-hidden rounded-card border border-border bg-surface">
                       <DataTable aria-label="Comparativa de datos del backup">
                         <DataTableHeader>
@@ -480,7 +488,7 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
         open={confirmImportOpen}
         onOpenChange={setConfirmImportOpen}
         title="Restaurar copia de seguridad"
-        description="Esta acción sustituirá todos tus datos actuales (cuentas, flujos, cartera, movimientos, objetivos y preferencias) por el contenido del archivo seleccionado."
+        description="Esta acción sustituirá todos tus datos actuales (cuentas, flujos, cartera, movimientos, objetivos, análisis histórico y preferencias) por el contenido del archivo seleccionado."
         confirmLabel="Sí, restaurar copia"
         variant="destructive"
         isLoading={importMutation.isPending}

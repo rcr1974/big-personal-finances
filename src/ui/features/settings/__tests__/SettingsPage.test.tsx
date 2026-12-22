@@ -46,7 +46,7 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
 };
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T12:30:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -61,12 +61,15 @@ const SAMPLE_BACKUP: BackupFileDto = {
     valuations: [],
     transactions: [],
     goals: [],
+    analysisInstruments: [],
+    instrumentAnnualReturns: [],
+    instrumentMonthlyReturns: [],
   },
 };
 
 const VALID_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: true,
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T12:30:00.000Z",
   incomingCounts: {
     accounts: 3,
@@ -75,6 +78,9 @@ const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     valuations: 24,
     transactions: 9,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
   currentCounts: {
     accounts: 1,
@@ -83,13 +89,45 @@ const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     valuations: 0,
     transactions: 0,
     goals: 1,
+    analysisInstruments: 1,
+    instrumentAnnualReturns: 25,
+    instrumentMonthlyReturns: 0,
+  },
+  errors: [],
+};
+
+const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
+  isValid: true,
+  schemaVersion: 1,
+  exportedAt: "2026-10-01T10:00:00.000Z",
+  incomingCounts: {
+    accounts: 2,
+    monthlyFlows: 6,
+    vehicles: 2,
+    valuations: 6,
+    transactions: 3,
+    goals: 1,
+    analysisInstruments: 0,
+    instrumentAnnualReturns: 0,
+    instrumentMonthlyReturns: 0,
+  },
+  currentCounts: {
+    accounts: 1,
+    monthlyFlows: 2,
+    vehicles: 0,
+    valuations: 0,
+    transactions: 0,
+    goals: 1,
+    analysisInstruments: 1,
+    instrumentAnnualReturns: 25,
+    instrumentMonthlyReturns: 0,
   },
   errors: [],
 };
 
 const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: false,
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T12:30:00.000Z",
   incomingCounts: null,
   currentCounts: {
@@ -99,6 +137,9 @@ const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     valuations: 0,
     transactions: 0,
     goals: 1,
+    analysisInstruments: 1,
+    instrumentAnnualReturns: 25,
+    instrumentMonthlyReturns: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -115,6 +156,9 @@ const IMPORT_RESPONSE: ImportBackupResponseDto = {
     valuations: 24,
     transactions: 9,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
 };
 
@@ -127,6 +171,9 @@ const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     valuations: 24,
     transactions: 8,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
 };
 
@@ -416,8 +463,13 @@ describe("SettingsPage", () => {
     });
     expect(within(table).getByText("Cuentas")).toBeInTheDocument();
     expect(within(table).getByText("Flujos mensuales")).toBeInTheDocument();
+    expect(within(table).getByText("Instrumentos de análisis")).toBeInTheDocument();
+    expect(within(table).getByText("Rentabilidades anuales")).toBeInTheDocument();
+    expect(within(table).getByText("Registros mensuales")).toBeInTheDocument();
     expect(within(table).getByText("18")).toBeInTheDocument();
     expect(within(table).getByText("24")).toBeInTheDocument();
+    expect(within(table).getByText("41")).toBeInTheDocument();
+    expect(within(table).getByText("33")).toBeInTheDocument();
 
     const restoreButton = screen.getByRole("button", {
       name: /Restaurar copia/i,
@@ -743,5 +795,37 @@ describe("SettingsPage", () => {
     expect(
       await screen.findByText("No se pudo completar el borrado local"),
     ).toBeInTheDocument();
+  });
+
+  it("BackupCard muestra aviso de retrocompatibilidad cuando previsualiza una copia schemaVersion 1 y permite restaurar", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/backup/preview") {
+        return createJsonResponse(VALID_V1_PREVIEW);
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderSettingsPage();
+    await screen.findByText(/Copia de Seguridad Portable JSON/i);
+
+    const fileInput = screen.getByLabelText(/Seleccionar archivo JSON/i);
+    const v1File = new File(
+      [JSON.stringify({ schemaVersion: 1, data: {} })],
+      "backup-v1.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(fileInput, { target: { files: [v1File] } });
+
+    expect(
+      await screen.findByText(/Copia v1 \(retrocompatible\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/índice base MSCI World \(2001–2025\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Restaurar copia/i }),
+    ).toBeEnabled();
   });
 });

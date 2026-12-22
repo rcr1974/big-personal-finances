@@ -37,7 +37,7 @@ const SAMPLE_SETTINGS: AppSettingsDto = {
 };
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T12:00:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -52,12 +52,15 @@ const SAMPLE_BACKUP: BackupFileDto = {
     valuations: [],
     transactions: [],
     goals: [],
+    analysisInstruments: [],
+    instrumentAnnualReturns: [],
+    instrumentMonthlyReturns: [],
   },
 };
 
 const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: true,
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T12:00:00.000Z",
   incomingCounts: {
     accounts: 3,
@@ -66,6 +69,9 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     valuations: 24,
     transactions: 8,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
   currentCounts: {
     accounts: 1,
@@ -74,6 +80,9 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     valuations: 2,
     transactions: 0,
     goals: 1,
+    analysisInstruments: 1,
+    instrumentAnnualReturns: 25,
+    instrumentMonthlyReturns: 0,
   },
   errors: [],
 };
@@ -87,6 +96,9 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     valuations: 24,
     transactions: 8,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
 };
 
@@ -99,6 +111,9 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     valuations: 24,
     transactions: 8,
     goals: 3,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
   },
 };
 
@@ -206,7 +221,7 @@ describe("settings.api", () => {
 
     await act(async () => {
       const response = await result.current.mutateAsync();
-      expect(response.schemaVersion).toBe(1);
+      expect(response.schemaVersion).toBe(2);
     });
 
     expect(fetchMock).toHaveBeenCalledWith(

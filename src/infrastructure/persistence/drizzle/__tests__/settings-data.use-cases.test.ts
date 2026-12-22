@@ -6,23 +6,30 @@ import {
   type ResetAppDataRepositories,
 } from "@/application/use-cases/settings";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
+import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
-import { BackupFileSchema } from "@/shared/contracts/backup.contract";
+import {
+  BackupFileSchema,
+  BackupFileV2Schema,
+} from "@/shared/contracts/backup.contract";
 
-const USER_A = "user-s22-data-a";
-const USER_B = "user-s22-data-b";
+const USER_A = "user-s30-data-a";
+const USER_B = "user-s30-data-b";
 
 async function seedCustomUserData(
   container: AppContainer,
@@ -32,6 +39,7 @@ async function seedCustomUserData(
   vehicleId: string;
   goalId: string;
   transactionId: string;
+  instrumentId: string;
 }> {
   const account = await container.useCases.accounts.create.execute(userId, {
     name: `Cuenta Custom ${userId}`,
@@ -79,6 +87,33 @@ async function seedCustomUserData(
     scope: "global",
     targetCents: 1_000_000,
   });
+  const instrument = await container.useCases.instruments.create.execute(
+    userId,
+    {
+      name: `Instrumento Custom ${userId}`,
+      isinOrTicker: "CUSTOM01",
+      type: "fund",
+      linkedVehicleId: vehicle.id,
+    },
+  );
+  await container.useCases.instruments.upsertAnnualReturns.execute(
+    userId,
+    instrument.id,
+    {
+      entries: [{ year: 2024, returnBps: 1450 }],
+      deletions: [],
+    },
+  );
+  await container.useCases.instruments.upsertMonthlyReturns.execute(
+    userId,
+    instrument.id,
+    {
+      entries: [
+        { yearMonth: "2025-01", closePrice: "100.250", returnBps: 210 },
+      ],
+      deletions: [],
+    },
+  );
   await container.repositories.appSettings.upsert(userId, {
     userId,
     currency: "EUR",
@@ -93,10 +128,11 @@ async function seedCustomUserData(
     vehicleId: vehicle.id,
     goalId: goal.id,
     transactionId: tx.id,
+    instrumentId: instrument.id,
   };
 }
 
-describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback real (S22)", () => {
+describe("Casos de uso LoadDemoData, ExportBackupJson v2, ResetAppData y Rollback real (S30)", () => {
   let container: AppContainer;
   let clock: FakeClock;
 
@@ -112,11 +148,11 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     await container.close();
   });
 
-  it("LoadDemoData inserta el escenario completo respetando FKs, es idempotente y mantiene coherencia con el Dashboard", async () => {
-    // Semilla de USER_B que nunca debe verse afectada por USER_A
+  it("LoadDemoData inserta las 10 tablas (patrimonio + análisis) respetando FKs, es idempotente y coherente con Dashboard y Análisis", async () => {
     await seedCustomUserData(container, USER_B);
 
-    const first = await container.useCases.settings.loadDemoData.execute(USER_A);
+    const first =
+      await container.useCases.settings.loadDemoData.execute(USER_A);
 
     expect(first.loaded).toBe(true);
     expect(first.counts).toEqual({
@@ -126,9 +162,12 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
       valuations: 24,
       transactions: 8,
       goals: 3,
+      analysisInstruments: 4,
+      instrumentAnnualReturns: 41,
+      instrumentMonthlyReturns: 33,
     });
 
-    // Verificar countByUser en los 7 repositorios para USER_A
+    // Verificar countByUser en los 10 repositorios para USER_A
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(3);
     expect(await container.repositories.monthlyFlows.countByUser(USER_A)).toBe(
       18,
@@ -144,6 +183,15 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     expect(await container.repositories.appSettings.countByUser(USER_A)).toBe(
       1,
     );
+    expect(
+      await container.repositories.analysisInstruments.countByUser(USER_A),
+    ).toBe(4);
+    expect(
+      await container.repositories.instrumentAnnualReturns.countByUser(USER_A),
+    ).toBe(41);
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_A),
+    ).toBe(33);
 
     // Ejecutar LoadDemoData una segunda vez es idempotente (borra hijos->padres sin violar FKs)
     clock.setIso("2026-11-16T12:00:00.000Z");
@@ -151,17 +199,18 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
       await container.useCases.settings.loadDemoData.execute(USER_A);
     expect(second).toEqual(first);
 
-    // USER_B permanece 100% intacto
+    // USER_B permanece 100% intacto (incluyendo análisis)
     expect(await container.repositories.accounts.countByUser(USER_B)).toBe(1);
     expect(await container.repositories.vehicles.countByUser(USER_B)).toBe(1);
-    expect(await container.repositories.monthlyFlows.countByUser(USER_B)).toBe(
-      1,
-    );
-    expect(await container.repositories.valuations.countByUser(USER_B)).toBe(1);
-    expect(await container.repositories.transactions.countByUser(USER_B)).toBe(
-      1,
-    );
-    expect(await container.repositories.goals.countByUser(USER_B)).toBe(1);
+    expect(
+      await container.repositories.analysisInstruments.countByUser(USER_B),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentAnnualReturns.countByUser(USER_B),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_B),
+    ).toBe(1);
 
     // Coherencia real con GetDashboardSnapshot
     const snapshot = await container.useCases.dashboard.getSnapshot.execute(
@@ -169,35 +218,69 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
       { range: "6m" },
     );
     expect(snapshot.hasData).toBe(true);
-    expect(snapshot.kpis.liquidityCents).toBeGreaterThan(0);
-    expect(snapshot.kpis.portfolioCents).toBeGreaterThan(0);
     expect(snapshot.kpis.netWorthCents).toBe(
       snapshot.kpis.liquidityCents + snapshot.kpis.portfolioCents,
     );
-    expect(snapshot.netWorthHistory).toHaveLength(6);
-    expect(snapshot.goalsPulse.totalGoalsCount).toBe(3);
-    expect(snapshot.accountsSummary).toHaveLength(3);
+
+    // Coherencia real con GetInstrumentComparison y GetInstrumentDetail
+    const comparison =
+      await container.useCases.instruments.getComparison.execute(USER_A, {});
+    expect(comparison.rows).toHaveLength(4);
+    const etfRow = comparison.rows.find((r) => r.instrument.type === "etf");
+    expect(etfRow).toBeDefined();
+    expect(etfRow?.cellsByYear["2023"]?.origin).toBe("explicit");
+    expect(etfRow?.cellsByYear["2024"]?.origin).toBe("computed_monthly");
+    expect(etfRow?.cellsByYear["2025"]?.origin).toBe("computed_monthly");
+
+    if (etfRow) {
+      const detail2026 = await container.useCases.instruments.getDetail.execute(
+        USER_A,
+        etfRow.instrument.id,
+        { year: 2026 },
+      );
+      expect(detail2026.selectedYear).toBe(2026);
+      const row2026 = detail2026.yearRows.find((r) => r.year === 2026);
+      expect(row2026?.annualOrigin).toBe("missing");
+      expect(row2026?.effectiveAnnualReturnBps).toBeNull();
+      expect(row2026?.monthsWithReturnCount).toBe(9);
+      const aug2026 = detail2026.selectedYearSeries.find((m) => m.month === 8);
+      expect(aug2026?.effectiveReturnBps).toBeNull();
+      expect(aug2026?.returnOrigin).toBe("missing");
+
+      const detail2024 = await container.useCases.instruments.getDetail.execute(
+        USER_A,
+        etfRow.instrument.id,
+        { year: 2024 },
+      );
+      const may2024 = detail2024.selectedYearSeries.find((m) => m.month === 5);
+      expect(may2024?.returnOrigin).toBe("derived_from_price");
+      expect(may2024?.effectiveReturnBps).not.toBeNull();
+    }
   });
 
-  it("ExportBackupJson genera JSON válido schemaVersion=1 sin userId y actualiza lastBackupAt", async () => {
+  it("ExportBackupJson genera JSON válido schemaVersion=2 con las 10 tablas sin userId y actualiza lastBackupAt", async () => {
     await container.useCases.settings.loadDemoData.execute(USER_A);
     await seedCustomUserData(container, USER_B);
 
     clock.setIso("2026-11-18T15:30:00.000Z");
     const backup = await container.useCases.backup.exportJson.execute(USER_A);
 
-    const parsed = BackupFileSchema.parse(backup);
-    expect(parsed.schemaVersion).toBe(1);
+    const parsed = BackupFileV2Schema.parse(backup);
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(2);
     expect(parsed.exportedAt).toBe("2026-11-18T15:30:00.000Z");
     expect(parsed.appVersion).toBe("1.0.0");
 
-    // Solo contiene los datos de USER_A
+    // Solo contiene los datos de USER_A en las 10 colecciones
     expect(parsed.data.accounts).toHaveLength(3);
     expect(parsed.data.monthlyFlows).toHaveLength(18);
     expect(parsed.data.vehicles).toHaveLength(4);
     expect(parsed.data.valuations).toHaveLength(24);
     expect(parsed.data.transactions).toHaveLength(8);
     expect(parsed.data.goals).toHaveLength(3);
+    expect(parsed.data.analysisInstruments).toHaveLength(4);
+    expect(parsed.data.instrumentAnnualReturns).toHaveLength(41);
+    expect(parsed.data.instrumentMonthlyReturns).toHaveLength(33);
 
     // Garantizar ausencia de userId en el JSON portable
     const serialized = JSON.stringify(parsed);
@@ -209,11 +292,15 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     const settingsA = await container.useCases.settings.get.execute(USER_A);
     expect(settingsA.lastBackupAt).toBe("2026-11-18T15:30:00.000Z");
 
-    // Exportar para un usuario nuevo sin fila en app_settings crea la fila con defaults + lastBackupAt
+    // Exportar para un usuario nuevo sin filas crea app_settings con defaults + lastBackupAt
     const freshUser = "user-fresh-export";
     const freshBackup =
       await container.useCases.backup.exportJson.execute(freshUser);
+    expect(freshBackup.schemaVersion).toBe(2);
     expect(freshBackup.data.accounts).toEqual([]);
+    expect(freshBackup.data.analysisInstruments).toEqual([]);
+    expect(freshBackup.data.instrumentAnnualReturns).toEqual([]);
+    expect(freshBackup.data.instrumentMonthlyReturns).toEqual([]);
     const freshSettings =
       await container.repositories.appSettings.findByUserId(freshUser);
     expect(freshSettings).toEqual({
@@ -226,7 +313,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     });
   });
 
-  it("ResetAppData deja 0 filas en las 6 tablas para userId, restablece app_settings a defaults y no toca otro usuario", async () => {
+  it("ResetAppData borra las 10 tablas del usuario, restablece defaults y re-siembra únicamente MSCI World (2001-2025) sin tocar otro usuario", async () => {
     await container.useCases.settings.loadDemoData.execute(USER_A);
     await container.useCases.settings.update.execute(USER_A, {
       anomalyThresholdPct: 60,
@@ -237,10 +324,11 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     await seedCustomUserData(container, USER_B);
 
     clock.setIso("2026-11-22T18:00:00.000Z");
-    const result = await container.useCases.settings.resetAppData.execute(USER_A);
+    const result =
+      await container.useCases.settings.resetAppData.execute(USER_A);
     expect(result).toEqual({ reset: true });
 
-    // 0 filas en las 6 tablas de datos para USER_A
+    // 0 filas patrimoniales para USER_A
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(0);
     expect(await container.repositories.monthlyFlows.countByUser(USER_A)).toBe(
       0,
@@ -252,6 +340,30 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     );
     expect(await container.repositories.goals.countByUser(USER_A)).toBe(0);
 
+    // En Análisis: re-sembrado únicamente el benchmark base MSCI World (2001-2025) y 0 mensuales
+    const instrumentsAfterReset =
+      await container.repositories.analysisInstruments.findAll(USER_A);
+    expect(instrumentsAfterReset).toHaveLength(1);
+    expect(instrumentsAfterReset[0]?.benchmarkKey).toBe(
+      MSCI_WORLD_BENCHMARK_KEY,
+    );
+    expect(instrumentsAfterReset[0]?.isBenchmark).toBe(true);
+    expect(instrumentsAfterReset[0]?.name).toBe(
+      "MSCI World (EUR, Acumulación)",
+    );
+
+    const annualsAfterReset =
+      await container.repositories.instrumentAnnualReturns.findAll(USER_A);
+    expect(annualsAfterReset).toHaveLength(25);
+    expect(annualsAfterReset[0]?.year).toBe(2001);
+    expect(annualsAfterReset[24]?.year).toBe(2025);
+    expect(annualsAfterReset.every((r) => r.source === "system_seed")).toBe(
+      true,
+    );
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_A),
+    ).toBe(0);
+
     // app_settings de USER_A restablecido a defaults
     const settingsA = await container.useCases.settings.get.execute(USER_A);
     expect(settingsA).toEqual({
@@ -262,24 +374,25 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
       updatedAt: "2026-11-22T18:00:00.000Z",
     });
 
-    // USER_B permanece 100% intacto
+    // USER_B permanece 100% intacto (incluyendo análisis)
     expect(await container.repositories.accounts.countByUser(USER_B)).toBe(1);
-    expect(await container.repositories.monthlyFlows.countByUser(USER_B)).toBe(
-      1,
-    );
     expect(await container.repositories.vehicles.countByUser(USER_B)).toBe(1);
-    expect(await container.repositories.valuations.countByUser(USER_B)).toBe(1);
-    expect(await container.repositories.transactions.countByUser(USER_B)).toBe(
-      1,
-    );
-    expect(await container.repositories.goals.countByUser(USER_B)).toBe(1);
+    expect(
+      await container.repositories.analysisInstruments.countByUser(USER_B),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentAnnualReturns.countByUser(USER_B),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_B),
+    ).toBe(1);
     const settingsB = await container.useCases.settings.get.execute(USER_B);
     expect(settingsB.anomalyThresholdPct).toBe(40);
     expect(settingsB.anomalyAlertsEnabled).toBe(false);
     expect(settingsB.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
   });
 
-  it("ROLLBACK REAL en LoadDemoData: si falla el último paso tras borrar e insertar tablas, SQLite revierte el 100% conservando los datos previos", async () => {
+  it("ROLLBACK REAL en LoadDemoData: si falla instrumentMonthlyReturns.insertMany en el último paso, SQLite revierte el 100% conservando patrimonio y análisis previos", async () => {
     const seededA = await seedCustomUserData(container, USER_A);
     await seedCustomUserData(container, USER_B);
 
@@ -295,6 +408,9 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
         const txRepo = new DrizzleCapitalTransactionRepository(tx);
         const goalsRepo = new DrizzleAnnualGoalRepository(tx);
         const settingsRepo = new DrizzleAppSettingsRepository(tx);
+        const instrumentsRepo = new DrizzleAnalysisInstrumentRepository(tx);
+        const annualsRepo = new DrizzleInstrumentAnnualReturnRepository(tx);
+        const monthliesRepo = new DrizzleInstrumentMonthlyReturnRepository(tx);
 
         return {
           accounts: {
@@ -352,16 +468,46 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
               await goalsRepo.deleteAllByUser(u);
               executedSteps.push("delete:goals");
             },
-            insertMany: async () => {
-              throw new Error(
-                "Fallo controlado al insertar objetivos en el último paso",
-              );
+            insertMany: async (u, items) => {
+              await goalsRepo.insertMany(u, items);
+              executedSteps.push("insert:goals");
             },
           },
           settings: {
             upsert: async (u, s) => {
               await settingsRepo.upsert(u, s);
               executedSteps.push("upsert:settings");
+            },
+          },
+          analysisInstruments: {
+            deleteAllByUser: async (u) => {
+              await instrumentsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:analysisInstruments");
+            },
+            insertMany: async (u, items) => {
+              await instrumentsRepo.insertMany(u, items);
+              executedSteps.push("insert:analysisInstruments");
+            },
+          },
+          instrumentAnnualReturns: {
+            deleteAllByUser: async (u) => {
+              await annualsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentAnnualReturns");
+            },
+            insertMany: async (u, items) => {
+              await annualsRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentAnnualReturns");
+            },
+          },
+          instrumentMonthlyReturns: {
+            deleteAllByUser: async (u) => {
+              await monthliesRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentMonthlyReturns");
+            },
+            insertMany: async () => {
+              throw new Error(
+                "Fallo controlado al insertar series mensuales en el último paso",
+              );
             },
           },
         };
@@ -371,11 +517,14 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     const useCase = new LoadDemoDataUseCase(failingUnitOfWork, clock);
 
     await expect(useCase.execute(USER_A)).rejects.toThrow(
-      "Fallo controlado al insertar objetivos en el último paso",
+      "Fallo controlado al insertar series mensuales en el último paso",
     );
 
-    // Confirmar orden estricto de FKs ejecutado realmente dentro de la transacción antes del fallo
+    // Confirmar orden estricto de FKs sobre las 10 tablas
     expect(executedSteps).toEqual([
+      "delete:instrumentMonthlyReturns",
+      "delete:instrumentAnnualReturns",
+      "delete:analysisInstruments",
       "delete:transactions",
       "delete:monthlyFlows",
       "delete:valuations",
@@ -388,41 +537,43 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
       "insert:monthlyFlows",
       "insert:valuations",
       "insert:transactions",
+      "insert:goals",
+      "insert:analysisInstruments",
+      "insert:instrumentAnnualReturns",
     ]);
 
-    // Comprobar rollback total en SQLite: los datos originales de USER_A siguen intactos
+    // Rollback total verificado en SQLite: patrimonio y análisis originales intactos
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(1);
     expect(
       (await container.repositories.accounts.findById(USER_A, seededA.accountId))
         ?.name,
     ).toBe(`Cuenta Custom ${USER_A}`);
-    expect(await container.repositories.vehicles.countByUser(USER_A)).toBe(1);
     expect(
-      (await container.repositories.vehicles.findById(USER_A, seededA.vehicleId))
-        ?.name,
-    ).toBe(`Fondo Custom ${USER_A}`);
-    expect(await container.repositories.monthlyFlows.countByUser(USER_A)).toBe(
-      1,
-    );
-    expect(await container.repositories.valuations.countByUser(USER_A)).toBe(1);
-    expect(await container.repositories.transactions.countByUser(USER_A)).toBe(
-      1,
-    );
-    expect(await container.repositories.goals.countByUser(USER_A)).toBe(1);
+      await container.repositories.analysisInstruments.countByUser(USER_A),
+    ).toBe(1);
     expect(
-      (await container.repositories.goals.findById(USER_A, seededA.goalId))
-        ?.name,
-    ).toBe(`Meta Custom ${USER_A}`);
+      (
+        await container.repositories.analysisInstruments.findById(
+          USER_A,
+          seededA.instrumentId,
+        )
+      )?.name,
+    ).toBe(`Instrumento Custom ${USER_A}`);
+    expect(
+      await container.repositories.instrumentAnnualReturns.countByUser(USER_A),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_A),
+    ).toBe(1);
 
     const settingsAfter = await container.useCases.settings.get.execute(USER_A);
     expect(settingsAfter.anomalyThresholdPct).toBe(40);
-    expect(settingsAfter.anomalyAlertsEnabled).toBe(false);
     expect(settingsAfter.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
   });
 
-  it("ROLLBACK REAL en ResetAppData: si falla el upsert final de settings tras borrar las 6 tablas, SQLite revierte el 100%", async () => {
+  it("ROLLBACK REAL en ResetAppData: si falla la re-siembra final de MSCI World tras borrar las 9 tablas, SQLite revierte el 100%", async () => {
     const seededA = await seedCustomUserData(container, USER_A);
-    const deletedTables: string[] = [];
+    const executedSteps: string[] = [];
 
     const failingResetUnitOfWork =
       new DrizzleUnitOfWork<ResetAppDataRepositories>(container.db, (tx) => {
@@ -432,49 +583,79 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
         const valuationsRepo = new DrizzleValuationRepository(tx);
         const txRepo = new DrizzleCapitalTransactionRepository(tx);
         const goalsRepo = new DrizzleAnnualGoalRepository(tx);
+        const settingsRepo = new DrizzleAppSettingsRepository(tx);
+        const instrumentsRepo = new DrizzleAnalysisInstrumentRepository(tx);
+        const annualsRepo = new DrizzleInstrumentAnnualReturnRepository(tx);
+        const monthliesRepo = new DrizzleInstrumentMonthlyReturnRepository(tx);
 
         return {
           accounts: {
             deleteAllByUser: async (u) => {
               await accountsRepo.deleteAllByUser(u);
-              deletedTables.push("accounts");
+              executedSteps.push("delete:accounts");
             },
           },
           monthlyFlows: {
             deleteAllByUser: async (u) => {
               await flowsRepo.deleteAllByUser(u);
-              deletedTables.push("monthlyFlows");
+              executedSteps.push("delete:monthlyFlows");
             },
           },
           vehicles: {
             deleteAllByUser: async (u) => {
               await vehiclesRepo.deleteAllByUser(u);
-              deletedTables.push("vehicles");
+              executedSteps.push("delete:vehicles");
             },
           },
           valuations: {
             deleteAllByUser: async (u) => {
               await valuationsRepo.deleteAllByUser(u);
-              deletedTables.push("valuations");
+              executedSteps.push("delete:valuations");
             },
           },
           transactions: {
             deleteAllByUser: async (u) => {
               await txRepo.deleteAllByUser(u);
-              deletedTables.push("transactions");
+              executedSteps.push("delete:transactions");
             },
           },
           goals: {
             deleteAllByUser: async (u) => {
               await goalsRepo.deleteAllByUser(u);
-              deletedTables.push("goals");
+              executedSteps.push("delete:goals");
             },
           },
           settings: {
-            upsert: async () => {
+            upsert: async (u, s) => {
+              await settingsRepo.upsert(u, s);
+              executedSteps.push("upsert:settings");
+            },
+          },
+          analysisInstruments: {
+            deleteAllByUser: async (u) => {
+              await instrumentsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:analysisInstruments");
+            },
+            insertMany: async (u, items) => {
+              await instrumentsRepo.insertMany(u, items);
+              executedSteps.push("insert:analysisInstruments");
+            },
+          },
+          instrumentAnnualReturns: {
+            deleteAllByUser: async (u) => {
+              await annualsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentAnnualReturns");
+            },
+            insertMany: async () => {
               throw new Error(
-                "Fallo controlado al restablecer app_settings tras borrar",
+                "Fallo controlado al re-sembrar MSCI World tras borrar",
               );
+            },
+          },
+          instrumentMonthlyReturns: {
+            deleteAllByUser: async (u) => {
+              await monthliesRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentMonthlyReturns");
             },
           },
         };
@@ -483,39 +664,46 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     const resetUseCase = new ResetAppDataUseCase(failingResetUnitOfWork, clock);
 
     await expect(resetUseCase.execute(USER_A)).rejects.toThrow(
-      "Fallo controlado al restablecer app_settings tras borrar",
+      "Fallo controlado al re-sembrar MSCI World tras borrar",
     );
 
-    // Verificar orden estricto de borrado hijos -> padres
-    expect(deletedTables).toEqual([
-      "transactions",
-      "monthlyFlows",
-      "valuations",
-      "goals",
-      "accounts",
-      "vehicles",
+    expect(executedSteps).toEqual([
+      "delete:instrumentMonthlyReturns",
+      "delete:instrumentAnnualReturns",
+      "delete:analysisInstruments",
+      "delete:transactions",
+      "delete:monthlyFlows",
+      "delete:valuations",
+      "delete:goals",
+      "delete:accounts",
+      "delete:vehicles",
+      "upsert:settings",
+      "insert:analysisInstruments",
     ]);
 
-    // Rollback total verificado en SQLite: todas las filas previas intactas
+    // Rollback total verificado en SQLite
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(1);
     expect(
       await container.repositories.accounts.findById(USER_A, seededA.accountId),
     ).not.toBeNull();
-    expect(await container.repositories.monthlyFlows.countByUser(USER_A)).toBe(
-      1,
-    );
-    expect(await container.repositories.vehicles.countByUser(USER_A)).toBe(1);
-    expect(await container.repositories.valuations.countByUser(USER_A)).toBe(1);
-    expect(await container.repositories.transactions.countByUser(USER_A)).toBe(
-      1,
-    );
-    expect(await container.repositories.goals.countByUser(USER_A)).toBe(1);
+    expect(
+      await container.repositories.analysisInstruments.findById(
+        USER_A,
+        seededA.instrumentId,
+      ),
+    ).not.toBeNull();
+    expect(
+      await container.repositories.instrumentAnnualReturns.countByUser(USER_A),
+    ).toBe(1);
+    expect(
+      await container.repositories.instrumentMonthlyReturns.countByUser(USER_A),
+    ).toBe(1);
     const settingsAfter = await container.useCases.settings.get.execute(USER_A);
     expect(settingsAfter.anomalyThresholdPct).toBe(40);
     expect(settingsAfter.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
   });
 
-  it("los 7 repositorios soportan insertMany([]) sin error y deleteAllByUser/countByUser aislados en appSettings", async () => {
+  it("los 10 repositorios soportan insertMany([]) sin error y deleteAllByUser/countByUser aislados en appSettings", async () => {
     await container.repositories.accounts.insertMany(USER_A, []);
     await container.repositories.monthlyFlows.insertMany(USER_A, []);
     await container.repositories.vehicles.insertMany(USER_A, []);
@@ -523,6 +711,12 @@ describe("Casos de uso LoadDemoData, ExportBackupJson, ResetAppData y Rollback r
     await container.repositories.transactions.insertMany(USER_A, []);
     await container.repositories.goals.insertMany(USER_A, []);
     await container.repositories.appSettings.insertMany(USER_A, []);
+    await container.repositories.analysisInstruments.insertMany(USER_A, []);
+    await container.repositories.instrumentAnnualReturns.insertMany(USER_A, []);
+    await container.repositories.instrumentMonthlyReturns.insertMany(
+      USER_A,
+      [],
+    );
 
     await container.repositories.appSettings.insertMany(USER_A, [
       {

@@ -4,9 +4,16 @@ import {
   AccountTypeSchema,
   GoalScopeSchema,
   GoalTypeSchema,
+  InstrumentTypeSchema,
+  ReturnSourceSchema,
   TransactionTypeSchema,
   VehicleTypeSchema,
 } from "./enums.contract";
+import {
+  AnalysisYearSchema,
+  ClosePriceTextSchema,
+  ReturnBpsSchema,
+} from "./instruments.contract";
 import { DataCountsSchema } from "./settings.contract";
 import { InfoUnitsSchema, NonNegativeCentsSchema } from "./vehicles.contract";
 
@@ -93,20 +100,75 @@ export const BackupGoalSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
-export const BackupFileSchema = z.object({
+export const BackupAnalysisInstrumentSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  isinOrTicker: z.string().max(40).nullable(),
+  type: InstrumentTypeSchema,
+  linkedVehicleId: z.string().uuid().nullable(),
+  benchmarkKey: z.string().max(40).nullable(),
+  isBenchmark: z.boolean(),
+  notes: z.string().max(500).nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export const BackupInstrumentAnnualReturnSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  year: AnalysisYearSchema,
+  returnBps: ReturnBpsSchema,
+  source: ReturnSourceSchema,
+  updatedAt: z.string().datetime(),
+});
+
+export const BackupInstrumentMonthlyReturnSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  yearMonth: YearMonthSchema,
+  closePrice: ClosePriceTextSchema.nullable(),
+  returnBps: ReturnBpsSchema.nullable(),
+  source: ReturnSourceSchema,
+  updatedAt: z.string().datetime(),
+});
+
+const BackupCommonDataShape = {
+  settings: BackupSettingsSchema,
+  accounts: z.array(BackupAccountSchema),
+  monthlyFlows: z.array(BackupMonthlyFlowSchema),
+  vehicles: z.array(BackupVehicleSchema),
+  valuations: z.array(BackupValuationSchema),
+  transactions: z.array(BackupTransactionSchema),
+  goals: z.array(BackupGoalSchema),
+};
+
+export const BackupFileV1Schema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string().datetime(),
   appVersion: z.string().min(1),
+  data: z.object(BackupCommonDataShape),
+});
+
+export type BackupFileV1Dto = z.infer<typeof BackupFileV1Schema>;
+
+export const BackupFileV2Schema = z.object({
+  schemaVersion: z.literal(2),
+  exportedAt: z.string().datetime(),
+  appVersion: z.string().min(1),
   data: z.object({
-    settings: BackupSettingsSchema,
-    accounts: z.array(BackupAccountSchema),
-    monthlyFlows: z.array(BackupMonthlyFlowSchema),
-    vehicles: z.array(BackupVehicleSchema),
-    valuations: z.array(BackupValuationSchema),
-    transactions: z.array(BackupTransactionSchema),
-    goals: z.array(BackupGoalSchema),
+    ...BackupCommonDataShape,
+    analysisInstruments: z.array(BackupAnalysisInstrumentSchema),
+    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
+    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
   }),
 });
+
+export type BackupFileV2Dto = z.infer<typeof BackupFileV2Schema>;
+
+export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
+  BackupFileV1Schema,
+  BackupFileV2Schema,
+]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;
 

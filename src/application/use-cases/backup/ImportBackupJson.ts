@@ -1,9 +1,12 @@
 import { validateBackupPayload } from "@/application/use-cases/backup/backup-validation";
 import type {
   Account,
+  AnalysisInstrument,
   AnnualGoal,
   AppSettings,
   CapitalTransaction,
+  InstrumentAnnualReturn,
+  InstrumentMonthlyReturn,
   MonthlyFlow,
   Valuation,
   Vehicle,
@@ -13,14 +16,21 @@ import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
   CapitalTransactionRepository,
+  InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
+import {
+  DefaultBenchmarkSeed,
+  MSCI_WORLD_BENCHMARK_KEY,
+} from "@/domain/services/DefaultBenchmarkSeed";
 import {
   ImportBackupResponseSchema,
   type ImportBackupResponseDto,
@@ -43,6 +53,30 @@ export interface ImportBackupRepositories {
   >;
   readonly goals: Pick<AnnualGoalRepository, "deleteAllByUser" | "insertMany">;
   readonly settings: Pick<AppSettingsRepository, "upsert">;
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+}
+
+function normalizeOptionalTrimmed(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeZeroBps(value: number): number {
+  return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
 export class ImportBackupJsonUseCase {
@@ -108,14 +142,11 @@ export class ImportBackupJsonUseCase {
       userId,
     }));
     const transactions: CapitalTransaction[] = backup.data.transactions.map(
-      (item) => {
-        const normalizedNotes = item.notes !== null ? item.notes.trim() : "";
-        return {
-          ...item,
-          notes: normalizedNotes.length > 0 ? normalizedNotes : null,
-          userId,
-        };
-      },
+      (item) => ({
+        ...item,
+        notes: normalizeOptionalTrimmed(item.notes),
+        userId,
+      }),
     );
     const goals: AnnualGoal[] = backup.data.goals.map((item) => ({
       ...item,
@@ -124,8 +155,63 @@ export class ImportBackupJsonUseCase {
       scopeIds: Array.from(new Set(item.scopeIds)),
     }));
 
+    let analysisInstruments: AnalysisInstrument[];
+    let instrumentAnnualReturns: InstrumentAnnualReturn[];
+    let instrumentMonthlyReturns: InstrumentMonthlyReturn[];
+
+    if (backup.schemaVersion === 1) {
+      const benchmarkSeed = DefaultBenchmarkSeed.build({
+        userId,
+        nowIso,
+        generateId: () => crypto.randomUUID(),
+      });
+      analysisInstruments = [benchmarkSeed.instrument];
+      instrumentAnnualReturns = [...benchmarkSeed.annualReturns];
+      instrumentMonthlyReturns = [];
+    } else {
+      analysisInstruments = backup.data.analysisInstruments.map((item) => ({
+        ...item,
+        name: item.name.trim(),
+        isinOrTicker: normalizeOptionalTrimmed(item.isinOrTicker),
+        benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
+        notes: normalizeOptionalTrimmed(item.notes),
+        userId,
+      }));
+      instrumentAnnualReturns = backup.data.instrumentAnnualReturns.map(
+        (item) => ({
+          ...item,
+          returnBps: normalizeZeroBps(item.returnBps),
+          userId,
+        }),
+      );
+      instrumentMonthlyReturns = backup.data.instrumentMonthlyReturns.map(
+        (item) => ({
+          ...item,
+          returnBps:
+            item.returnBps === null ? null : normalizeZeroBps(item.returnBps),
+          userId,
+        }),
+      );
+
+      const hasDefaultBenchmark = analysisInstruments.some(
+        (item) => item.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY,
+      );
+      if (!hasDefaultBenchmark) {
+        const benchmarkSeed = DefaultBenchmarkSeed.build({
+          userId,
+          nowIso,
+          generateId: () => crypto.randomUUID(),
+        });
+        analysisInstruments.push(benchmarkSeed.instrument);
+        instrumentAnnualReturns.push(...benchmarkSeed.annualReturns);
+      }
+    }
+
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres
+      // Orden estricto de borrado por FKs: hijos -> padres (9 tablas)
+      await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
+      await repos.instrumentAnnualReturns.deleteAllByUser(userId);
+      await repos.analysisInstruments.deleteAllByUser(userId);
       await repos.transactions.deleteAllByUser(userId);
       await repos.monthlyFlows.deleteAllByUser(userId);
       await repos.valuations.deleteAllByUser(userId);
@@ -133,7 +219,7 @@ export class ImportBackupJsonUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Orden estricto de inserción por FKs: padres -> hijos
+      // Orden estricto de inserción por FKs: padres -> hijos (10 tablas)
       await repos.settings.upsert(userId, restoredSettings);
       await repos.accounts.insertMany(userId, accounts);
       await repos.vehicles.insertMany(userId, vehicles);
@@ -141,6 +227,15 @@ export class ImportBackupJsonUseCase {
       await repos.valuations.insertMany(userId, valuations);
       await repos.transactions.insertMany(userId, transactions);
       await repos.goals.insertMany(userId, goals);
+      await repos.analysisInstruments.insertMany(userId, analysisInstruments);
+      await repos.instrumentAnnualReturns.insertMany(
+        userId,
+        instrumentAnnualReturns,
+      );
+      await repos.instrumentMonthlyReturns.insertMany(
+        userId,
+        instrumentMonthlyReturns,
+      );
     });
 
     return ImportBackupResponseSchema.parse({
