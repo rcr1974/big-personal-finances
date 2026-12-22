@@ -136,7 +136,7 @@ Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `7
 - **Estructura del Sidebar (`AppShell`):**
   1. Logotipo minimalista **Cierre**.
   2. Botón CTA a ancho completo: **"Cierre Mensual"** (`/monthly-close`, `bg-brand text-white hover:bg-brand-hover rounded-control`).
-  3. 6 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`), **Análisis** (`/analysis`, Spec 12). Estado activo: `bg-brand-soft text-brand font-medium`.
+  3. 7 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`), **Análisis** (`/analysis`, Spec 12) y **Watchlist** (`/watchlist`, Spec 14). Estado activo: `bg-brand-soft text-brand font-medium`.
   4. Separador inferior + **Ajustes y Datos** (`/settings`).
   5. Pie de sidebar: `HealthIndicator` (punto verde/rojo + versión local) y botón **"Apagar aplicación"** (Spec 11).
 
@@ -157,7 +157,10 @@ Usar estas capturas como guía de composición, densidad visual y jerarquía en 
 | `07-settings.png` | Ajustes, Backup JSON y Zona de Peligro (`/settings`) | `Spec 10` |
 | `08-instrument-analysis.png` | Análisis de Instrumentos: Comparador Anual, Gráficas y Tabla Excel (`/analysis`) | `Spec 12`, `Spec 13` |
 | `09-mensual-instrument-analysis.png` | Detalle Mensual de Instrumento y Drawer de Edición Manual (`/analysis/:id`) | `Spec 13` |
-| `10-import-csv-instrument-analisis.png` | Modal de Importación CSV en 2 Fases con Vista Previa y Ayuda de Formato | `Spec 13` |
+| `10-import-csv-instrument-analisis.png` | Modal de Importación CSV en 2 Fases con Vista Previa y Ayuda de Formato | `Spec 13`, `Spec 15` |
+| `11-watchlist-overview.png` | Watchlist de Instrumentos (`/watchlist`): filtros por tipo/etiqueta/cartera, badges y tabla *(referencia de layout; mantiene exactamente las Gráficas 5 y 6 y columnas resumen de Spec 12, sin Drawdown ni bandas de regímenes)* | `Spec 14` |
+| `12-watchlist-detail-and-copy.png` | Detalle de Instrumento en Watchlist (`/watchlist/:id`): ficha enriquecida, enlaces externos, matriz mensual y modal «Copiar histórico a Análisis» *(mantiene los 4 KPIs de Spec 13, sin Máximo Drawdown)* | `Spec 15` |
+| `13-watchlist-form-drawer.png` | Drawer Lateral de Alta/Edición en Watchlist (ISIN, Morningstar ID, TER, Benchmark, Descripción, Notas, Etiquetas y Enlaces `https://`) | `Spec 14` |
 
 ---
 
@@ -184,9 +187,9 @@ Todas las gráficas se envuelven en `<ChartCard>` con selector de rango (`6M | 1
 | **2** | Ingresos, Gastos y Ahorro | `Spec 05` (`/accounts`) | `ComposedChart` | Barras `incomeCents` (`--color-positive`) y `expenseCents` (`--color-negative`), radio superior `4px` + línea `netSavingsCents` (`--color-brand`, `2px`). |
 | **3** | Evolución de Cartera | `Spec 06` (`/portfolio`) | `ComposedChart` | Área `totalValueCents` (`--color-action` con degradado suave) + línea discontinua `netContributedCents` (`--color-ink-muted`, `4 4`). **Punto hueco** si `isEstimated === true`. |
 | **4** | Histórico del Vehículo | `Spec 06` (`/portfolio/:id`) | `ComposedChart` | Misma gramática que Gráfica 3 + `monthlyChangeCents` en `ChartTooltip`. **Punto hueco** si `isEstimated === true`. |
-| **5** | Comparativa Anual en Barras | `Spec 12` (`/analysis`) | `BarChart` | Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable), paleta consistente por instrumento `--color-series-1..8`, `ReferenceLine y={0}`, `null` (`N/D`) sin barra. |
-| **6** | Evolución Anual en Líneas | `Spec 12` (`/analysis`) | `LineChart` | Todos los instrumentos seleccionados por defecto (incl. MSCI World, deseleccionables), toggle `% anual` / `Base 100`, `connectNulls={false}` ante `N/D`, MSCI World destacado con trazo `--color-series-1` discontinuo sutil o grosor `2.5px`. |
-| **7** | Evolución Mensual por Año | `Spec 13` (`/analysis/:id`) | `BarChart` / `LineChart` | Selector de año; barras mensuales `% var.` (`--color-positive` / `--color-negative`, `ReferenceLine y={0}`, `N/D` explícito sin barra) y conmutador a línea de precio `Último` (`EmptyState` con CTA si el año no tiene precios de cierre). |
+| **5** | Comparativa Anual en Barras | `Spec 12` (`/analysis`), `Spec 14` (`/watchlist`) | `BarChart` | Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable), paleta consistente por instrumento `--color-series-1..8`, `ReferenceLine y={0}`, `null` (`N/D`) sin barra. |
+| **6** | Evolución Anual en Líneas | `Spec 12` (`/analysis`), `Spec 14` (`/watchlist`) | `LineChart` | Todos los instrumentos seleccionados por defecto (incl. MSCI World, deseleccionables), toggle `% anual` / `Base 100`, `connectNulls={false}` ante `N/D`, MSCI World destacado con trazo `--color-series-1` discontinuo sutil o grosor `2.5px`. |
+| **7** | Evolución Mensual por Año | `Spec 13` (`/analysis/:id`), `Spec 15` (`/watchlist/:id`) | `BarChart` / `LineChart` | Selector de año; barras mensuales `% var.` (`--color-positive` / `--color-negative`, `ReferenceLine y={0}`, `N/D` explícito sin barra) y conmutador a línea de precio `Último` (`EmptyState` con CTA si el año no tiene precios de cierre). |
 
 ---
 
@@ -213,3 +216,5 @@ Auditar `src/ui/components/` antes de cada sesión Frontend; no crear componente
 | **10** | `S24` | **Ampliación:** prop `confirmKeyword?: string` en `ConfirmDialog` | `src/ui/components/` |
 | **12** | `S28` | **Ampliación:** prop `subtitle?: string` en `DataTableCard`; reutilización de `ChartCard`, `ChartTooltip`, `DrawerShell`, `ConfirmDialog`, `EmptyState`, `InlineBanner`, `TableSkeleton`; comparador anual, popover inline y carga batch aislados en `src/ui/features/analysis/` | `src/ui/components/` y `src/ui/features/analysis/` |
 | **13** | `S31` | Pantalla de detalle mensual (`InstrumentDetailPage` en `/analysis/:id`), `MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer` (doble pestaña Anual/Mensual) y `CsvImportDialog` (panel de ayuda de formato CSV + descarga de plantilla + `DataTable`) aislados en `src/ui/features/analysis/` | `src/ui/features/analysis/` |
+| **14** | `S34` | **Promoción:** `AnnualComparisonBarChart`, `AnnualComparisonLineChart`, `ComparisonExcelTable`, `AnnualCellPopover`, `AddYearBatchDrawer` y `historical-utils.ts` promovidos a `src/ui/components/domain/historical/`; pantalla `/watchlist` (`WatchlistPage`) y `WatchlistFormDrawer` aislados en `src/ui/features/watchlist/` | `src/ui/components/domain/historical/` y `src/ui/features/watchlist/` |
+| **15** | `S37` | **Promoción:** `MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer` y `CsvImportDialog` promovidos a `src/ui/components/domain/historical/`; detalle `/watchlist/:id` (`WatchlistDetailPage`, `WatchlistDossierCard`) y modal `CopyToAnalysisDialog` aislados en `src/ui/features/watchlist/` | `src/ui/components/domain/historical/` y `src/ui/features/watchlist/` |
