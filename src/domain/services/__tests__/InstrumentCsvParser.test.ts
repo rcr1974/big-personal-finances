@@ -1,0 +1,264 @@
+import { describe, expect, it } from "vitest";
+import { InstrumentCsvParser } from "@/domain/services/InstrumentCsvParser";
+
+describe("InstrumentCsvParser (RFC-4180 puro, cero parseFloat)", () => {
+  it("autodetecta y parsea el CSV real de Investing.com en español con BOM UTF-8, comillas y orden descendente", () => {
+    const csv = [
+      '\uFEFF"Fecha","Último","Apertura","Máximo","Mínimo","% var."',
+      '"Dic 2026","217,572","224,100","225,000","216,200","-2,98%"',
+      '"Nov 2026","224,255","220,000","226,400","219,500","+1,93%"',
+      '"Oct 2026","220,000","218,000","221,000","217,000","0,92%"',
+      '"Sep 2026","1.217,572","1.200,000","1.220,000","1.195,000","-0,31%"',
+    ].join("\r\n");
+
+    const result = InstrumentCsvParser.parse(csv, "auto");
+
+    expect(result.detectedFormat).toBe("investing_monthly");
+    expect(result.detectedGranularity).toBe("monthly");
+    expect(result.totalDataRows).toBe(4);
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toEqual([
+      {
+        lineNumber: 2,
+        period: "2026-12",
+        closePrice: "217.572",
+        returnBps: -298,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 3,
+        period: "2026-11",
+        closePrice: "224.255",
+        returnBps: 193,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 4,
+        period: "2026-10",
+        closePrice: "220.000",
+        returnBps: 92,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 5,
+        period: "2026-09",
+        closePrice: "1217.572",
+        returnBps: -31,
+        kind: "valid",
+        errorMessage: null,
+      },
+    ]);
+  });
+
+  it("autodetecta Investing.com en inglés con separador coma y meses abreviados EN", () => {
+    const csv = [
+      'Date,"Price","Open","High","Low","Vol.","Change %"',
+      '"Dec 2025","1,217.572","1,200.000","1,230.000","1,190.000","12.3K","+1.46%"',
+      '"Jan 2025","1,100.00","1,050.00","1,110.00","1,040.00","-","-2.10%"',
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "auto");
+
+    expect(result.detectedFormat).toBe("investing_monthly");
+    expect(result.detectedGranularity).toBe("monthly");
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toEqual([
+      {
+        lineNumber: 2,
+        period: "2025-12",
+        closePrice: "1217.572",
+        returnBps: 146,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 3,
+        period: "2025-01",
+        closePrice: "1100.00",
+        returnBps: -210,
+        kind: "valid",
+        errorMessage: null,
+      },
+    ]);
+  });
+
+  it("soporta CSV mensual genérico con separador ';' y formatos de fecha YYYY-MM, MM/YYYY, DD.MM.YYYY, DD/MM/YYYY y YYYY-MM-DD", () => {
+    const csv = [
+      "Fecha;Precio;% var.",
+      "2025-01;100,50;+2,15%",
+      "02/2025;103,00;",
+      "31.03.2025;;-1,25%",
+      "30/04/2025;101,71;N/D",
+      "2025-05-31;104,00;+2,25%",
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "auto");
+
+    expect(result.detectedFormat).toBe("generic_monthly");
+    expect(result.detectedGranularity).toBe("monthly");
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toEqual([
+      {
+        lineNumber: 2,
+        period: "2025-01",
+        closePrice: "100.50",
+        returnBps: 215,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 3,
+        period: "2025-02",
+        closePrice: "103.00",
+        returnBps: null,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 4,
+        period: "2025-03",
+        closePrice: null,
+        returnBps: -125,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 5,
+        period: "2025-04",
+        closePrice: "101.71",
+        returnBps: null,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 6,
+        period: "2025-05",
+        closePrice: "104.00",
+        returnBps: 225,
+        kind: "valid",
+        errorMessage: null,
+      },
+    ]);
+  });
+
+  it("clasifica filas con fecha válida pero Último y % var. vacíos, '-' o 'N/D' como ignored_empty sin bloquear", () => {
+    const csv = [
+      'Fecha,"Último","Apertura","Máximo","Mínimo","% var."',
+      '"Dic 2026","217,572","224,100","225,000","216,200","-2,98%"',
+      '"Nov 2026","-","","","","N/D"',
+      '"Oct 2026","","","","",""',
+      '"Sep 2026","210,000","208,000","212,000","207,000",""',
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "auto");
+
+    expect(result.detectedFormat).toBe("investing_monthly");
+    expect(result.errors).toEqual([]);
+    expect(result.totalDataRows).toBe(4);
+    expect(result.rows.map((r) => ({ line: r.lineNumber, period: r.period, kind: r.kind }))).toEqual([
+      { line: 2, period: "2026-12", kind: "valid" },
+      { line: 3, period: "2026-11", kind: "ignored_empty" },
+      { line: 4, period: "2026-10", kind: "ignored_empty" },
+      { line: 5, period: "2026-09", kind: "valid" },
+    ]);
+  });
+
+  it("autodetecta y parsea CSV anual con filas N/D ignoradas", () => {
+    const csv = [
+      "Año;Rentabilidad",
+      "2025;+6,77%",
+      "2024;+26,60%",
+      "2023;N/D",
+      "2022;-12,78%",
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "auto");
+
+    expect(result.detectedFormat).toBe("annual");
+    expect(result.detectedGranularity).toBe("annual");
+    expect(result.errors).toEqual([]);
+    expect(result.rows).toEqual([
+      {
+        lineNumber: 2,
+        period: "2025",
+        closePrice: null,
+        returnBps: 677,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 3,
+        period: "2024",
+        closePrice: null,
+        returnBps: 2660,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 4,
+        period: "2023",
+        closePrice: null,
+        returnBps: null,
+        kind: "ignored_empty",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 5,
+        period: "2022",
+        closePrice: null,
+        returnBps: -1278,
+        kind: "valid",
+        errorMessage: null,
+      },
+    ]);
+  });
+
+  it("reporta errores bloqueantes con nº de línea exacto ante fechas inválidas, números malformados y periodos duplicados", () => {
+    const csv = [
+      'Fecha,"Último","% var."',
+      '"Dic 2026","217,572","-2,98%"',
+      '"FechaMala","200,00","+1,00%"',
+      '"Nov 2026","abc","+1,00%"',
+      '"Oct 2026","200,00","no-es-pct"',
+      '"Dic 2026","218,000","+0,50%"',
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "monthly");
+
+    expect(result.detectedGranularity).toBe("monthly");
+    expect(result.rows[0]?.kind).toBe("valid");
+    expect(result.rows[1]?.kind).toBe("error");
+    expect(result.rows[1]?.lineNumber).toBe(3);
+    expect(result.rows[2]?.kind).toBe("error");
+    expect(result.rows[2]?.lineNumber).toBe(4);
+    expect(result.rows[3]?.kind).toBe("error");
+    expect(result.rows[3]?.lineNumber).toBe(5);
+    expect(result.rows[4]?.kind).toBe("error");
+    expect(result.rows[4]?.lineNumber).toBe(6);
+    expect(result.rows[4]?.errorMessage).toMatch(/duplicado/i);
+  });
+
+  it("rechaza cabeceras no reconocibles, comillas sin cerrar y exceso del límite de 5.000 filas", () => {
+    const badHeaders = InstrumentCsvParser.parse("ColA,ColB\n1,2", "auto");
+    expect(badHeaders.detectedFormat).toBeNull();
+    expect(badHeaders.detectedGranularity).toBeNull();
+    expect(badHeaders.errors.length).toBeGreaterThan(0);
+
+    const unclosedQuote = InstrumentCsvParser.parse(
+      'Fecha,"Último"\n"Dic 2026,"217,572"',
+      "monthly",
+    );
+    expect(unclosedQuote.rows[0]?.kind).toBe("error");
+    expect(unclosedQuote.rows[0]?.lineNumber).toBe(2);
+
+    const tooManyLines = ["Año,% var."];
+    for (let i = 0; i < 5001; i += 1) {
+      tooManyLines.push("2025,+1,00%");
+    }
+    const overflow = InstrumentCsvParser.parse(tooManyLines.join("\n"), "annual");
+    expect(overflow.errors.some((e) => e.includes("5.000"))).toBe(true);
+  });
+});

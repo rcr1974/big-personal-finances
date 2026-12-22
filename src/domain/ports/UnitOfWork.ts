@@ -5,6 +5,7 @@ import type {
   AppSettingsRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -20,6 +21,7 @@ export interface TransactionalRepositories {
   settings: AppSettingsRepository;
   analysisInstruments: AnalysisInstrumentRepository;
   instrumentAnnualReturns: InstrumentAnnualReturnRepository;
+  instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

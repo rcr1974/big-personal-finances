@@ -1,6 +1,7 @@
 import type {
   AnalysisInstrumentRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
 import type { ListAnalysisInstrumentsResponseDto } from "@/shared/contracts/instruments.contract";
@@ -14,26 +15,35 @@ export class ListAnalysisInstrumentsUseCase {
   private readonly ensureDefaultBenchmark: EnsureDefaultBenchmarkUseCase;
   private readonly instrumentRepository: AnalysisInstrumentRepository;
   private readonly annualReturnRepository: InstrumentAnnualReturnRepository;
+  private readonly monthlyReturnRepository: InstrumentMonthlyReturnRepository;
   private readonly vehicleRepository: VehicleRepository;
 
   constructor(
     ensureDefaultBenchmark: EnsureDefaultBenchmarkUseCase,
     instrumentRepository: AnalysisInstrumentRepository,
     annualReturnRepository: InstrumentAnnualReturnRepository,
+    monthlyReturnRepository: InstrumentMonthlyReturnRepository,
     vehicleRepository: VehicleRepository,
   ) {
     this.ensureDefaultBenchmark = ensureDefaultBenchmark;
     this.instrumentRepository = instrumentRepository;
     this.annualReturnRepository = annualReturnRepository;
+    this.monthlyReturnRepository = monthlyReturnRepository;
     this.vehicleRepository = vehicleRepository;
   }
 
   async execute(userId: string): Promise<ListAnalysisInstrumentsResponseDto> {
     await this.ensureDefaultBenchmark.execute(userId);
 
-    const [instruments, statsByInstrument, vehicles] = await Promise.all([
+    const [
+      instruments,
+      annualStatsByInstrument,
+      monthlyStatsByInstrument,
+      vehicles,
+    ] = await Promise.all([
       this.instrumentRepository.findAll(userId),
       this.annualReturnRepository.getStatsByInstrument(userId),
+      this.monthlyReturnRepository.getStatsByInstrument(userId),
       this.vehicleRepository.findAll(userId, { includeArchived: true }),
     ]);
 
@@ -51,7 +61,8 @@ export class ListAnalysisInstrumentsUseCase {
             instrument.linkedVehicleId !== null
               ? (vehicleNameById.get(instrument.linkedVehicleId) ?? null)
               : null,
-          stats: statsByInstrument.get(instrument.id),
+          stats: annualStatsByInstrument.get(instrument.id),
+          monthlyStats: monthlyStatsByInstrument.get(instrument.id),
         }),
       ),
     };

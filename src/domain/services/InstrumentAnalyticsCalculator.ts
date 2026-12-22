@@ -1,25 +1,54 @@
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
+import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { ReturnMath } from "@/domain/services/ReturnMath";
+import { YearMonth } from "@/domain/value-objects/YearMonth";
+import type {
+  AnnualReturnOrigin,
+  MonthlyReturnOrigin,
+  ReturnSource,
+} from "@/shared/contracts/enums.contract";
 import type {
   AnalysisInstrumentDto,
   InstrumentAnnualCellDto,
   InstrumentComparisonResponseDto,
   InstrumentComparisonRowDto,
   InstrumentComparisonSummaryDto,
+  InstrumentDetailResponseDto,
+  InstrumentDetailYearRowDto,
+  MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
 
 export interface BuildInstrumentComparisonParams {
   readonly instruments: readonly AnalysisInstrumentDto[];
   readonly annualReturns: readonly InstrumentAnnualReturn[];
+  readonly monthlyReturns?: readonly InstrumentMonthlyReturn[] | undefined;
   readonly fromYear?: number | undefined;
   readonly toYear?: number | undefined;
   readonly onlyCommonYears?: boolean | undefined;
 }
 
+export interface BuildInstrumentDetailParams {
+  readonly instrument: AnalysisInstrumentDto;
+  readonly annualReturns: readonly InstrumentAnnualReturn[];
+  readonly monthlyReturns: readonly InstrumentMonthlyReturn[];
+  readonly selectedYear?: number | undefined;
+}
+
 interface SummaryDataPoint {
   readonly year: number;
   readonly returnBps: number;
+}
+
+interface EffectiveAnnualResolution {
+  readonly year: number;
+  readonly returnBps: number | null;
+  readonly origin: AnnualReturnOrigin;
+  readonly source: ReturnSource | null;
+  readonly explicitAnnualReturnBps: number | null;
+  readonly explicitAnnualSource: ReturnSource | null;
+  readonly monthsWithReturnCount: number;
+  readonly months: MonthlyCellDto[];
 }
 
 function sortInstrumentDtos(
@@ -90,6 +119,127 @@ function calculateSummary(
   };
 }
 
+function buildMonthlyCellsForYear(
+  year: number,
+  monthlyByYm: ReadonlyMap<string, InstrumentMonthlyReturn>,
+): MonthlyCellDto[] {
+  const cells: MonthlyCellDto[] = [];
+
+  for (let month = 1; month <= 12; month += 1) {
+    const ym = YearMonth.of(year, month);
+    const ymStr = ym.toString();
+    const entry = monthlyByYm.get(ymStr);
+
+    if (entry === undefined) {
+      cells.push({
+        month,
+        yearMonth: ymStr,
+        closePrice: null,
+        storedReturnBps: null,
+        effectiveReturnBps: null,
+        returnOrigin: "missing",
+        source: null,
+      });
+      continue;
+    }
+
+    let effectiveReturnBps: number | null = null;
+    let returnOrigin: MonthlyReturnOrigin = "missing";
+
+    if (entry.returnBps !== null) {
+      effectiveReturnBps = entry.returnBps;
+      returnOrigin = "stored";
+    } else if (entry.closePrice !== null) {
+      const prevYmStr = ym.previous().toString();
+      const prevEntry = monthlyByYm.get(prevYmStr);
+      if (prevEntry !== undefined && prevEntry.closePrice !== null) {
+        const derived = ReturnMath.deriveReturnBpsFromPrices(
+          prevEntry.closePrice,
+          entry.closePrice,
+        );
+        if (derived !== null) {
+          effectiveReturnBps = derived;
+          returnOrigin = "derived_from_price";
+        }
+      }
+    }
+
+    cells.push({
+      month,
+      yearMonth: ymStr,
+      closePrice: entry.closePrice,
+      storedReturnBps: entry.returnBps,
+      effectiveReturnBps,
+      returnOrigin,
+      source: entry.source,
+    });
+  }
+
+  return cells;
+}
+
+function resolveYearRule2B(
+  year: number,
+  explicitAnnual: InstrumentAnnualReturn | undefined,
+  monthlyByYm: ReadonlyMap<string, InstrumentMonthlyReturn>,
+): EffectiveAnnualResolution {
+  const months = buildMonthlyCellsForYear(year, monthlyByYm);
+  const monthlyReturnsBps: number[] = [];
+
+  for (const cell of months) {
+    if (cell.effectiveReturnBps !== null) {
+      monthlyReturnsBps.push(cell.effectiveReturnBps);
+    }
+  }
+
+  const monthsWithReturnCount = monthlyReturnsBps.length;
+
+  // Regla 2B:
+  // 1. Anual explícito prevalece siempre
+  if (explicitAnnual !== undefined) {
+    return {
+      year,
+      returnBps: explicitAnnual.returnBps,
+      origin: "explicit",
+      source: explicitAnnual.source,
+      explicitAnnualReturnBps: explicitAnnual.returnBps,
+      explicitAnnualSource: explicitAnnual.source,
+      monthsWithReturnCount,
+      months,
+    };
+  }
+
+  // 2. Sin anual explícito, compuesto exacto de 12 meses completos
+  if (monthsWithReturnCount === 12) {
+    const compounded =
+      ReturnMath.compoundMonthlyReturnsToAnnualBps(monthlyReturnsBps);
+    if (compounded !== null) {
+      return {
+        year,
+        returnBps: compounded,
+        origin: "computed_monthly",
+        source: null,
+        explicitAnnualReturnBps: null,
+        explicitAnnualSource: null,
+        monthsWithReturnCount,
+        months,
+      };
+    }
+  }
+
+  // 3. En otro caso, N/D (missing)
+  return {
+    year,
+    returnBps: null,
+    origin: "missing",
+    source: null,
+    explicitAnnualReturnBps: null,
+    explicitAnnualSource: null,
+    monthsWithReturnCount,
+    months,
+  };
+}
+
 function buildComparison(
   params: BuildInstrumentComparisonParams,
 ): InstrumentComparisonResponseDto {
@@ -106,31 +256,73 @@ function buildComparison(
   const sortedInstruments = sortInstrumentDtos(params.instruments);
   const instrumentIds = new Set(sortedInstruments.map((i) => i.id));
 
-  const returnsByInstrument = new Map<
+  const annualByInstrument = new Map<
     string,
     Map<number, InstrumentAnnualReturn>
   >();
-  for (const instrument of sortedInstruments) {
-    returnsByInstrument.set(instrument.id, new Map());
-  }
+  const monthlyByInstrument = new Map<
+    string,
+    Map<string, InstrumentMonthlyReturn>
+  >();
+  const candidateYearsByInstrument = new Map<string, Set<number>>();
 
-  let availableMinYear: number | null = null;
-  let availableMaxYear: number | null = null;
+  for (const instrument of sortedInstruments) {
+    annualByInstrument.set(instrument.id, new Map());
+    monthlyByInstrument.set(instrument.id, new Map());
+    candidateYearsByInstrument.set(instrument.id, new Set());
+  }
 
   for (const entry of params.annualReturns) {
     if (!instrumentIds.has(entry.instrumentId)) {
       continue;
     }
-    const instrumentMap = returnsByInstrument.get(entry.instrumentId);
-    if (instrumentMap !== undefined) {
-      instrumentMap.set(entry.year, entry);
+    annualByInstrument.get(entry.instrumentId)?.set(entry.year, entry);
+    candidateYearsByInstrument.get(entry.instrumentId)?.add(entry.year);
+  }
+
+  for (const entry of params.monthlyReturns ?? []) {
+    if (!instrumentIds.has(entry.instrumentId)) {
+      continue;
     }
-    if (availableMinYear === null || entry.year < availableMinYear) {
-      availableMinYear = entry.year;
+    monthlyByInstrument.get(entry.instrumentId)?.set(entry.yearMonth, entry);
+    const year = YearMonth.parse(entry.yearMonth).year;
+    candidateYearsByInstrument.get(entry.instrumentId)?.add(year);
+  }
+
+  // Resolver Regla 2B por (instrumento, año) para todos los años candidatos
+  const effectiveCellsByInstrument = new Map<
+    string,
+    Map<number, InstrumentAnnualCellDto>
+  >();
+
+  let availableMinYear: number | null = null;
+  let availableMaxYear: number | null = null;
+
+  for (const instrument of sortedInstruments) {
+    const annualMap = annualByInstrument.get(instrument.id) ?? new Map();
+    const monthlyMap = monthlyByInstrument.get(instrument.id) ?? new Map();
+    const candidateYears =
+      candidateYearsByInstrument.get(instrument.id) ?? new Set<number>();
+
+    const effectiveMap = new Map<number, InstrumentAnnualCellDto>();
+    for (const year of candidateYears) {
+      const resolved = resolveYearRule2B(year, annualMap.get(year), monthlyMap);
+      if (resolved.returnBps !== null) {
+        effectiveMap.set(year, {
+          year,
+          returnBps: resolved.returnBps,
+          origin: resolved.origin,
+          source: resolved.source,
+        });
+        if (availableMinYear === null || year < availableMinYear) {
+          availableMinYear = year;
+        }
+        if (availableMaxYear === null || year > availableMaxYear) {
+          availableMaxYear = year;
+        }
+      }
     }
-    if (availableMaxYear === null || entry.year > availableMaxYear) {
-      availableMaxYear = entry.year;
-    }
+    effectiveCellsByInstrument.set(instrument.id, effectiveMap);
   }
 
   const years: number[] = [];
@@ -154,7 +346,7 @@ function buildComparison(
       ? []
       : years.filter((year) =>
           sortedInstruments.every((instrument) =>
-            returnsByInstrument.get(instrument.id)?.has(year),
+            effectiveCellsByInstrument.get(instrument.id)?.has(year),
           ),
         );
 
@@ -162,20 +354,15 @@ function buildComparison(
 
   const rows: InstrumentComparisonRowDto[] = sortedInstruments.map(
     (instrument) => {
-      const instrumentMap = returnsByInstrument.get(instrument.id);
+      const effectiveMap = effectiveCellsByInstrument.get(instrument.id);
       const cellsByYear: Record<string, InstrumentAnnualCellDto> = {};
       const returnBpsByYear = new Map<number, number | null>();
 
       for (const year of years) {
-        const entry = instrumentMap?.get(year);
-        if (entry !== undefined) {
-          cellsByYear[String(year)] = {
-            year,
-            returnBps: entry.returnBps,
-            origin: "explicit",
-            source: entry.source,
-          };
-          returnBpsByYear.set(year, entry.returnBps);
+        const cell = effectiveMap?.get(year);
+        if (cell !== undefined) {
+          cellsByYear[String(year)] = cell;
+          returnBpsByYear.set(year, cell.returnBps);
         } else {
           cellsByYear[String(year)] = {
             year,
@@ -189,9 +376,9 @@ function buildComparison(
 
       const summaryPoints: SummaryDataPoint[] = [];
       for (const year of summaryTargetYears) {
-        const entry = instrumentMap?.get(year);
-        if (entry !== undefined) {
-          summaryPoints.push({ year, returnBps: entry.returnBps });
+        const cell = effectiveMap?.get(year);
+        if (cell !== undefined && cell.returnBps !== null) {
+          summaryPoints.push({ year, returnBps: cell.returnBps });
         }
       }
 
@@ -217,6 +404,90 @@ function buildComparison(
   };
 }
 
+function buildDetail(
+  params: BuildInstrumentDetailParams,
+): InstrumentDetailResponseDto {
+  const { instrument, annualReturns, monthlyReturns } = params;
+
+  const annualByYear = new Map<number, InstrumentAnnualReturn>();
+  const monthlyByYm = new Map<string, InstrumentMonthlyReturn>();
+  const allYearsSet = new Set<number>();
+  const monthlyYearsSet = new Set<number>();
+
+  for (const entry of annualReturns) {
+    if (entry.instrumentId !== instrument.id) {
+      continue;
+    }
+    annualByYear.set(entry.year, entry);
+    allYearsSet.add(entry.year);
+  }
+
+  for (const entry of monthlyReturns) {
+    if (entry.instrumentId !== instrument.id) {
+      continue;
+    }
+    monthlyByYm.set(entry.yearMonth, entry);
+    const year = YearMonth.parse(entry.yearMonth).year;
+    allYearsSet.add(year);
+    monthlyYearsSet.add(year);
+  }
+
+  // Años disponibles ordenados descendentemente (más reciente primero)
+  const availableYears = [...allYearsSet].sort((a, b) => b - a);
+  const monthlyYearsDesc = [...monthlyYearsSet].sort((a, b) => b - a);
+
+  const selectedYear =
+    params.selectedYear !== undefined
+      ? params.selectedYear
+      : (monthlyYearsDesc[0] ?? availableYears[0] ?? null);
+
+  const yearRows: InstrumentDetailYearRowDto[] = [];
+  const summaryPointsAsc: SummaryDataPoint[] = [];
+
+  for (const year of availableYears) {
+    const resolved = resolveYearRule2B(year, annualByYear.get(year), monthlyByYm);
+    yearRows.push({
+      year: resolved.year,
+      months: resolved.months,
+      explicitAnnualReturnBps: resolved.explicitAnnualReturnBps,
+      explicitAnnualSource: resolved.explicitAnnualSource,
+      effectiveAnnualReturnBps: resolved.returnBps,
+      annualOrigin: resolved.origin,
+      monthsWithReturnCount: resolved.monthsWithReturnCount,
+    });
+  }
+
+  // Orden ascendente para el cálculo del resumen anual efectivo
+  for (let i = yearRows.length - 1; i >= 0; i -= 1) {
+    const row = yearRows[i];
+    if (row !== undefined && row.effectiveAnnualReturnBps !== null) {
+      summaryPointsAsc.push({
+        year: row.year,
+        returnBps: row.effectiveAnnualReturnBps,
+      });
+    }
+  }
+
+  let selectedYearSeries: MonthlyCellDto[] = [];
+  if (selectedYear !== null) {
+    const existingRow = yearRows.find((row) => row.year === selectedYear);
+    selectedYearSeries =
+      existingRow !== undefined
+        ? existingRow.months
+        : buildMonthlyCellsForYear(selectedYear, monthlyByYm);
+  }
+
+  return {
+    instrument,
+    availableYears,
+    selectedYear,
+    yearRows,
+    selectedYearSeries,
+    summary: calculateSummary(summaryPointsAsc),
+  };
+}
+
 export const InstrumentAnalyticsCalculator = {
   buildComparison,
+  buildDetail,
 } as const;

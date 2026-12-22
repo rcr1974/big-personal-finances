@@ -3,10 +3,214 @@ import { parsePercentInputToBps } from "@/shared/formatters/percent";
 
 const MIN_RETURN_BPS = -10000;
 const MAX_RETURN_BPS = 1000000;
+const MIN_RETURN_BPS_BIGINT = -10000n;
+const MAX_RETURN_BPS_BIGINT = 1000000n;
 const BPS_SCALE = 10000;
+const BPS_SCALE_BIGINT = 10000n;
+const PRICE_DECIMAL_PLACES = 6;
+const COMPOUND_12M_DENOM = 10n ** 48n; // 10000^12
 
 function normalizeZero(value: number): number {
   return Object.is(value, -0) || value === 0 ? 0 : value;
+}
+
+function isValidGroupedInteger(value: string, separator: "," | "."): boolean {
+  const escaped = separator === "." ? "\\." : ",";
+  const pattern = new RegExp(`^\\d{1,3}(?:${escaped}\\d{3})+$`);
+  return pattern.test(value);
+}
+
+function splitPositiveDecimalString(
+  raw: string,
+): { readonly integerDigits: string; readonly fractionDigits: string } | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+
+  if (
+    trimmed.startsWith("-") ||
+    trimmed.startsWith("+") ||
+    trimmed.includes("%")
+  ) {
+    return null;
+  }
+
+  const hasComma = trimmed.includes(",");
+  const hasDot = trimmed.includes(".");
+
+  if (hasComma && hasDot) {
+    const lastComma = trimmed.lastIndexOf(",");
+    const lastDot = trimmed.lastIndexOf(".");
+    const decimalSep: "," | "." = lastComma > lastDot ? "," : ".";
+    const thousandsSep: "," | "." = decimalSep === "," ? "." : ",";
+    const decimalIndex = Math.max(lastComma, lastDot);
+
+    const integerPart = trimmed.slice(0, decimalIndex);
+    const fractionPart = trimmed.slice(decimalIndex + 1);
+
+    if (
+      fractionPart.length === 0 ||
+      !/^\d+$/.test(fractionPart) ||
+      integerPart.includes(decimalSep) ||
+      !isValidGroupedInteger(integerPart, thousandsSep)
+    ) {
+      return null;
+    }
+
+    return {
+      integerDigits: integerPart.replaceAll(thousandsSep, ""),
+      fractionDigits: fractionPart,
+    };
+  }
+
+  if (hasComma || hasDot) {
+    const sep: "," | "." = hasComma ? "," : ".";
+    const parts = trimmed.split(sep);
+
+    if (parts.length === 2) {
+      const integerPart = parts[0] ?? "";
+      const fractionPart = parts[1] ?? "";
+      if (!/^\d+$/.test(integerPart) || !/^\d+$/.test(fractionPart)) {
+        return null;
+      }
+      return {
+        integerDigits: integerPart,
+        fractionDigits: fractionPart,
+      };
+    }
+
+    if (!isValidGroupedInteger(trimmed, sep)) {
+      return null;
+    }
+
+    return {
+      integerDigits: trimmed.replaceAll(sep, ""),
+      fractionDigits: "",
+    };
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
+
+  return {
+    integerDigits: trimmed,
+    fractionDigits: "",
+  };
+}
+
+function parseDecimalPriceToText(raw: string): string {
+  const parts = splitPositiveDecimalString(raw);
+  if (parts === null) {
+    throw new ValidationError(
+      "Formato de precio decimal no válido (debe ser un número positivo con máx. 6 decimales).",
+      { raw },
+    );
+  }
+
+  if (parts.fractionDigits.length > PRICE_DECIMAL_PLACES) {
+    throw new ValidationError(
+      "El precio decimal no puede tener más de 6 decimales.",
+      { raw },
+    );
+  }
+
+  const normalizedInt = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  const normalized =
+    parts.fractionDigits.length > 0
+      ? `${normalizedInt}.${parts.fractionDigits}`
+      : normalizedInt;
+
+  if (!/[1-9]/.test(normalized)) {
+    throw new ValidationError("El precio de cierre debe ser mayor que cero.", {
+      raw,
+    });
+  }
+
+  return normalized;
+}
+
+function priceTextToMicroUnits(priceText: string): bigint | null {
+  const match = /^(\d+)(?:\.(\d{1,6}))?$/.exec(priceText.trim());
+  if (match === null || match[1] === undefined) {
+    return null;
+  }
+  const intPart = match[1];
+  const fracPart = (match[2] ?? "").padEnd(PRICE_DECIMAL_PLACES, "0");
+  const scaled = BigInt(intPart) * 1_000_000n + BigInt(fracPart);
+  return scaled > 0n ? scaled : null;
+}
+
+function deriveReturnBpsFromPrices(
+  previousClosePrice: string,
+  currentClosePrice: string,
+): number | null {
+  const prevScaled = priceTextToMicroUnits(previousClosePrice);
+  const currScaled = priceTextToMicroUnits(currentClosePrice);
+
+  if (prevScaled === null || currScaled === null) {
+    return null;
+  }
+
+  const diff = currScaled - prevScaled;
+  if (diff === 0n) {
+    return 0;
+  }
+
+  const absDiff = diff < 0n ? -diff : diff;
+  // Redondeo exacto half-away-from-zero: round(absDiff * 10000 / prevScaled)
+  const absBps = (absDiff * BPS_SCALE_BIGINT * 2n + prevScaled) / (2n * prevScaled);
+  const signedBps = diff < 0n ? -absBps : absBps;
+
+  if (
+    signedBps < MIN_RETURN_BPS_BIGINT ||
+    signedBps > MAX_RETURN_BPS_BIGINT
+  ) {
+    return null;
+  }
+
+  return normalizeZero(Number(signedBps));
+}
+
+function compoundMonthlyReturnsToAnnualBps(
+  monthlyReturnsBps: readonly number[],
+): number | null {
+  if (monthlyReturnsBps.length !== 12) {
+    return null;
+  }
+
+  let product = 1n;
+  for (const bps of monthlyReturnsBps) {
+    if (
+      !Number.isSafeInteger(bps) ||
+      bps < MIN_RETURN_BPS ||
+      bps > MAX_RETURN_BPS
+    ) {
+      return null;
+    }
+    product *= BPS_SCALE_BIGINT + BigInt(bps);
+  }
+
+  const diff = product - COMPOUND_12M_DENOM;
+  if (diff === 0n) {
+    return 0;
+  }
+
+  const absDiff = diff < 0n ? -diff : diff;
+  const absBps =
+    (absDiff * BPS_SCALE_BIGINT * 2n + COMPOUND_12M_DENOM) /
+    (2n * COMPOUND_12M_DENOM);
+  const signedBps = diff < 0n ? -absBps : absBps;
+
+  if (
+    signedBps < MIN_RETURN_BPS_BIGINT ||
+    signedBps > MAX_RETURN_BPS_BIGINT
+  ) {
+    return null;
+  }
+
+  return normalizeZero(Number(signedBps));
 }
 
 function parsePercentToBps(raw: string): number {
@@ -103,6 +307,9 @@ function calculateBase100ByYear(
 
 export const ReturnMath = {
   parsePercentToBps,
+  parseDecimalPriceToText,
+  deriveReturnBpsFromPrices,
+  compoundMonthlyReturnsToAnnualBps,
   calculateCagrBps,
   calculateBase100ByYear,
 } as const;

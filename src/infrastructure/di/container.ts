@@ -27,16 +27,23 @@ import {
   CreateAnalysisInstrumentUseCase,
   DeleteAnalysisInstrumentUseCase,
   DeleteAnnualReturnUseCase,
+  DeleteMonthlyReturnUseCase,
   EnsureDefaultBenchmarkUseCase,
   GetInstrumentComparisonUseCase,
+  GetInstrumentDetailUseCase,
+  ImportInstrumentCsvUseCase,
   ListAnalysisInstrumentsUseCase,
+  PreviewInstrumentCsvImportUseCase,
   UpdateAnalysisInstrumentUseCase,
   UpsertAnnualReturnsByYearUseCase,
   UpsertAnnualReturnsUseCase,
+  UpsertMonthlyReturnsUseCase,
   type DeleteAnalysisInstrumentRepositories,
   type EnsureDefaultBenchmarkRepositories,
+  type ImportInstrumentCsvRepositories,
   type UpsertAnnualReturnsByYearRepositories,
   type UpsertAnnualReturnsRepositories,
+  type UpsertMonthlyReturnsRepositories,
 } from "@/application/use-cases/instruments";
 import {
   CloseEmptyMonthUseCase,
@@ -86,6 +93,7 @@ import type {
   AppSettingsRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -105,6 +113,7 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -199,6 +208,11 @@ export interface InstrumentsUseCases {
   readonly upsertAnnualReturnsByYear: UpsertAnnualReturnsByYearUseCase;
   readonly deleteAnnualReturn: DeleteAnnualReturnUseCase;
   readonly getComparison: GetInstrumentComparisonUseCase;
+  readonly getDetail: GetInstrumentDetailUseCase;
+  readonly upsertMonthlyReturns: UpsertMonthlyReturnsUseCase;
+  readonly deleteMonthlyReturn: DeleteMonthlyReturnUseCase;
+  readonly previewCsvImport: PreviewInstrumentCsvImportUseCase;
+  readonly importCsv: ImportInstrumentCsvUseCase;
 }
 
 export interface AppRepositories {
@@ -211,6 +225,7 @@ export interface AppRepositories {
   readonly appSettings: AppSettingsRepository;
   readonly analysisInstruments: AnalysisInstrumentRepository;
   readonly instrumentAnnualReturns: InstrumentAnnualReturnRepository;
+  readonly instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;
 }
 
 export interface AppUseCases {
@@ -262,6 +277,8 @@ export async function createContainer(
   );
   const instrumentAnnualReturnRepository =
     new DrizzleInstrumentAnnualReturnRepository(connection.db);
+  const instrumentMonthlyReturnRepository =
+    new DrizzleInstrumentMonthlyReturnRepository(connection.db);
 
   const transactionUnitOfWork =
     new DrizzleUnitOfWork<RecordTransactionRepositories>(connection.db, (tx) => ({
@@ -310,6 +327,9 @@ export async function createContainer(
       settings: new DrizzleAppSettingsRepository(tx),
       analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
       instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+      instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(
+        tx,
+      ),
     }),
   );
 
@@ -317,10 +337,13 @@ export async function createContainer(
     EnsureDefaultBenchmarkRepositories &
       DeleteAnalysisInstrumentRepositories &
       UpsertAnnualReturnsRepositories &
-      UpsertAnnualReturnsByYearRepositories
+      UpsertAnnualReturnsByYearRepositories &
+      UpsertMonthlyReturnsRepositories &
+      ImportInstrumentCsvRepositories
   >(connection.db, (tx) => ({
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
   }));
 
   const ensureDefaultBenchmarkUseCase = new EnsureDefaultBenchmarkUseCase(
@@ -338,6 +361,7 @@ export async function createContainer(
     appSettings: appSettingsRepository,
     analysisInstruments: analysisInstrumentRepository,
     instrumentAnnualReturns: instrumentAnnualReturnRepository,
+    instrumentMonthlyReturns: instrumentMonthlyReturnRepository,
   };
 
   const useCases: AppUseCases = {
@@ -491,6 +515,7 @@ export async function createContainer(
         ensureDefaultBenchmarkUseCase,
         analysisInstrumentRepository,
         instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
         vehicleRepository,
       ),
       create: new CreateAnalysisInstrumentUseCase(
@@ -501,6 +526,7 @@ export async function createContainer(
       update: new UpdateAnalysisInstrumentUseCase(
         analysisInstrumentRepository,
         instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
         vehicleRepository,
         clock,
       ),
@@ -521,8 +547,30 @@ export async function createContainer(
         ensureDefaultBenchmarkUseCase,
         analysisInstrumentRepository,
         instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
         vehicleRepository,
       ),
+      getDetail: new GetInstrumentDetailUseCase(
+        ensureDefaultBenchmarkUseCase,
+        analysisInstrumentRepository,
+        instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
+        vehicleRepository,
+      ),
+      upsertMonthlyReturns: new UpsertMonthlyReturnsUseCase(
+        instrumentsUnitOfWork,
+        clock,
+      ),
+      deleteMonthlyReturn: new DeleteMonthlyReturnUseCase(
+        analysisInstrumentRepository,
+        instrumentMonthlyReturnRepository,
+      ),
+      previewCsvImport: new PreviewInstrumentCsvImportUseCase(
+        analysisInstrumentRepository,
+        instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
+      ),
+      importCsv: new ImportInstrumentCsvUseCase(instrumentsUnitOfWork, clock),
     },
   };
 

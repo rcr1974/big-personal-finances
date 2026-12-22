@@ -10,6 +10,7 @@ import {
   accounts,
   analysisInstruments,
   instrumentAnnualReturns,
+  instrumentMonthlyReturns,
   monthlyFlows,
   valuations,
   vehicles,
@@ -23,6 +24,7 @@ const EXPECTED_TABLES = [
   "app_settings",
   "capital_transactions",
   "instrument_annual_returns",
+  "instrument_monthly_returns",
   "monthly_flows",
   "valuations",
   "vehicles",
@@ -40,7 +42,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     await connection.close();
   });
 
-  it("crea las 9 tablas exactas del blueprint (Specs 01 + 12) mediante migraciones reales y sin columnas REAL", async () => {
+  it("crea las 10 tablas exactas del blueprint (Specs 01 + 12 + 13) mediante migraciones reales y sin columnas REAL", async () => {
     const tablesResult = await connection.client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name",
     );
@@ -333,6 +335,31 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
       }),
     ).rejects.toThrow();
 
+    await connection.db.insert(instrumentMonthlyReturns).values({
+      id: "mon-1",
+      userId: "local-user",
+      instrumentId: "inst-user-1",
+      yearMonth: "2026-12",
+      closePrice: "217.572",
+      returnBps: -298,
+      source: "csv",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    // Duplicar (user_id, instrument_id, year_month) debe fallar
+    await expect(
+      connection.db.insert(instrumentMonthlyReturns).values({
+        id: "mon-dup",
+        userId: "local-user",
+        instrumentId: "inst-user-1",
+        yearMonth: "2026-12",
+        closePrice: "218.000",
+        returnBps: 100,
+        source: "manual",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+
     // ON DELETE SET NULL al borrar vehículo vinculado
     await connection.db
       .delete(vehicles)
@@ -344,7 +371,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     expect(afterVehicleDelete).toHaveLength(1);
     expect(afterVehicleDelete[0]?.linkedVehicleId).toBeNull();
 
-    // ON DELETE CASCADE al borrar instrumento
+    // ON DELETE CASCADE al borrar instrumento (anuales y mensuales)
     await connection.db
       .delete(analysisInstruments)
       .where(eq(analysisInstruments.id, "inst-user-1"));
@@ -353,5 +380,11 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
       .from(instrumentAnnualReturns)
       .where(eq(instrumentAnnualReturns.instrumentId, "inst-user-1"));
     expect(remainingReturns).toHaveLength(0);
+
+    const remainingMonthly = await connection.db
+      .select()
+      .from(instrumentMonthlyReturns)
+      .where(eq(instrumentMonthlyReturns.instrumentId, "inst-user-1"));
+    expect(remainingMonthly).toHaveLength(0);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from "@/infrastructure/di/container";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import {
   analysisInstruments,
   instrumentAnnualReturns,
@@ -336,6 +337,7 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
         (tx) => {
           const realInstruments = new DrizzleAnalysisInstrumentRepository(tx);
           const realReturns = new DrizzleInstrumentAnnualReturnRepository(tx);
+          const realMonthly = new DrizzleInstrumentMonthlyReturnRepository(tx);
           return {
             analysisInstruments: {
               findById: (uId, id) => realInstruments.findById(uId, id),
@@ -348,6 +350,10 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
             instrumentAnnualReturns: {
               deleteByInstrument: (uId, instId) =>
                 realReturns.deleteByInstrument(uId, instId),
+            },
+            instrumentMonthlyReturns: {
+              deleteByInstrument: (uId, instId) =>
+                realMonthly.deleteByInstrument(uId, instId),
             },
           };
         },

@@ -219,3 +219,27 @@ export function formatBpsToInput(bps: number | null): string {
     "",
   );
 }
+
+export function formatDecimalPrice(priceText: string | null): string {
+  if (priceText === null) {
+    return "N/D";
+  }
+
+  const trimmed = priceText.trim();
+  if (trimmed.length === 0) {
+    return "N/D";
+  }
+
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(trimmed);
+  if (match === null || match[1] === undefined) {
+    return "N/D";
+  }
+
+  const normalizedInt = match[1].replace(/^0+(?=\d)/, "");
+  const groupedInt = normalizedInt.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const fractionPart = match[2];
+
+  return fractionPart !== undefined && fractionPart.length > 0
+    ? `${groupedInt},${fractionPart}`
+    : groupedInt;
+}

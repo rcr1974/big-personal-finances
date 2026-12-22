@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatBpsToInput,
   formatBpsToPercent,
+  formatDecimalPrice,
   formatRatioToPercent,
   parsePercentInputToBps,
 } from "@/shared/formatters/percent";
@@ -87,5 +88,23 @@ describe("formatBpsToInput", () => {
     expect(formatBpsToInput(-1278)).toBe("-12,78");
     expect(formatBpsToInput(0)).toBe("0,00");
     expect(formatBpsToInput(125000)).toBe("+1.250,00");
+  });
+});
+
+describe("formatDecimalPrice", () => {
+  it("devuelve N/D cuando el precio es null o vacío", () => {
+    expect(formatDecimalPrice(null)).toBe("N/D");
+    expect(formatDecimalPrice("")).toBe("N/D");
+    expect(formatDecimalPrice("   ")).toBe("N/D");
+  });
+
+  it("formatea decimales exactos en formato es-ES con separador de miles sobre cadenas sin parseFloat", () => {
+    expect(formatDecimalPrice("217.572")).toBe("217,572");
+    expect(formatDecimalPrice("1217.572")).toBe("1.217,572");
+    expect(formatDecimalPrice("1234567.890123")).toBe("1.234.567,890123");
+    expect(formatDecimalPrice("1217.50")).toBe("1.217,50");
+    expect(formatDecimalPrice("1000")).toBe("1.000");
+    expect(formatDecimalPrice("0.000125")).toBe("0,000125");
+    expect(formatDecimalPrice("00217.5")).toBe("217,5");
   });
 });

@@ -4,6 +4,7 @@ import type { Clock } from "@/domain/ports/Clock";
 import type {
   AnalysisInstrumentRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
 import {
@@ -16,17 +17,20 @@ import { toAnalysisInstrumentDto } from "@/application/use-cases/instruments/ins
 export class UpdateAnalysisInstrumentUseCase {
   private readonly instrumentRepository: AnalysisInstrumentRepository;
   private readonly annualReturnRepository: InstrumentAnnualReturnRepository;
+  private readonly monthlyReturnRepository: InstrumentMonthlyReturnRepository;
   private readonly vehicleRepository: VehicleRepository;
   private readonly clock: Clock;
 
   constructor(
     instrumentRepository: AnalysisInstrumentRepository,
     annualReturnRepository: InstrumentAnnualReturnRepository,
+    monthlyReturnRepository: InstrumentMonthlyReturnRepository,
     vehicleRepository: VehicleRepository,
     clock: Clock,
   ) {
     this.instrumentRepository = instrumentRepository;
     this.annualReturnRepository = annualReturnRepository;
+    this.monthlyReturnRepository = monthlyReturnRepository;
     this.vehicleRepository = vehicleRepository;
     this.clock = clock;
   }
@@ -80,12 +84,15 @@ export class UpdateAnalysisInstrumentUseCase {
     );
     await this.instrumentRepository.update(userId, updated);
 
-    const statsByInstrument =
-      await this.annualReturnRepository.getStatsByInstrument(userId);
+    const [statsByInstrument, monthlyStatsByInstrument] = await Promise.all([
+      this.annualReturnRepository.getStatsByInstrument(userId),
+      this.monthlyReturnRepository.getStatsByInstrument(userId),
+    ]);
 
     return toAnalysisInstrumentDto(updated, {
       linkedVehicleName,
       stats: statsByInstrument.get(updated.id),
+      monthlyStats: monthlyStatsByInstrument.get(updated.id),
     });
   }
 }

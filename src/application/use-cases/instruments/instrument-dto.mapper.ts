@@ -1,10 +1,34 @@
 import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import type { InstrumentAnnualReturnStats } from "@/domain/ports/repositories";
+import type {
+  InstrumentAnnualReturnStats,
+  InstrumentMonthlyReturnStats,
+} from "@/domain/ports/repositories";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
 
 export interface ToAnalysisInstrumentDtoOptions {
   readonly linkedVehicleName: string | null;
   readonly stats?: InstrumentAnnualReturnStats | undefined;
+  readonly monthlyStats?: InstrumentMonthlyReturnStats | undefined;
+}
+
+function minNullableYear(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null {
+  if (a != null && b != null) {
+    return Math.min(a, b);
+  }
+  return a ?? b ?? null;
+}
+
+function maxNullableYear(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null {
+  if (a != null && b != null) {
+    return Math.max(a, b);
+  }
+  return a ?? b ?? null;
 }
 
 export function toAnalysisInstrumentDto(
@@ -22,9 +46,15 @@ export function toAnalysisInstrumentDto(
     isBenchmark: instrument.isBenchmark,
     notes: instrument.notes,
     annualYearsCount: options.stats?.count ?? 0,
-    monthlyRecordsCount: 0,
-    firstYear: options.stats?.firstYear ?? null,
-    lastYear: options.stats?.lastYear ?? null,
+    monthlyRecordsCount: options.monthlyStats?.count ?? 0,
+    firstYear: minNullableYear(
+      options.stats?.firstYear,
+      options.monthlyStats?.firstYear,
+    ),
+    lastYear: maxNullableYear(
+      options.stats?.lastYear,
+      options.monthlyStats?.lastYear,
+    ),
     createdAt: instrument.createdAt,
     updatedAt: instrument.updatedAt,
   };

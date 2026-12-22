@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
+import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { InstrumentAnalyticsCalculator } from "@/domain/services/InstrumentAnalyticsCalculator";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
@@ -42,6 +43,25 @@ function makeAnnualReturn(
     userId: USER_ID,
     instrumentId,
     year,
+    returnBps,
+    source,
+    updatedAt: NOW_ISO,
+  };
+}
+
+function makeMonthlyReturn(
+  instrumentId: string,
+  yearMonth: string,
+  closePrice: string | null,
+  returnBps: number | null,
+  source: "manual" | "csv" | "system_seed" = "csv",
+): InstrumentMonthlyReturn {
+  return {
+    id: `${instrumentId}-${yearMonth}`,
+    userId: USER_ID,
+    instrumentId,
+    yearMonth,
+    closePrice,
     returnBps,
     source,
     updatedAt: NOW_ISO,
@@ -283,5 +303,161 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
       worstYear: { year: 2024, returnBps: -10000 },
       positiveYearsRatio: 0.5,
     });
+  });
+
+  it("aplica Regla 2B en buildComparison: anual explícito > compuesto 12 meses completos > N/D (incl. derivación Dic→Ene)", () => {
+    // Álfa tiene 12 meses en 2024 (1% mensual -> compuesto 1268 bps) y anual explícito 2025 (+999 bps)
+    // además de 12 meses en 2025 (que NO deben sobreescribir el anual explícito) y 2 meses parciales en 2026
+    const monthlyReturns: InstrumentMonthlyReturn[] = [
+      // Dic 2023 solo closePrice para derivar Ene 2024 desde precio contiguo (100 -> 101 => +100 bps)
+      makeMonthlyReturn(alfaId, "2023-12", "100.00", null),
+      makeMonthlyReturn(alfaId, "2024-01", "101.00", null),
+      ...Array.from({ length: 11 }, (_, idx) => {
+        const month = String(idx + 2).padStart(2, "0");
+        return makeMonthlyReturn(alfaId, `2024-${month}`, null, 100);
+      }),
+      // 12 meses de 2025 a +200 bps c/u (compuesto sería +2682 bps, pero existe anual explícito 999 bps)
+      ...Array.from({ length: 12 }, (_, idx) => {
+        const month = String(idx + 1).padStart(2, "0");
+        return makeMonthlyReturn(alfaId, `2025-${month}`, null, 200);
+      }),
+      // 2026 parcial (solo 2 meses -> no debe generar columna 2026 en comparativa anual)
+      makeMonthlyReturn(alfaId, "2026-01", "210.00", 150),
+      makeMonthlyReturn(alfaId, "2026-02", "215.00", 238),
+    ];
+
+    const result = InstrumentAnalyticsCalculator.buildComparison({
+      instruments: [msci, alfa],
+      annualReturns: [
+        makeAnnualReturn(msciId, 2024, 2660, "system_seed"),
+        makeAnnualReturn(msciId, 2025, 677, "system_seed"),
+        makeAnnualReturn(alfaId, 2025, 999, "manual"),
+      ],
+      monthlyReturns,
+      onlyCommonYears: true,
+    });
+
+    expect(result.years).toEqual([2024, 2025]);
+    expect(result.commonYearsCount).toBe(2);
+
+    const alfaRow = result.rows[1];
+    expect(alfaRow?.cellsByYear["2024"]).toEqual({
+      year: 2024,
+      returnBps: 1268,
+      origin: "computed_monthly",
+      source: null,
+    });
+    expect(alfaRow?.cellsByYear["2025"]).toEqual({
+      year: 2025,
+      returnBps: 999,
+      origin: "explicit",
+      source: "manual",
+    });
+    expect(alfaRow?.summary.yearsWithData).toBe(2);
+    expect(alfaRow?.summary.bestYear).toEqual({ year: 2024, returnBps: 1268 });
+    expect(alfaRow?.summary.worstYear).toEqual({ year: 2025, returnBps: 999 });
+  });
+
+  it("construye InstrumentDetailResponse con matriz Año×12m, derivación desde precio contiguo, Regla 2B y selección de año", () => {
+    const monthlyReturns: InstrumentMonthlyReturn[] = [
+      // 2023-12 solo closePrice (sin mes anterior -> effectiveReturnBps = null, closePrice visible)
+      makeMonthlyReturn(alfaId, "2023-12", "100.000", null, "csv"),
+      // 2024-01 solo closePrice -> deriva +100 bps desde 2023-12
+      makeMonthlyReturn(alfaId, "2024-01", "101.000", null, "csv"),
+      // 2024-02..12 stored +100 bps
+      ...Array.from({ length: 11 }, (_, idx) => {
+        const month = String(idx + 2).padStart(2, "0");
+        return makeMonthlyReturn(alfaId, `2024-${month}`, null, 100, "csv");
+      }),
+      // 2025 parcial: solo 3 meses con dato y sin anual explícito
+      makeMonthlyReturn(alfaId, "2025-01", "120.000", 150, "manual"),
+      makeMonthlyReturn(alfaId, "2025-02", "126.000", null, "manual"), // deriva +500 bps desde 2025-01
+      makeMonthlyReturn(alfaId, "2025-04", "130.000", null, "manual"), // falta 2025-03 -> N/D, closePrice conservado
+    ];
+
+    const detail = InstrumentAnalyticsCalculator.buildDetail({
+      instrument: alfa,
+      annualReturns: [makeAnnualReturn(alfaId, 2022, -1200, "manual")],
+      monthlyReturns,
+    });
+
+    // Años ordenados descendentemente incluyendo parciales (2025, 2024, 2023, 2022)
+    expect(detail.availableYears).toEqual([2025, 2024, 2023, 2022]);
+    // Por defecto selecciona el año más reciente con datos mensuales (2025)
+    expect(detail.selectedYear).toBe(2025);
+    expect(detail.selectedYearSeries).toHaveLength(12);
+    expect(detail.selectedYearSeries[0]).toEqual({
+      month: 1,
+      yearMonth: "2025-01",
+      closePrice: "120.000",
+      storedReturnBps: 150,
+      effectiveReturnBps: 150,
+      returnOrigin: "stored",
+      source: "manual",
+    });
+    expect(detail.selectedYearSeries[1]).toEqual({
+      month: 2,
+      yearMonth: "2025-02",
+      closePrice: "126.000",
+      storedReturnBps: null,
+      effectiveReturnBps: 500,
+      returnOrigin: "derived_from_price",
+      source: "manual",
+    });
+    expect(detail.selectedYearSeries[3]).toEqual({
+      month: 4,
+      yearMonth: "2025-04",
+      closePrice: "130.000",
+      storedReturnBps: null,
+      effectiveReturnBps: null,
+      returnOrigin: "missing",
+      source: "manual",
+    });
+
+    const row2025 = detail.yearRows.find((r) => r.year === 2025);
+    expect(row2025?.annualOrigin).toBe("missing");
+    expect(row2025?.effectiveAnnualReturnBps).toBeNull();
+    expect(row2025?.monthsWithReturnCount).toBe(2);
+
+    const row2024 = detail.yearRows.find((r) => r.year === 2024);
+    expect(row2024?.annualOrigin).toBe("computed_monthly");
+    expect(row2024?.effectiveAnnualReturnBps).toBe(1268);
+    expect(row2024?.monthsWithReturnCount).toBe(12);
+    expect(row2024?.months[0]?.returnOrigin).toBe("derived_from_price");
+    expect(row2024?.months[0]?.effectiveReturnBps).toBe(100);
+
+    const row2023 = detail.yearRows.find((r) => r.year === 2023);
+    expect(row2023?.months[11]).toEqual({
+      month: 12,
+      yearMonth: "2023-12",
+      closePrice: "100.000",
+      storedReturnBps: null,
+      effectiveReturnBps: null,
+      returnOrigin: "missing",
+      source: "csv",
+    });
+
+    const row2022 = detail.yearRows.find((r) => r.year === 2022);
+    expect(row2022?.annualOrigin).toBe("explicit");
+    expect(row2022?.effectiveAnnualReturnBps).toBe(-1200);
+    expect(row2022?.explicitAnnualSource).toBe("manual");
+    expect(row2022?.monthsWithReturnCount).toBe(0);
+
+    // Summary incluye 2022 (-1200 explícito) y 2024 (+1268 compuesto 12m)
+    expect(detail.summary.yearsWithData).toBe(2);
+    expect(detail.summary.bestYear).toEqual({ year: 2024, returnBps: 1268 });
+    expect(detail.summary.worstYear).toEqual({ year: 2022, returnBps: -1200 });
+    expect(detail.summary.positiveYearsRatio).toBe(0.5);
+
+    // Seleccionar explícitamente 2024 en query
+    const detail2024 = InstrumentAnalyticsCalculator.buildDetail({
+      instrument: alfa,
+      annualReturns: [makeAnnualReturn(alfaId, 2022, -1200, "manual")],
+      monthlyReturns,
+      selectedYear: 2024,
+    });
+    expect(detail2024.selectedYear).toBe(2024);
+    expect(detail2024.selectedYearSeries[0]?.yearMonth).toBe("2024-01");
+    expect(detail2024.selectedYearSeries[0]?.effectiveReturnBps).toBe(100);
   });
 });
