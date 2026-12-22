@@ -10,5 +10,6 @@ export {
   formatBpsToPercent,
   formatDecimalPrice,
   formatRatioToPercent,
+  parseDecimalPriceInput,
   parsePercentInputToBps,
 } from "./percent";

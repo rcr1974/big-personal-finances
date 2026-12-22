@@ -1,12 +1,16 @@
 import {
+  CalendarRange,
+  ExternalLink,
   MoreHorizontal,
   Pencil,
   Plus,
   SearchX,
   SlidersHorizontal,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import type {
   AnalysisInstrumentDto,
   InstrumentAnnualCellDto,
@@ -56,6 +60,9 @@ export interface ComparisonExcelTableProps {
   ) => Promise<void> | void;
   onDeleteCell: (instrumentId: string, year: number) => Promise<void> | void;
   onEditAnnualReturns: (instrument: AnalysisInstrumentDto) => void;
+  onEditMonthlyReturns: (instrument: AnalysisInstrumentDto) => void;
+  onImportCsv: (instrument: AnalysisInstrumentDto) => void;
+  onViewDetail?: (instrument: AnalysisInstrumentDto) => void;
   onEditMetadata: (instrument: AnalysisInstrumentDto) => void;
   onDeleteInstrument: (instrument: AnalysisInstrumentDto) => void;
 }
@@ -86,6 +93,9 @@ export function ComparisonExcelTable({
   onSaveCell,
   onDeleteCell,
   onEditAnnualReturns,
+  onEditMonthlyReturns,
+  onImportCsv,
+  onViewDetail,
   onEditMetadata,
   onDeleteInstrument,
 }: ComparisonExcelTableProps) {
@@ -95,7 +105,7 @@ export function ComparisonExcelTable({
   return (
     <DataTableCard
       title="Rentabilidades anuales por instrumento"
-      subtitle="Haz clic en cualquier celda de año para editar"
+      subtitle="Haz clic en cualquier celda de año para editar · Clic en el nombre para ver el detalle mensual"
       headerRight={
         <Button
           type="button"
@@ -178,16 +188,17 @@ export function ComparisonExcelTable({
                 <DataTableCell className="sticky left-0 z-10 min-w-[240px] max-w-[280px] bg-surface py-3.5 shadow-[1px_0_0_var(--color-border)] transition-colors duration-150 group-hover:bg-surface-hover">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-0.5">
-                      <p
+                      <Link
+                        to={`/analysis/${instrument.id}`}
                         className={cn(
-                          "text-[13px] font-semibold leading-5",
+                          "block text-[13px] font-semibold leading-5 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 rounded-xs",
                           instrument.isBenchmark
                             ? "text-brand"
-                            : "text-ink-primary",
+                            : "text-ink-primary hover:text-brand",
                         )}
                       >
                         {instrument.name}
-                      </p>
+                      </Link>
                       {(instrument.isinOrTicker !== null ||
                         instrument.linkedVehicleName !== null) && (
                         <p className="truncate text-[11px] text-ink-muted">
@@ -314,12 +325,40 @@ export function ComparisonExcelTable({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        {onViewDetail !== undefined ? (
+                          <DropdownMenuItem
+                            onSelect={() => onViewDetail(instrument)}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Ver detalle mensual
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem asChild>
+                            <Link to={`/analysis/${instrument.id}`}>
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Ver detalle mensual
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           onSelect={() => onEditAnnualReturns(instrument)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           Editar anuales
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => onEditMonthlyReturns(instrument)}
+                        >
+                          <CalendarRange className="h-3.5 w-3.5" />
+                          Editar mensuales
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => onImportCsv(instrument)}
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          Importar CSV
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem
                           onSelect={() => onEditMetadata(instrument)}
                         >

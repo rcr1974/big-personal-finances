@@ -4,6 +4,7 @@ import {
   formatBpsToPercent,
   formatDecimalPrice,
   formatRatioToPercent,
+  parseDecimalPriceInput,
   parsePercentInputToBps,
 } from "@/shared/formatters/percent";
 
@@ -106,5 +107,29 @@ describe("formatDecimalPrice", () => {
     expect(formatDecimalPrice("1000")).toBe("1.000");
     expect(formatDecimalPrice("0.000125")).toBe("0,000125");
     expect(formatDecimalPrice("00217.5")).toBe("217,5");
+  });
+});
+
+describe("parseDecimalPriceInput", () => {
+  it("parsea precios decimales positivos en es-ES e internacional sin parseFloat", () => {
+    expect(parseDecimalPriceInput("217,572")).toBe("217.572");
+    expect(parseDecimalPriceInput("217.572")).toBe("217.572");
+    expect(parseDecimalPriceInput("1.217,572")).toBe("1217.572");
+    expect(parseDecimalPriceInput("1,217.572")).toBe("1217.572");
+    expect(parseDecimalPriceInput("1000")).toBe("1000");
+    expect(parseDecimalPriceInput("00217,50")).toBe("217.50");
+    expect(parseDecimalPriceInput("0,000125")).toBe("0.000125");
+  });
+
+  it("devuelve null ante valores vacíos, cero, negativos, porcentaje o más de 6 decimales", () => {
+    expect(parseDecimalPriceInput("")).toBeNull();
+    expect(parseDecimalPriceInput("   ")).toBeNull();
+    expect(parseDecimalPriceInput("0")).toBeNull();
+    expect(parseDecimalPriceInput("0,00")).toBeNull();
+    expect(parseDecimalPriceInput("-10,5")).toBeNull();
+    expect(parseDecimalPriceInput("+10,5")).toBeNull();
+    expect(parseDecimalPriceInput("10,5%")).toBeNull();
+    expect(parseDecimalPriceInput("1,1234567")).toBeNull();
+    expect(parseDecimalPriceInput("abc")).toBeNull();
   });
 });

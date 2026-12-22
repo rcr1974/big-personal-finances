@@ -243,3 +243,34 @@ export function formatDecimalPrice(priceText: string | null): string {
     ? `${groupedInt},${fractionPart}`
     : groupedInt;
 }
+
+const MAX_PRICE_DECIMAL_PLACES = 6;
+
+export function parseDecimalPriceInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.startsWith("-") ||
+    trimmed.startsWith("+") ||
+    trimmed.includes("%")
+  ) {
+    return null;
+  }
+
+  const parts = splitUnsignedDecimal(trimmed);
+  if (parts === null || parts.fractionDigits.length > MAX_PRICE_DECIMAL_PLACES) {
+    return null;
+  }
+
+  const normalizedInt = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  const normalized =
+    parts.fractionDigits.length > 0
+      ? `${normalizedInt}.${parts.fractionDigits}`
+      : normalizedInt;
+
+  if (!/[1-9]/.test(normalized)) {
+    return null;
+  }
+
+  return normalized;
+}

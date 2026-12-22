@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalysisInstrumentDto,
@@ -154,13 +155,15 @@ function renderAnalysisPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AnalysisPage />
+      <MemoryRouter>
+        <AnalysisPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe("AnalysisPage (/analysis)", () => {
-  it("muestra cabecera sin controles muertos de Spec 13, aplica filtros de rango/comunes y busca por nombre/ISIN", async () => {
+  it("muestra cabecera con Importar CSV y Añadir instrumento, enlaces a detalle, filtros de rango/comunes y búsqueda por nombre/ISIN", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
@@ -198,14 +201,23 @@ describe("AnalysisPage (/analysis)", () => {
       screen.getByRole("button", { name: /Añadir instrumento/i }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Importar CSV/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: /Importar CSV/i }),
+    ).toBeInTheDocument();
 
     // Esperar carga de tabla y gráficas
     expect(
       await screen.findByText("Rentabilidades anuales por instrumento"),
     ).toBeInTheDocument();
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(
+      screen.getByRole("link", { name: "Fidelity MSCI World Index" }),
+    ).toHaveAttribute("href", `/analysis/${FUND_ID}`);
+
+    // Abrir modal Importar CSV desde la cabecera y cerrarlo
+    await user.click(screen.getByRole("button", { name: /Importar CSV/i }));
+    expect(
+      await screen.findByText("Importar históricos desde CSV"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
 
     // Cambiar rango a 5A → envía fromYear=2021&toYear=2025
     await user.click(screen.getByRole("button", { name: "5A" }));

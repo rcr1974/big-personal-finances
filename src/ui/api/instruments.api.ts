@@ -10,8 +10,16 @@ import {
   type AnalysisInstrumentDto,
   AnalysisInstrumentDtoSchema,
   type CreateAnalysisInstrumentInput,
+  type CsvImportApplyInput,
+  type CsvImportApplyResponseDto,
+  CsvImportApplyResponseSchema,
+  type CsvImportPreviewInput,
+  type CsvImportPreviewResponseDto,
+  CsvImportPreviewResponseSchema,
   type InstrumentComparisonResponseDto,
   InstrumentComparisonResponseSchema,
+  type InstrumentDetailResponseDto,
+  InstrumentDetailResponseSchema,
   type ListAnalysisInstrumentsResponseDto,
   ListAnalysisInstrumentsResponseSchema,
   type UpdateAnalysisInstrumentInput,
@@ -21,6 +29,9 @@ import {
   type UpsertAnnualReturnsInput,
   type UpsertAnnualReturnsResponseDto,
   UpsertAnnualReturnsResponseSchema,
+  type UpsertMonthlyReturnsInput,
+  type UpsertMonthlyReturnsResponseDto,
+  UpsertMonthlyReturnsResponseSchema,
 } from "@/shared/contracts/instruments.contract";
 import { apiFetch } from "@/ui/api/http-client";
 
@@ -35,6 +46,8 @@ export const instrumentsKeys = {
   list: () => ["instruments", "list"] as const,
   comparison: (query: InstrumentComparisonQueryParams) =>
     ["instruments", "comparison", query] as const,
+  detail: (id: string, year?: number) =>
+    ["instruments", "detail", id, year ?? null] as const,
 };
 
 function buildComparisonUrl(query: InstrumentComparisonQueryParams): string {
@@ -54,6 +67,16 @@ function buildComparisonUrl(query: InstrumentComparisonQueryParams): string {
   return qs.length > 0
     ? `/api/instruments/comparison?${qs}`
     : "/api/instruments/comparison";
+}
+
+function buildDetailUrl(id: string, year?: number): string {
+  const base = `/api/instruments/${encodeURIComponent(id)}/detail`;
+  if (year === undefined) {
+    return base;
+  }
+  const params = new URLSearchParams();
+  params.set("year", String(year));
+  return `${base}?${params.toString()}`;
 }
 
 async function invalidateInstrumentQueries(
@@ -90,6 +113,30 @@ export function useInstrumentComparison(
     queryFn: () =>
       apiFetch(buildComparisonUrl(query), InstrumentComparisonResponseSchema),
     enabled: options?.enabled ?? true,
+    ...(shouldKeepPrevious ? { placeholderData: keepPreviousData } : {}),
+  });
+}
+
+export interface UseInstrumentDetailOptions {
+  readonly enabled?: boolean;
+  readonly keepPrevious?: boolean;
+}
+
+export function useInstrumentDetail(
+  id: string | undefined,
+  year?: number,
+  options?: UseInstrumentDetailOptions,
+) {
+  const shouldKeepPrevious = options?.keepPrevious ?? true;
+  const resolvedId = id ?? "";
+  return useQuery<InstrumentDetailResponseDto>({
+    queryKey: instrumentsKeys.detail(resolvedId, year),
+    queryFn: () =>
+      apiFetch(
+        buildDetailUrl(resolvedId, year),
+        InstrumentDetailResponseSchema,
+      ),
+    enabled: (options?.enabled ?? true) && resolvedId.length > 0,
     ...(shouldKeepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }
@@ -221,6 +268,108 @@ export function useDeleteAnnualReturn() {
         z.void(),
         {
           method: "DELETE",
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateInstrumentQueries(queryClient);
+    },
+  });
+}
+
+export interface UpsertMonthlyReturnsVariables {
+  readonly instrumentId: string;
+  readonly input: UpsertMonthlyReturnsInput;
+}
+
+export function useUpsertMonthlyReturns() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    UpsertMonthlyReturnsResponseDto,
+    Error,
+    UpsertMonthlyReturnsVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/instruments/${encodeURIComponent(instrumentId)}/monthly-returns`,
+        UpsertMonthlyReturnsResponseSchema,
+        {
+          method: "PUT",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateInstrumentQueries(queryClient);
+    },
+  });
+}
+
+export interface DeleteMonthlyReturnVariables {
+  readonly instrumentId: string;
+  readonly yearMonth: string;
+}
+
+export function useDeleteMonthlyReturn() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, DeleteMonthlyReturnVariables>({
+    mutationFn: ({ instrumentId, yearMonth }) =>
+      apiFetch(
+        `/api/instruments/${encodeURIComponent(instrumentId)}/monthly-returns/${encodeURIComponent(yearMonth)}`,
+        z.void(),
+        {
+          method: "DELETE",
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateInstrumentQueries(queryClient);
+    },
+  });
+}
+
+export interface PreviewInstrumentCsvVariables {
+  readonly instrumentId: string;
+  readonly input: CsvImportPreviewInput;
+}
+
+export function usePreviewInstrumentCsvImport() {
+  return useMutation<
+    CsvImportPreviewResponseDto,
+    Error,
+    PreviewInstrumentCsvVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/instruments/${encodeURIComponent(instrumentId)}/import-csv/preview`,
+        CsvImportPreviewResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+  });
+}
+
+export interface ImportInstrumentCsvVariables {
+  readonly instrumentId: string;
+  readonly input: CsvImportApplyInput;
+}
+
+export function useImportInstrumentCsv() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CsvImportApplyResponseDto,
+    Error,
+    ImportInstrumentCsvVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/instruments/${encodeURIComponent(instrumentId)}/import-csv/apply`,
+        CsvImportApplyResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
         },
       ),
     onSuccess: async () => {
