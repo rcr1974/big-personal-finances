@@ -1,6 +1,6 @@
 # Finanzas Personales — MVP v1.0 (Local-First)
 
-Aplicación web **local-first** de gestión patrimonial, flujo mensual, cartera de inversiones, objetivos anuales y análisis histórico de instrumentos financieros diseñada bajo **Spec-Driven Development (SDD)**, **Arquitectura Hexagonal** y **TDD estricto**. Todos los datos residen en una base de datos SQLite local (`data/finanzas.db`) con exportación/importación portable en JSON (`schemaVersion: 2`, retrocompatible con `schemaVersion: 1`).
+Aplicación web **local-first** de gestión patrimonial, flujo mensual, cartera de inversiones, objetivos anuales, análisis histórico de cartera y Watchlist de instrumentos financieros diseñada bajo **Spec-Driven Development (SDD)**, **Arquitectura Hexagonal** y **TDD estricto**. Todos los datos residen en una base de datos SQLite local (`data/finanzas.db`) con exportación/importación portable en JSON (`schemaVersion: 3` desde Spec 15, retrocompatible con `schemaVersion: 1` y `2`).
 
 ---
 
@@ -21,10 +21,10 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 |---|---|
 | `AGENTS.md` | Guardrails obligatorios, árbol de carpetas, fronteras ESLint, TDD y `pnpm verify`. |
 | `docs/architecture.md` | Arquitectura hexagonal, flujo de datos, decisiones técnicas (ADRs) y estrategia de testing. |
-| `docs/blueprint.md` | Roadmap de las 14 Specs / 31 sesiones (`S01`–`S31`), glosario único de las 10 tablas, enums y mapa REST. |
+| `docs/blueprint.md` | Roadmap de las 16 Specs / 37 sesiones (`S01`–`S37`), glosario único de las 15 tablas, enums y mapa REST. |
 | `docs/design/design.md` | Sistema de diseño (*Minimalismo Suave*), tokens Tailwind v4, reglas Recharts y arquitectura UI de 3 niveles. |
-| `docs/design/screens/` | 10 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `10-import-csv-instrument-analisis.png`). |
-| `docs/specs/00..13-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
+| `docs/design/screens/` | 13 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `13-watchlist-form-drawer.png`). |
+| `docs/specs/00..15-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
 
 ---
 
@@ -37,8 +37,9 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 - **Cartera de inversiones** con valoraciones mensuales, *carry-forward*, traspasos neutros, ficha individual de vehículo y gráficas *Valor vs. Aportado*.
 - **Asistente de Cierre Mensual** en 4 pasos con detector de erratas configurable (±25%) y cierre rápido de meses sin actividad.
 - **Objetivos anuales** (`annual_savings`, `net_worth_target`, `spending_cap`) con barra de ritmo esperado.
-- **Dashboard patrimonial** consolidado, **backup JSON portable** (`schemaVersion: 2`, retrocompatible `v1`) y arranque local en modo ventana (`scripts/start-app.ps1`).
-- **Análisis histórico de instrumentos (`Specs 12–13`):** catálogo de fondos, ETF, acciones, planes de pensiones e índices de referencia (con **MSCI World EUR Acumulación** precargado `2001–2025`), comparador anual tipo Excel con edición inline, gráficas comparativas (barras y líneas), detalle mensual por año y carga manual o desde CSV con ayuda de formato (compatible con Investing.com ES), 100 % aislado del patrimonio personal.
+- **Dashboard patrimonial** consolidado, **backup JSON portable** (`schemaVersion: 3` desde Spec 15, retrocompatible `v1`/`v2`) y arranque local en modo ventana (`scripts/start-app.ps1`).
+- **Análisis histórico de Cartera (`Specs 12–14`):** seguimiento del *track record* histórico puro de los vehículos presentes en Cartera e índices de referencia (con **MSCI World EUR Acumulación** precargado `2001–2025`), comparador anual tipo Excel con edición inline, gráficas comparativas (barras y líneas), detalle mensual por año y carga manual o desde CSV con ayuda de formato (Investing.com ES y Yahoo Finance `Adj Close`), 100 % aislado del patrimonio personal.
+- **Watchlist de instrumentos (`Specs 14–15`):** catálogo desacoplado para seguimiento histórico de fondos, ETF, acciones, planes de pensiones e índices (estén o no en cartera) con ficha enriquecida (ISIN, ticker, ID Morningstar, gestora, TER, benchmark, descripción, notas, etiquetas personales y enlaces seguros `https://`), mismas gráficas/tablas comparativas que Análisis con filtros por categoría/etiqueta/cartera, importación CSV y copia atómica de históricos hacia Análisis cuando el vehículo forma parte de la Cartera.
 
 ### Fuera de alcance (Prohibido implementar por iniciativa propia)
 - Categorización granular de gastos ticket a ticket o presupuestos por subcategorías (supermercado, ocio, etc.).
@@ -83,4 +84,4 @@ Ejecuta `scripts/start-app.ps1` (o crea un acceso directo en el escritorio apunt
 ## 5. Datos Locales y Copias de Seguridad
 
 - La base de datos SQLite se guarda en `data/finanzas.db` (excluida de Git).
-- Realiza copias periódicas desde **Ajustes y Datos → Exportar copia JSON**. El archivo generado es autocontenido (`schemaVersion: 2`, compatible con importación `schemaVersion: 1`) y puede restaurarse de forma atómica en cualquier momento.
+- Realiza copias periódicas desde **Ajustes y Datos → Exportar copia JSON**. El archivo generado es autocontenido (`schemaVersion: 3` desde Spec 15, compatible con importación `schemaVersion: 1` y `2`) y puede restaurarse de forma atómica en cualquier momento.

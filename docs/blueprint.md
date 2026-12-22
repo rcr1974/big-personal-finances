@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`13`) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`15`) debe alinearse 1:1 con este glosario.
 
 ---
 
-## 1. Roadmap de las 14 Specs y Plan de Sesiones Híbridas (`S01`–`S31`)
+## 1. Roadmap de las 16 Specs y Plan de Sesiones Híbridas (`S01`–`S37`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12` y `13` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14` y `15` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -24,15 +24,17 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **11** | `11-local-runtime-and-e2e.md` | `S25` | Servidor único Hono + `dist/web`, `POST /api/shutdown`, `scripts/start-app.ps1`, botón apagar en sidebar y suite Playwright E2E. | `01-dashboard.png` |
 | **12** | `12-instrument-analysis.md` | `S26` (A1), `S27` (A2), `S28` (B) | **A1:** Catálogo análisis + semilla MSCI World EUR (`2001–2025`). **A2:** Motor anual (`bps`, `N/D`, Base 100), carga batch `+ Añadir año` y comparador. **B:** `/analysis` (tabla Excel, popover inline, Gráficas 5 y 6). | `08-instrument-analysis.png` |
 | **13** | `13-instrument-monthly-and-csv.md` | `S29` (A1), `S30` (A2), `S31` (B) | **A1:** Series mensuales (`Último` / `% var.`), precedencia `2B`, parser CSV Investing.com con autodetección y detalle. **A2:** Backup `schemaVersion: 2`, Reset y Demo. **B:** `/analysis/:id` (matriz mensual, Gráfica 7), modal CSV con ayuda de formato y E2E. | `09-mensual-instrument-analysis.png`, `10-import-csv-instrument-analisis.png` |
+| **14** | `14-watchlist-core.md` | `S32` (A1), `S33` (A2), `S34` (B) | **A1:** 4 tablas Watchlist desacopladas (`watchlist_instruments`, `watchlist_links`, `watchlist_tags`, `watchlist_annual_returns`), semilla MSCI World, ficha enriquecida (ISIN, Morningstar ID, TER, URLs `https://`, tags) y acotación de `/analysis` a Cartera + índices. **A2:** Motor comparador anual Watchlist, filtros y carga batch. **B:** Promoción UI `domain/historical/`, ajuste `/analysis` y `/watchlist` (`WatchlistFormDrawer`). | `11-watchlist-overview.png`, `13-watchlist-form-drawer.png`, `08-instrument-analysis.png` |
+| **15** | `15-watchlist-monthly-and-sync.md` | `S35` (A1), `S36` (A2), `S37` (B) | **A1:** `watchlist_monthly_returns`, soporte `Adj Close` (Yahoo Finance) en parser CSV, CSV 2 fases y copia atómica `POST /api/watchlist/:id/copy-to-analysis`. **A2:** Backup `schemaVersion: 3` (15 tablas, retrocompatible `v1`/`v2`), Reset y Demo con Watchlist. **B:** Promoción mensual/CSV a `domain/historical/`, `/watchlist/:id`, modal copia a Análisis y E2E Playwright. | `12-watchlist-detail-and-copy.png`, `10-import-csv-instrument-analisis.png`, `09-mensual-instrument-analysis.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 10 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 15 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
-- **Rentabilidades históricas de análisis (Specs 12–13):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Prohibido `REAL` o `parseFloat` en dominio.
+- **Rentabilidades históricas y TER (Specs 12–15):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
   - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
@@ -43,7 +45,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 10 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 15 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -163,7 +165,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
 
-- **Índice único obligatorio:** `UNIQUE(user_id, benchmark_key)`.
+- **Índices únicos obligatorios:** `UNIQUE(user_id, benchmark_key)` y `UNIQUE(user_id, linked_vehicle_id)` (desde Spec 14: garantiza máximo 1 análisis por vehículo en Cartera permitiendo múltiples índices con `linked_vehicle_id = NULL`).
 
 ### 3.9 `instrument_annual_returns` (Rentabilidades anuales puras en EUR acumulación — Spec 12)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -193,6 +195,82 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 - **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year_month)`.
 - **Invariante de dominio:** al menos `close_price` o `return_bps` debe ser no nulo.
 
+### 3.11 `watchlist_instruments` (Catálogo Watchlist desacoplado con ficha enriquecida — Spec 14)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `name` | `name` | `TEXT` | `NOT NULL` |
+| `isin` | `isin` | `TEXT` | `NULL` (uppercase, máx. 20) |
+| `ticker` | `ticker` | `TEXT` | `NULL` (uppercase, máx. 24) |
+| `morningstar_id` | `morningstarId` | `TEXT` | `NULL` (uppercase, máx. 32) |
+| `type` | `type` | `TEXT` | `NOT NULL` (`InstrumentType`) |
+| `asset_manager` | `assetManager` | `TEXT` | `NULL` (gestora/emisor, máx. 100) |
+| `ter_bps` | `terBps` | `INTEGER` | `NULL` (`0`–`10000`, puntos básicos enteros) |
+| `benchmark_instrument_id` | `benchmarkInstrumentId` | `TEXT` | `NULL`, `FK -> watchlist_instruments(id) ON DELETE SET NULL` |
+| `benchmark_label` | `benchmarkLabel` | `TEXT` | `NULL` (máx. 120) |
+| `linked_vehicle_id` | `linkedVehicleId` | `TEXT` | `NULL`, `FK -> vehicles(id) ON DELETE SET NULL` |
+| `benchmark_key` | `benchmarkKey` | `TEXT` | `NULL` (ej. `"msci_world_eur"`) |
+| `is_benchmark` | `isBenchmark` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean) |
+| `description` | `description` | `TEXT` | `NULL` (máx. 2000) |
+| `notes` | `notes` | `TEXT` | `NULL` (máx. 2000) |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, benchmark_key)`.
+
+### 3.12 `watchlist_links` (Enlaces externos `https://` a fichas — Spec 14)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `provider` | `provider` | `TEXT` | `NOT NULL` (`WatchlistLinkProvider`) |
+| `label` | `label` | `TEXT` | `NOT NULL` (máx. 60) |
+| `url` | `url` | `TEXT` | `NOT NULL` (estrictamente `https://`, máx. 500) |
+| `sort_order` | `sortOrder` | `INTEGER` | `NOT NULL DEFAULT 0` |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
+
+### 3.13 `watchlist_tags` (Etiquetas personales de Watchlist — Spec 14)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `tag` | `tag` | `TEXT` | `NOT NULL` (máx. 40) |
+| `normalized_tag` | `normalizedTag` | `TEXT` | `NOT NULL` (minúsculas) |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, normalized_tag)`.
+
+### 3.14 `watchlist_annual_returns` (Rentabilidades anuales puras en Watchlist — Spec 14)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `year` | `year` | `INTEGER` | `NOT NULL` (`1900`–`2100`) |
+| `return_bps` | `returnBps` | `INTEGER` | `NOT NULL` (puntos básicos enteros) |
+| `source` | `source` | `TEXT` | `NOT NULL` (`ReturnSource`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year)`.
+
+### 3.15 `watchlist_monthly_returns` (Serie mensual pura en Watchlist — Spec 15)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `instrument_id` | `instrumentId` | `TEXT` | `NOT NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `year_month` | `yearMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`) |
+| `close_price` | `closePrice` | `TEXT` | `NULL` (decimal exacto positivo, máx. 6 decimales) |
+| `return_bps` | `returnBps` | `INTEGER` | `NULL` (puntos básicos enteros) |
+| `source` | `source` | `TEXT` | `NOT NULL` (`ReturnSource`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year_month)`.
+- **Invariante de dominio:** al menos `close_price` o `return_bps` debe ser no nulo.
+
 ---
 
 ## 4. Enums Cerrados y Etiquetas UI (`es-ES`)
@@ -213,6 +291,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico (Fecha, Último / % var.), Anual (Año, % var.) |
 | `CsvConflictPolicy` | `skip_conflicts`, `overwrite_conflicts`, `replace_all` | Omitir existentes, Sobrescribir datos existentes, Reemplazar serie completa |
 | `CsvPreviewRowStatus` | `new`, `overwrite`, `skipped`, `ignored_empty`, `error` | Nuevo, Actualiza existente, Omitido, N/D ignorado, Error |
+| `WatchlistLinkProvider` | `morningstar`, `finect`, `justetf`, `prospectus`, `other` | Morningstar, Finect, JustETF, Folleto / KID, Otro |
+| `WatchlistPortfolioFilter` | `all`, `in_portfolio`, `not_in_portfolio` | Todos, En cartera, Solo seguimiento |
 
 ---
 
@@ -269,11 +349,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 2` (10 tablas desde Spec 13) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1` y `2`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + MSCI World e instrumentos demo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`) preservando/re-sembrando solo el benchmark MSCI World base. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 3` (15 tablas desde Spec 15; `v2` hasta Spec 14) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2` y `3`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Análisis (vinculado a Cartera) + Watchlist demo (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`. |
@@ -288,6 +368,20 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **13** | `DELETE /api/instruments/:id/monthly-returns/:yearMonth` | `DeleteMonthlyReturn` | HTTP `204`. |
 | **13** | `POST /api/instruments/:id/import-csv/preview` | `PreviewInstrumentCsvImport` | Autodetecta formato y valida CSV (incl. Investing.com ES e `ignored_empty`) sin escribir en BD. |
 | **13** | `POST /api/instruments/:id/import-csv/apply` | `ImportInstrumentCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
+| **14** | `GET /api/watchlist` | `ListWatchlistInstruments` | Catálogo Watchlist con `links`, `tags`, `inPortfolio` y semilla MSCI World garantizada. |
+| **14** | `POST /api/watchlist` | `CreateWatchlistInstrument` | HTTP `201`; atómico (`UnitOfWork`) con `links` (`https://`) y `tags`. |
+| **14** | `PATCH /api/watchlist/:id` | `UpdateWatchlistInstrument` | Actualiza ficha, benchmark, `links` y `tags` atómicamente (`UnitOfWork`). |
+| **14** | `DELETE /api/watchlist/:id` | `DeleteWatchlistInstrument` | HTTP `204`; borrado en cascada (bloqueado `409` para semilla MSCI World). |
+| **14** | `GET /api/watchlist/comparison` | `GetWatchlistComparison` | `?fromYear=&toYear=&onlyCommonYears=&type=&tag=&portfolioFilter=` (Tabla Excel + Gráficas 5 y 6). |
+| **14** | `PUT /api/watchlist/annual-returns/by-year` | `UpsertWatchlistAnnualReturnsByYear` | Carga batch atómica de un año para múltiples instrumentos Watchlist. |
+| **14** | `PUT /api/watchlist/:id/annual-returns` | `UpsertWatchlistAnnualReturns` | Upsert/eliminación atómica de rentabilidades anuales Watchlist. |
+| **14** | `DELETE /api/watchlist/:id/annual-returns/:year` | `DeleteWatchlistAnnualReturn` | HTTP `204` (popover inline). |
+| **15** | `GET /api/watchlist/:id/detail` | `GetWatchlistDetail` | `?year=YYYY` (Ficha enriquecida + Matriz mensual + Gráfica 7). |
+| **15** | `PUT /api/watchlist/:id/monthly-returns` | `UpsertWatchlistMonthlyReturns` | Upsert/eliminación atómica mensual Watchlist. |
+| **15** | `DELETE /api/watchlist/:id/monthly-returns/:yearMonth` | `DeleteWatchlistMonthlyReturn` | HTTP `204`. |
+| **15** | `POST /api/watchlist/:id/import-csv/preview` | `PreviewWatchlistCsvImport` | Autodetección CSV (incl. Investing.com y Yahoo Finance `Adj Close`) sin escribir en BD. |
+| **15** | `POST /api/watchlist/:id/import-csv/apply` | `ImportWatchlistCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
+| **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist). |
 
 ---
 
@@ -303,9 +397,9 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
    `portfolioHistory: Array<{ yearMonth, totalValueCents, netContributedCents, gainLossCents, gainLossRatio, isEstimated }>`
 4. **Gráfica 4 — Histórico del Vehículo (`Spec 06`, en `GET /api/portfolio/:id`):**
    `vehicleHistory: Array<{ yearMonth, totalValueCents, netContributedCents, gainLossCents, gainLossRatio, monthlyChangeCents, isEstimated }>`
-5. **Gráfica 5 — Comparativa Anual en Barras (`Spec 12`, en `GET /api/instruments/comparison`):**
+5. **Gráfica 5 — Comparativa Anual en Barras (`Spec 12` en `/analysis` y `Spec 14` en `/watchlist`):**
    Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable); `cellsByYear[year].returnBps` (`null` → sin barra, `N/D`).
-6. **Gráfica 6 — Evolución Anual en Líneas (`Spec 12`, en `GET /api/instruments/comparison`):**
+6. **Gráfica 6 — Evolución Anual en Líneas (`Spec 12` en `/analysis` y `Spec 14` en `/watchlist`):**
    Todos los instrumentos seleccionados por defecto (deseleccionables, incluido MSCI World); modo `Rentabilidad anual (%)` (`returnBps`) por defecto con toggle a `Base 100 acumulada` (`base100ByYear`), siempre con `connectNulls={false}`.
-7. **Gráfica 7 — Detalle Mensual por Año (`Spec 13`, en `GET /api/instruments/:id/detail`):**
+7. **Gráfica 7 — Detalle Mensual por Año (`Spec 13` en `/analysis/:id` y `Spec 15` en `/watchlist/:id`):**
    `selectedYearSeries: Array<{ month, yearMonth, closePrice, storedReturnBps, effectiveReturnBps, returnOrigin, source }>` — barras mensuales `% var.` con conmutador a serie de precio `Último` (`EmptyState` si el año carece de precios de cierre) y resumen anual (`summary`: `yearsWithData`, `positiveYearsCount`, `cagrBps`, `bestYear`, `worstYear`, `positiveYearsRatio`).
