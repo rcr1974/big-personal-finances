@@ -10,6 +10,7 @@ import type {
   AppSettings,
   CapitalTransaction,
   InstrumentAnnualReturn,
+  InstrumentMonthlyReturn,
   MonthlyFlow,
   Valuation,
   Vehicle,
@@ -240,6 +241,51 @@ export interface InstrumentAnnualReturnRepository {
   insertMany(
     userId: string,
     items: readonly InstrumentAnnualReturn[],
+  ): Promise<void>;
+  countByUser(userId: string): Promise<number>;
+}
+
+export interface InstrumentMonthlyReturnStats {
+  readonly instrumentId: string;
+  readonly count: number;
+  readonly firstYear: number | null;
+  readonly lastYear: number | null;
+}
+
+export interface InstrumentMonthlyReturnRepository {
+  findAll(userId: string): Promise<InstrumentMonthlyReturn[]>;
+  findByInstrument(
+    userId: string,
+    instrumentId: string,
+  ): Promise<InstrumentMonthlyReturn[]>;
+  findByInstrumentAndYearMonth(
+    userId: string,
+    instrumentId: string,
+    yearMonth: string,
+  ): Promise<InstrumentMonthlyReturn | null>;
+  getStatsByInstrument(
+    userId: string,
+  ): Promise<Map<string, InstrumentMonthlyReturnStats>>;
+  upsert(userId: string, entry: InstrumentMonthlyReturn): Promise<void>;
+  upsertMany(
+    userId: string,
+    entries: readonly InstrumentMonthlyReturn[],
+  ): Promise<void>;
+  deleteByInstrumentAndYearMonth(
+    userId: string,
+    instrumentId: string,
+    yearMonth: string,
+  ): Promise<void>;
+  deleteByInstrumentAndYearMonths(
+    userId: string,
+    instrumentId: string,
+    yearMonths: readonly string[],
+  ): Promise<void>;
+  deleteByInstrument(userId: string, instrumentId: string): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(
+    userId: string,
+    items: readonly InstrumentMonthlyReturn[],
   ): Promise<void>;
   countByUser(userId: string): Promise<number>;
 }

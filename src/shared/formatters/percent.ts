@@ -81,8 +81,22 @@ function splitUnsignedDecimal(raw: string): ParsedDecimalParts | null {
   };
 }
 
+function groupDigitsWithDots(digits: string): string {
+  const len = digits.length;
+  if (len <= 3) {
+    return digits;
+  }
+  const chunks: string[] = [];
+  const firstGroupLen = len % 3 || 3;
+  chunks.push(digits.slice(0, firstGroupLen));
+  for (let i = firstGroupLen; i < len; i += 3) {
+    chunks.push(digits.slice(i, i + 3));
+  }
+  return chunks.join(".");
+}
+
 function formatIntegerWithDots(whole: number): string {
-  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return groupDigitsWithDots(String(whole));
 }
 
 export function formatRatioToPercent(
@@ -189,11 +203,16 @@ export function parsePercentInputToBps(raw: string): number | null {
     return null;
   }
 
+  const normalizedIntDigits = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  if (normalizedIntDigits.length > 6) {
+    return null;
+  }
+
   const paddedFraction = parts.fractionDigits.padEnd(2, "0");
   const firstTwoDecimals = paddedFraction.slice(0, 2);
   const thirdDecimal = parts.fractionDigits[2];
 
-  let bpsAbs = BigInt(parts.integerDigits) * 100n + BigInt(firstTwoDecimals);
+  let bpsAbs = BigInt(normalizedIntDigits) * 100n + BigInt(firstTwoDecimals);
   if (thirdDecimal !== undefined && Number(thirdDecimal) >= 5) {
     bpsAbs += 1n;
   }
@@ -218,4 +237,64 @@ export function formatBpsToInput(bps: number | null): string {
     /%$/,
     "",
   );
+}
+
+export function formatDecimalPrice(priceText: string | null): string {
+  if (priceText === null) {
+    return "N/D";
+  }
+
+  const trimmed = priceText.trim();
+  if (trimmed.length === 0) {
+    return "N/D";
+  }
+
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(trimmed);
+  if (match === null || match[1] === undefined) {
+    return "N/D";
+  }
+
+  const normalizedInt = match[1].replace(/^0+(?=\d)/, "");
+  const groupedInt = groupDigitsWithDots(normalizedInt);
+  const fractionPart = match[2];
+
+  return fractionPart !== undefined && fractionPart.length > 0
+    ? `${groupedInt},${fractionPart}`
+    : groupedInt;
+}
+
+const MAX_PRICE_INTEGER_DIGITS = 15;
+const MAX_PRICE_DECIMAL_PLACES = 6;
+
+export function parseDecimalPriceInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.startsWith("-") ||
+    trimmed.startsWith("+") ||
+    trimmed.includes("%")
+  ) {
+    return null;
+  }
+
+  const parts = splitUnsignedDecimal(trimmed);
+  if (parts === null || parts.fractionDigits.length > MAX_PRICE_DECIMAL_PLACES) {
+    return null;
+  }
+
+  const normalizedInt = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  if (normalizedInt.length > MAX_PRICE_INTEGER_DIGITS) {
+    return null;
+  }
+
+  const normalized =
+    parts.fractionDigits.length > 0
+      ? `${normalizedInt}.${parts.fractionDigits}`
+      : normalizedInt;
+
+  if (!/[1-9]/.test(normalized)) {
+    return null;
+  }
+
+  return normalized;
 }

@@ -182,6 +182,29 @@ export const instrumentAnnualReturns = sqliteTable(
   ],
 );
 
+export const instrumentMonthlyReturns = sqliteTable(
+  "instrument_monthly_returns",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    instrumentId: text("instrument_id")
+      .notNull()
+      .references(() => analysisInstruments.id, { onDelete: "cascade" }),
+    yearMonth: text("year_month").notNull(),
+    closePrice: text("close_price"),
+    returnBps: integer("return_bps"),
+    source: text("source").$type<ReturnSource>().notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("instrument_monthly_returns_user_instrument_month_idx").on(
+      table.userId,
+      table.instrumentId,
+      table.yearMonth,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -192,4 +215,5 @@ export const schema = {
   appSettings,
   analysisInstruments,
   instrumentAnnualReturns,
+  instrumentMonthlyReturns,
 };

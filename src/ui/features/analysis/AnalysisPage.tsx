@@ -1,11 +1,13 @@
-import { ChartNoAxesCombined, Plus, Search, X } from "lucide-react";
+import { ChartNoAxesCombined, Plus, Search, Upload, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import type {
   AnalysisInstrumentDto,
   CreateAnalysisInstrumentInput,
   UpsertAnnualReturnsByYearInput,
   UpsertAnnualReturnsInput,
+  UpsertMonthlyReturnsInput,
 } from "@/shared/contracts/instruments.contract";
 import {
   type InstrumentComparisonQueryParams,
@@ -13,9 +15,11 @@ import {
   useDeleteAnalysisInstrument,
   useDeleteAnnualReturn,
   useInstrumentComparison,
+  useInstrumentDetail,
   useUpdateAnalysisInstrument,
   useUpsertAnnualReturns,
   useUpsertAnnualReturnsByYear,
+  useUpsertMonthlyReturns,
 } from "@/ui/api/instruments.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { EmptyState } from "@/ui/components/EmptyState";
@@ -32,8 +36,12 @@ import { AddYearBatchDrawer } from "@/ui/features/analysis/AddYearBatchDrawer";
 import { AnnualComparisonBarChart } from "@/ui/features/analysis/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/features/analysis/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/features/analysis/ComparisonExcelTable";
+import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
-import { ManualAnnualReturnsDrawer } from "@/ui/features/analysis/ManualAnnualReturnsDrawer";
+import {
+  ManualReturnsDrawer,
+  type ManualReturnsDrawerTab,
+} from "@/ui/features/analysis/ManualReturnsDrawer";
 import {
   type AnalysisRangePreset,
   assignInstrumentColors,
@@ -44,6 +52,7 @@ import {
 import { cn } from "@/ui/lib/utils";
 
 export function AnalysisPage() {
+  const navigate = useNavigate();
   const commonSwitchId = useId();
   const searchInputId = useId();
 
@@ -75,9 +84,16 @@ export function AnalysisPage() {
 
   const [manualDrawerInstrument, setManualDrawerInstrument] =
     useState<AnalysisInstrumentDto | null>(null);
+  const [manualDrawerTab, setManualDrawerTab] =
+    useState<ManualReturnsDrawerTab>("annual");
   const [manualSubmitError, setManualSubmitError] = useState<string | null>(
     null,
   );
+
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [csvDefaultInstrumentId, setCsvDefaultInstrumentId] = useState<
+    string | null
+  >(null);
 
   const [batchDrawerOpen, setBatchDrawerOpen] = useState(false);
   const [batchSubmitError, setBatchSubmitError] = useState<string | null>(null);
@@ -121,11 +137,21 @@ export function AnalysisPage() {
     keepPrevious: hasSettledInitialView,
   });
 
-  // Histórico completo para precargar ManualAnnualReturnsDrawer y detectar años existentes en AddYearBatchDrawer
+  // Histórico completo para detectar años existentes en AddYearBatchDrawer
   const fullHistoryQuery = useInstrumentComparison(
     { onlyCommonYears: false },
     {
-      enabled: manualDrawerInstrument !== null || batchDrawerOpen,
+      enabled: batchDrawerOpen,
+      keepPrevious: false,
+    },
+  );
+
+  // Detalle completo (anual explícito + mensual) para ManualReturnsDrawer
+  const manualDetailQuery = useInstrumentDetail(
+    manualDrawerInstrument?.id,
+    undefined,
+    {
+      enabled: manualDrawerInstrument !== null,
       keepPrevious: false,
     },
   );
@@ -162,6 +188,7 @@ export function AnalysisPage() {
   const updateInstrumentMutation = useUpdateAnalysisInstrument();
   const deleteInstrumentMutation = useDeleteAnalysisInstrument();
   const upsertAnnualReturnsMutation = useUpsertAnnualReturns();
+  const upsertMonthlyReturnsMutation = useUpsertMonthlyReturns();
   const upsertByYearMutation = useUpsertAnnualReturnsByYear();
   const deleteAnnualReturnMutation = useDeleteAnnualReturn();
 
@@ -213,21 +240,10 @@ export function AnalysisPage() {
     return Array.from(recordedYears).sort((a, b) => a - b);
   }, [fullHistoryQuery.data, allRows]);
 
-  const manualDrawerCells = useMemo(() => {
-    if (manualDrawerInstrument === null) {
-      return {};
-    }
-    const fullRow = fullHistoryQuery.data?.rows.find(
-      (row) => row.instrument.id === manualDrawerInstrument.id,
-    );
-    if (fullRow !== undefined) {
-      return fullRow.cellsByYear;
-    }
-    const fallbackRow = allRows.find(
-      (row) => row.instrument.id === manualDrawerInstrument.id,
-    );
-    return fallbackRow?.cellsByYear ?? {};
-  }, [manualDrawerInstrument, fullHistoryQuery.data, allRows]);
+  const manualDrawerYearRows = useMemo(
+    () => manualDetailQuery.data?.yearRows ?? [],
+    [manualDetailQuery.data?.yearRows],
+  );
 
   const activeRangeLabel = useMemo(() => {
     if (rangePreset === "custom" && customRange !== null) {
@@ -337,7 +353,9 @@ export function AnalysisPage() {
     toast.success(`Dato de ${year} eliminado.`);
   }
 
-  async function handleSubmitManualReturns(input: UpsertAnnualReturnsInput) {
+  async function handleSubmitManualAnnualReturns(
+    input: UpsertAnnualReturnsInput,
+  ) {
     if (manualDrawerInstrument === null) {
       return;
     }
@@ -358,6 +376,36 @@ export function AnalysisPage() {
           : "No se pudieron guardar las rentabilidades anuales.",
       );
     }
+  }
+
+  async function handleSubmitManualMonthlyReturns(
+    input: UpsertMonthlyReturnsInput,
+  ) {
+    if (manualDrawerInstrument === null) {
+      return;
+    }
+    setManualSubmitError(null);
+    try {
+      await upsertMonthlyReturnsMutation.mutateAsync({
+        instrumentId: manualDrawerInstrument.id,
+        input,
+      });
+      toast.success(
+        `Histórico mensual de «${manualDrawerInstrument.name}» guardado correctamente.`,
+      );
+      setManualDrawerInstrument(null);
+    } catch (err) {
+      setManualSubmitError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron guardar los datos mensuales.",
+      );
+    }
+  }
+
+  function handleOpenCsvImport(targetInstrument?: AnalysisInstrumentDto) {
+    setCsvDefaultInstrumentId(targetInstrument?.id ?? null);
+    setCsvDialogOpen(true);
   }
 
   async function handleSubmitBatchYear(input: UpsertAnnualReturnsByYearInput) {
@@ -403,6 +451,18 @@ export function AnalysisPage() {
         ? comparisonQuery.error.message
         : "No se pudo cargar el análisis de instrumentos."
       : null;
+  const staleRefreshError =
+    comparisonQuery.isError && comparisonQuery.data !== undefined
+      ? comparisonQuery.error instanceof Error
+        ? comparisonQuery.error.message
+        : "No se pudo actualizar el análisis de instrumentos."
+      : null;
+  const manualHistoryError =
+    manualDrawerInstrument !== null && manualDetailQuery.isError
+      ? manualDetailQuery.error instanceof Error
+        ? manualDetailQuery.error.message
+        : "No se pudo cargar el histórico del instrumento."
+      : null;
 
   const isPageEmpty =
     !isInitialLoading && pageError === null && allRows.length === 0;
@@ -425,10 +485,21 @@ export function AnalysisPage() {
           </p>
         </div>
 
-        <Button type="button" onClick={handleOpenCreateInstrument}>
-          <Plus className="h-4 w-4" />
-          Añadir instrumento
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={allInstruments.length === 0}
+            onClick={() => handleOpenCsvImport()}
+          >
+            <Upload className="h-4 w-4" />
+            Importar CSV
+          </Button>
+          <Button type="button" onClick={handleOpenCreateInstrument}>
+            <Plus className="h-4 w-4" />
+            Añadir instrumento
+          </Button>
+        </div>
       </header>
 
       <section
@@ -633,6 +704,17 @@ export function AnalysisPage() {
         />
       ) : (
         <>
+          {staleRefreshError !== null && (
+            <InlineBanner
+              variant="error"
+              title="No se pudo actualizar el análisis de instrumentos"
+              message={staleRefreshError}
+              onRetry={() => {
+                void comparisonQuery.refetch();
+              }}
+            />
+          )}
+
           {onlyBenchmarkExists && (
             <InlineBanner
               variant="info"
@@ -679,7 +761,17 @@ export function AnalysisPage() {
             onDeleteCell={handleDeleteCell}
             onEditAnnualReturns={(instrument) => {
               setManualSubmitError(null);
+              setManualDrawerTab("annual");
               setManualDrawerInstrument(instrument);
+            }}
+            onEditMonthlyReturns={(instrument) => {
+              setManualSubmitError(null);
+              setManualDrawerTab("monthly");
+              setManualDrawerInstrument(instrument);
+            }}
+            onImportCsv={(instrument) => handleOpenCsvImport(instrument)}
+            onViewDetail={(instrument) => {
+              void navigate(`/analysis/${instrument.id}`);
             }}
             onEditMetadata={handleOpenEditInstrument}
             onDeleteInstrument={(instrument) => {
@@ -707,7 +799,7 @@ export function AnalysisPage() {
         submitError={instrumentSubmitError}
       />
 
-      <ManualAnnualReturnsDrawer
+      <ManualReturnsDrawer
         open={manualDrawerInstrument !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
@@ -716,15 +808,36 @@ export function AnalysisPage() {
           }
         }}
         instrument={manualDrawerInstrument}
-        cellsByYear={manualDrawerCells}
+        initialTab={manualDrawerTab}
+        yearRows={manualDrawerYearRows}
         isLoadingHistory={
           manualDrawerInstrument !== null &&
-          fullHistoryQuery.isLoading &&
-          fullHistoryQuery.data === undefined
+          manualDetailQuery.isLoading &&
+          manualDetailQuery.data === undefined
         }
-        onSubmit={handleSubmitManualReturns}
-        isSubmitting={upsertAnnualReturnsMutation.isPending}
+        historyError={manualHistoryError}
+        onRetryHistory={() => {
+          void manualDetailQuery.refetch();
+        }}
+        onSubmitAnnual={handleSubmitManualAnnualReturns}
+        onSubmitMonthly={handleSubmitManualMonthlyReturns}
+        isSubmitting={
+          upsertAnnualReturnsMutation.isPending ||
+          upsertMonthlyReturnsMutation.isPending
+        }
         submitError={manualSubmitError}
+      />
+
+      <CsvImportDialog
+        open={csvDialogOpen}
+        onOpenChange={setCsvDialogOpen}
+        instruments={allInstruments}
+        defaultInstrumentId={csvDefaultInstrumentId}
+        onImported={(result) => {
+          toast.success(
+            `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
+          );
+        }}
       />
 
       <AddYearBatchDrawer

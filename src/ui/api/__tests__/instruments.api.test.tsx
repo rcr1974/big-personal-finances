@@ -4,10 +4,14 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalysisInstrumentDto,
+  CsvImportApplyResponseDto,
+  CsvImportPreviewResponseDto,
   InstrumentComparisonResponseDto,
+  InstrumentDetailResponseDto,
   ListAnalysisInstrumentsResponseDto,
   UpsertAnnualReturnsByYearResponseDto,
   UpsertAnnualReturnsResponseDto,
+  UpsertMonthlyReturnsResponseDto,
 } from "@/shared/contracts/instruments.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import {
@@ -16,10 +20,15 @@ import {
   useCreateAnalysisInstrument,
   useDeleteAnalysisInstrument,
   useDeleteAnnualReturn,
+  useDeleteMonthlyReturn,
+  useImportInstrumentCsv,
   useInstrumentComparison,
+  useInstrumentDetail,
+  usePreviewInstrumentCsvImport,
   useUpdateAnalysisInstrument,
   useUpsertAnnualReturns,
   useUpsertAnnualReturnsByYear,
+  useUpsertMonthlyReturns,
 } from "@/ui/api/instruments.api";
 import { useUpdateVehicle } from "@/ui/api/vehicles.api";
 
@@ -93,6 +102,7 @@ const SAMPLE_COMPARISON_RESPONSE: InstrumentComparisonResponseDto = {
       },
       summary: {
         yearsWithData: 2,
+        positiveYearsCount: 2,
         cagrBps: 1626,
         bestYear: { year: 2024, returnBps: 2660 },
         worstYear: { year: 2025, returnBps: 677 },
@@ -382,6 +392,208 @@ describe("instruments.api", () => {
       });
     });
 
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: instrumentsKeys.all,
+    });
+  });
+
+  it("cubre los hooks de Spec 13 (detail, upsert/delete monthly, preview CSV sin invalidación e import CSV con invalidación)", async () => {
+    const emptyMonths = Array.from({ length: 12 }, (_, idx) => ({
+      month: idx + 1,
+      yearMonth: `2026-${String(idx + 1).padStart(2, "0")}`,
+      closePrice: null,
+      storedReturnBps: null,
+      effectiveReturnBps: null,
+      returnOrigin: "missing" as const,
+      source: null,
+    }));
+    const detailResponse: InstrumentDetailResponseDto = {
+      instrument: SAMPLE_INSTRUMENT,
+      availableYears: [2026],
+      selectedYear: 2026,
+      yearRows: [
+        {
+          year: 2026,
+          months: emptyMonths,
+          explicitAnnualReturnBps: null,
+          explicitAnnualSource: null,
+          effectiveAnnualReturnBps: null,
+          annualOrigin: "missing",
+          monthsWithReturnCount: 0,
+        },
+      ],
+      selectedYearSeries: emptyMonths,
+      summary: {
+        yearsWithData: 0,
+        positiveYearsCount: 0,
+        cagrBps: null,
+        bestYear: null,
+        worstYear: null,
+        positiveYearsRatio: null,
+      },
+    };
+    const upsertMonthlyRes: UpsertMonthlyReturnsResponseDto = {
+      instrumentId: FUND_ID,
+      upsertedCount: 1,
+      deletedCount: 0,
+    };
+    const previewRes: CsvImportPreviewResponseDto = {
+      isValid: true,
+      detectedFormat: "annual",
+      detectedGranularity: "annual",
+      totalDataRows: 1,
+      validCount: 1,
+      newCount: 1,
+      overwriteCount: 0,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      errorCount: 0,
+      rows: [
+        {
+          lineNumber: 2,
+          period: "2025",
+          closePrice: null,
+          returnBps: 1015,
+          status: "new",
+          existingSource: null,
+          errorMessage: null,
+        },
+      ],
+      errors: [],
+    };
+    const applyRes: CsvImportApplyResponseDto = {
+      importedCount: 1,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      granularity: "annual",
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === `/api/instruments/${BENCHMARK_ID}/detail?year=2026`) {
+        return createJsonResponse(detailResponse);
+      }
+      if (
+        url === `/api/instruments/${FUND_ID}/monthly-returns` &&
+        init?.method === "PUT"
+      ) {
+        return createJsonResponse(upsertMonthlyRes);
+      }
+      if (
+        url === `/api/instruments/${FUND_ID}/monthly-returns/2026-01` &&
+        init?.method === "DELETE"
+      ) {
+        return new Response(null, { status: 204 });
+      }
+      if (
+        url === `/api/instruments/${FUND_ID}/import-csv/preview` &&
+        init?.method === "POST"
+      ) {
+        return createJsonResponse(previewRes);
+      }
+      if (
+        url === `/api/instruments/${FUND_ID}/import-csv/apply` &&
+        init?.method === "POST"
+      ) {
+        return createJsonResponse(applyRes);
+      }
+      return createJsonResponse(
+        { code: "NOT_FOUND", message: "No encontrada" },
+        404,
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const detailHook = renderHook(() => useInstrumentDetail(BENCHMARK_ID, 2026), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(detailHook.result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/instruments/${BENCHMARK_ID}/detail?year=2026`,
+      expect.any(Object),
+    );
+    detailHook.unmount();
+
+    const upsertMonthlyHook = renderHook(() => useUpsertMonthlyReturns(), {
+      wrapper: Wrapper,
+    });
+    const deleteMonthlyHook = renderHook(() => useDeleteMonthlyReturn(), {
+      wrapper: Wrapper,
+    });
+    const previewCsvHook = renderHook(() => usePreviewInstrumentCsvImport(), {
+      wrapper: Wrapper,
+    });
+    const importCsvHook = renderHook(() => useImportInstrumentCsv(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      await upsertMonthlyHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          entries: [{ yearMonth: "2026-01", closePrice: "100.00", returnBps: 100 }],
+          deletions: [],
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/instruments/${FUND_ID}/monthly-returns`,
+      expect.objectContaining({ method: "PUT" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: instrumentsKeys.all,
+    });
+
+    invalidateSpy.mockClear();
+    await act(async () => {
+      await deleteMonthlyHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        yearMonth: "2026-01",
+      });
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/instruments/${FUND_ID}/monthly-returns/2026-01`,
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: instrumentsKeys.all,
+    });
+
+    invalidateSpy.mockClear();
+    await act(async () => {
+      await previewCsvHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          granularity: "auto",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: 'Año,% var.\n2025,"+10,15%"',
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/instruments/${FUND_ID}/import-csv/preview`,
+      expect.objectContaining({ method: "POST" }),
+    );
+    // Preview es solo lectura y NO debe invalidar caché
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await importCsvHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          granularity: "annual",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: 'Año,% var.\n2025,"+10,15%"',
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/instruments/${FUND_ID}/import-csv/apply`,
+      expect.objectContaining({ method: "POST" }),
+    );
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: instrumentsKeys.all,
     });

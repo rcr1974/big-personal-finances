@@ -27,7 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admite schemaVersion = 1).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1 o 2).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
@@ -40,6 +40,16 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     valuations: backup.data.valuations.length,
     transactions: backup.data.transactions.length,
     goals: backup.data.goals.length,
+    analysisInstruments:
+      backup.schemaVersion === 2 ? backup.data.analysisInstruments.length : 0,
+    instrumentAnnualReturns:
+      backup.schemaVersion === 2
+        ? backup.data.instrumentAnnualReturns.length
+        : 0,
+    instrumentMonthlyReturns:
+      backup.schemaVersion === 2
+        ? backup.data.instrumentMonthlyReturns.length
+        : 0,
   };
 }
 

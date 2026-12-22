@@ -193,6 +193,136 @@ describe("ReturnMath (dominio puro, cero parseFloat)", () => {
         "2024": null,
         "2025": null,
       });
+
+      // Desbordamiento extremo (>155 años consecutivos a +10.000%) -> null en lugar de Infinity
+      const extremeYears = Array.from({ length: 165 }, (_, i) => 1900 + i);
+      const extremeMap = new Map<number, number | null>(
+        extremeYears.map((y) => [y, 1_000_000]),
+      );
+      const extremeRes = ReturnMath.calculateBase100ByYear(
+        extremeYears,
+        extremeMap,
+      );
+      for (const value of Object.values(extremeRes)) {
+        if (value !== null) {
+          expect(Number.isFinite(value)).toBe(true);
+        }
+      }
+      expect(Object.values(extremeRes).includes(null)).toBe(true);
+    });
+  });
+
+  describe("parseDecimalPriceToText", () => {
+    it("normaliza precios decimales en formato español e inglés a texto positivo con punto", () => {
+      expect(ReturnMath.parseDecimalPriceToText("217,572")).toBe("217.572");
+      expect(ReturnMath.parseDecimalPriceToText("1.217,572")).toBe("1217.572");
+      expect(ReturnMath.parseDecimalPriceToText("1,217.572")).toBe("1217.572");
+      expect(ReturnMath.parseDecimalPriceToText("217.572")).toBe("217.572");
+      expect(ReturnMath.parseDecimalPriceToText("1.234.567")).toBe("1234567");
+      expect(ReturnMath.parseDecimalPriceToText("00217,50")).toBe("217.50");
+      expect(ReturnMath.parseDecimalPriceToText("0,000125")).toBe("0.000125");
+    });
+
+    it("rechaza precios vacíos, cero, negativos, malformados o con más de 6 decimales", () => {
+      const invalidPrices = [
+        "",
+        "   ",
+        "0",
+        "0,00",
+        "0.000000",
+        "-217,572",
+        "+217,572",
+        "217,572%",
+        "217,1234567",
+        "1.23,45",
+        "1,23.45",
+        "N/D",
+        "-",
+        "abc",
+        "1".repeat(16),
+      ];
+
+      for (const raw of invalidPrices) {
+        expect(() => ReturnMath.parseDecimalPriceToText(raw)).toThrow(
+          ValidationError,
+        );
+      }
+    });
+  });
+
+  describe("deriveReturnBpsFromPrices", () => {
+    it("deriva exactamente % var. en bps entre dos precios contiguos con BigInt (sin parseFloat)", () => {
+      // Caso Investing.com: Nov 224.255 -> Dic 217.572 => -2,98009% -> -298 bps
+      expect(
+        ReturnMath.deriveReturnBpsFromPrices("224.255", "217.572"),
+      ).toBe(-298);
+      // Subida exacta +10,00%
+      expect(ReturnMath.deriveReturnBpsFromPrices("100", "110")).toBe(1000);
+      // Sin cambio -> 0 positivo
+      const flat = ReturnMath.deriveReturnBpsFromPrices("217.572", "217.572");
+      expect(flat).toBe(0);
+      expect(Object.is(flat, -0)).toBe(false);
+      // Redondeo half-away-from-zero: +0,005% -> +1 bps, -0,005% -> -1 bps
+      expect(ReturnMath.deriveReturnBpsFromPrices("20000", "20001")).toBe(1);
+      expect(ReturnMath.deriveReturnBpsFromPrices("20000", "19999")).toBe(-1);
+      // Gran precisión 6 decimales
+      expect(
+        ReturnMath.deriveReturnBpsFromPrices("1.000000", "1.123456"),
+      ).toBe(1235);
+    });
+
+    it("devuelve null si el precio es inválido, <= 0 o la variación supera +10.000%", () => {
+      expect(ReturnMath.deriveReturnBpsFromPrices("0", "100")).toBeNull();
+      expect(ReturnMath.deriveReturnBpsFromPrices("100", "0")).toBeNull();
+      expect(ReturnMath.deriveReturnBpsFromPrices("1", "102")).toBeNull(); // +10.100% > max
+    });
+  });
+
+  describe("compoundMonthlyReturnsToAnnualBps", () => {
+    it("calcula el compuesto anual exacto de 12 meses completos en bps con BigInt", () => {
+      // 12 meses de +1,00% => (1.01^12 - 1) = 12,682503% => 1268 bps
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps(Array(12).fill(100)),
+      ).toBe(1268);
+
+      // 12 meses de 0% => 0 positivo
+      const flat = ReturnMath.compoundMonthlyReturnsToAnnualBps(
+        Array(12).fill(0),
+      );
+      expect(flat).toBe(0);
+      expect(Object.is(flat, -0)).toBe(false);
+
+      // Mezcla realista con positivos y negativos
+      // (1.02 * 0.99 * 1.03 * 0.98 * 1.01 * 1.00 * 1.04 * 0.97 * 1.02 * 0.99 * 1.03 * 1.01) - 1
+      // = 1.09098575... - 1 => +9,10% => 910 bps
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps([
+          200, -100, 300, -200, 100, 0, 400, -300, 200, -100, 300, 100,
+        ]),
+      ).toBe(910);
+
+      // Pérdida total en un mes (-100,00%) => -10000 bps
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps([
+          100, 100, -10000, 500, 0, 0, 0, 0, 0, 0, 0, 0,
+        ]),
+      ).toBe(-10000);
+    });
+
+    it("devuelve null cuando faltan meses (< 12), sobran (> 12) o hay bps fuera de rango", () => {
+      expect(ReturnMath.compoundMonthlyReturnsToAnnualBps([])).toBeNull();
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps(Array(11).fill(100)),
+      ).toBeNull();
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps(Array(13).fill(100)),
+      ).toBeNull();
+      expect(
+        ReturnMath.compoundMonthlyReturnsToAnnualBps([
+          ...Array(11).fill(0),
+          -10001,
+        ]),
+      ).toBeNull();
     });
   });
 });

@@ -5,17 +5,20 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
   CapitalTransactionRepository,
+  InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileSchema,
-  type BackupFileDto,
+  BackupFileV2Schema,
+  type BackupFileV2Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -26,6 +29,15 @@ export interface ExportBackupRepositories {
   readonly transactions: Pick<CapitalTransactionRepository, "findAll">;
   readonly goals: Pick<AnnualGoalRepository, "findAll">;
   readonly settings: Pick<AppSettingsRepository, "findByUserId" | "upsert">;
+  readonly analysisInstruments: Pick<AnalysisInstrumentRepository, "findAll">;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "findAll"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
+    "findAll"
+  >;
 }
 
 export class ExportBackupJsonUseCase {
@@ -43,7 +55,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileDto> {
+  async execute(userId: string): Promise<BackupFileV2Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -55,6 +67,9 @@ export class ExportBackupJsonUseCase {
         valuations,
         transactions,
         goals,
+        analysisInstruments,
+        instrumentAnnualReturns,
+        instrumentMonthlyReturns,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -63,6 +78,9 @@ export class ExportBackupJsonUseCase {
         repos.valuations.findAll(userId),
         repos.transactions.findAll(userId),
         repos.goals.findAll(userId),
+        repos.analysisInstruments.findAll(userId),
+        repos.instrumentAnnualReturns.findAll(userId),
+        repos.instrumentMonthlyReturns.findAll(userId),
       ]);
 
       const baseSettings =
@@ -76,8 +94,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileSchema.parse({
-        schemaVersion: 1,
+      return BackupFileV2Schema.parse({
+        schemaVersion: 2,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -99,6 +117,15 @@ export class ExportBackupJsonUseCase {
             ...rest,
             scopeIds: [...rest.scopeIds],
           })),
+          analysisInstruments: analysisInstruments.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          instrumentAnnualReturns: instrumentAnnualReturns.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          instrumentMonthlyReturns: instrumentMonthlyReturns.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
         },
       });
     });

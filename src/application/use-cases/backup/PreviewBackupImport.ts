@@ -1,8 +1,11 @@
 import { validateBackupPayload } from "@/application/use-cases/backup/backup-validation";
 import type {
   AccountRepository,
+  AnalysisInstrumentRepository,
   AnnualGoalRepository,
   CapitalTransactionRepository,
+  InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -19,6 +22,18 @@ export interface PreviewBackupRepositories {
   readonly valuations: Pick<ValuationRepository, "countByUser">;
   readonly transactions: Pick<CapitalTransactionRepository, "countByUser">;
   readonly goals: Pick<AnnualGoalRepository, "countByUser">;
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "countByUser"
+  >;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "countByUser"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
+    "countByUser"
+  >;
 }
 
 export class PreviewBackupImportUseCase {
@@ -32,15 +47,27 @@ export class PreviewBackupImportUseCase {
     userId: string,
     rawPayload: unknown,
   ): Promise<PreviewBackupImportResponseDto> {
-    const [accounts, monthlyFlows, vehicles, valuations, transactions, goals] =
-      await Promise.all([
-        this.repositories.accounts.countByUser(userId),
-        this.repositories.monthlyFlows.countByUser(userId),
-        this.repositories.vehicles.countByUser(userId),
-        this.repositories.valuations.countByUser(userId),
-        this.repositories.transactions.countByUser(userId),
-        this.repositories.goals.countByUser(userId),
-      ]);
+    const [
+      accounts,
+      monthlyFlows,
+      vehicles,
+      valuations,
+      transactions,
+      goals,
+      analysisInstruments,
+      instrumentAnnualReturns,
+      instrumentMonthlyReturns,
+    ] = await Promise.all([
+      this.repositories.accounts.countByUser(userId),
+      this.repositories.monthlyFlows.countByUser(userId),
+      this.repositories.vehicles.countByUser(userId),
+      this.repositories.valuations.countByUser(userId),
+      this.repositories.transactions.countByUser(userId),
+      this.repositories.goals.countByUser(userId),
+      this.repositories.analysisInstruments.countByUser(userId),
+      this.repositories.instrumentAnnualReturns.countByUser(userId),
+      this.repositories.instrumentMonthlyReturns.countByUser(userId),
+    ]);
 
     const currentCounts = {
       accounts,
@@ -49,6 +76,9 @@ export class PreviewBackupImportUseCase {
       valuations,
       transactions,
       goals,
+      analysisInstruments,
+      instrumentAnnualReturns,
+      instrumentMonthlyReturns,
     };
 
     const validation = validateBackupPayload(rawPayload);

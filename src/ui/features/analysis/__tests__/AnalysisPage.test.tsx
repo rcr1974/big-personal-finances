@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalysisInstrumentDto,
@@ -95,6 +96,7 @@ function createComparisonResponse(
         base100ByYear: { "2023": 119.6, "2024": 151.41, "2025": 161.66 },
         summary: {
           yearsWithData: 3,
+          positiveYearsCount: 3,
           cagrBps: 1736,
           bestYear: { year: 2024, returnBps: 2660 },
           worstYear: { year: 2025, returnBps: 677 },
@@ -126,6 +128,7 @@ function createComparisonResponse(
         base100ByYear: { "2023": 119.48, "2024": 151.03, "2025": 161.03 },
         summary: {
           yearsWithData: 3,
+          positiveYearsCount: 3,
           cagrBps: 1721,
           bestYear: { year: 2024, returnBps: 2641 },
           worstYear: { year: 2025, returnBps: 662 },
@@ -154,13 +157,15 @@ function renderAnalysisPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AnalysisPage />
+      <MemoryRouter>
+        <AnalysisPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe("AnalysisPage (/analysis)", () => {
-  it("muestra cabecera sin controles muertos de Spec 13, aplica filtros de rango/comunes y busca por nombre/ISIN", async () => {
+  it("muestra cabecera con Importar CSV y Añadir instrumento, enlaces a detalle, filtros de rango/comunes y búsqueda por nombre/ISIN", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
@@ -198,14 +203,23 @@ describe("AnalysisPage (/analysis)", () => {
       screen.getByRole("button", { name: /Añadir instrumento/i }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Importar CSV/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: /Importar CSV/i }),
+    ).toBeInTheDocument();
 
     // Esperar carga de tabla y gráficas
     expect(
       await screen.findByText("Rentabilidades anuales por instrumento"),
     ).toBeInTheDocument();
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    expect(
+      screen.getByRole("link", { name: "Fidelity MSCI World Index" }),
+    ).toHaveAttribute("href", `/analysis/${FUND_ID}`);
+
+    // Abrir modal Importar CSV desde la cabecera y cerrarlo
+    await user.click(screen.getByRole("button", { name: /Importar CSV/i }));
+    expect(
+      await screen.findByText("Importar históricos desde CSV"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
 
     // Cambiar rango a 5A → envía fromYear=2021&toYear=2025
     await user.click(screen.getByRole("button", { name: "5A" }));
@@ -509,6 +523,54 @@ describe("AnalysisPage (/analysis)", () => {
       await within(batchDialog).findByText(
         /El año 2010 ya tiene registros/i,
       ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra error con Reintentar y bloquea Guardar cambios en ManualReturnsDrawer si falla GET /detail", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/instruments/comparison") {
+        return createJsonResponse(createComparisonResponse());
+      }
+      if (url.pathname === `/api/instruments/${FUND_ID}/detail`) {
+        return createJsonResponse(
+          { code: "INTERNAL_ERROR", message: "Error al leer detalle histórico." },
+          500,
+        );
+      }
+      return createJsonResponse({
+        vehicles: [],
+        totalActiveValueCents: 0,
+        availableInstitutions: [],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderAnalysisPage();
+
+    expect(
+      await screen.findByRole("link", { name: "Fidelity MSCI World Index" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones para Fidelity MSCI World Index",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Editar mensuales" }),
+    );
+
+    const drawer = await screen.findByRole("dialog");
+    expect(
+      await within(drawer).findByText("Error al leer detalle histórico."),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Guardar cambios" }),
+    ).toBeDisabled();
+    expect(
+      within(drawer).getByRole("button", { name: "Reintentar" }),
     ).toBeInTheDocument();
   });
 });

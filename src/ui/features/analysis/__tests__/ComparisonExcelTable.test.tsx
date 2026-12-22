@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InstrumentComparisonRowDto } from "@/shared/contracts/instruments.contract";
 import { ComparisonExcelTable } from "@/ui/features/analysis/ComparisonExcelTable";
@@ -49,6 +50,7 @@ const MSCI_ROW: InstrumentComparisonRowDto = {
   base100ByYear: { "2023": 119.6, "2024": 151.41, "2025": 161.66 },
   summary: {
     yearsWithData: 3,
+    positiveYearsCount: 3,
     cagrBps: 1736,
     bestYear: { year: 2024, returnBps: 2660 },
     worstYear: { year: 2025, returnBps: 677 },
@@ -97,6 +99,7 @@ const FIDELITY_ROW: InstrumentComparisonRowDto = {
   base100ByYear: { "2023": null, "2024": 87.05, "2025": 92.81 },
   summary: {
     yearsWithData: 2,
+    positiveYearsCount: 1,
     cagrBps: -366,
     bestYear: { year: 2025, returnBps: 662 },
     worstYear: { year: 2024, returnBps: -1295 },
@@ -107,29 +110,49 @@ const FIDELITY_ROW: InstrumentComparisonRowDto = {
 const YEARS_ASC = [2023, 2024, 2025];
 
 describe("ComparisonExcelTable", () => {
-  it("renderiza filas de instrumentos y años descendentes con resumen, badge Referencia, N/D y sin enlaces a /analysis/:id", () => {
+  it("renderiza filas de instrumentos con enlaces clickables a /analysis/:id, años descendentes, badge Referencia y N/D", () => {
     render(
-      <ComparisonExcelTable
-        years={YEARS_ASC}
-        rows={[MSCI_ROW, FIDELITY_ROW]}
-        isLoading={false}
-        onAddYear={vi.fn()}
-        onSaveCell={vi.fn()}
-        onDeleteCell={vi.fn()}
-        onEditAnnualReturns={vi.fn()}
-        onEditMetadata={vi.fn()}
-        onDeleteInstrument={vi.fn()}
-      />,
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[MSCI_ROW, FIDELITY_ROW]}
+          isLoading={false}
+          onAddYear={vi.fn()}
+          onSaveCell={vi.fn()}
+          onDeleteCell={vi.fn()}
+          onEditAnnualReturns={vi.fn()}
+          onEditMonthlyReturns={vi.fn()}
+          onImportCsv={vi.fn()}
+          onEditMetadata={vi.fn()}
+          onDeleteInstrument={vi.fn()}
+        />
+      </MemoryRouter>,
     );
 
     expect(
       screen.getByText("Rentabilidades anuales por instrumento"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Haz clic en cualquier celda de año para editar"),
+      screen.getByText(
+        "Haz clic en cualquier celda de año para editar · Clic en el nombre para ver el detalle mensual",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/detalle mensual/i)).not.toBeInTheDocument();
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+
+    const msciLink = screen.getByRole("link", {
+      name: "MSCI World (EUR, Acumulación)",
+    });
+    expect(msciLink).toHaveAttribute(
+      "href",
+      `/analysis/${MSCI_ROW.instrument.id}`,
+    );
+
+    const fidelityLink = screen.getByRole("link", {
+      name: "Fidelity MSCI World Index",
+    });
+    expect(fidelityLink).toHaveAttribute(
+      "href",
+      `/analysis/${FIDELITY_ROW.instrument.id}`,
+    );
 
     const headers = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
     expect(headers).toEqual([
@@ -158,17 +181,21 @@ describe("ComparisonExcelTable", () => {
     const onDeleteCell = vi.fn(async () => {});
 
     render(
-      <ComparisonExcelTable
-        years={YEARS_ASC}
-        rows={[MSCI_ROW, FIDELITY_ROW]}
-        isLoading={false}
-        onAddYear={vi.fn()}
-        onSaveCell={onSaveCell}
-        onDeleteCell={onDeleteCell}
-        onEditAnnualReturns={vi.fn()}
-        onEditMetadata={vi.fn()}
-        onDeleteInstrument={vi.fn()}
-      />,
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[MSCI_ROW, FIDELITY_ROW]}
+          isLoading={false}
+          onAddYear={vi.fn()}
+          onSaveCell={onSaveCell}
+          onDeleteCell={onDeleteCell}
+          onEditAnnualReturns={vi.fn()}
+          onEditMonthlyReturns={vi.fn()}
+          onImportCsv={vi.fn()}
+          onEditMetadata={vi.fn()}
+          onDeleteInstrument={vi.fn()}
+        />
+      </MemoryRouter>,
     );
 
     const cellTrigger = screen.getByRole("button", {
@@ -217,17 +244,21 @@ describe("ComparisonExcelTable", () => {
     const onSaveCell = vi.fn(async () => {});
 
     render(
-      <ComparisonExcelTable
-        years={YEARS_ASC}
-        rows={[FIDELITY_ROW]}
-        isLoading={false}
-        onAddYear={vi.fn()}
-        onSaveCell={onSaveCell}
-        onDeleteCell={vi.fn()}
-        onEditAnnualReturns={vi.fn()}
-        onEditMetadata={vi.fn()}
-        onDeleteInstrument={vi.fn()}
-      />,
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[FIDELITY_ROW]}
+          isLoading={false}
+          onAddYear={vi.fn()}
+          onSaveCell={onSaveCell}
+          onDeleteCell={vi.fn()}
+          onEditAnnualReturns={vi.fn()}
+          onEditMonthlyReturns={vi.fn()}
+          onImportCsv={vi.fn()}
+          onEditMetadata={vi.fn()}
+          onDeleteInstrument={vi.fn()}
+        />
+      </MemoryRouter>,
     );
 
     const ndTrigger = screen.getByRole("button", {
@@ -250,25 +281,33 @@ describe("ComparisonExcelTable", () => {
     expect(onSaveCell).toHaveBeenCalledWith(FIDELITY_ROW.instrument.id, 2023, 525);
   });
 
-  it("dispara + Añadir año, icono lápiz y menú ⋯ omitiendo Eliminar en MSCI World", async () => {
+  it("dispara + Añadir año, icono lápiz y menú ⋯ ampliado (Ver detalle mensual, Editar mensuales, Importar CSV) omitiendo Eliminar en MSCI World", async () => {
     const user = userEvent.setup();
     const onAddYear = vi.fn();
     const onEditAnnualReturns = vi.fn();
+    const onEditMonthlyReturns = vi.fn();
+    const onImportCsv = vi.fn();
+    const onViewDetail = vi.fn();
     const onEditMetadata = vi.fn();
     const onDeleteInstrument = vi.fn();
 
     render(
-      <ComparisonExcelTable
-        years={YEARS_ASC}
-        rows={[MSCI_ROW, FIDELITY_ROW]}
-        isLoading={false}
-        onAddYear={onAddYear}
-        onSaveCell={vi.fn()}
-        onDeleteCell={vi.fn()}
-        onEditAnnualReturns={onEditAnnualReturns}
-        onEditMetadata={onEditMetadata}
-        onDeleteInstrument={onDeleteInstrument}
-      />,
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[MSCI_ROW, FIDELITY_ROW]}
+          isLoading={false}
+          onAddYear={onAddYear}
+          onSaveCell={vi.fn()}
+          onDeleteCell={vi.fn()}
+          onEditAnnualReturns={onEditAnnualReturns}
+          onEditMonthlyReturns={onEditMonthlyReturns}
+          onImportCsv={onImportCsv}
+          onViewDetail={onViewDetail}
+          onEditMetadata={onEditMetadata}
+          onDeleteInstrument={onDeleteInstrument}
+        />
+      </MemoryRouter>,
     );
 
     await user.click(screen.getByRole("button", { name: /Añadir año/i }));
@@ -282,18 +321,59 @@ describe("ComparisonExcelTable", () => {
     );
     expect(onEditAnnualReturns).toHaveBeenCalledWith(FIDELITY_ROW.instrument);
 
-    // Menú ⋯ en MSCI World: NO tiene Eliminar
+    // Menú ⋯ en MSCI World: incluye Ver detalle mensual, Editar mensuales, Importar CSV y NO tiene Eliminar
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para MSCI World \(EUR, Acumulación\)/i,
       }),
     );
-    expect(screen.getByRole("menuitem", { name: "Editar anuales" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Editar metadatos" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Eliminar" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Ver detalle mensual" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Editar anuales" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Editar mensuales" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Importar CSV" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Editar metadatos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Eliminar" }),
+    ).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
 
-    // Menú ⋯ en Fidelity: sí tiene Eliminar y Editar metadatos
+    // Menú ⋯ en Fidelity: probar Editar mensuales, Importar CSV, Editar metadatos y Eliminar
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para Fidelity MSCI World Index/i,
+      }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Editar mensuales" }));
+    expect(onEditMonthlyReturns).toHaveBeenCalledWith(FIDELITY_ROW.instrument);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para Fidelity MSCI World Index/i,
+      }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Importar CSV" }));
+    expect(onImportCsv).toHaveBeenCalledWith(FIDELITY_ROW.instrument);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para Fidelity MSCI World Index/i,
+      }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Ver detalle mensual" }),
+    );
+    expect(onViewDetail).toHaveBeenCalledWith(FIDELITY_ROW.instrument);
+
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para Fidelity MSCI World Index/i,
@@ -316,19 +396,23 @@ describe("ComparisonExcelTable", () => {
     const onClearSearch = vi.fn();
 
     render(
-      <ComparisonExcelTable
-        years={YEARS_ASC}
-        rows={[]}
-        isLoading={false}
-        searchQuery="noexiste"
-        onClearSearch={onClearSearch}
-        onAddYear={vi.fn()}
-        onSaveCell={vi.fn()}
-        onDeleteCell={vi.fn()}
-        onEditAnnualReturns={vi.fn()}
-        onEditMetadata={vi.fn()}
-        onDeleteInstrument={vi.fn()}
-      />,
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[]}
+          isLoading={false}
+          searchQuery="noexiste"
+          onClearSearch={onClearSearch}
+          onAddYear={vi.fn()}
+          onSaveCell={vi.fn()}
+          onDeleteCell={vi.fn()}
+          onEditAnnualReturns={vi.fn()}
+          onEditMonthlyReturns={vi.fn()}
+          onImportCsv={vi.fn()}
+          onEditMetadata={vi.fn()}
+          onDeleteInstrument={vi.fn()}
+        />
+      </MemoryRouter>,
     );
 
     expect(screen.getByText(/Sin coincidencias/i)).toBeInTheDocument();

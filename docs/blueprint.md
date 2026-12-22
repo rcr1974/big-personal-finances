@@ -210,8 +210,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `AnnualReturnOrigin` | `explicit`, `computed_monthly`, `missing` | Anual explícito, Compuesto 12m, N/D |
 | `MonthlyReturnOrigin` | `stored`, `derived_from_price`, `missing` | Registrado, Derivado de precio, N/D |
 | `CsvGranularity` | `auto`, `annual`, `monthly` | Detección automática, Anual, Mensual |
-| `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico, Anual |
-| `CsvConflictPolicy` | `skip_conflicts`, `overwrite_conflicts`, `replace_all` | Omitir existentes, Sobrescribir existentes, Reemplazar serie |
+| `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico (Fecha, Último / % var.), Anual (Año, % var.) |
+| `CsvConflictPolicy` | `skip_conflicts`, `overwrite_conflicts`, `replace_all` | Omitir existentes, Sobrescribir datos existentes, Reemplazar serie completa |
 | `CsvPreviewRowStatus` | `new`, `overwrite`, `skipped`, `ignored_empty`, `error` | Nuevo, Actualiza existente, Omitido, N/D ignorado, Error |
 
 ---
@@ -308,4 +308,4 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
 6. **Gráfica 6 — Evolución Anual en Líneas (`Spec 12`, en `GET /api/instruments/comparison`):**
    Todos los instrumentos seleccionados por defecto (deseleccionables, incluido MSCI World); modo `Rentabilidad anual (%)` (`returnBps`) por defecto con toggle a `Base 100 acumulada` (`base100ByYear`), siempre con `connectNulls={false}`.
 7. **Gráfica 7 — Detalle Mensual por Año (`Spec 13`, en `GET /api/instruments/:id/detail`):**
-   `selectedYearSeries: Array<{ month, yearMonth, closePrice, effectiveReturnBps, returnOrigin }>` — barras mensuales `% var.` con opción de ver serie de precio `Último` cuando existan precios de cierre.
+   `selectedYearSeries: Array<{ month, yearMonth, closePrice, storedReturnBps, effectiveReturnBps, returnOrigin, source }>` — barras mensuales `% var.` con conmutador a serie de precio `Último` (`EmptyState` si el año carece de precios de cierre) y resumen anual (`summary`: `yearsWithData`, `positiveYearsCount`, `cagrBps`, `bestYear`, `worstYear`, `positiveYearsRatio`).

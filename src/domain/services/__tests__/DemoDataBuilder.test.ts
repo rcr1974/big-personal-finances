@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Clock } from "@/domain/ports/Clock";
+import { BackupIntegrityValidator } from "@/domain/services/BackupIntegrityValidator";
+import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
-import { BackupFileSchema } from "@/shared/contracts/backup.contract";
+import {
+  BackupFileSchema,
+  BackupFileV2Schema,
+} from "@/shared/contracts/backup.contract";
 
 function makeClock(iso: string): Clock {
   const date = new Date(iso);
@@ -15,8 +20,8 @@ function makeClock(iso: string): Clock {
   };
 }
 
-describe("DemoDataBuilder (dominio puro)", () => {
-  it("genera un escenario determinista de 6 meses coherente con las reglas de Spec 10", () => {
+describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => {
+  it("genera un escenario determinista de 6 meses patrimoniales + bloque de Análisis (MSCI World 2001-2025 + 3 instrumentos demo)", () => {
     const clock = makeClock("2026-11-15T10:00:00.000Z");
 
     const first = DemoDataBuilder.build("user-demo-1", clock);
@@ -88,33 +93,84 @@ describe("DemoDataBuilder (dominio puro)", () => {
     );
     expect(first.goals.every((g) => g.year === 2026)).toBe(true);
 
-    // Integridad referencial y cumplimiento total con BackupFileSchema
-    const accountIds = new Set(first.accounts.map((a) => a.id));
-    const vehicleIds = new Set(first.vehicles.map((v) => v.id));
+    // Bloque Análisis (S30): MSCI World + 3 instrumentos demo
+    expect(first.analysisInstruments).toHaveLength(4);
+    const benchmark = first.analysisInstruments.find((i) => i.isBenchmark);
+    const fundInstrument = first.analysisInstruments.find(
+      (i) => i.type === "fund",
+    );
+    const etfInstrument = first.analysisInstruments.find(
+      (i) => i.type === "etf",
+    );
+    const pensionInstrument = first.analysisInstruments.find(
+      (i) => i.type === "pension_plan",
+    );
 
-    for (const flow of first.monthlyFlows) {
-      expect(accountIds.has(flow.accountId)).toBe(true);
-    }
-    for (const valuation of first.valuations) {
-      expect(vehicleIds.has(valuation.vehicleId)).toBe(true);
-    }
-    for (const tx of first.transactions) {
-      if (tx.sourceAccountId !== null) {
-        expect(accountIds.has(tx.sourceAccountId)).toBe(true);
-      }
-      if (tx.targetAccountId !== null) {
-        expect(accountIds.has(tx.targetAccountId)).toBe(true);
-      }
-      if (tx.sourceVehicleId !== null) {
-        expect(vehicleIds.has(tx.sourceVehicleId)).toBe(true);
-      }
-      if (tx.targetVehicleId !== null) {
-        expect(vehicleIds.has(tx.targetVehicleId)).toBe(true);
-      }
-    }
+    expect(benchmark).toBeDefined();
+    expect(benchmark?.benchmarkKey).toBe(MSCI_WORLD_BENCHMARK_KEY);
+    expect(benchmark?.name).toBe("MSCI World (EUR, Acumulación)");
+    expect(benchmark?.linkedVehicleId).toBeNull();
 
-    const asBackup = BackupFileSchema.parse({
-      schemaVersion: 1,
+    // Benchmark tiene 25 años exactos 2001-2025 con source=system_seed
+    const benchmarkAnnuals = first.instrumentAnnualReturns
+      .filter((r) => r.instrumentId === benchmark?.id)
+      .sort((a, b) => a.year - b.year);
+    expect(benchmarkAnnuals).toHaveLength(25);
+    expect(benchmarkAnnuals[0]?.year).toBe(2001);
+    expect(benchmarkAnnuals[24]?.year).toBe(2025);
+    expect(benchmarkAnnuals.every((r) => r.source === "system_seed")).toBe(
+      true,
+    );
+
+    // Fondo indexado global vinculado al vehículo fund demo
+    const demoFundVehicle = first.vehicles.find((v) => v.type === "fund");
+    expect(fundInstrument).toBeDefined();
+    expect(fundInstrument?.linkedVehicleId).toBe(demoFundVehicle?.id);
+    const fundAnnuals = first.instrumentAnnualReturns.filter(
+      (r) => r.instrumentId === fundInstrument?.id,
+    );
+    expect(fundAnnuals.length).toBeGreaterThanOrEqual(5);
+
+    // ETF con serie mensual detallada realista 2024-2026 incluyendo algún mes N/D
+    expect(etfInstrument).toBeDefined();
+    const etfMonthlies = first.instrumentMonthlyReturns.filter(
+      (r) => r.instrumentId === etfInstrument?.id,
+    );
+    const etfMonths2024 = etfMonthlies.filter((r) =>
+      r.yearMonth.startsWith("2024-"),
+    );
+    const etfMonths2025 = etfMonthlies.filter((r) =>
+      r.yearMonth.startsWith("2025-"),
+    );
+    const etfMonths2026 = etfMonthlies.filter((r) =>
+      r.yearMonth.startsWith("2026-"),
+    );
+    expect(etfMonths2024).toHaveLength(12);
+    expect(etfMonths2025).toHaveLength(12);
+    expect(etfMonths2026.length).toBeGreaterThanOrEqual(6);
+    expect(etfMonths2026.length).toBeLessThan(12);
+    // Hueco explícito N/D en 2026-08 (entre meses existentes antes y después)
+    expect(etfMonths2026.some((r) => r.yearMonth === "2026-07")).toBe(true);
+    expect(etfMonths2026.some((r) => r.yearMonth === "2026-08")).toBe(false);
+    expect(etfMonths2026.some((r) => r.yearMonth === "2026-09")).toBe(true);
+    expect(etfMonthlies.every((r) => r.closePrice !== null || r.returnBps !== null)).toBe(
+      true,
+    );
+
+    // Plan de pensiones solo con serie anual (0 mensuales)
+    expect(pensionInstrument).toBeDefined();
+    const pensionAnnuals = first.instrumentAnnualReturns.filter(
+      (r) => r.instrumentId === pensionInstrument?.id,
+    );
+    const pensionMonthlies = first.instrumentMonthlyReturns.filter(
+      (r) => r.instrumentId === pensionInstrument?.id,
+    );
+    expect(pensionAnnuals.length).toBeGreaterThanOrEqual(5);
+    expect(pensionMonthlies).toHaveLength(0);
+
+    // Integridad referencial y cumplimiento total con BackupFileV2Schema + BackupIntegrityValidator
+    const asBackupV2 = BackupFileV2Schema.parse({
+      schemaVersion: 2,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -132,12 +188,22 @@ describe("DemoDataBuilder (dominio puro)", () => {
           ...rest,
           scopeIds: [...rest.scopeIds],
         })),
+        analysisInstruments: first.analysisInstruments.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        instrumentAnnualReturns: first.instrumentAnnualReturns.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        instrumentMonthlyReturns: first.instrumentMonthlyReturns.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(asBackup.schemaVersion).toBe(1);
+    expect(BackupFileSchema.parse(asBackupV2).schemaVersion).toBe(2);
+    expect(BackupIntegrityValidator.validate(asBackupV2)).toEqual([]);
   });
 
-  it("genera UUIDs distintos por usuario evitando colisiones de PK y soporta cambio de año (enero/febrero)", () => {
+  it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis) y soporta cambio de año", () => {
     const clock = makeClock("2026-02-10T09:00:00.000Z");
 
     const userA = DemoDataBuilder.build("user-a", clock);
@@ -145,6 +211,15 @@ describe("DemoDataBuilder (dominio puro)", () => {
 
     expect(userA.accounts[0]?.id).not.toBe(userB.accounts[0]?.id);
     expect(userA.vehicles[0]?.id).not.toBe(userB.vehicles[0]?.id);
+    expect(userA.analysisInstruments[0]?.id).not.toBe(
+      userB.analysisInstruments[0]?.id,
+    );
+    expect(userA.instrumentAnnualReturns[0]?.id).not.toBe(
+      userB.instrumentAnnualReturns[0]?.id,
+    );
+    expect(userA.instrumentMonthlyReturns[0]?.id).not.toBe(
+      userB.instrumentMonthlyReturns[0]?.id,
+    );
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02
     expect(userA.accounts[0]?.startMonth).toBe("2025-09");

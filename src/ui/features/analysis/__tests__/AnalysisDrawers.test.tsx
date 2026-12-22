@@ -5,12 +5,12 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalysisInstrumentDto,
-  InstrumentAnnualCellDto,
+  InstrumentDetailYearRowDto,
 } from "@/shared/contracts/instruments.contract";
 import type { ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
 import { AddYearBatchDrawer } from "@/ui/features/analysis/AddYearBatchDrawer";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
-import { ManualAnnualReturnsDrawer } from "@/ui/features/analysis/ManualAnnualReturnsDrawer";
+import { ManualReturnsDrawer } from "@/ui/features/analysis/ManualReturnsDrawer";
 
 afterEach(() => {
   cleanup();
@@ -184,33 +184,52 @@ describe("InstrumentFormDrawer", () => {
   });
 });
 
-describe("ManualAnnualReturnsDrawer", () => {
-  const EXISTING_CELLS: Record<string, InstrumentAnnualCellDto> = {
-    "2024": {
-      year: 2024,
-      returnBps: 2641,
-      origin: "explicit",
-      source: "manual",
-    },
-    "2025": {
+describe("ManualReturnsDrawer (pestaña Anuales)", () => {
+  const makeEmptyMonths = (year: number) =>
+    Array.from({ length: 12 }, (_, idx) => ({
+      month: idx + 1,
+      yearMonth: `${year}-${String(idx + 1).padStart(2, "0")}`,
+      closePrice: null,
+      storedReturnBps: null,
+      effectiveReturnBps: null,
+      returnOrigin: "missing" as const,
+      source: null,
+    }));
+
+  const EXISTING_YEAR_ROWS: InstrumentDetailYearRowDto[] = [
+    {
       year: 2025,
-      returnBps: 662,
-      origin: "explicit",
-      source: "manual",
+      months: makeEmptyMonths(2025),
+      explicitAnnualReturnBps: 662,
+      explicitAnnualSource: "manual",
+      effectiveAnnualReturnBps: 662,
+      annualOrigin: "explicit",
+      monthsWithReturnCount: 0,
     },
-  };
+    {
+      year: 2024,
+      months: makeEmptyMonths(2024),
+      explicitAnnualReturnBps: 2641,
+      explicitAnnualSource: "manual",
+      effectiveAnnualReturnBps: 2641,
+      annualOrigin: "explicit",
+      monthsWithReturnCount: 0,
+    },
+  ];
 
   it("permite editar, añadir y eliminar años enviando entries + deletions en un lote", async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn(async () => {});
+    const onSubmitAnnual = vi.fn(async () => {});
 
     render(
-      <ManualAnnualReturnsDrawer
+      <ManualReturnsDrawer
         open={true}
         onOpenChange={vi.fn()}
         instrument={SAMPLE_FUND}
-        cellsByYear={EXISTING_CELLS}
-        onSubmit={onSubmit}
+        initialTab="annual"
+        yearRows={EXISTING_YEAR_ROWS}
+        onSubmitAnnual={onSubmitAnnual}
+        onSubmitMonthly={vi.fn()}
       />,
     );
 
@@ -237,10 +256,10 @@ describe("ManualAnnualReturnsDrawer", () => {
     const newPctInput = pctInputs[pctInputs.length - 1]!;
     await user.type(newPctInput, "+9,50");
 
-    await user.click(screen.getByRole("button", { name: "Guardar anuales" }));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({
+      expect(onSubmitAnnual).toHaveBeenCalledWith({
         entries: [
           { year: 2025, returnBps: 710 },
           { year: 2026, returnBps: 950 },
@@ -252,15 +271,17 @@ describe("ManualAnnualReturnsDrawer", () => {
 
   it("valida con Zod años duplicados y porcentajes fuera de rango", async () => {
     const user = userEvent.setup();
-    const onSubmit = vi.fn(async () => {});
+    const onSubmitAnnual = vi.fn(async () => {});
 
     render(
-      <ManualAnnualReturnsDrawer
+      <ManualReturnsDrawer
         open={true}
         onOpenChange={vi.fn()}
         instrument={SAMPLE_FUND}
-        cellsByYear={EXISTING_CELLS}
-        onSubmit={onSubmit}
+        initialTab="annual"
+        yearRows={EXISTING_YEAR_ROWS}
+        onSubmitAnnual={onSubmitAnnual}
+        onSubmitMonthly={vi.fn()}
       />,
     );
 
@@ -278,10 +299,10 @@ describe("ManualAnnualReturnsDrawer", () => {
     await user.clear(newYearInput);
     await user.type(newYearInput, "2024");
 
-    await user.click(screen.getByRole("button", { name: "Guardar anuales" }));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
     expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSubmitAnnual).not.toHaveBeenCalled();
   });
 });
 

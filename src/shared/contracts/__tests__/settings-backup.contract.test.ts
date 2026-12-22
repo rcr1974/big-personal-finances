@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BackupFileSchema,
+  BackupFileV2Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
@@ -11,7 +12,7 @@ import {
   UpdateSettingsInputSchema,
 } from "@/shared/contracts/settings.contract";
 
-describe("Contratos Zod de Ajustes y Backup S22", () => {
+describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
   describe("AppSettingsDtoSchema y UpdateSettingsInputSchema", () => {
     it("acepta preferencias válidas y rechaza umbral fuera del rango 5..100 o decimal", () => {
       const dto = AppSettingsDtoSchema.parse({
@@ -57,8 +58,11 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
           monthlyFlows: 18,
           vehicles: 4,
           valuations: 24,
-          transactions: 7,
+          transactions: 8,
           goals: 3,
+          analysisInstruments: 4,
+          instrumentAnnualReturns: 41,
+          instrumentMonthlyReturns: 33,
         },
       });
       expect(demo.loaded).toBe(true);
@@ -68,15 +72,15 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
     });
   });
 
-  describe("BackupFileSchema", () => {
-    it("acepta un backup v1 completo válido y rechaza schemaVersion distinto de 1", () => {
-      const validPayload = {
-        schemaVersion: 1,
+  describe("BackupFileSchema (unión discriminada v1 | v2)", () => {
+    it("acepta backups válidos v1 y v2, rechaza v2 sin tablas de análisis y rechaza schemaVersion 3", () => {
+      const validV1Payload = {
+        schemaVersion: 1 as const,
         exportedAt: "2026-11-15T10:00:00.000Z",
         appVersion: "1.0.0",
         data: {
           settings: {
-            currency: "EUR",
+            currency: "EUR" as const,
             anomalyThresholdPct: 25,
             anomalyAlertsEnabled: true,
           },
@@ -85,7 +89,7 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
               id: "11111111-1111-4111-8111-111111111111",
               name: "Cuenta Nómina",
               institution: "BBVA",
-              type: "checking",
+              type: "checking" as const,
               initialBalanceCents: 450_000,
               startMonth: "2026-06",
               archivedAt: null,
@@ -110,7 +114,7 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
               id: "33333333-3333-4333-8333-333333333333",
               name: "Vanguard Global",
               isinOrTicker: "IE00B03HD191",
-              type: "fund",
+              type: "fund" as const,
               institution: "MyInvestor",
               initialValueCents: 1_000_000,
               startMonth: "2026-06",
@@ -138,7 +142,7 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
               id: "55555555-5555-4555-8555-555555555555",
               date: "2026-06-15",
               yearMonth: "2026-06",
-              type: "buy",
+              type: "buy" as const,
               sourceAccountId: "11111111-1111-4111-8111-111111111111",
               targetAccountId: null,
               sourceVehicleId: null,
@@ -154,8 +158,8 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
               id: "66666666-6666-4666-8666-666666666666",
               year: 2026,
               name: "Ahorro anual",
-              type: "annual_savings",
-              scope: "global",
+              type: "annual_savings" as const,
+              scope: "global" as const,
               scopeIds: [],
               targetCents: 1_500_000,
               priorAccumulatedCents: 0,
@@ -166,19 +170,72 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
         },
       };
 
-      expect(BackupFileSchema.safeParse(validPayload).success).toBe(true);
+      const validV2Payload = {
+        ...validV1Payload,
+        schemaVersion: 2 as const,
+        data: {
+          ...validV1Payload.data,
+          analysisInstruments: [
+            {
+              id: "77777777-7777-4777-8777-777777777777",
+              name: "MSCI World (EUR, Acumulación)",
+              isinOrTicker: "NDDUWI",
+              type: "index" as const,
+              linkedVehicleId: null,
+              benchmarkKey: "msci_world_eur",
+              isBenchmark: true,
+              notes: null,
+              createdAt: "2026-11-15T10:00:00.000Z",
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          instrumentAnnualReturns: [
+            {
+              id: "88888888-8888-4888-8888-888888888888",
+              instrumentId: "77777777-7777-4777-8777-777777777777",
+              year: 2024,
+              returnBps: 2660,
+              source: "system_seed" as const,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          instrumentMonthlyReturns: [
+            {
+              id: "99999999-9999-4999-8999-999999999999",
+              instrumentId: "77777777-7777-4777-8777-777777777777",
+              yearMonth: "2025-01",
+              closePrice: "105.420",
+              returnBps: 312,
+              source: "csv" as const,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+        },
+      };
+
+      expect(BackupFileSchema.safeParse(validV1Payload).success).toBe(true);
+      expect(BackupFileSchema.safeParse(validV2Payload).success).toBe(true);
+      expect(BackupFileV2Schema.safeParse(validV2Payload).success).toBe(true);
+
+      // v2 sin tablas de análisis es inválido
       expect(
-        BackupFileSchema.safeParse({ ...validPayload, schemaVersion: 2 })
+        BackupFileSchema.safeParse({ ...validV1Payload, schemaVersion: 2 })
+          .success,
+      ).toBe(false);
+
+      // schemaVersion 3 no soportada
+      expect(
+        BackupFileSchema.safeParse({ ...validV2Payload, schemaVersion: 3 })
           .success,
       ).toBe(false);
     });
   });
 
-  describe("PreviewBackupImportResponseSchema e ImportBackupResponseSchema (S23)", () => {
+  describe("PreviewBackupImportResponseSchema e ImportBackupResponseSchema", () => {
     it("valida respuestas válidas e inválidas de PreviewBackupImport", () => {
       const validPreview = PreviewBackupImportResponseSchema.parse({
         isValid: true,
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: "2026-11-15T10:00:00.000Z",
         incomingCounts: {
           accounts: 3,
@@ -187,6 +244,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
           valuations: 24,
           transactions: 8,
           goals: 3,
+          analysisInstruments: 4,
+          instrumentAnnualReturns: 41,
+          instrumentMonthlyReturns: 33,
         },
         currentCounts: {
           accounts: 1,
@@ -195,6 +255,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
           valuations: 1,
           transactions: 0,
           goals: 0,
+          analysisInstruments: 1,
+          instrumentAnnualReturns: 25,
+          instrumentMonthlyReturns: 0,
         },
         errors: [],
       });
@@ -202,7 +265,7 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
 
       const invalidPreview = PreviewBackupImportResponseSchema.parse({
         isValid: false,
-        schemaVersion: 2,
+        schemaVersion: 3,
         exportedAt: null,
         incomingCounts: null,
         currentCounts: {
@@ -212,6 +275,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
           valuations: 0,
           transactions: 0,
           goals: 0,
+          analysisInstruments: 0,
+          instrumentAnnualReturns: 0,
+          instrumentMonthlyReturns: 0,
         },
         errors: ["schemaVersion: Versión no soportada"],
       });
@@ -231,6 +297,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
             valuations: 0,
             transactions: 0,
             goals: 0,
+            analysisInstruments: 0,
+            instrumentAnnualReturns: 0,
+            instrumentMonthlyReturns: 0,
           },
           errors: [],
         }).success,
@@ -247,6 +316,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
           valuations: 24,
           transactions: 8,
           goals: 3,
+          analysisInstruments: 4,
+          instrumentAnnualReturns: 41,
+          instrumentMonthlyReturns: 33,
         },
       });
       expect(imported.imported).toBe(true);
@@ -261,6 +333,9 @@ describe("Contratos Zod de Ajustes y Backup S22", () => {
             valuations: 0,
             transactions: 0,
             goals: 0,
+            analysisInstruments: 0,
+            instrumentAnnualReturns: 0,
+            instrumentMonthlyReturns: 0,
           },
         }).success,
       ).toBe(false);

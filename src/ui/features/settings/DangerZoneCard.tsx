@@ -76,8 +76,9 @@ export function DangerZoneCard() {
             </h3>
             <p className="text-[13px] text-ink-secondary">
               Puebla la aplicación con un patrimonio ficticio de los últimos 6
-              meses (cuentas, vehículos, flujos, movimientos y objetivos).
-              Reemplazará tus datos actuales.
+              meses (cuentas, vehículos, flujos, movimientos y objetivos) junto
+              con MSCI World y 3 instrumentos demo en Análisis. Reemplazará tus
+              datos actuales.
             </p>
           </div>
           <Button
@@ -99,8 +100,9 @@ export function DangerZoneCard() {
               Zona de peligro: restablecer aplicación
             </h3>
             <p className="text-[13px] text-ink-secondary">
-              Elimina todos los cierres, cuentas, cartera, movimientos y
-              objetivos locales, y restablece las preferencias por defecto.
+              Elimina todos los cierres, cuentas, cartera, movimientos,
+              objetivos e instrumentos propios locales, conservando únicamente
+              el índice base MSCI World y las preferencias por defecto.
               Requiere doble confirmación.
             </p>
           </div>
@@ -122,7 +124,7 @@ export function DangerZoneCard() {
         open={demoConfirmOpen}
         onOpenChange={setDemoConfirmOpen}
         title="Cargar datos de demostración"
-        description="Esta acción reemplazará todos tus datos actuales por un escenario ficticio de los últimos 6 meses para explorar los flujos de la aplicación."
+        description="Esta acción reemplazará todos tus datos actuales por un escenario ficticio de los últimos 6 meses y un catálogo demo en Análisis (MSCI World + 3 instrumentos con series anuales y mensuales)."
         confirmLabel="Cargar datos demo"
         variant="destructive"
         isLoading={loadDemoMutation.isPending}
@@ -133,7 +135,7 @@ export function DangerZoneCard() {
         open={resetConfirmOpen}
         onOpenChange={setResetConfirmOpen}
         title="Borrar todos los datos"
-        description="Esta acción es irreversible y eliminará todas tus cuentas, flujos mensuales, vehículos, valoraciones, movimientos y objetivos locales."
+        description="Esta acción es irreversible y eliminará todas tus cuentas, flujos mensuales, vehículos, valoraciones, movimientos, objetivos e instrumentos propios de análisis (se conservará únicamente el índice base MSCI World)."
         confirmLabel="Borrar todo"
         variant="destructive"
         confirmKeyword="BORRAR"

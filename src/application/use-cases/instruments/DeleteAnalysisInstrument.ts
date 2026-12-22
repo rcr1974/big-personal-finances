@@ -2,6 +2,7 @@ import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type {
   AnalysisInstrumentRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 
@@ -12,6 +13,10 @@ export interface DeleteAnalysisInstrumentRepositories {
   >;
   readonly instrumentAnnualReturns: Pick<
     InstrumentAnnualReturnRepository,
+    "deleteByInstrument"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
     "deleteByInstrument"
   >;
 }
@@ -46,6 +51,10 @@ export class DeleteAnalysisInstrumentUseCase {
         );
       }
 
+      await repos.instrumentMonthlyReturns.deleteByInstrument(
+        userId,
+        instrumentId,
+      );
       await repos.instrumentAnnualReturns.deleteByInstrument(
         userId,
         instrumentId,

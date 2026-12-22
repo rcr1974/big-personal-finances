@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
 import { ApiClientError } from "@/ui/api/http-client";
 import {
+  BACKUP_COUNT_ITEMS,
   buildBackupFilename,
   extractApiValidationErrors,
   formatBackupDateTime,
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   exportedAt: "2026-12-19T10:15:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -32,10 +33,26 @@ const SAMPLE_BACKUP: BackupFileDto = {
     valuations: [],
     transactions: [],
     goals: [],
+    analysisInstruments: [],
+    instrumentAnnualReturns: [],
+    instrumentMonthlyReturns: [],
   },
 };
 
 describe("settings/utils", () => {
+  it("BACKUP_COUNT_ITEMS incluye las 6 colecciones patrimoniales y las 3 de Análisis", () => {
+    expect(BACKUP_COUNT_ITEMS.map((item) => item.key)).toEqual([
+      "accounts",
+      "vehicles",
+      "monthlyFlows",
+      "valuations",
+      "transactions",
+      "goals",
+      "analysisInstruments",
+      "instrumentAnnualReturns",
+      "instrumentMonthlyReturns",
+    ]);
+  });
   it("buildBackupFilename genera el nombre finanzas-backup-YYYY-MM-DD.json", () => {
     expect(buildBackupFilename("2026-12-02T18:45:00.000Z")).toBe(
       "finanzas-backup-2026-12-02.json",

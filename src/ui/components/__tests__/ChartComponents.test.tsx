@@ -109,10 +109,15 @@ describe("ChartCard", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
 
     rerender(
-      <ChartCard title="Evolución">
+      <ChartCard
+        title="Evolución"
+        headerAction={<div data-testid="chart-header-action">Acción</div>}
+      >
         <div>Gráfica</div>
       </ChartCard>,
     );
     expect(screen.getByText("Gráfica")).toBeInTheDocument();
+    const headerActionWrapper = screen.getByTestId("chart-header-action").parentElement;
+    expect(headerActionWrapper).toHaveClass("min-w-0", "max-w-full");
   });
 });

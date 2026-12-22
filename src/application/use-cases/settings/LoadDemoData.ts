@@ -1,9 +1,12 @@
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
+  AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
   CapitalTransactionRepository,
+  InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -32,6 +35,18 @@ export interface LoadDemoDataRepositories {
   >;
   readonly goals: Pick<AnnualGoalRepository, "deleteAllByUser" | "insertMany">;
   readonly settings: Pick<AppSettingsRepository, "upsert">;
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 export class LoadDemoDataUseCase {
@@ -47,7 +62,10 @@ export class LoadDemoDataUseCase {
     const demo = DemoDataBuilder.build(userId, this.clock);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres
+      // Orden estricto de borrado por FKs: hijos -> padres (9 tablas)
+      await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
+      await repos.instrumentAnnualReturns.deleteAllByUser(userId);
+      await repos.analysisInstruments.deleteAllByUser(userId);
       await repos.transactions.deleteAllByUser(userId);
       await repos.monthlyFlows.deleteAllByUser(userId);
       await repos.valuations.deleteAllByUser(userId);
@@ -55,7 +73,7 @@ export class LoadDemoDataUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Orden estricto de inserción por FKs: padres -> hijos
+      // Orden estricto de inserción por FKs: padres -> hijos (10 tablas)
       await repos.settings.upsert(userId, demo.settings);
       await repos.accounts.insertMany(userId, demo.accounts);
       await repos.vehicles.insertMany(userId, demo.vehicles);
@@ -63,6 +81,18 @@ export class LoadDemoDataUseCase {
       await repos.valuations.insertMany(userId, demo.valuations);
       await repos.transactions.insertMany(userId, demo.transactions);
       await repos.goals.insertMany(userId, demo.goals);
+      await repos.analysisInstruments.insertMany(
+        userId,
+        demo.analysisInstruments,
+      );
+      await repos.instrumentAnnualReturns.insertMany(
+        userId,
+        demo.instrumentAnnualReturns,
+      );
+      await repos.instrumentMonthlyReturns.insertMany(
+        userId,
+        demo.instrumentMonthlyReturns,
+      );
     });
 
     return LoadDemoDataResponseSchema.parse({
@@ -74,6 +104,9 @@ export class LoadDemoDataUseCase {
         valuations: demo.valuations.length,
         transactions: demo.transactions.length,
         goals: demo.goals.length,
+        analysisInstruments: demo.analysisInstruments.length,
+        instrumentAnnualReturns: demo.instrumentAnnualReturns.length,
+        instrumentMonthlyReturns: demo.instrumentMonthlyReturns.length,
       },
     });
   }

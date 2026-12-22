@@ -49,7 +49,7 @@ export function ChartCard({
           )}
         </div>
         {headerAction !== undefined && (
-          <div className="shrink-0">{headerAction}</div>
+          <div className="min-w-0 max-w-full">{headerAction}</div>
         )}
       </div>
 

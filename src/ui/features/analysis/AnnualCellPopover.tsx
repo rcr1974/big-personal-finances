@@ -62,7 +62,11 @@ export function AnnualCellPopover({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const isBusy = isSaving || isDeleting;
-  const hasExistingData = cell.returnBps !== null;
+  const hasExplicitAnnualData = cell.origin === "explicit";
+  const originDisplayLabel =
+    cell.origin === "computed_monthly"
+      ? "Compuesto 12m"
+      : getReturnSourceLabel(cell.source);
 
   function handleOpenChange(nextOpen: boolean) {
     if (isBusy && !nextOpen) {
@@ -147,7 +151,7 @@ export function AnnualCellPopover({
           className="space-y-3"
         >
           <div className="space-y-0.5">
-            <h3 className="font-display text-sm font-semibold text-ink-primary">
+            <h3 className="font-display text-sm font-semibold text-ink-primary tabular-nums">
               {instrumentName} · {year}
             </h3>
           </div>
@@ -190,11 +194,11 @@ export function AnnualCellPopover({
           </div>
 
           <p className="text-xs text-ink-muted">
-            {`Origen actual: ${getReturnSourceLabel(cell.source)}`}
+            {`Origen actual: ${originDisplayLabel}`}
           </p>
 
           <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-            {hasExistingData ? (
+            {hasExplicitAnnualData ? (
               <button
                 type="button"
                 disabled={isBusy}

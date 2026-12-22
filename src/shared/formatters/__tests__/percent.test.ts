@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   formatBpsToInput,
   formatBpsToPercent,
+  formatDecimalPrice,
   formatRatioToPercent,
+  parseDecimalPriceInput,
   parsePercentInputToBps,
 } from "@/shared/formatters/percent";
 
@@ -87,5 +89,58 @@ describe("formatBpsToInput", () => {
     expect(formatBpsToInput(-1278)).toBe("-12,78");
     expect(formatBpsToInput(0)).toBe("0,00");
     expect(formatBpsToInput(125000)).toBe("+1.250,00");
+  });
+});
+
+describe("formatDecimalPrice", () => {
+  it("devuelve N/D cuando el precio es null o vacío", () => {
+    expect(formatDecimalPrice(null)).toBe("N/D");
+    expect(formatDecimalPrice("")).toBe("N/D");
+    expect(formatDecimalPrice("   ")).toBe("N/D");
+  });
+
+  it("formatea decimales exactos en formato es-ES con separador de miles sobre cadenas sin parseFloat", () => {
+    expect(formatDecimalPrice("217.572")).toBe("217,572");
+    expect(formatDecimalPrice("1217.572")).toBe("1.217,572");
+    expect(formatDecimalPrice("1234567.890123")).toBe("1.234.567,890123");
+    expect(formatDecimalPrice("1217.50")).toBe("1.217,50");
+    expect(formatDecimalPrice("1000")).toBe("1.000");
+    expect(formatDecimalPrice("0.000125")).toBe("0,000125");
+    expect(formatDecimalPrice("00217.5")).toBe("217,5");
+  });
+});
+
+describe("parseDecimalPriceInput", () => {
+  it("parsea precios decimales positivos en es-ES e internacional sin parseFloat", () => {
+    expect(parseDecimalPriceInput("217,572")).toBe("217.572");
+    expect(parseDecimalPriceInput("217.572")).toBe("217.572");
+    expect(parseDecimalPriceInput("1.217,572")).toBe("1217.572");
+    expect(parseDecimalPriceInput("1,217.572")).toBe("1217.572");
+    expect(parseDecimalPriceInput("1000")).toBe("1000");
+    expect(parseDecimalPriceInput("00217,50")).toBe("217.50");
+    expect(parseDecimalPriceInput("0,000125")).toBe("0.000125");
+  });
+
+  it("devuelve null ante valores vacíos, cero, negativos, porcentaje o más de 6 decimales", () => {
+    expect(parseDecimalPriceInput("")).toBeNull();
+    expect(parseDecimalPriceInput("   ")).toBeNull();
+    expect(parseDecimalPriceInput("0")).toBeNull();
+    expect(parseDecimalPriceInput("0,00")).toBeNull();
+    expect(parseDecimalPriceInput("-10,5")).toBeNull();
+    expect(parseDecimalPriceInput("+10,5")).toBeNull();
+    expect(parseDecimalPriceInput("10,5%")).toBeNull();
+    expect(parseDecimalPriceInput("1,1234567")).toBeNull();
+    expect(parseDecimalPriceInput("abc")).toBeNull();
+    expect(parseDecimalPriceInput("1".repeat(16))).toBeNull();
+  });
+
+  it("formatea cadenas largas en tiempo lineal O(N) sin backtracking", () => {
+    const hugeDigits = "9".repeat(20_000);
+    const startedAt = performance.now();
+    const formatted = formatDecimalPrice(hugeDigits);
+    const elapsedMs = performance.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(50);
+    expect(formatted.startsWith("99.999.")).toBe(true);
   });
 });

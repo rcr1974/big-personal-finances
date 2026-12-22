@@ -4,6 +4,7 @@ export {
   type DeleteAnalysisInstrumentRepositories,
 } from "@/application/use-cases/instruments/DeleteAnalysisInstrument";
 export { DeleteAnnualReturnUseCase } from "@/application/use-cases/instruments/DeleteAnnualReturn";
+export { DeleteMonthlyReturnUseCase } from "@/application/use-cases/instruments/DeleteMonthlyReturn";
 export {
   EnsureDefaultBenchmarkUseCase,
   type EnsureDefaultBenchmarkRepositories,
@@ -12,7 +13,16 @@ export {
   GetInstrumentComparisonUseCase,
   type GetInstrumentComparisonQuery,
 } from "@/application/use-cases/instruments/GetInstrumentComparison";
+export {
+  GetInstrumentDetailUseCase,
+  type GetInstrumentDetailQuery,
+} from "@/application/use-cases/instruments/GetInstrumentDetail";
+export {
+  ImportInstrumentCsvUseCase,
+  type ImportInstrumentCsvRepositories,
+} from "@/application/use-cases/instruments/ImportInstrumentCsv";
 export { ListAnalysisInstrumentsUseCase } from "@/application/use-cases/instruments/ListAnalysisInstruments";
+export { PreviewInstrumentCsvImportUseCase } from "@/application/use-cases/instruments/PreviewInstrumentCsvImport";
 export { UpdateAnalysisInstrumentUseCase } from "@/application/use-cases/instruments/UpdateAnalysisInstrument";
 export {
   UpsertAnnualReturnsUseCase,
@@ -22,3 +32,7 @@ export {
   UpsertAnnualReturnsByYearUseCase,
   type UpsertAnnualReturnsByYearRepositories,
 } from "@/application/use-cases/instruments/UpsertAnnualReturnsByYear";
+export {
+  UpsertMonthlyReturnsUseCase,
+  type UpsertMonthlyReturnsRepositories,
+} from "@/application/use-cases/instruments/UpsertMonthlyReturns";

@@ -67,3 +67,36 @@ export const AnnualReturnOriginSchema = z.enum([
   "missing",
 ]);
 export type AnnualReturnOrigin = z.infer<typeof AnnualReturnOriginSchema>;
+
+export const MonthlyReturnOriginSchema = z.enum([
+  "stored",
+  "derived_from_price",
+  "missing",
+]);
+export type MonthlyReturnOrigin = z.infer<typeof MonthlyReturnOriginSchema>;
+
+export const CsvGranularitySchema = z.enum(["auto", "annual", "monthly"]);
+export type CsvGranularity = z.infer<typeof CsvGranularitySchema>;
+
+export const CsvDetectedFormatSchema = z.enum([
+  "investing_monthly",
+  "generic_monthly",
+  "annual",
+]);
+export type CsvDetectedFormat = z.infer<typeof CsvDetectedFormatSchema>;
+
+export const CsvConflictPolicySchema = z.enum([
+  "skip_conflicts",
+  "overwrite_conflicts",
+  "replace_all",
+]);
+export type CsvConflictPolicy = z.infer<typeof CsvConflictPolicySchema>;
+
+export const CsvPreviewRowStatusSchema = z.enum([
+  "new",
+  "overwrite",
+  "skipped",
+  "ignored_empty",
+  "error",
+]);
+export type CsvPreviewRowStatus = z.infer<typeof CsvPreviewRowStatusSchema>;
