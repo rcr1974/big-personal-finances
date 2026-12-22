@@ -59,7 +59,7 @@ function buildSampleSeries(year: number): MonthlyCellDto[] {
 }
 
 describe("MonthlyYearChart (Gráfica 7)", () => {
-  it("muestra título con año, pills de años disponibles, toggle Variación/Precio y dispara onSelectYear", async () => {
+  it("muestra título con año, navegador compacto de años, toggle Variación/Precio y permite navegar con flechas y popover", async () => {
     const user = userEvent.setup();
     const onSelectYear = vi.fn();
 
@@ -78,13 +78,32 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
       screen.getByText("Variación mensual (%) respecto al mes anterior"),
     ).toBeInTheDocument();
 
-    const pill2026 = screen.getByRole("button", { name: "2026" });
-    const pill2025 = screen.getByRole("button", { name: "2025" });
-    expect(pill2026).toHaveAttribute("aria-pressed", "true");
-    expect(pill2025).toHaveAttribute("aria-pressed", "false");
+    const prevButton = screen.getByRole("button", { name: "Año anterior" });
+    const nextButton = screen.getByRole("button", { name: "Año siguiente" });
+    const yearPickerButton = screen.getByRole("button", {
+      name: /Seleccionar año mensual/i,
+    });
 
-    await user.click(pill2025);
+    expect(yearPickerButton).toHaveTextContent("2026");
+    expect(prevButton).toBeEnabled();
+    expect(nextButton).toBeDisabled();
+
+    // Navegar al año anterior con flecha izquierda
+    await user.click(prevButton);
     expect(onSelectYear).toHaveBeenCalledWith(2025);
+
+    // Abrir selector de años en popover y elegir 2024
+    await user.click(yearPickerButton);
+    const option2026 = screen.getByRole("button", { name: "2026" });
+    const option2024 = screen.getByRole("button", { name: "2024" });
+    expect(option2026).toHaveAttribute("aria-pressed", "true");
+    expect(option2024).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(option2024);
+    expect(onSelectYear).toHaveBeenCalledWith(2024);
+    expect(
+      screen.queryByRole("button", { name: "2024" }),
+    ).not.toBeInTheDocument();
 
     const varToggle = screen.getByRole("button", { name: "Variación (%)" });
     const priceToggle = screen.getByRole("button", {
@@ -98,6 +117,61 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
     expect(
       screen.getByText("Precio de cierre mensual (Último)"),
     ).toBeInTheDocument();
+  });
+
+  it("escala con históricos largos (25 años) sin renderizar todos los años en cabecera y respeta límites de flechas", async () => {
+    const user = userEvent.setup();
+    const onSelectYear = vi.fn();
+    const twentyFiveYears = Array.from({ length: 25 }, (_, i) => 2025 - i);
+
+    const { rerender } = render(
+      <MonthlyYearChart
+        availableYears={twentyFiveYears}
+        selectedYear={2001}
+        series={buildSampleSeries(2001)}
+        isLoading={false}
+        onSelectYear={onSelectYear}
+      />,
+    );
+
+    // Con el popover cerrado, los años del histórico no se renderizan como pills en la cabecera
+    expect(screen.queryByRole("button", { name: "2025" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "2011" })).not.toBeInTheDocument();
+
+    // En el año más antiguo (2001): anterior deshabilitado, siguiente habilitado (2002)
+    expect(
+      screen.getByRole("button", { name: "Año anterior" }),
+    ).toBeDisabled();
+    const nextButton = screen.getByRole("button", { name: "Año siguiente" });
+    expect(nextButton).toBeEnabled();
+
+    await user.click(nextButton);
+    expect(onSelectYear).toHaveBeenCalledWith(2002);
+
+    // Al abrir el popover se muestran los 25 años y se puede saltar directo a 2011
+    await user.click(
+      screen.getByRole("button", { name: /Seleccionar año mensual/i }),
+    );
+    expect(screen.getByText("25 años")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "2011" }));
+    expect(onSelectYear).toHaveBeenCalledWith(2011);
+
+    // Si solo hay un año disponible, ambas flechas están deshabilitadas
+    rerender(
+      <MonthlyYearChart
+        availableYears={[2025]}
+        selectedYear={2025}
+        series={buildSampleSeries(2025)}
+        isLoading={false}
+        onSelectYear={onSelectYear}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Año anterior" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Año siguiente" }),
+    ).toBeDisabled();
   });
 
   it("muestra meses ausentes con N/D explícito en la serie mensual sin inventar ceros", () => {

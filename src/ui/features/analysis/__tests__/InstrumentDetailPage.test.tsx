@@ -194,8 +194,8 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
     expect(screen.getByText("Matriz mensual por año")).toBeInTheDocument();
     expect(screen.getByText("Compuesto 12m")).toBeInTheDocument();
 
-    // Cambiar año en Gráfica 7
-    await user.click(screen.getByRole("button", { name: "2025" }));
+    // Cambiar año en Gráfica 7 mediante el navegador de años
+    await user.click(screen.getByRole("button", { name: "Año anterior" }));
     await waitFor(() => {
       const urls = fetchMock.mock.calls.map(([arg]) => String(arg));
       expect(
@@ -296,7 +296,7 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
       await screen.findByText("Detalle mensual · 2026"),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "2025" }));
+    await user.click(screen.getByRole("button", { name: "Año anterior" }));
 
     expect(
       await screen.findByText("Error al cargar el año 2025."),
