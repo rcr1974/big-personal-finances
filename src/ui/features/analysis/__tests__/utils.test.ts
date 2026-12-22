@@ -52,6 +52,7 @@ function makeRow(instrument: AnalysisInstrumentDto): InstrumentComparisonRowDto 
     base100ByYear: {},
     summary: {
       yearsWithData: 0,
+      positiveYearsCount: 0,
       cagrBps: null,
       bestYear: null,
       worstYear: null,

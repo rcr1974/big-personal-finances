@@ -91,5 +91,5 @@ Este documento describe la arquitectura hexagonal, los flujos de ejecución y la
    - **Unitarios puros (`domain/` y `shared/formatters/`):** Instantáneos, sin I/O (`Money`, `YearMonth`, `BalanceCalculator`, `PortfolioCalculator`, `AnomalyDetector`, `GoalCalculator`, `DistributionCalculator`, `BackupIntegrityValidator`, `ReturnMath`, `InstrumentCsvParser`, `InstrumentAnalyticsCalculator`).
    - **Integración (`application/` + `infrastructure/`):** Ejecutados contra **SQLite `:memory:` con las migraciones reales de `drizzle/`**, validando claves foráneas, índices únicos y rollbacks reales de `UnitOfWork`.
    - **Componentes UI (`src/ui/`):** Vitest + Testing Library centrados en comportamiento (`MoneyInput`, `InlineMoneyCell`, `ReconcilePopover`, `ProgressBarWithPace`, `ConfirmDialog`, drawers).
-   - **E2E (`e2e/` — Spec 11):** Playwright contra el servidor compilado real (`dist/server/entry.js` + `dist/web`) y BD temporal `data/e2e-test.db`.
-3. **Puerta automática (`pnpm verify`):** Todo commit debe pasar `pnpm lint && pnpm typecheck && pnpm test:run && pnpm build` (y `pnpm test:e2e` a partir de la Spec 11).
+   - **E2E (`e2e/` — Specs 11 y 13):** Playwright contra el servidor compilado real (`dist/server/entry.js` + `dist/web`) y BD temporal `data/e2e-test.db`.
+3. **Puerta automática (`pnpm verify`):** Todo commit debe pasar `pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build && pnpm test:e2e`.

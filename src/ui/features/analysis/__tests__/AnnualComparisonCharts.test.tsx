@@ -62,6 +62,7 @@ function makeRow(
     base100ByYear,
     summary: {
       yearsWithData: 4,
+      positiveYearsCount: 3,
       cagrBps: 1185,
       bestYear: { year: 2024, returnBps: 2660 },
       worstYear: { year: 2022, returnBps: -1278 },

@@ -65,7 +65,7 @@ export function KpiCard({
           </p>
 
           {subtitle !== undefined && (
-            <p className="text-xs text-ink-muted">{subtitle}</p>
+            <p className="text-xs text-ink-muted tabular-nums">{subtitle}</p>
           )}
         </div>
       )}

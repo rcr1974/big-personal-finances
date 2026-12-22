@@ -186,14 +186,14 @@ Todas las gráficas se envuelven en `<ChartCard>` con selector de rango (`6M | 1
 | **4** | Histórico del Vehículo | `Spec 06` (`/portfolio/:id`) | `ComposedChart` | Misma gramática que Gráfica 3 + `monthlyChangeCents` en `ChartTooltip`. **Punto hueco** si `isEstimated === true`. |
 | **5** | Comparativa Anual en Barras | `Spec 12` (`/analysis`) | `BarChart` | Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable), paleta consistente por instrumento `--color-series-1..8`, `ReferenceLine y={0}`, `null` (`N/D`) sin barra. |
 | **6** | Evolución Anual en Líneas | `Spec 12` (`/analysis`) | `LineChart` | Todos los instrumentos seleccionados por defecto (incl. MSCI World, deseleccionables), toggle `% anual` / `Base 100`, `connectNulls={false}` ante `N/D`, MSCI World destacado con trazo `--color-series-1` discontinuo sutil o grosor `2.5px`. |
-| **7** | Evolución Mensual por Año | `Spec 13` (`/analysis/:id`) | `BarChart` / `LineChart` | Selector de año; barras mensuales `% var.` (`--color-positive` / `--color-negative`, `ReferenceLine y={0}`, `N/D` explícito sin barra) y conmutador a línea de precio `Último` cuando existan precios de cierre. |
+| **7** | Evolución Mensual por Año | `Spec 13` (`/analysis/:id`) | `BarChart` / `LineChart` | Selector de año; barras mensuales `% var.` (`--color-positive` / `--color-negative`, `ReferenceLine y={0}`, `N/D` explícito sin barra) y conmutador a línea de precio `Último` (`EmptyState` con CTA si el año no tiene precios de cierre). |
 
 ---
 
 ## 8. Arquitectura UI de 3 Niveles y Mapa de Componentes
 
 ### 8.1 Los 3 Niveles (Verificados por `eslint-plugin-boundaries`)
-- **Nivel 1 — Primitivos (`src/ui/components/ui/`):** Componentes base de shadcn/ui sobre Tailwind v4 (`button`, `input`, `textarea`, `sheet`, `dialog`, `tabs`, `select`, `switch`, `popover`, `badge`, `checkbox`, `dropdown-menu`, `skeleton`, `sonner`).
+- **Nivel 1 — Primitivos (`src/ui/components/ui/`):** Componentes base de shadcn/ui sobre Tailwind v4 (`button`, `input`, `textarea`, `sheet`, `dialog`, `tabs`, `select`, `switch`, `popover`, `badge`, `dropdown-menu`, `skeleton`, `sonner`).
 - **Nivel 2a — Compartidos puros (`src/ui/components/`):** Presentacionales reutilizables en múltiples pantallas; **prohibido** importar `src/ui/api/`.
 - **Nivel 2b — Compartidos de negocio (`src/ui/components/domain/`):** Componentes con lógica de dominio/API compartidos entre 2 o más features (evita cualquier import cruzado entre carpetas de `src/ui/features/*`).
 - **Nivel 3 — Features (`src/ui/features/<modulo>/`):** Pantallas, formularios y gráficas específicas de un módulo, estrictamente aisladas entre sí.
@@ -212,4 +212,4 @@ Auditar `src/ui/components/` antes de cada sesión Frontend; no crear componente
 | **08** | `S19` | `ProgressBarWithPace` | `src/ui/components/` |
 | **10** | `S24` | **Ampliación:** prop `confirmKeyword?: string` en `ConfirmDialog` | `src/ui/components/` |
 | **12** | `S28` | **Ampliación:** prop `subtitle?: string` en `DataTableCard`; reutilización de `ChartCard`, `ChartTooltip`, `DrawerShell`, `ConfirmDialog`, `EmptyState`, `InlineBanner`, `TableSkeleton`; comparador anual, popover inline y carga batch aislados en `src/ui/features/analysis/` | `src/ui/components/` y `src/ui/features/analysis/` |
-| **13** | `S31` | Detalle mensual (`MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer`) y `CsvImportDialog` (con panel de ayuda de formato CSV + descarga de plantilla) aislados en `src/ui/features/analysis/` | `src/ui/features/analysis/` |
+| **13** | `S31` | Pantalla de detalle mensual (`InstrumentDetailPage` en `/analysis/:id`), `MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer` (doble pestaña Anual/Mensual) y `CsvImportDialog` (panel de ayuda de formato CSV + descarga de plantilla + `DataTable`) aislados en `src/ui/features/analysis/` | `src/ui/features/analysis/` |

@@ -326,4 +326,136 @@ describe("CsvImportDialog", () => {
       screen.getByRole("button", { name: /Importar 0 registros/i }),
     ).toBeDisabled();
   });
+
+  it("no reinicia la ayuda desplegada ni el texto pegado cuando cambia la referencia de instruments mientras está abierto", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    const firstInstrument = INSTRUMENTS[1];
+    if (firstInstrument === undefined) {
+      throw new Error("Fixture inválido");
+    }
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <CsvImportDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          instruments={[firstInstrument]}
+          defaultInstrumentId={ETF_ID}
+        />
+      </QueryClientProvider>,
+    );
+
+    const helpButton = screen.getByRole("button", {
+      name: /¿Cómo debe ser el formato del CSV\?/i,
+    });
+    await user.click(helpButton);
+    expect(helpButton).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByRole("button", { name: /Pegar texto CSV/i }));
+    const textarea = screen.getByLabelText(/Contenido CSV/i);
+    await user.type(textarea, 'Año,% var.\n2025,"+10,15%"');
+
+    // Simula la resolución asíncrona de useAnalysisInstruments cambiando la referencia de instruments
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <CsvImportDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          instruments={[...INSTRUMENTS]}
+          defaultInstrumentId={ETF_ID}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(helpButton).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText(/Contenido CSV/i)).toHaveValue(
+      'Año,% var.\n2025,"+10,15%"',
+    );
+  });
+
+  it("rechaza localmente archivos >900 KB sin llamar a la API, invalida preview al editar el texto pegado, muestra singular '1 registro' y error de API", async () => {
+    const user = userEvent.setup();
+    const singlePreview: CsvImportPreviewResponseDto = {
+      isValid: true,
+      detectedFormat: "annual",
+      detectedGranularity: "annual",
+      totalDataRows: 1,
+      validCount: 1,
+      newCount: 1,
+      overwriteCount: 0,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      errorCount: 0,
+      rows: [
+        {
+          lineNumber: 2,
+          period: "2025",
+          closePrice: null,
+          returnBps: 1015,
+          status: "new",
+          existingSource: null,
+          errorMessage: null,
+        },
+      ],
+      errors: [],
+    };
+
+    let failPreview = false;
+    const fetchMock = vi.fn(async () => {
+      if (failPreview) {
+        return createJsonResponse(
+          { code: "INTERNAL_ERROR", message: "Error al validar CSV en servidor." },
+          500,
+        );
+      }
+      return createJsonResponse(singlePreview);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDialog();
+
+    // Archivo >900 KB rechazado en cliente sin red
+    const hugeFile = new File(["a".repeat(900_001)], "gigante.csv", {
+      type: "text/csv",
+    });
+    await user.upload(
+      screen.getByLabelText("Seleccionar archivo CSV"),
+      hugeFile,
+    );
+    expect(
+      await screen.findByText(/supera el tamaño máximo permitido \(900 KB\)/i),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Pegar CSV válido -> botón en singular "Importar 1 registro"
+    await user.click(screen.getByRole("button", { name: /Pegar texto CSV/i }));
+    const textarea = screen.getByLabelText(/Contenido CSV/i);
+    await user.type(textarea, 'Año,% var.\n2025,"+10,15%"');
+    await user.click(screen.getByRole("button", { name: /Previsualizar CSV/i }));
+
+    const singleBtn = await screen.findByRole("button", {
+      name: "Importar 1 registro",
+    });
+    expect(singleBtn).toBeEnabled();
+
+    // Editar el texto pegado invalida el preview previo (deshabilita Importar)
+    await user.type(textarea, "\n2024,\"+5,00%\"");
+    expect(
+      screen.getByRole("button", { name: "Importar 0 registros" }),
+    ).toBeDisabled();
+
+    // Error de API al previsualizar -> muestra InlineBanner con el mensaje del servidor
+    failPreview = true;
+    await user.click(screen.getByRole("button", { name: /Previsualizar CSV/i }));
+    expect(
+      await screen.findByText("Error al validar CSV en servidor."),
+    ).toBeInTheDocument();
+  });
 });

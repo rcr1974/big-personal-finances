@@ -97,6 +97,7 @@ function createDetailResponse(selectedYear = 2026): InstrumentDetailResponseDto 
     selectedYearSeries: selectedYear === 2025 ? months2025 : months2026,
     summary: {
       yearsWithData: 1,
+      positiveYearsCount: 1,
       cagrBps: 1268,
       bestYear: { year: 2025, returnBps: 1268 },
       worstYear: { year: 2025, returnBps: 1268 },
@@ -265,5 +266,98 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
         level: 1,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("muestra banner de error con Reintentar si falla el cambio de año aunque existan datos previos en caché (keepPrevious)", async () => {
+    const user = userEvent.setup();
+    let failYear2025 = true;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === `/api/instruments/${INSTRUMENT_ID}/detail`) {
+        const yearParam = url.searchParams.get("year");
+        if (yearParam === "2025" && failYear2025) {
+          return createJsonResponse(
+            { code: "INTERNAL_ERROR", message: "Error al cargar el año 2025." },
+            500,
+          );
+        }
+        return createJsonResponse(
+          createDetailResponse(yearParam !== null ? Number(yearParam) : 2026),
+        );
+      }
+      return createJsonResponse({ instruments: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDetailPage();
+
+    expect(
+      await screen.findByText("Detalle mensual · 2026"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "2025" }));
+
+    expect(
+      await screen.findByText("Error al cargar el año 2025."),
+    ).toBeInTheDocument();
+
+    failYear2025 = false;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(
+      await screen.findByText("Detalle mensual · 2025"),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra estado Loading (skeletons) y estado Empty con N/D y CTA Importar CSV cuando el instrumento no tiene históricos", async () => {
+    const deferred: { resolve?: (value: Response) => void } = {};
+    const pendingPromise = new Promise<Response>((resolve) => {
+      deferred.resolve = resolve;
+    });
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === `/api/instruments/${INSTRUMENT_ID}/detail`) {
+        return pendingPromise;
+      }
+      return createJsonResponse({ instruments: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDetailPage();
+
+    // Estado Loading: skeletons activos
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+
+    const emptyDetail: InstrumentDetailResponseDto = {
+      instrument: {
+        ...createDetailResponse().instrument,
+        annualYearsCount: 0,
+        monthlyRecordsCount: 0,
+        firstYear: null,
+        lastYear: null,
+      },
+      availableYears: [],
+      selectedYear: null,
+      yearRows: [],
+      selectedYearSeries: [],
+      summary: {
+        yearsWithData: 0,
+        positiveYearsCount: 0,
+        cagrBps: null,
+        bestYear: null,
+        worstYear: null,
+        positiveYearsRatio: null,
+      },
+    };
+    deferred.resolve?.(createJsonResponse(emptyDetail));
+
+    expect(
+      await screen.findByText("Sin datos mensuales disponibles"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Aún no hay históricos registrados para este instrumento"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("N/D").length).toBeGreaterThanOrEqual(4);
   });
 });

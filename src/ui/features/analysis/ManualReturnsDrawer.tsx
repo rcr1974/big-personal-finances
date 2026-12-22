@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import {
   type AnalysisInstrumentDto,
@@ -265,6 +266,8 @@ export interface ManualReturnsDrawerProps {
   initialYear?: number | null;
   yearRows: readonly InstrumentDetailYearRowDto[];
   isLoadingHistory?: boolean;
+  historyError?: string | null;
+  onRetryHistory?: () => void;
   onSubmitAnnual: (input: UpsertAnnualReturnsInput) => Promise<void> | void;
   onSubmitMonthly: (input: UpsertMonthlyReturnsInput) => Promise<void> | void;
   isSubmitting?: boolean;
@@ -279,12 +282,17 @@ export function ManualReturnsDrawer({
   initialYear = null,
   yearRows,
   isLoadingHistory = false,
+  historyError = null,
+  onRetryHistory,
   onSubmitAnnual,
   onSubmitMonthly,
   isSubmitting = false,
   submitError = null,
 }: ManualReturnsDrawerProps) {
   const currentCalendarYear = new Date().getFullYear();
+  const wasOpenRef = useRef(false);
+  const lastInstrumentIdRef = useRef<string | null>(instrument?.id ?? null);
+  const didSyncInitialYearRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<ManualReturnsDrawerTab>(initialTab);
   const [selectedYear, setSelectedYear] = useState<number>(
@@ -296,16 +304,44 @@ export function ManualReturnsDrawer({
   const [newYearError, setNewYearError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
+    const currentId = instrument?.id ?? null;
+    const justOpened = open && !wasOpenRef.current;
+    const instrumentChanged = currentId !== lastInstrumentIdRef.current;
+    wasOpenRef.current = open;
+    lastInstrumentIdRef.current = currentId;
+
+    if (!open || instrumentChanged) {
+      setCustomYears([]);
+    }
+
+    if (justOpened || (open && instrumentChanged)) {
       setActiveTab(initialTab);
       const fallbackYear =
         initialYear ?? yearRows[0]?.year ?? currentCalendarYear;
       setSelectedYear(fallbackYear);
+      didSyncInitialYearRef.current =
+        initialYear !== null || yearRows.length > 0;
       setAddingYearOpen(false);
       setNewYearDraft("");
       setNewYearError(null);
     }
-  }, [open, initialTab, initialYear, yearRows, currentCalendarYear]);
+  }, [open, instrument?.id, initialTab, initialYear, yearRows, currentCalendarYear]);
+
+  useEffect(() => {
+    if (
+      open &&
+      !isLoadingHistory &&
+      !didSyncInitialYearRef.current &&
+      initialYear === null &&
+      yearRows.length > 0
+    ) {
+      const latestYear = yearRows[0]?.year;
+      if (latestYear !== undefined) {
+        setSelectedYear(latestYear);
+      }
+      didSyncInitialYearRef.current = true;
+    }
+  }, [open, isLoadingHistory, initialYear, yearRows]);
 
   const selectableYears = useMemo(() => {
     const yearSet = new Set<number>([currentCalendarYear, selectedYear]);
@@ -494,6 +530,8 @@ export function ManualReturnsDrawer({
 
   const activeFormId =
     activeTab === "annual" ? FORM_ID_ANNUAL : FORM_ID_MONTHLY;
+  const hasHistoryError =
+    historyError !== null && historyError.trim().length > 0;
 
   return (
     <DrawerShell
@@ -518,7 +556,7 @@ export function ManualReturnsDrawer({
           <Button
             type="submit"
             form={activeFormId}
-            disabled={isSubmitting || isLoadingHistory}
+            disabled={isSubmitting || isLoadingHistory || hasHistoryError}
           >
             {isSubmitting ? "Guardando..." : "Guardar cambios"}
           </Button>
@@ -526,6 +564,17 @@ export function ManualReturnsDrawer({
       }
     >
       <div className="space-y-4">
+        {hasHistoryError && (
+          <InlineBanner
+            variant="error"
+            title="No se pudo cargar el histórico"
+            message={historyError}
+            {...(onRetryHistory !== undefined
+              ? { onRetry: onRetryHistory }
+              : {})}
+          />
+        )}
+
         {submitError !== null && submitError.length > 0 && (
           <InlineBanner variant="error" message={submitError} />
         )}
@@ -731,7 +780,12 @@ export function ManualReturnsDrawer({
                       value={String(selectedYear)}
                       onValueChange={(value) => {
                         const parsed = parseYearInput(value);
-                        if (parsed !== null) {
+                        if (parsed !== null && parsed !== selectedYear) {
+                          if (monthlyForm.formState.isDirty) {
+                            toast.info(
+                              `Se han descartado los cambios sin guardar de ${selectedYear}.`,
+                            );
+                          }
                           setSelectedYear(parsed);
                         }
                       }}

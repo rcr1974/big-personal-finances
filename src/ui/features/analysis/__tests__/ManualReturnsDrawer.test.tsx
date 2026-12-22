@@ -249,4 +249,33 @@ describe("ManualReturnsDrawer", () => {
     expect(octReturn).toHaveAttribute("aria-invalid", "true");
     expect(onSubmitMonthly).not.toHaveBeenCalled();
   });
+
+  it("muestra banner de error con Reintentar y deshabilita Guardar cambios si falla la carga del histórico", async () => {
+    const user = userEvent.setup();
+    const onRetryHistory = vi.fn();
+
+    render(
+      <ManualReturnsDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        instrument={SAMPLE_INSTRUMENT}
+        initialTab="monthly"
+        yearRows={[]}
+        historyError="No se pudo cargar el histórico del instrumento."
+        onRetryHistory={onRetryHistory}
+        onSubmitAnnual={vi.fn()}
+        onSubmitMonthly={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("No se pudo cargar el histórico del instrumento."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Guardar cambios" }),
+    ).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetryHistory).toHaveBeenCalledTimes(1);
+  });
 });

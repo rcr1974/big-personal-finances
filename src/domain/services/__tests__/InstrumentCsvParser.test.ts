@@ -261,4 +261,51 @@ describe("InstrumentCsvParser (RFC-4180 puro, cero parseFloat)", () => {
     const overflow = InstrumentCsvParser.parse(tooManyLines.join("\n"), "annual");
     expect(overflow.errors.some((e) => e.includes("5.000"))).toBe(true);
   });
+
+  it("resiste entradas largas con espacios sin ReDoS en parseMonthlyPeriod", () => {
+    const adversarialDate = `a${" ".repeat(50_000)}!`;
+    const csv = `Fecha,Último,% var.\n"${adversarialDate}","100,00","+1,00%"`;
+
+    const startedAt = performance.now();
+    const result = InstrumentCsvParser.parse(csv, "monthly");
+    const elapsedMs = performance.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(100);
+    expect(result.rows[0]?.kind).toBe("error");
+    expect(result.rows[0]?.lineNumber).toBe(2);
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect((result.rows[0]?.errorMessage ?? "").length).toBeLessThan(200);
+  });
+
+  it("rechaza filas con columnas sobrantes no vacías (comas decimales sin comillas) y acepta decimales entrecomillados o separador ';'", () => {
+    const unquotedMonthly = [
+      "Fecha,Último,% var.",
+      "2025-01,100,50,2,50%",
+    ].join("\n");
+    const monthlyRes = InstrumentCsvParser.parse(unquotedMonthly, "monthly");
+    expect(monthlyRes.rows[0]?.kind).toBe("error");
+    expect(monthlyRes.rows[0]?.errorMessage).toMatch(/columnas/i);
+    expect(monthlyRes.errors.length).toBeGreaterThan(0);
+
+    const unquotedAnnual = ["Año,% var.", "2025,+10,15%"].join("\n");
+    const annualErrRes = InstrumentCsvParser.parse(unquotedAnnual, "annual");
+    expect(annualErrRes.rows[0]?.kind).toBe("error");
+    expect(annualErrRes.rows[0]?.errorMessage).toMatch(/columnas/i);
+
+    const quotedAnnual = ['Año,% var.', '2025,"+10,15%"'].join("\n");
+    const annualOkRes = InstrumentCsvParser.parse(quotedAnnual, "annual");
+    expect(annualOkRes.errors).toEqual([]);
+    expect(annualOkRes.rows[0]?.kind).toBe("valid");
+    expect(annualOkRes.rows[0]?.returnBps).toBe(1015);
+
+    const trailingEmptySemi = [
+      "Fecha;Precio;% var.",
+      "2025-01;100,50;+2,15%;",
+    ].join("\n");
+    const trailingOkRes = InstrumentCsvParser.parse(trailingEmptySemi, "monthly");
+    expect(trailingOkRes.errors).toEqual([]);
+    expect(trailingOkRes.rows[0]?.kind).toBe("valid");
+    expect(trailingOkRes.rows[0]?.closePrice).toBe("100.50");
+    expect(trailingOkRes.rows[0]?.returnBps).toBe(215);
+  });
 });

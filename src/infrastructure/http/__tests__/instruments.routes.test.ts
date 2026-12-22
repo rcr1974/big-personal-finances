@@ -752,13 +752,52 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     expect(portfolioAfter).toEqual(portfolioBefore);
   });
 
-  it("exige sesión (401) y CSRF X-Cierre-Client (403) en las 5 nuevas rutas mensuales y CSV (S29)", async () => {
+  it("exige sesión (401) y CSRF X-Cierre-Client (403) con ApiErrorSchema en las 5 nuevas rutas mensuales y CSV (S29)", async () => {
     const fakeId = "00000000-0000-4000-8000-000000000000";
+    const unauthHeaders = {
+      Host: "127.0.0.1:3456",
+      "Content-Type": "application/json",
+      "X-Cierre-Client": "web",
+    };
 
-    const unauthDetail = await app.request(`/api/instruments/${fakeId}/detail`, {
-      headers: { Host: "127.0.0.1:3456" },
-    });
-    expect(unauthDetail.status).toBe(401);
+    const unauthRequests = [
+      app.request(`/api/instruments/${fakeId}/detail`, {
+        headers: { Host: "127.0.0.1:3456" },
+      }),
+      app.request(`/api/instruments/${fakeId}/monthly-returns`, {
+        method: "PUT",
+        headers: unauthHeaders,
+        body: JSON.stringify({
+          entries: [{ yearMonth: "2026-12", closePrice: "217.572", returnBps: -298 }],
+          deletions: [],
+        }),
+      }),
+      app.request(`/api/instruments/${fakeId}/monthly-returns/2026-12`, {
+        method: "DELETE",
+        headers: { Host: "127.0.0.1:3456", "X-Cierre-Client": "web" },
+      }),
+      app.request(`/api/instruments/${fakeId}/import-csv/preview`, {
+        method: "POST",
+        headers: unauthHeaders,
+        body: JSON.stringify({ csvContent: "Año;% var.\n2025;+6,77%" }),
+      }),
+      app.request(`/api/instruments/${fakeId}/import-csv/apply`, {
+        method: "POST",
+        headers: unauthHeaders,
+        body: JSON.stringify({
+          granularity: "annual",
+          csvContent: "Año;% var.\n2025;+6,77%",
+        }),
+      }),
+    ];
+
+    for (const reqPromise of unauthRequests) {
+      const res = await reqPromise;
+      expect(res.status).toBe(401);
+      const body = await res.json();
+      expect(ApiErrorSchema.parse(body).code).toBe("UNAUTHORIZED");
+      expect(JSON.stringify(body)).not.toContain("stack");
+    }
 
     const noCsrfHeaders = {
       Host: "127.0.0.1:3456",
@@ -766,53 +805,44 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       "Content-Type": "application/json",
     };
 
-    const noCsrfPutMonthly = await app.request(
-      `/api/instruments/${fakeId}/monthly-returns`,
-      {
+    const noCsrfRequests = [
+      app.request(`/api/instruments/${fakeId}/monthly-returns`, {
         method: "PUT",
         headers: noCsrfHeaders,
         body: JSON.stringify({
           entries: [{ yearMonth: "2026-12", closePrice: "217.572", returnBps: -298 }],
           deletions: [],
         }),
-      },
-    );
-    expect(noCsrfPutMonthly.status).toBe(403);
-
-    const noCsrfDeleteMonthly = await app.request(
-      `/api/instruments/${fakeId}/monthly-returns/2026-12`,
-      {
+      }),
+      app.request(`/api/instruments/${fakeId}/monthly-returns/2026-12`, {
         method: "DELETE",
         headers: {
           Host: "127.0.0.1:3456",
           Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
         },
-      },
-    );
-    expect(noCsrfDeleteMonthly.status).toBe(403);
-
-    const noCsrfPreview = await app.request(
-      `/api/instruments/${fakeId}/import-csv/preview`,
-      {
+      }),
+      app.request(`/api/instruments/${fakeId}/import-csv/preview`, {
         method: "POST",
         headers: noCsrfHeaders,
-        body: JSON.stringify({ csvContent: "Año,% var.\n2025,+6,77%" }),
-      },
-    );
-    expect(noCsrfPreview.status).toBe(403);
-
-    const noCsrfApply = await app.request(
-      `/api/instruments/${fakeId}/import-csv/apply`,
-      {
+        body: JSON.stringify({ csvContent: "Año;% var.\n2025;+6,77%" }),
+      }),
+      app.request(`/api/instruments/${fakeId}/import-csv/apply`, {
         method: "POST",
         headers: noCsrfHeaders,
         body: JSON.stringify({
           granularity: "annual",
-          csvContent: "Año,% var.\n2025,+6,77%",
+          csvContent: "Año;% var.\n2025;+6,77%",
         }),
-      },
-    );
-    expect(noCsrfApply.status).toBe(403);
+      }),
+    ];
+
+    for (const reqPromise of noCsrfRequests) {
+      const res = await reqPromise;
+      expect(res.status).toBe(403);
+      const body = await res.json();
+      expect(ApiErrorSchema.parse(body).code).toBe("FORBIDDEN");
+      expect(JSON.stringify(body)).not.toContain("stack");
+    }
   });
 
   it("flujo HTTP completo S29: PUT/DELETE monthly-returns, POST import-csv/preview y apply (Investing.com ES), GET detail y reflejo Regla 2B en comparison", async () => {
@@ -954,5 +984,157 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     expect(ApiErrorSchema.parse(await delAgainRes.json()).code).toBe(
       "NOT_FOUND",
     );
+  });
+
+  it("valida errores 400 VALIDATION_ERROR y 404 NOT_FOUND con ApiErrorSchema en rutas S29 y mantiene aislamiento patrimonial", async () => {
+    const dashboardBefore = await (
+      await app.request("/api/dashboard", { headers: authHeaders() })
+    ).json();
+    const portfolioBefore = await (
+      await app.request("/api/portfolio", { headers: authHeaders() })
+    ).json();
+
+    const fund = AnalysisInstrumentDtoSchema.parse(
+      await (
+        await app.request("/api/instruments", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "ETF Errores S29",
+            type: "etf",
+          }),
+        })
+      ).json(),
+    );
+
+    const missingId = "00000000-0000-4000-8000-000000000000";
+
+    // 400 VALIDATION_ERROR (UUID inválido, year inválido, yearMonth inválido, payload vacío, granularity auto en apply, CSV con error bloqueante)
+    const badRequests: Array<() => Response | Promise<Response>> = [
+      () =>
+        app.request("/api/instruments/no-es-uuid/detail", {
+          headers: authHeaders(),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/detail?year=1899`, {
+          headers: authHeaders(),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/monthly-returns/2026-13`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/monthly-returns`, {
+          method: "PUT",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ entries: [], deletions: [] }),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/monthly-returns`, {
+          method: "PUT",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            entries: [{ yearMonth: "2026-01", closePrice: null, returnBps: null }],
+            deletions: [],
+          }),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/import-csv/apply`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            granularity: "auto",
+            csvContent: "Año;% var.\n2025;+5,00%",
+          }),
+        }),
+      () =>
+        app.request(`/api/instruments/${fund.id}/import-csv/apply`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            granularity: "annual",
+            csvContent: "Año;% var.\n2025;no-valido",
+          }),
+        }),
+    ];
+
+    for (const sendRequest of badRequests) {
+      const res = await sendRequest();
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(ApiErrorSchema.parse(body).code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body)).not.toContain("stack");
+    }
+
+    // 404 NOT_FOUND en las 4 rutas de detalle/mensual/CSV para instrumento inexistente
+    const notFoundRequests: Array<() => Response | Promise<Response>> = [
+      () =>
+        app.request(`/api/instruments/${missingId}/detail`, {
+          headers: authHeaders(),
+        }),
+      () =>
+        app.request(`/api/instruments/${missingId}/monthly-returns`, {
+          method: "PUT",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            entries: [{ yearMonth: "2026-01", closePrice: "100.00", returnBps: null }],
+            deletions: [],
+          }),
+        }),
+      () =>
+        app.request(`/api/instruments/${missingId}/import-csv/preview`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ csvContent: "Año;% var.\n2025;+5,00%" }),
+        }),
+      () =>
+        app.request(`/api/instruments/${missingId}/import-csv/apply`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            granularity: "annual",
+            csvContent: "Año;% var.\n2025;+5,00%",
+          }),
+        }),
+    ];
+
+    for (const sendRequest of notFoundRequests) {
+      const res = await sendRequest();
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(ApiErrorSchema.parse(body).code).toBe("NOT_FOUND");
+      expect(JSON.stringify(body)).not.toContain("stack");
+    }
+
+    // Importación CSV anual real + verificación de aislamiento patrimonial
+    const annualApply = await app.request(
+      `/api/instruments/${fund.id}/import-csv/apply`,
+      {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          granularity: "annual",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: 'Año,% var.\n2025,"+10,15%"',
+        }),
+      },
+    );
+    expect(annualApply.status).toBe(200);
+    expect(CsvImportApplyResponseSchema.parse(await annualApply.json())).toEqual({
+      importedCount: 1,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      granularity: "annual",
+    });
+
+    const dashboardAfter = await (
+      await app.request("/api/dashboard", { headers: authHeaders() })
+    ).json();
+    const portfolioAfter = await (
+      await app.request("/api/portfolio", { headers: authHeaders() })
+    ).json();
+    expect(dashboardAfter).toEqual(dashboardBefore);
+    expect(portfolioAfter).toEqual(portfolioBefore);
   });
 });

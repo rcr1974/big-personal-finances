@@ -534,4 +534,293 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
       .where(eq(instrumentMonthlyReturns.instrumentId, fund.id));
     expect(remainingMonthly).toHaveLength(0);
   });
+
+  it("PreviewInstrumentCsvImport e ImportInstrumentCsv soportan granularidad anual (skip/overwrite/replace_all + rollback) y rechazan CSV con errores o 0 filas válidas", async () => {
+    const fund = await container.useCases.instruments.create.execute(USER_A, {
+      name: "Fondo Anual CSV",
+      type: "fund",
+    });
+
+    // Datos previos: 2 anuales manuales (2022, 2023) y 1 mensual (2026-01, no debe borrarse en replace_all anual)
+    await container.useCases.instruments.upsertAnnualReturns.execute(
+      USER_A,
+      fund.id,
+      {
+        entries: [
+          { year: 2022, returnBps: -1200 },
+          { year: 2023, returnBps: 1500 },
+        ],
+        deletions: [],
+      },
+    );
+    await container.useCases.instruments.upsertMonthlyReturns.execute(
+      USER_A,
+      fund.id,
+      {
+        entries: [{ yearMonth: "2026-01", closePrice: "100.00", returnBps: 100 }],
+        deletions: [],
+      },
+    );
+
+    const annualCsv = [
+      "Año;% var.",
+      "2023;+16,50%",
+      "2024;+24,10%",
+      "2025;N/D",
+    ].join("\n");
+
+    const preview =
+      await container.useCases.instruments.previewCsvImport.execute(
+        USER_A,
+        fund.id,
+        {
+          granularity: "auto",
+          conflictPolicy: "skip_conflicts",
+          csvContent: annualCsv,
+        },
+      );
+    expect(preview.isValid).toBe(true);
+    expect(preview.detectedFormat).toBe("annual");
+    expect(preview.detectedGranularity).toBe("annual");
+    expect(preview.newCount).toBe(1);
+    expect(preview.skippedCount).toBe(1);
+    expect(preview.ignoredEmptyCount).toBe(1);
+
+    // 1. skip_conflicts anual: añade 2024, mantiene 2023 manual
+    const skipAnnual = await container.useCases.instruments.importCsv.execute(
+      USER_A,
+      fund.id,
+      {
+        granularity: "annual",
+        conflictPolicy: "skip_conflicts",
+        csvContent: annualCsv,
+      },
+    );
+    expect(skipAnnual).toEqual({
+      importedCount: 1,
+      skippedCount: 1,
+      ignoredEmptyCount: 1,
+      granularity: "annual",
+    });
+    let annuals =
+      await container.repositories.instrumentAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(annuals.find((a) => a.year === 2023)?.returnBps).toBe(1500);
+    expect(annuals.find((a) => a.year === 2024)?.source).toBe("csv");
+
+    // 2. overwrite_conflicts anual: sobrescribe 2023 a +1650 bps y conserva 2022
+    await container.useCases.instruments.importCsv.execute(USER_A, fund.id, {
+      granularity: "annual",
+      conflictPolicy: "overwrite_conflicts",
+      csvContent: annualCsv,
+    });
+    annuals =
+      await container.repositories.instrumentAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(annuals.map((a) => a.year)).toEqual([2022, 2023, 2024]);
+    expect(annuals.find((a) => a.year === 2023)?.returnBps).toBe(1650);
+
+    // 3. Rollback atómico en replace_all anual si falla upsertMany tras deleteByInstrument
+    const failingAnnualUow =
+      new DrizzleUnitOfWork<ImportInstrumentCsvRepositories>(
+        container.db,
+        (tx) => {
+          const realInst = new DrizzleAnalysisInstrumentRepository(tx);
+          const realAnnual = new DrizzleInstrumentAnnualReturnRepository(tx);
+          const realMonthly = new DrizzleInstrumentMonthlyReturnRepository(tx);
+          return {
+            analysisInstruments: {
+              findById: (uId, id) => realInst.findById(uId, id),
+            },
+            instrumentAnnualReturns: {
+              findByInstrument: (uId, iId) =>
+                realAnnual.findByInstrument(uId, iId),
+              deleteByInstrument: (uId, iId) =>
+                realAnnual.deleteByInstrument(uId, iId),
+              upsertMany: async () => {
+                throw new Error("Fallo simulado en replace_all anual");
+              },
+            },
+            instrumentMonthlyReturns: {
+              findByInstrument: (uId, iId) =>
+                realMonthly.findByInstrument(uId, iId),
+              upsertMany: (uId, items) => realMonthly.upsertMany(uId, items),
+              deleteByInstrument: (uId, iId) =>
+                realMonthly.deleteByInstrument(uId, iId),
+            },
+          };
+        },
+      );
+    const failingAnnualImport = new ImportInstrumentCsvUseCase(
+      failingAnnualUow,
+      clock,
+    );
+    await expect(
+      failingAnnualImport.execute(USER_A, fund.id, {
+        granularity: "annual",
+        conflictPolicy: "replace_all",
+        csvContent: annualCsv,
+      }),
+    ).rejects.toThrow("Fallo simulado en replace_all anual");
+
+    annuals =
+      await container.repositories.instrumentAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(annuals.map((a) => a.year)).toEqual([2022, 2023, 2024]);
+
+    // 4. replace_all anual real: elimina 2022, conserva 2023-2024 y NO borra mensuales
+    await container.useCases.instruments.importCsv.execute(USER_A, fund.id, {
+      granularity: "annual",
+      conflictPolicy: "replace_all",
+      csvContent: annualCsv,
+    });
+    annuals =
+      await container.repositories.instrumentAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(annuals.map((a) => a.year)).toEqual([2023, 2024]);
+    const monthlyUntouched =
+      await container.repositories.instrumentMonthlyReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(monthlyUntouched).toHaveLength(1);
+
+    // 5. Rechaza CSV con errores bloqueantes y CSV con solo filas N/D (0 válidas)
+    await expect(
+      container.useCases.instruments.importCsv.execute(USER_A, fund.id, {
+        granularity: "annual",
+        conflictPolicy: "overwrite_conflicts",
+        csvContent: "Año;% var.\n2024;no-valido",
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    const allEmptyPreview =
+      await container.useCases.instruments.previewCsvImport.execute(
+        USER_A,
+        fund.id,
+        {
+          granularity: "annual",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: "Año;% var.\n2024;N/D",
+        },
+      );
+    expect(allEmptyPreview.isValid).toBe(false);
+    expect(allEmptyPreview.validCount).toBe(0);
+    expect(allEmptyPreview.ignoredEmptyCount).toBe(1);
+
+    await expect(
+      container.useCases.instruments.importCsv.execute(USER_A, fund.id, {
+        granularity: "annual",
+        conflictPolicy: "overwrite_conflicts",
+        csvContent: "Año;% var.\n2024;N/D",
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it("aplica aislamiento BOLA por userId, 404 NotFoundError y validaciones de borde en todos los casos de uso mensuales y CSV", async () => {
+    const fundA = await container.useCases.instruments.create.execute(USER_A, {
+      name: "Fondo Privado A",
+      type: "etf",
+    });
+    await container.useCases.instruments.upsertMonthlyReturns.execute(
+      USER_A,
+      fundA.id,
+      {
+        entries: [{ yearMonth: "2026-01", closePrice: "100.00", returnBps: 100 }],
+        deletions: [],
+      },
+    );
+
+    const missingId = "00000000-0000-4000-8000-000000000000";
+    const validAnnualCsv = "Año;% var.\n2025;+5,00%";
+
+    // BOLA (USER_B -> NotFoundError) y NotFoundError por ID inexistente
+    for (const [uId, targetId] of [
+      [USER_B, fundA.id],
+      [USER_A, missingId],
+    ] as const) {
+      await expect(
+        container.useCases.instruments.upsertMonthlyReturns.execute(
+          uId,
+          targetId,
+          {
+            entries: [{ yearMonth: "2026-02", closePrice: "101.00", returnBps: null }],
+            deletions: [],
+          },
+        ),
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        container.useCases.instruments.deleteMonthlyReturn.execute(
+          uId,
+          targetId,
+          "2026-01",
+        ),
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        container.useCases.instruments.previewCsvImport.execute(uId, targetId, {
+          granularity: "auto",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: validAnnualCsv,
+        }),
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        container.useCases.instruments.importCsv.execute(uId, targetId, {
+          granularity: "annual",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: validAnnualCsv,
+        }),
+      ).rejects.toThrow(NotFoundError);
+    }
+
+    // Validaciones de borde: yearMonth duplicado, año fuera de rango y query.year inválido
+    await expect(
+      container.useCases.instruments.upsertMonthlyReturns.execute(
+        USER_A,
+        fundA.id,
+        {
+          entries: [
+            { yearMonth: "2026-03", closePrice: "101.00", returnBps: null },
+            { yearMonth: "2026-03", closePrice: "102.00", returnBps: null },
+          ],
+          deletions: [],
+        },
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.instruments.upsertMonthlyReturns.execute(
+        USER_A,
+        fundA.id,
+        {
+          entries: [],
+          deletions: ["1899-12"],
+        },
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.instruments.deleteMonthlyReturn.execute(
+        USER_A,
+        fundA.id,
+        "2101-01",
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.instruments.getDetail.execute(USER_A, fundA.id, {
+        year: 1899,
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
 });

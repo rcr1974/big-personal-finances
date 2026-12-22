@@ -211,6 +211,7 @@ export type InstrumentAnnualCellDto = z.infer<typeof InstrumentAnnualCellSchema>
 
 export const InstrumentComparisonSummarySchema = z.object({
   yearsWithData: z.number().int().min(0),
+  positiveYearsCount: z.number().int().min(0),
   cagrBps: ReturnBpsSchema.nullable(),
   bestYear: z
     .object({ year: AnalysisYearSchema, returnBps: ReturnBpsSchema })
@@ -251,9 +252,10 @@ export type InstrumentComparisonResponseDto = z.infer<
 
 export const ClosePriceTextSchema = z
   .string()
+  .max(22, "Precio decimal demasiado largo")
   .regex(
-    /^\d+(?:\.\d{1,6})?$/,
-    "Precio decimal positivo inválido (máx. 6 decimales)",
+    /^\d{1,15}(?:\.\d{1,6})?$/,
+    "Precio decimal positivo inválido (máx. 15 dígitos enteros y 6 decimales)",
   )
   .refine((value) => /[1-9]/.test(value), "El precio debe ser mayor que cero");
 

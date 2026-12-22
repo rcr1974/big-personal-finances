@@ -10,6 +10,7 @@ import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
+import { MONTHS_SHORT } from "@/shared/formatters";
 
 export type AnalysisRangePreset = "5y" | "10y" | "all" | "custom";
 
@@ -221,20 +222,7 @@ export function formatBase100Value(value: number | null): string {
   return `${isNegative ? "-" : ""}${groupedWhole},${fracPart}`;
 }
 
-export const MONTH_SHORT_LABELS = [
-  "Ene",
-  "Feb",
-  "Mar",
-  "Abr",
-  "May",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dic",
-] as const;
+export const MONTH_SHORT_LABELS = MONTHS_SHORT;
 
 export const MONTHS_DESC_ORDER = [
   12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
@@ -341,9 +329,12 @@ export function buildMonthlyCsvTemplate(): string {
 }
 
 export function buildAnnualCsvTemplate(): string {
-  return ["Año,% var.", "2025,+10,15%", "2024,+33,20%", "2023,+22,10%"].join(
-    "\n",
-  );
+  return [
+    "Año,% var.",
+    '2025,"+10,15%"',
+    '2024,"+33,20%"',
+    '2023,"+22,10%"',
+  ].join("\n");
 }
 
 export function triggerCsvDownload(content: string, filename: string): void {
@@ -352,9 +343,13 @@ export function triggerCsvDownload(content: string, filename: string): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.rel = "noopener";
   link.style.display = "none";
   document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  try {
+    link.click();
+  } finally {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
 }

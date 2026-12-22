@@ -13,7 +13,7 @@ const MONTHS_LONG = [
   "Diciembre",
 ] as const;
 
-const MONTHS_SHORT = [
+export const MONTHS_SHORT = [
   "Ene",
   "Feb",
   "Mar",

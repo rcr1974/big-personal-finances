@@ -1,18 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
   AnnualReturnOriginSchema,
+  CsvConflictPolicySchema,
+  CsvDetectedFormatSchema,
+  CsvGranularitySchema,
+  CsvPreviewRowStatusSchema,
   InstrumentTypeSchema,
+  MonthlyReturnOriginSchema,
   ReturnSourceSchema,
 } from "@/shared/contracts/enums.contract";
 import {
   AnalysisInstrumentDtoSchema,
   AnalysisYearSchema,
+  ClosePriceTextSchema,
   ComparisonQuerySchema,
   CreateAnalysisInstrumentInputSchema,
+  CsvImportApplyInputSchema,
+  CsvImportPreviewInputSchema,
   InstrumentAnnualCellSchema,
   InstrumentComparisonResponseSchema,
   InstrumentComparisonRowSchema,
   InstrumentComparisonSummarySchema,
+  InstrumentDetailQuerySchema,
   ListAnalysisInstrumentsResponseSchema,
   ReturnBpsSchema,
   UpdateAnalysisInstrumentInputSchema,
@@ -20,6 +29,7 @@ import {
   UpsertAnnualReturnsByYearResponseSchema,
   UpsertAnnualReturnsInputSchema,
   UpsertAnnualReturnsResponseSchema,
+  UpsertMonthlyReturnsInputSchema,
 } from "@/shared/contracts/instruments.contract";
 
 describe("Contratos Zod de análisis de instrumentos (S26)", () => {
@@ -283,6 +293,7 @@ describe("Contratos Zod de rentabilidades anuales y comparador (S27)", () => {
 
     const summary = InstrumentComparisonSummarySchema.parse({
       yearsWithData: 2,
+      positiveYearsCount: 2,
       cagrBps: 1185,
       bestYear: { year: 2024, returnBps: 2660 },
       worstYear: { year: 2025, returnBps: 677 },
@@ -329,5 +340,69 @@ describe("Contratos Zod de rentabilidades anuales y comparador (S27)", () => {
     });
     expect(response.years).toEqual([2024, 2025]);
     expect(response.rows).toHaveLength(1);
+  });
+
+  it("valida enums y contratos Spec 13 (ClosePriceTextSchema acotado, mensuales y CSV)", () => {
+    expect(MonthlyReturnOriginSchema.options).toEqual([
+      "stored",
+      "derived_from_price",
+      "missing",
+    ]);
+    expect(CsvGranularitySchema.options).toEqual(["auto", "annual", "monthly"]);
+    expect(CsvDetectedFormatSchema.options).toEqual([
+      "investing_monthly",
+      "generic_monthly",
+      "annual",
+    ]);
+    expect(CsvConflictPolicySchema.options).toEqual([
+      "skip_conflicts",
+      "overwrite_conflicts",
+      "replace_all",
+    ]);
+    expect(CsvPreviewRowStatusSchema.options).toEqual([
+      "new",
+      "overwrite",
+      "skipped",
+      "ignored_empty",
+      "error",
+    ]);
+
+    expect(ClosePriceTextSchema.parse("217.572")).toBe("217.572");
+    expect(ClosePriceTextSchema.parse("999999999999999.123456")).toBe(
+      "999999999999999.123456",
+    );
+    expect(() => ClosePriceTextSchema.parse("0")).toThrow();
+    expect(() => ClosePriceTextSchema.parse("0.000000")).toThrow();
+    expect(() => ClosePriceTextSchema.parse("1.1234567")).toThrow();
+    expect(() => ClosePriceTextSchema.parse("1".repeat(16))).toThrow();
+
+    expect(() =>
+      UpsertMonthlyReturnsInputSchema.parse({ entries: [], deletions: [] }),
+    ).toThrow();
+    expect(() =>
+      UpsertMonthlyReturnsInputSchema.parse({
+        entries: [{ yearMonth: "2026-01", closePrice: null, returnBps: null }],
+        deletions: [],
+      }),
+    ).toThrow();
+
+    const parsedPreview = CsvImportPreviewInputSchema.parse({
+      csvContent: "Año;% var.\n2025;+5,00%",
+    });
+    expect(parsedPreview.granularity).toBe("auto");
+    expect(parsedPreview.conflictPolicy).toBe("overwrite_conflicts");
+
+    expect(() =>
+      CsvImportApplyInputSchema.parse({
+        granularity: "auto",
+        csvContent: "Año;% var.\n2025;+5,00%",
+      }),
+    ).toThrow();
+    expect(() =>
+      CsvImportPreviewInputSchema.parse({ csvContent: "a".repeat(900_001) }),
+    ).toThrow();
+
+    expect(InstrumentDetailQuerySchema.parse({ year: "2025" }).year).toBe(2025);
+    expect(() => InstrumentDetailQuerySchema.parse({ year: "1899" })).toThrow();
   });
 });

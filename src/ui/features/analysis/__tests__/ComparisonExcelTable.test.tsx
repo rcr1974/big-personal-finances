@@ -50,6 +50,7 @@ const MSCI_ROW: InstrumentComparisonRowDto = {
   base100ByYear: { "2023": 119.6, "2024": 151.41, "2025": 161.66 },
   summary: {
     yearsWithData: 3,
+    positiveYearsCount: 3,
     cagrBps: 1736,
     bestYear: { year: 2024, returnBps: 2660 },
     worstYear: { year: 2025, returnBps: 677 },
@@ -98,6 +99,7 @@ const FIDELITY_ROW: InstrumentComparisonRowDto = {
   base100ByYear: { "2023": null, "2024": 87.05, "2025": 92.81 },
   summary: {
     yearsWithData: 2,
+    positiveYearsCount: 1,
     cagrBps: -366,
     bestYear: { year: 2025, returnBps: 662 },
     worstYear: { year: 2024, returnBps: -1295 },

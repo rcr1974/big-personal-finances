@@ -193,6 +193,22 @@ describe("ReturnMath (dominio puro, cero parseFloat)", () => {
         "2024": null,
         "2025": null,
       });
+
+      // Desbordamiento extremo (>155 años consecutivos a +10.000%) -> null en lugar de Infinity
+      const extremeYears = Array.from({ length: 165 }, (_, i) => 1900 + i);
+      const extremeMap = new Map<number, number | null>(
+        extremeYears.map((y) => [y, 1_000_000]),
+      );
+      const extremeRes = ReturnMath.calculateBase100ByYear(
+        extremeYears,
+        extremeMap,
+      );
+      for (const value of Object.values(extremeRes)) {
+        if (value !== null) {
+          expect(Number.isFinite(value)).toBe(true);
+        }
+      }
+      expect(Object.values(extremeRes).includes(null)).toBe(true);
     });
   });
 
@@ -223,6 +239,7 @@ describe("ReturnMath (dominio puro, cero parseFloat)", () => {
         "N/D",
         "-",
         "abc",
+        "1".repeat(16),
       ];
 
       for (const raw of invalidPrices) {

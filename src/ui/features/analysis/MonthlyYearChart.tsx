@@ -55,7 +55,6 @@ export function MonthlyYearTooltipContent({
   return (
     <ChartTooltip
       title={formatMonthYearLabel(cell.yearMonth)}
-      subtitle={`Origen: ${originLabel}`}
       items={[
         {
           label: "Variación mensual",
@@ -118,6 +117,7 @@ export interface MonthlyYearChartProps {
   error?: string | null;
   onRetry?: () => void;
   onSelectYear: (year: number) => void;
+  onImportCsv?: () => void;
 }
 
 export function MonthlyYearChart({
@@ -128,6 +128,7 @@ export function MonthlyYearChart({
   error = null,
   onRetry,
   onSelectYear,
+  onImportCsv,
 }: MonthlyYearChartProps) {
   const [mode, setMode] = useState<MonthlyChartMode>("return");
 
@@ -306,6 +307,14 @@ export function MonthlyYearChart({
               ? "Este año no tiene variaciones mensuales registradas o derivables desde precios contiguos. Importa un CSV o edita manualmente."
               : "Este año no tiene precios de cierre (Último). Cambia a Variación (%) o añade precios desde el drawer o mediante CSV."
           }
+          {...(onImportCsv !== undefined
+            ? {
+                action: {
+                  label: "Importar CSV",
+                  onClick: onImportCsv,
+                },
+              }
+            : {})}
           className="border-0 py-8 shadow-none"
         />
       }

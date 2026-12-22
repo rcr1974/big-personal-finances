@@ -75,6 +75,7 @@ function calculateSummary(
   if (count === 0) {
     return {
       yearsWithData: 0,
+      positiveYearsCount: 0,
       cagrBps: null,
       bestYear: null,
       worstYear: null,
@@ -112,6 +113,7 @@ function calculateSummary(
 
   return {
     yearsWithData: count,
+    positiveYearsCount: positiveCount,
     cagrBps: ReturnMath.calculateCagrBps(returnsBps),
     bestYear,
     worstYear,

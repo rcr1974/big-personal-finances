@@ -151,7 +151,7 @@ export function AnnualCellPopover({
           className="space-y-3"
         >
           <div className="space-y-0.5">
-            <h3 className="font-display text-sm font-semibold text-ink-primary">
+            <h3 className="font-display text-sm font-semibold text-ink-primary tabular-nums">
               {instrumentName} · {year}
             </h3>
           </div>

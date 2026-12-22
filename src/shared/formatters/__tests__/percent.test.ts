@@ -131,5 +131,16 @@ describe("parseDecimalPriceInput", () => {
     expect(parseDecimalPriceInput("10,5%")).toBeNull();
     expect(parseDecimalPriceInput("1,1234567")).toBeNull();
     expect(parseDecimalPriceInput("abc")).toBeNull();
+    expect(parseDecimalPriceInput("1".repeat(16))).toBeNull();
+  });
+
+  it("formatea cadenas largas en tiempo lineal O(N) sin backtracking", () => {
+    const hugeDigits = "9".repeat(20_000);
+    const startedAt = performance.now();
+    const formatted = formatDecimalPrice(hugeDigits);
+    const elapsedMs = performance.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(50);
+    expect(formatted.startsWith("99.999.")).toBe(true);
   });
 });

@@ -8,6 +8,15 @@ import type {
 const MAX_CSV_DATA_ROWS = 5000;
 const MIN_ANALYSIS_YEAR = 1900;
 const MAX_ANALYSIS_YEAR = 2100;
+const MAX_ERROR_SNIPPET_LENGTH = 60;
+
+function truncateSnippet(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length <= MAX_ERROR_SNIPPET_LENGTH) {
+    return trimmed;
+  }
+  return `${trimmed.slice(0, MAX_ERROR_SNIPPET_LENGTH)}…`;
+}
 
 export interface ParsedCsvRow {
   readonly lineNumber: number;
@@ -396,7 +405,7 @@ function parseMonthlyPeriod(
   raw: string,
 ): { readonly yearMonth: string; readonly isMonthNameFormat: boolean } | null {
   const trimmed = raw.trim();
-  if (trimmed.length === 0) {
+  if (trimmed.length === 0 || trimmed.length > 32) {
     return null;
   }
 
@@ -474,7 +483,9 @@ function parseMonthlyPeriod(
 
   // 5. Mes texto + Año: "Dic 2026", "Ene 2026", "Dec 2026", "Dic. 2026", "Dic-2026", "Dic/2026"
   const normalized = stripDiacritics(trimmed).toLowerCase();
-  const textMonthMatch = /^([a-z]+)\.?\s*[-/\s]\s*(\d{4})$/.exec(normalized);
+  const textMonthMatch = /^([a-z]+)\.?(?:\s*[-/]\s*|\s+)(\d{4})$/.exec(
+    normalized,
+  );
   if (
     textMonthMatch !== null &&
     textMonthMatch[1] !== undefined &&
@@ -691,6 +702,25 @@ function parse(
       continue;
     }
 
+    if (parsedLine.fields.length > parsedHeader.fields.length) {
+      const hasNonEmptyExtra = parsedLine.fields
+        .slice(parsedHeader.fields.length)
+        .some((field) => field.trim().length > 0);
+      if (hasNonEmptyExtra) {
+        const errMsg = `Número de columnas (${parsedLine.fields.length}) superior al de la cabecera (${parsedHeader.fields.length}). Si usas coma decimal, entrecomilla los valores o utiliza separador ";".`;
+        errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
+        rows.push({
+          lineNumber: dataLine.lineNumber,
+          period: (parsedLine.fields[columns.dateIndex] ?? "").trim(),
+          closePrice: null,
+          returnBps: null,
+          kind: "error",
+          errorMessage: errMsg,
+        });
+        continue;
+      }
+    }
+
     const rawDate = (parsedLine.fields[columns.dateIndex] ?? "").trim();
     const rawPrice =
       columns.priceIndex !== null
@@ -704,11 +734,12 @@ function parse(
     if (detectedGranularity === "annual") {
       const period = parseAnnualPeriod(rawDate);
       if (period === null) {
-        const errMsg = `Año no válido ("${rawDate}"). Formato esperado: YYYY (1900–2100).`;
+        const snippet = truncateSnippet(rawDate);
+        const errMsg = `Año no válido ("${snippet}"). Formato esperado: YYYY (1900–2100).`;
         errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
         rows.push({
           lineNumber: dataLine.lineNumber,
-          period: rawDate,
+          period: snippet,
           closePrice: null,
           returnBps: null,
           kind: "error",
@@ -733,7 +764,7 @@ function parse(
       try {
         returnBps = ReturnMath.parsePercentToBps(rawReturn ?? "");
       } catch {
-        const errMsg = `Rentabilidad anual no válida ("${(rawReturn ?? "").trim()}").`;
+        const errMsg = `Rentabilidad anual no válida ("${truncateSnippet(rawReturn ?? "")}").`;
         errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
         rows.push({
           lineNumber: dataLine.lineNumber,
@@ -776,11 +807,12 @@ function parse(
     // Modo mensual ("monthly")
     const parsedMonthlyDate = parseMonthlyPeriod(rawDate);
     if (parsedMonthlyDate === null) {
-      const errMsg = `Fecha mensual no válida ("${rawDate}"). Ejemplos válidos: Dic 2026, 2026-12, 12/2026.`;
+      const snippet = truncateSnippet(rawDate);
+      const errMsg = `Fecha mensual no válida ("${snippet}"). Ejemplos válidos: Dic 2026, 2026-12, 12/2026.`;
       errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
       rows.push({
         lineNumber: dataLine.lineNumber,
-        period: rawDate,
+        period: snippet,
         closePrice: null,
         returnBps: null,
         kind: "error",
@@ -810,7 +842,7 @@ function parse(
       try {
         closePrice = ReturnMath.parseDecimalPriceToText(rawPrice ?? "");
       } catch {
-        const errMsg = `Precio de cierre no válido ("${(rawPrice ?? "").trim()}").`;
+        const errMsg = `Precio de cierre no válido ("${truncateSnippet(rawPrice ?? "")}").`;
         errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
         rows.push({
           lineNumber: dataLine.lineNumber,
@@ -829,7 +861,7 @@ function parse(
       try {
         returnBps = ReturnMath.parsePercentToBps(rawReturn ?? "");
       } catch {
-        const errMsg = `Variación mensual no válida ("${(rawReturn ?? "").trim()}").`;
+        const errMsg = `Variación mensual no válida ("${truncateSnippet(rawReturn ?? "")}").`;
         errors.push(`Línea ${dataLine.lineNumber}: ${errMsg}`);
         rows.push({
           lineNumber: dataLine.lineNumber,

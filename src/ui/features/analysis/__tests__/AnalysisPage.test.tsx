@@ -96,6 +96,7 @@ function createComparisonResponse(
         base100ByYear: { "2023": 119.6, "2024": 151.41, "2025": 161.66 },
         summary: {
           yearsWithData: 3,
+          positiveYearsCount: 3,
           cagrBps: 1736,
           bestYear: { year: 2024, returnBps: 2660 },
           worstYear: { year: 2025, returnBps: 677 },
@@ -127,6 +128,7 @@ function createComparisonResponse(
         base100ByYear: { "2023": 119.48, "2024": 151.03, "2025": 161.03 },
         summary: {
           yearsWithData: 3,
+          positiveYearsCount: 3,
           cagrBps: 1721,
           bestYear: { year: 2024, returnBps: 2641 },
           worstYear: { year: 2025, returnBps: 662 },
@@ -521,6 +523,54 @@ describe("AnalysisPage (/analysis)", () => {
       await within(batchDialog).findByText(
         /El año 2010 ya tiene registros/i,
       ),
+    ).toBeInTheDocument();
+  });
+
+  it("muestra error con Reintentar y bloquea Guardar cambios en ManualReturnsDrawer si falla GET /detail", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === "/api/instruments/comparison") {
+        return createJsonResponse(createComparisonResponse());
+      }
+      if (url.pathname === `/api/instruments/${FUND_ID}/detail`) {
+        return createJsonResponse(
+          { code: "INTERNAL_ERROR", message: "Error al leer detalle histórico." },
+          500,
+        );
+      }
+      return createJsonResponse({
+        vehicles: [],
+        totalActiveValueCents: 0,
+        availableInstitutions: [],
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderAnalysisPage();
+
+    expect(
+      await screen.findByRole("link", { name: "Fidelity MSCI World Index" }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones para Fidelity MSCI World Index",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Editar mensuales" }),
+    );
+
+    const drawer = await screen.findByRole("dialog");
+    expect(
+      await within(drawer).findByText("Error al leer detalle histórico."),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Guardar cambios" }),
+    ).toBeDisabled();
+    expect(
+      within(drawer).getByRole("button", { name: "Reintentar" }),
     ).toBeInTheDocument();
   });
 });

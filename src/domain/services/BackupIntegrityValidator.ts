@@ -1,6 +1,7 @@
 import { validateAnnualGoalInvariants } from "@/domain/entities/AnnualGoal";
 import { validateTransactionParticipants } from "@/domain/entities/CapitalTransaction";
 import { ValidationError } from "@/domain/errors/DomainError";
+import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
@@ -415,13 +416,27 @@ export class BackupIntegrityValidator {
             errors.push(
               `Instrumento "${instrument.id}" (benchmarkKey): no puede contener solo espacios.`,
             );
-          } else if (benchmarkKeys.has(normalizedKey)) {
-            errors.push(
-              `Clave de benchmark duplicada "${normalizedKey}" en el instrumento "${instrument.id}".`,
-            );
           } else {
-            benchmarkKeys.add(normalizedKey);
+            if (benchmarkKeys.has(normalizedKey)) {
+              errors.push(
+                `Clave de benchmark duplicada "${normalizedKey}" en el instrumento "${instrument.id}".`,
+              );
+            } else {
+              benchmarkKeys.add(normalizedKey);
+            }
+            if (
+              normalizedKey === MSCI_WORLD_BENCHMARK_KEY &&
+              !instrument.isBenchmark
+            ) {
+              errors.push(
+                `Instrumento "${instrument.id}": el índice de referencia "${normalizedKey}" debe tener isBenchmark=true.`,
+              );
+            }
           }
+        } else if (instrument.isBenchmark) {
+          errors.push(
+            `Instrumento "${instrument.id}": un índice con isBenchmark=true requiere un benchmarkKey válido.`,
+          );
         }
       }
 

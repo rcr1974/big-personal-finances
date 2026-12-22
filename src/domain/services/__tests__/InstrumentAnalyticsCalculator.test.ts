@@ -132,6 +132,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     });
     expect(msciRow?.summary).toEqual({
       yearsWithData: 4,
+      positiveYearsCount: 3,
       cagrBps: 897,
       bestYear: { year: 2024, returnBps: 2660 },
       worstYear: { year: 2022, returnBps: -1278 },
@@ -159,6 +160,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     });
     expect(alfaRow?.summary).toEqual({
       yearsWithData: 2,
+      positiveYearsCount: 2,
       cagrBps: 1489,
       bestYear: { year: 2025, returnBps: 2000 },
       worstYear: { year: 2023, returnBps: 1000 },
@@ -167,6 +169,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
 
     // Zeta tiene 0% en 2024 y -5% en 2025 -> 0 años estrictamente positivos
     const zetaRow = result.rows[2];
+    expect(zetaRow?.summary.positiveYearsCount).toBe(0);
     expect(zetaRow?.summary.positiveYearsRatio).toBe(0);
     expect(zetaRow?.summary.bestYear).toEqual({ year: 2024, returnBps: 0 });
     expect(zetaRow?.summary.worstYear).toEqual({ year: 2025, returnBps: -500 });
@@ -194,6 +197,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     expect(msciRow?.cellsByYear["2022"]?.returnBps).toBe(-1000);
     expect(msciRow?.summary).toEqual({
       yearsWithData: 2,
+      positiveYearsCount: 2,
       cagrBps: 1489,
       bestYear: { year: 2023, returnBps: 2000 },
       worstYear: { year: 2024, returnBps: 1000 },
@@ -212,6 +216,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     for (const row of result.rows) {
       expect(row.summary).toEqual({
         yearsWithData: 0,
+        positiveYearsCount: 0,
         cagrBps: null,
         bestYear: null,
         worstYear: null,
@@ -281,6 +286,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     expect(empty.rows[0]?.base100ByYear).toEqual({});
     expect(empty.rows[0]?.summary).toEqual({
       yearsWithData: 0,
+      positiveYearsCount: 0,
       cagrBps: null,
       bestYear: null,
       worstYear: null,
@@ -298,6 +304,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     });
     expect(tiesAndTotalLoss.rows[0]?.summary).toEqual({
       yearsWithData: 4,
+      positiveYearsCount: 2,
       cagrBps: null,
       bestYear: { year: 2023, returnBps: 1000 },
       worstYear: { year: 2024, returnBps: -10000 },
@@ -445,6 +452,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
 
     // Summary incluye 2022 (-1200 explícito) y 2024 (+1268 compuesto 12m)
     expect(detail.summary.yearsWithData).toBe(2);
+    expect(detail.summary.positiveYearsCount).toBe(1);
     expect(detail.summary.bestYear).toEqual({ year: 2024, returnBps: 1268 });
     expect(detail.summary.worstYear).toEqual({ year: 2022, returnBps: -1200 });
     expect(detail.summary.positiveYearsRatio).toBe(0.5);

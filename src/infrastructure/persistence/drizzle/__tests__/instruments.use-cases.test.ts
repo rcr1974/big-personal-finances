@@ -302,7 +302,7 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       linkedVehicleId: vehicle.id,
     });
 
-    // Insertar rentabilidad anual para comprobar borrado en cascada
+    // Insertar rentabilidad anual y mensual para comprobar borrado en cascada y rollback
     await container.repositories.instrumentAnnualReturns.upsert(USER_A, {
       id: "55555555-5555-4555-8555-555555555555",
       userId: USER_A,
@@ -310,6 +310,16 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       year: 2025,
       returnBps: 1450,
       source: "manual",
+      updatedAt: clock.nowIso(),
+    });
+    await container.repositories.instrumentMonthlyReturns.upsert(USER_A, {
+      id: "66666666-6666-4666-8666-666666666666",
+      userId: USER_A,
+      instrumentId: linked.id,
+      yearMonth: "2025-12",
+      closePrice: "120.500",
+      returnBps: 185,
+      source: "csv",
       updatedAt: clock.nowIso(),
     });
 
@@ -375,7 +385,15 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
     expect(afterFailedDeleteReturns).toHaveLength(1);
     expect(afterFailedDeleteReturns[0]?.year).toBe(2025);
 
-    // Borrar instrumento de usuario -> elimina instrumento + sus anuales
+    const afterFailedDeleteMonthly =
+      await container.repositories.instrumentMonthlyReturns.findByInstrument(
+        USER_A,
+        linked.id,
+      );
+    expect(afterFailedDeleteMonthly).toHaveLength(1);
+    expect(afterFailedDeleteMonthly[0]?.yearMonth).toBe("2025-12");
+
+    // Borrar instrumento de usuario -> elimina instrumento + sus anuales y mensuales
     await container.useCases.instruments.remove.execute(USER_A, linked.id);
     const remainingInstrument = await container.db
       .select()
@@ -385,9 +403,15 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       .select()
       .from(instrumentAnnualReturns)
       .where(eq(instrumentAnnualReturns.instrumentId, linked.id));
+    const remainingMonthly =
+      await container.repositories.instrumentMonthlyReturns.findByInstrument(
+        USER_A,
+        linked.id,
+      );
 
     expect(remainingInstrument).toHaveLength(0);
     expect(remainingReturns).toHaveLength(0);
+    expect(remainingMonthly).toHaveLength(0);
   });
 
   it("UpsertAnnualReturns guarda manuales, sobrescribe semilla pasando source a manual, elimina deletions atómicamente y hace rollback en fallo", async () => {

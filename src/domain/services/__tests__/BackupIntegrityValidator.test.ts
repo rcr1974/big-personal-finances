@@ -779,5 +779,37 @@ describe("BackupIntegrityValidator (v1 y v2)", () => {
       },
     });
     expect(invalidAnnualValues.length).toBeGreaterThanOrEqual(2);
+
+    // Coherencia isBenchmark <-> benchmarkKey
+    const firstInstrument = backup.data.analysisInstruments[0];
+    if (firstInstrument) {
+      const mismatchedBenchmark = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            { ...firstInstrument, benchmarkKey: "msci_world_eur", isBenchmark: false },
+            ...backup.data.analysisInstruments.slice(1),
+          ],
+        },
+      });
+      expect(
+        mismatchedBenchmark.some((e) => e.includes("isBenchmark")),
+      ).toBe(true);
+
+      const missingKeyForBenchmark = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            { ...firstInstrument, benchmarkKey: null, isBenchmark: true },
+            ...backup.data.analysisInstruments.slice(1),
+          ],
+        },
+      });
+      expect(
+        missingKeyForBenchmark.some((e) => e.includes("benchmarkKey")),
+      ).toBe(true);
+    }
   });
 });

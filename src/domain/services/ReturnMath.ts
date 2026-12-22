@@ -7,6 +7,7 @@ const MIN_RETURN_BPS_BIGINT = -10000n;
 const MAX_RETURN_BPS_BIGINT = 1000000n;
 const BPS_SCALE = 10000;
 const BPS_SCALE_BIGINT = 10000n;
+const PRICE_INTEGER_MAX_DIGITS = 15;
 const PRICE_DECIMAL_PLACES = 6;
 const COMPOUND_12M_DENOM = 10n ** 48n; // 10000^12
 
@@ -117,6 +118,13 @@ function parseDecimalPriceToText(raw: string): string {
   }
 
   const normalizedInt = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  if (normalizedInt.length > PRICE_INTEGER_MAX_DIGITS) {
+    throw new ValidationError(
+      "El precio decimal no puede superar 15 dígitos enteros.",
+      { raw },
+    );
+  }
+
   const normalized =
     parts.fractionDigits.length > 0
       ? `${normalizedInt}.${parts.fractionDigits}`
@@ -298,6 +306,12 @@ function calculateBase100ByYear(
 
     currentValue = currentValue * (1 + returnBps / BPS_SCALE);
     const rounded = Math.round(currentValue * 100) / 100;
+    if (!Number.isFinite(rounded)) {
+      result[String(year)] = null;
+      currentValue = null;
+      previousYear = year;
+      continue;
+    }
     result[String(year)] = normalizeZero(rounded);
     previousYear = year;
   }

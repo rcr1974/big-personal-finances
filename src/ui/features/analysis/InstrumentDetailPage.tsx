@@ -106,25 +106,24 @@ export function InstrumentDetailPage() {
   const availableYears = detail?.availableYears ?? [];
   const activeYear = detail?.selectedYear ?? null;
 
+  // Si tras borrar datos el año seleccionado ya no existe en availableYears, volver al por defecto
+  useEffect(() => {
+    if (
+      selectedYear !== undefined &&
+      detail !== undefined &&
+      detail.availableYears.length > 0 &&
+      !detail.availableYears.includes(selectedYear)
+    ) {
+      setSelectedYear(undefined);
+    }
+  }, [selectedYear, detail]);
+
   const isNotFoundError =
     detailQuery.isError &&
     detailQuery.error instanceof ApiClientError &&
     detailQuery.error.status === 404;
 
   const isInitialLoading = detailQuery.isLoading && detail === undefined;
-
-  const positiveYearsCount = useMemo(() => {
-    let count = 0;
-    for (const row of yearRows) {
-      if (
-        row.effectiveAnnualReturnBps !== null &&
-        row.effectiveAnnualReturnBps > 0
-      ) {
-        count += 1;
-      }
-    }
-    return count;
-  }, [yearRows]);
 
   const csvInstruments = useMemo(() => {
     const listed = instrumentsListQuery.data?.instruments;
@@ -247,13 +246,12 @@ export function InstrumentDetailPage() {
             className="border-0 py-6 shadow-none"
           />
           <div className="mt-2 flex justify-center">
-            <Link
-              to="/analysis"
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-control bg-brand px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-brand-hover"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver a Análisis
-            </Link>
+            <Button asChild>
+              <Link to="/analysis">
+                <ArrowLeft className="h-4 w-4" />
+                Volver a Análisis
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -287,6 +285,21 @@ export function InstrumentDetailPage() {
         />
       ) : (
         <>
+          {detailQuery.isError && detail !== undefined && (
+            <InlineBanner
+              variant="error"
+              title="No se pudo actualizar el detalle del instrumento"
+              message={
+                detailQuery.error instanceof Error
+                  ? detailQuery.error.message
+                  : "No se pudo conectar con el servidor local."
+              }
+              onRetry={() => {
+                void detailQuery.refetch();
+              }}
+            />
+          )}
+
           <header className="flex flex-wrap items-start justify-between gap-4">
             {isInitialLoading || instrument === null ? (
               <div className="space-y-2">
@@ -446,7 +459,7 @@ export function InstrumentDetailPage() {
               }
               subtitle={
                 summary !== undefined && summary.yearsWithData > 0
-                  ? `${positiveYearsCount} de ${summary.yearsWithData} ${summary.yearsWithData === 1 ? "año" : "años"}`
+                  ? `${summary.positiveYearsCount} de ${summary.yearsWithData} ${summary.yearsWithData === 1 ? "año" : "años"}`
                   : "Sin datos"
               }
               isLoading={isInitialLoading}
@@ -459,6 +472,7 @@ export function InstrumentDetailPage() {
             series={detail?.selectedYearSeries ?? []}
             isLoading={isInitialLoading}
             onSelectYear={(year) => setSelectedYear(year)}
+            onImportCsv={() => setCsvDialogOpen(true)}
           />
 
           <MonthlyMatrixTable

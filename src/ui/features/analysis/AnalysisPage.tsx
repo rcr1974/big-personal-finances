@@ -451,6 +451,18 @@ export function AnalysisPage() {
         ? comparisonQuery.error.message
         : "No se pudo cargar el análisis de instrumentos."
       : null;
+  const staleRefreshError =
+    comparisonQuery.isError && comparisonQuery.data !== undefined
+      ? comparisonQuery.error instanceof Error
+        ? comparisonQuery.error.message
+        : "No se pudo actualizar el análisis de instrumentos."
+      : null;
+  const manualHistoryError =
+    manualDrawerInstrument !== null && manualDetailQuery.isError
+      ? manualDetailQuery.error instanceof Error
+        ? manualDetailQuery.error.message
+        : "No se pudo cargar el histórico del instrumento."
+      : null;
 
   const isPageEmpty =
     !isInitialLoading && pageError === null && allRows.length === 0;
@@ -692,6 +704,17 @@ export function AnalysisPage() {
         />
       ) : (
         <>
+          {staleRefreshError !== null && (
+            <InlineBanner
+              variant="error"
+              title="No se pudo actualizar el análisis de instrumentos"
+              message={staleRefreshError}
+              onRetry={() => {
+                void comparisonQuery.refetch();
+              }}
+            />
+          )}
+
           {onlyBenchmarkExists && (
             <InlineBanner
               variant="info"
@@ -792,6 +815,10 @@ export function AnalysisPage() {
           manualDetailQuery.isLoading &&
           manualDetailQuery.data === undefined
         }
+        historyError={manualHistoryError}
+        onRetryHistory={() => {
+          void manualDetailQuery.refetch();
+        }}
         onSubmitAnnual={handleSubmitManualAnnualReturns}
         onSubmitMonthly={handleSubmitManualMonthlyReturns}
         isSubmitting={

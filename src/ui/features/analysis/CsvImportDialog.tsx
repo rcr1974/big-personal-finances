@@ -32,6 +32,14 @@ import {
   useImportInstrumentCsv,
   usePreviewInstrumentCsvImport,
 } from "@/ui/api/instruments.api";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/ui/components/DataTableCard";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -169,6 +177,7 @@ export function CsvImportDialog({
   const helpContentId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
+  const wasOpenRef = useRef(false);
 
   const previewMutation = usePreviewInstrumentCsvImport();
   const importMutation = useImportInstrumentCsv();
@@ -216,12 +225,28 @@ export function CsvImportDialog({
   );
 
   useEffect(() => {
-    if (open) {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (justOpened) {
       resetDialogState(
         resolveDefaultInstrumentId(instruments, defaultInstrumentId),
       );
     }
   }, [open, instruments, defaultInstrumentId, resetDialogState]);
+
+  useEffect(() => {
+    if (!open || instruments.length === 0) {
+      return;
+    }
+    const isCurrentValid =
+      instrumentId.length > 0 &&
+      instruments.some((item) => item.id === instrumentId);
+    if (!isCurrentValid) {
+      setInstrumentId(
+        resolveDefaultInstrumentId(instruments, defaultInstrumentId),
+      );
+    }
+  }, [open, instruments, defaultInstrumentId, instrumentId]);
 
   const runPreview = useCallback(
     async (
@@ -271,6 +296,10 @@ export function CsvImportDialog({
     setPreview(null);
 
     if (file.size > MAX_CSV_BYTES) {
+      setFileName(null);
+      setFileSizeBytes(null);
+      setCsvContent("");
+      setPasteDraft("");
       setLocalError(
         "El archivo CSV supera el tamaño máximo permitido (900 KB).",
       );
@@ -281,6 +310,10 @@ export function CsvImportDialog({
     try {
       text = await readCsvFileText(file);
     } catch (err) {
+      setFileName(null);
+      setFileSizeBytes(null);
+      setCsvContent("");
+      setPasteDraft("");
       setLocalError(
         err instanceof Error
           ? err.message
@@ -290,6 +323,10 @@ export function CsvImportDialog({
     }
 
     if (text.trim().length === 0) {
+      setFileName(null);
+      setFileSizeBytes(null);
+      setCsvContent("");
+      setPasteDraft("");
       setLocalError("El archivo CSV seleccionado está vacío.");
       return;
     }
@@ -564,8 +601,8 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                   </p>
                   <pre className="overflow-x-auto rounded-control border border-border bg-surface p-2.5 font-mono text-[11px] leading-4 text-ink-primary">
 {`Año,% var.
-2025,+10,15%
-2024,+33,20%`}
+2025,"+10,15%"
+2024,"+33,20%"`}
                   </pre>
                 </div>
 
@@ -713,9 +750,19 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                   rows={5}
                   value={pasteDraft}
                   onChange={(event) => {
-                    setPasteDraft(event.target.value);
+                    const nextValue = event.target.value;
+                    setPasteDraft(nextValue);
+                    if (preview !== null) {
+                      setPreview(null);
+                    }
+                    if (csvContent.length > 0 && nextValue !== csvContent) {
+                      setCsvContent("");
+                    }
                     if (localError !== null) {
                       setLocalError(null);
+                    }
+                    if (apiError !== null) {
+                      setApiError(null);
                     }
                   }}
                   placeholder={
@@ -794,6 +841,15 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
             </div>
           </div>
 
+          {/* Aviso destructivo para política replace_all */}
+          {conflictPolicy === "replace_all" && (
+            <InlineBanner
+              variant="warning"
+              title="Reemplazo completo de la serie"
+              message="Esta opción eliminará todos los registros previos de la granularidad seleccionada (incluidos los periodos que no aparezcan en el CSV) antes de importar los nuevos."
+            />
+          )}
+
           {/* Errores locales o de API */}
           {localError !== null && (
             <InlineBanner variant="error" message={localError} />
@@ -856,33 +912,38 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
 
               {preview.rows.length > 0 && (
                 <div className="max-h-56 overflow-auto rounded-card border border-border bg-surface">
-                  <table
-                    aria-label="Vista previa de validación CSV"
-                    className="w-full border-collapse text-left text-xs"
-                  >
-                    <thead className="sticky top-0 z-10 border-b border-border bg-surface-subtle text-[11px] font-semibold text-ink-secondary">
+                  <DataTable aria-label="Vista previa de validación CSV">
+                    <DataTableHeader className="sticky top-0 z-10">
                       <tr>
-                        <th className="px-3 py-2.5">
+                        <DataTableHead className="px-3 py-2.5 text-[11px]">
                           {isMonthlyPreview ? "Mes" : "Año"}
-                        </th>
+                        </DataTableHead>
                         {isMonthlyPreview && (
-                          <th className="px-3 py-2.5 text-right">
+                          <DataTableHead
+                            align="right"
+                            className="px-3 py-2.5 text-[11px]"
+                          >
                             Precio cierre
-                          </th>
+                          </DataTableHead>
                         )}
-                        <th className="px-3 py-2.5 text-right">
-                          Variación (%)
-                        </th>
-                        <th className="px-3 py-2.5 text-right">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {preview.rows.map((row) => (
-                        <tr
-                          key={`${row.lineNumber}-${row.period}`}
-                          className="hover:bg-surface-hover/50"
+                        <DataTableHead
+                          align="right"
+                          className="px-3 py-2.5 text-[11px]"
                         >
-                          <td className="px-3 py-2 font-medium text-ink-primary tabular-nums">
+                          Variación (%)
+                        </DataTableHead>
+                        <DataTableHead
+                          align="right"
+                          className="px-3 py-2.5 text-[11px]"
+                        >
+                          Estado
+                        </DataTableHead>
+                      </tr>
+                    </DataTableHeader>
+                    <DataTableBody>
+                      {preview.rows.map((row) => (
+                        <DataTableRow key={`${row.lineNumber}-${row.period}`}>
+                          <DataTableCell className="px-3 py-2 text-xs font-medium text-ink-primary tabular-nums">
                             <div>
                               {isMonthlyPreview
                                 ? formatMonthYearLabel(row.period || "—")
@@ -893,29 +954,33 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                                 Línea {row.lineNumber}: {row.errorMessage}
                               </p>
                             )}
-                          </td>
+                          </DataTableCell>
                           {isMonthlyPreview && (
-                            <td className="px-3 py-2 text-right tabular-nums text-ink-primary">
+                            <DataTableCell
+                              align="right"
+                              className="px-3 py-2 text-xs tabular-nums text-ink-primary"
+                            >
                               {formatDecimalPrice(row.closePrice)}
-                            </td>
+                            </DataTableCell>
                           )}
-                          <td
+                          <DataTableCell
+                            align="right"
                             className={cn(
-                              "px-3 py-2 text-right font-medium tabular-nums",
+                              "px-3 py-2 text-xs font-medium tabular-nums",
                               getReturnToneClass(row.returnBps),
                             )}
                           >
                             {formatBpsToPercent(row.returnBps, {
                               showSign: true,
                             })}
-                          </td>
-                          <td className="px-3 py-2 text-right">
+                          </DataTableCell>
+                          <DataTableCell align="right" className="px-3 py-2">
                             {renderStatusBadge(row)}
-                          </td>
-                        </tr>
+                          </DataTableCell>
+                        </DataTableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </DataTableBody>
+                  </DataTable>
                 </div>
               )}
             </div>
@@ -943,6 +1008,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
             </Button>
             <Button
               type="button"
+              className="tabular-nums"
               disabled={!canImport}
               onClick={() => {
                 void handleApplyImport();
@@ -950,7 +1016,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
             >
               {importMutation.isPending
                 ? "Importando..."
-                : `Importar ${recordsToImport} registros`}
+                : `Importar ${recordsToImport} ${recordsToImport === 1 ? "registro" : "registros"}`}
             </Button>
           </div>
         </DialogFooter>
