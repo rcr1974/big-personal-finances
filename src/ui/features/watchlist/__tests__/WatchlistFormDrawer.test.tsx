@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
 import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
-import { WatchlistAnnualReturnsDrawer } from "@/ui/features/watchlist/WatchlistAnnualReturnsDrawer";
 import { WatchlistFormDrawer } from "@/ui/features/watchlist/WatchlistFormDrawer";
 
 afterEach(() => {
@@ -465,85 +464,5 @@ describe("WatchlistFormDrawer", () => {
         }),
       );
     });
-  });
-});
-
-describe("WatchlistAnnualReturnsDrawer", () => {
-  it("permite editar, añadir y eliminar años enviando entries + deletions y valida duplicados", async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn(async () => {});
-
-    render(
-      <WatchlistAnnualReturnsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        instrument={SAMPLE_FUND}
-        existingEntries={[
-          { year: 2025, returnBps: 662 },
-          { year: 2024, returnBps: 2641 },
-        ]}
-        onSubmit={onSubmit}
-      />,
-    );
-
-    // Eliminar 2024
-    await user.click(
-      screen.getByRole("button", { name: /Eliminar fila del año 2024/i }),
-    );
-
-    // Editar 2025
-    const input2025 = screen.getByLabelText(/Rentabilidad del año 2025/i);
-    await user.clear(input2025);
-    await user.type(input2025, "+7,10");
-
-    // Añadir 2026
-    await user.click(screen.getByRole("button", { name: /Añadir año/i }));
-    const yearInputs = screen.getAllByLabelText(/^Año$/i);
-    const lastYearInput = yearInputs[yearInputs.length - 1]!;
-    await user.clear(lastYearInput);
-    await user.type(lastYearInput, "2026");
-
-    const pctInputs = screen.getAllByLabelText(/Rentabilidad/i);
-    const lastPctInput = pctInputs[pctInputs.length - 1]!;
-    await user.type(lastPctInput, "+8,25");
-
-    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
-
-    await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({
-        entries: [
-          { year: 2025, returnBps: 710 },
-          { year: 2026, returnBps: 825 },
-        ],
-        deletions: [2024],
-      });
-    });
-  });
-
-  it("muestra error con Reintentar y deshabilita Guardar cambios si falla la carga del histórico", async () => {
-    const user = userEvent.setup();
-    const onRetry = vi.fn();
-
-    render(
-      <WatchlistAnnualReturnsDrawer
-        open={true}
-        onOpenChange={vi.fn()}
-        instrument={SAMPLE_FUND}
-        existingEntries={[]}
-        historyError="No se pudo leer el histórico anual."
-        onRetryHistory={onRetry}
-        onSubmit={vi.fn()}
-      />,
-    );
-
-    expect(
-      screen.getByText("No se pudo leer el histórico anual."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Guardar cambios" }),
-    ).toBeDisabled();
-
-    await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,16 +22,13 @@ import type {
   CsvGranularity,
 } from "@/shared/contracts/enums.contract";
 import type {
-  AnalysisInstrumentDto,
+  CsvImportApplyInput,
   CsvImportApplyResponseDto,
+  CsvImportPreviewInput,
   CsvImportPreviewResponseDto,
   CsvPreviewRowDto,
 } from "@/shared/contracts/instruments.contract";
 import { formatBpsToPercent, formatDecimalPrice } from "@/shared/formatters";
-import {
-  useImportInstrumentCsv,
-  usePreviewInstrumentCsvImport,
-} from "@/ui/api/instruments.api";
 import {
   DataTable,
   DataTableBody,
@@ -41,6 +38,18 @@ import {
   DataTableRow,
 } from "@/ui/components/DataTableCard";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import {
+  buildAnnualCsvTemplate,
+  buildMonthlyCsvTemplate,
+  CSV_CONFLICT_POLICY_OPTIONS,
+  CSV_DETECTED_FORMAT_LABELS,
+  formatFileSizeEs,
+  formatMonthYearLabel,
+  getInstrumentIdentifierText,
+  getReturnToneClass,
+  type HistoricalInstrumentLike,
+  triggerCsvDownload,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -60,16 +69,6 @@ import {
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Textarea } from "@/ui/components/ui/textarea";
-import { getReturnToneClass } from "@/ui/components/domain/historical/historical-utils";
-import {
-  buildAnnualCsvTemplate,
-  buildMonthlyCsvTemplate,
-  CSV_CONFLICT_POLICY_OPTIONS,
-  CSV_DETECTED_FORMAT_LABELS,
-  formatFileSizeEs,
-  formatMonthYearLabel,
-  triggerCsvDownload,
-} from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
 
 const MAX_CSV_BYTES = 900_000;
@@ -91,7 +90,7 @@ async function readCsvFileText(file: File): Promise<string> {
 }
 
 function resolveDefaultInstrumentId(
-  instruments: readonly AnalysisInstrumentDto[],
+  instruments: readonly HistoricalInstrumentLike[],
   defaultInstrumentId?: string | null,
 ): string {
   if (
@@ -154,11 +153,22 @@ function renderStatusBadge(row: CsvPreviewRowDto) {
   }
 }
 
+export interface CsvImportCallbackParams<TInput> {
+  readonly instrumentId: string;
+  readonly input: TInput;
+}
+
 export interface CsvImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  instruments: readonly AnalysisInstrumentDto[];
+  instruments: readonly HistoricalInstrumentLike[];
   defaultInstrumentId?: string | null;
+  onPreviewCsv: (
+    params: CsvImportCallbackParams<CsvImportPreviewInput>,
+  ) => Promise<CsvImportPreviewResponseDto>;
+  onApplyCsv: (
+    params: CsvImportCallbackParams<CsvImportApplyInput>,
+  ) => Promise<CsvImportApplyResponseDto>;
   onImported?: (
     result: CsvImportApplyResponseDto,
     instrumentId: string,
@@ -170,6 +180,8 @@ export function CsvImportDialog({
   onOpenChange,
   instruments,
   defaultInstrumentId = null,
+  onPreviewCsv,
+  onApplyCsv,
   onImported,
 }: CsvImportDialogProps) {
   const fileInputId = useId();
@@ -178,9 +190,10 @@ export function CsvImportDialog({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeqRef = useRef(0);
   const wasOpenRef = useRef(false);
-
-  const previewMutation = usePreviewInstrumentCsvImport();
-  const importMutation = useImportInstrumentCsv();
+  const onPreviewCsvRef = useRef(onPreviewCsv);
+  onPreviewCsvRef.current = onPreviewCsv;
+  const onApplyCsvRef = useRef(onApplyCsv);
+  onApplyCsvRef.current = onApplyCsv;
 
   const [instrumentId, setInstrumentId] = useState<string>(() =>
     resolveDefaultInstrumentId(instruments, defaultInstrumentId),
@@ -198,31 +211,32 @@ export function CsvImportDialog({
   const [conflictPolicy, setConflictPolicy] =
     useState<CsvConflictPolicy>("overwrite_conflicts");
 
+  const [isPreviewPending, setIsPreviewPending] = useState(false);
+  const [isApplyPending, setIsApplyPending] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CsvImportPreviewResponseDto | null>(
     null,
   );
 
-  const resetDialogState = useCallback(
-    (nextInstrumentId: string) => {
-      requestSeqRef.current += 1;
-      setInstrumentId(nextInstrumentId);
-      setInputMode("file");
-      setHelpOpen(false);
-      setIsDragging(false);
-      setFileName(null);
-      setFileSizeBytes(null);
-      setCsvContent("");
-      setPasteDraft("");
-      setGranularity("auto");
-      setConflictPolicy("overwrite_conflicts");
-      setLocalError(null);
-      setApiError(null);
-      setPreview(null);
-    },
-    [],
-  );
+  const resetDialogState = useCallback((nextInstrumentId: string) => {
+    requestSeqRef.current += 1;
+    setInstrumentId(nextInstrumentId);
+    setInputMode("file");
+    setHelpOpen(false);
+    setIsDragging(false);
+    setFileName(null);
+    setFileSizeBytes(null);
+    setCsvContent("");
+    setPasteDraft("");
+    setGranularity("auto");
+    setConflictPolicy("overwrite_conflicts");
+    setIsPreviewPending(false);
+    setIsApplyPending(false);
+    setLocalError(null);
+    setApiError(null);
+    setPreview(null);
+  }, []);
 
   useEffect(() => {
     const justOpened = open && !wasOpenRef.current;
@@ -263,9 +277,10 @@ export function CsvImportDialog({
       requestSeqRef.current = seq;
       setApiError(null);
       setLocalError(null);
+      setIsPreviewPending(true);
 
       try {
-        const result = await previewMutation.mutateAsync({
+        const result = await onPreviewCsvRef.current({
           instrumentId: targetInstrumentId,
           input: {
             granularity: nextGranularity,
@@ -285,9 +300,13 @@ export function CsvImportDialog({
               : "No se pudo validar el archivo CSV en el servidor.",
           );
         }
+      } finally {
+        if (requestSeqRef.current === seq) {
+          setIsPreviewPending(false);
+        }
       }
     },
-    [previewMutation],
+    [],
   );
 
   async function processFile(file: File) {
@@ -447,8 +466,9 @@ export function CsvImportDialog({
     }
 
     setApiError(null);
+    setIsApplyPending(true);
     try {
-      const result = await importMutation.mutateAsync({
+      const result = await onApplyCsvRef.current({
         instrumentId,
         input: {
           granularity: preview.detectedGranularity,
@@ -464,10 +484,12 @@ export function CsvImportDialog({
           ? err.message
           : "No se pudo completar la importación del CSV.",
       );
+    } finally {
+      setIsApplyPending(false);
     }
   }
 
-  const isBusy = previewMutation.isPending || importMutation.isPending;
+  const isBusy = isPreviewPending || isApplyPending;
   const recordsToImport = useMemo(() => {
     if (preview === null) {
       return 0;
@@ -494,7 +516,7 @@ export function CsvImportDialog({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (importMutation.isPending && !nextOpen) {
+        if (isApplyPending && !nextOpen) {
           return;
         }
         onOpenChange(nextOpen);
@@ -527,14 +549,15 @@ export function CsvImportDialog({
                 <SelectValue placeholder="Selecciona un instrumento" />
               </SelectTrigger>
               <SelectContent>
-                {instruments.map((inst) => (
-                  <SelectItem key={inst.id} value={inst.id}>
-                    {inst.name}
-                    {inst.isinOrTicker !== null
-                      ? ` (${inst.isinOrTicker})`
-                      : ""}
-                  </SelectItem>
-                ))}
+                {instruments.map((inst) => {
+                  const identifier = getInstrumentIdentifierText(inst);
+                  return (
+                    <SelectItem key={inst.id} value={inst.id}>
+                      {inst.name}
+                      {identifier !== null ? ` (${identifier})` : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -546,7 +569,7 @@ export function CsvImportDialog({
               aria-expanded={helpOpen}
               aria-controls={helpContentId}
               onClick={() => setHelpOpen((prev) => !prev)}
-              className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-[13px] font-medium text-brand transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 rounded-card"
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-card px-4 py-3 text-left text-[13px] font-medium text-brand transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
             >
               <span className="inline-flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 shrink-0" />
@@ -566,13 +589,18 @@ export function CsvImportDialog({
               >
                 <div className="space-y-1.5">
                   <p className="font-semibold text-ink-primary">
-                    1. Formato mensual (compatible con Investing.com)
+                    1. Formato mensual (Investing.com, Yahoo Finance o genérico)
                   </p>
                   <p>
                     Incluye una columna de fecha (<code>Fecha</code>,{" "}
-                    <code>Mes</code> o <code>yearMonth</code>) y al menos{" "}
-                    <code>Último</code> (precio de cierre) o <code>% var.</code>
-                    . Las columnas sobrantes como <code>Apertura</code>,{" "}
+                    <code>Date</code>, <code>Mes</code> o <code>yearMonth</code>
+                    ) y al menos <code>Último</code> / <code>Adj Close</code>{" "}
+                    (precio de cierre) o <code>% var.</code>. En descargas de{" "}
+                    <strong>Yahoo Finance</strong>, si coexisten{" "}
+                    <code>Close</code> y <code>Adj Close</code> (o{" "}
+                    <code>Cierre ajustado</code>), se prioriza automáticamente{" "}
+                    <code>Adj Close</code> para reflejar dividendos y splits.
+                    Las columnas sobrantes como <code>Apertura</code>,{" "}
                     <code>Máximo</code>, <code>Mínimo</code> y <code>Vol.</code>{" "}
                     se ignoran automáticamente.
                   </p>
@@ -588,6 +616,11 @@ export function CsvImportDialog({
 {`Fecha,"Último","Apertura","Máximo","Mínimo","% var."
 Dic 2026,"217,572","224,260","225,100","216,000","-2,98%"
 Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
+                  </pre>
+                  <pre className="overflow-x-auto rounded-control border border-border bg-surface p-2.5 font-mono text-[11px] leading-4 text-ink-primary">
+{`Date,Open,High,Low,Close,Adj Close,Volume
+2025-12-01,105.00,108.10,104.20,107.50,107.50,0
+2025-11-01,102.00,105.50,101.80,105.00,105.00,0`}
                   </pre>
                 </div>
 
@@ -607,10 +640,11 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                 </div>
 
                 <p className="text-[11px] text-ink-muted">
-                  Las filas con fecha válida pero <code>Último</code> y{" "}
-                  <code>% var.</code> vacíos, <code>-</code> o <code>N/D</code>{" "}
-                  se ignoran automáticamente sin inventar ceros. El dato anual
-                  explícito prevalece siempre sobre el compuesto de 12 meses.
+                  Las filas con fecha válida pero <code>Último</code> /{" "}
+                  <code>Adj Close</code> y <code>% var.</code> vacíos,{" "}
+                  <code>-</code> o <code>N/D</code> se ignoran automáticamente
+                  sin inventar ceros. El dato anual explícito prevalece siempre
+                  sobre el compuesto de 12 meses.
                 </p>
               </div>
             )}
@@ -686,7 +720,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                           : ""}
                         {preview !== null
                           ? ` · ${preview.totalDataRows} ${preview.totalDataRows === 1 ? "fila detectada" : "filas detectadas"}`
-                          : previewMutation.isPending
+                          : isPreviewPending
                             ? " · Analizando filas..."
                             : ""}
                       </p>
@@ -725,8 +759,8 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                       equipo
                     </p>
                     <p className="text-xs text-ink-muted">
-                      Compatible con descargas de Investing.com, mensual genérico
-                      o anual (máx. 5.000 filas)
+                      Compatible con Investing.com, Yahoo Finance (Adj Close),
+                      mensual genérico o anual (máx. 5.000 filas)
                     </p>
                   </div>
                   <Button
@@ -808,7 +842,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                 <SelectContent>
                   <SelectItem value="auto">{autoOptionLabel}</SelectItem>
                   <SelectItem value="monthly">
-                    Mensual (Investing.com / Genérico)
+                    Mensual (Investing.com / Yahoo / Genérico)
                   </SelectItem>
                   <SelectItem value="annual">Anual (Año, % var.)</SelectItem>
                 </SelectContent>
@@ -864,7 +898,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
           )}
 
           {/* Skeleton mientras valida */}
-          {previewMutation.isPending && (
+          {isPreviewPending && (
             <div
               role="status"
               aria-label="Validando archivo CSV"
@@ -877,7 +911,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
           )}
 
           {/* Vista previa de validación */}
-          {!previewMutation.isPending && preview !== null && (
+          {!isPreviewPending && preview !== null && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-[13px] font-semibold text-ink-primary">
@@ -991,7 +1025,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
           <button
             type="button"
             onClick={handleDownloadTemplate}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-action transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 rounded-sm"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-xs font-medium text-action transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Descargar plantilla CSV</span>
@@ -1001,7 +1035,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
             <Button
               type="button"
               variant="secondary"
-              disabled={importMutation.isPending}
+              disabled={isApplyPending}
               onClick={() => onOpenChange(false)}
             >
               Cancelar
@@ -1014,7 +1048,7 @@ Nov 2026,"224,260","224,967","226,500","223,100","-0,31%"`}
                 void handleApplyImport();
               }}
             >
-              {importMutation.isPending
+              {isApplyPending
                 ? "Importando..."
                 : `Importar ${recordsToImport} ${recordsToImport === 1 ? "registro" : "registros"}`}
             </Button>

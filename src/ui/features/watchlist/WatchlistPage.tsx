@@ -1,5 +1,6 @@
-import { Bookmark, Plus, RotateCcw, Search, X } from "lucide-react";
+import { Bookmark, Plus, RotateCcw, Search, Upload, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import type {
   InstrumentType,
@@ -8,6 +9,7 @@ import type {
 import type {
   UpsertAnnualReturnsByYearInput,
   UpsertAnnualReturnsInput,
+  UpsertMonthlyReturnsInput,
 } from "@/shared/contracts/instruments.contract";
 import type {
   CreateWatchlistInstrumentInput,
@@ -17,10 +19,15 @@ import {
   useCreateWatchlistInstrument,
   useDeleteWatchlistAnnualReturn,
   useDeleteWatchlistInstrument,
+  useImportWatchlistCsv,
+  usePreviewWatchlistCsvImport,
   useUpdateWatchlistInstrument,
   useUpsertWatchlistAnnualReturns,
   useUpsertWatchlistAnnualReturnsByYear,
+  useUpsertWatchlistMonthlyReturns,
   useWatchlistComparison,
+  useWatchlistDetail,
+  useWatchlistInstruments,
   type WatchlistComparisonQueryParams,
 } from "@/ui/api/watchlist.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
@@ -30,6 +37,7 @@ import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBat
 import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
+import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
 import {
   assignInstrumentColors,
   computePresetYearRange,
@@ -37,6 +45,10 @@ import {
   matchesInstrumentSearch,
   parseYearInput,
 } from "@/ui/components/domain/historical/historical-utils";
+import {
+  ManualReturnsDrawer,
+  type ManualReturnsDrawerTab,
+} from "@/ui/components/domain/historical/ManualReturnsDrawer";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -45,10 +57,7 @@ import {
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
 import { Switch } from "@/ui/components/ui/switch";
-import {
-  type WatchlistAnnualReturnEntry,
-  WatchlistAnnualReturnsDrawer,
-} from "@/ui/features/watchlist/WatchlistAnnualReturnsDrawer";
+import { CopyToAnalysisDialog } from "@/ui/features/watchlist/CopyToAnalysisDialog";
 import { WatchlistFormDrawer } from "@/ui/features/watchlist/WatchlistFormDrawer";
 import { cn } from "@/ui/lib/utils";
 
@@ -74,6 +83,7 @@ const PORTFOLIO_FILTER_OPTIONS: readonly {
 ];
 
 export function WatchlistPage() {
+  const navigate = useNavigate();
   const commonSwitchId = useId();
   const searchInputId = useId();
 
@@ -108,11 +118,21 @@ export function WatchlistPage() {
     useState<WatchlistInstrumentDto | null>(null);
   const [formSubmitError, setFormSubmitError] = useState<string | null>(null);
 
-  const [annualDrawerInstrument, setAnnualDrawerInstrument] =
+  const [manualDrawerInstrument, setManualDrawerInstrument] =
     useState<WatchlistInstrumentDto | null>(null);
-  const [annualSubmitError, setAnnualSubmitError] = useState<string | null>(
+  const [manualDrawerTab, setManualDrawerTab] =
+    useState<ManualReturnsDrawerTab>("annual");
+  const [manualSubmitError, setManualSubmitError] = useState<string | null>(
     null,
   );
+
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [csvDefaultInstrumentId, setCsvDefaultInstrumentId] = useState<
+    string | null
+  >(null);
+
+  const [copyDialogInstrument, setCopyDialogInstrument] =
+    useState<WatchlistInstrumentDto | null>(null);
 
   const [batchDrawerOpen, setBatchDrawerOpen] = useState(false);
   const [batchSubmitError, setBatchSubmitError] = useState<string | null>(null);
@@ -169,12 +189,26 @@ export function WatchlistPage() {
     keepPrevious: hasSettledInitialView,
   });
 
-  // Histórico completo para drawers (benchmarks, años existentes en batch y edición anual)
+  // Histórico completo para drawers (benchmarks y años existentes en batch)
   const fullHistoryQuery = useWatchlistComparison(
     { onlyCommonYears: false },
     {
-      enabled:
-        batchDrawerOpen || annualDrawerInstrument !== null || formDrawerOpen,
+      enabled: batchDrawerOpen || formDrawerOpen,
+      keepPrevious: false,
+    },
+  );
+
+  // Catálogo completo para CsvImportDialog (incluso si hay filtros activos)
+  const watchlistCatalogQuery = useWatchlistInstruments({
+    enabled: csvDialogOpen,
+  });
+
+  // Detalle completo (anual explícito + mensual) para ManualReturnsDrawer
+  const manualDetailQuery = useWatchlistDetail(
+    manualDrawerInstrument?.id,
+    undefined,
+    {
+      enabled: manualDrawerInstrument !== null,
       keepPrevious: false,
     },
   );
@@ -211,8 +245,11 @@ export function WatchlistPage() {
   const updateMutation = useUpdateWatchlistInstrument();
   const deleteMutation = useDeleteWatchlistInstrument();
   const upsertAnnualMutation = useUpsertWatchlistAnnualReturns();
+  const upsertMonthlyMutation = useUpsertWatchlistMonthlyReturns();
   const upsertByYearMutation = useUpsertWatchlistAnnualReturnsByYear();
   const deleteAnnualMutation = useDeleteWatchlistAnnualReturn();
+  const previewCsvMutation = usePreviewWatchlistCsvImport();
+  const importCsvMutation = useImportWatchlistCsv();
 
   const allRows = useMemo(
     () => comparisonQuery.data?.rows ?? [],
@@ -273,28 +310,18 @@ export function WatchlistPage() {
     return Array.from(recordedYears).sort((a, b) => a - b);
   }, [fullHistoryQuery.data, allRows]);
 
-  const annualDrawerEntries = useMemo<WatchlistAnnualReturnEntry[]>(() => {
-    if (annualDrawerInstrument === null) {
-      return [];
+  const manualDrawerYearRows = useMemo(
+    () => manualDetailQuery.data?.yearRows ?? [],
+    [manualDetailQuery.data?.yearRows],
+  );
+
+  const csvInstruments = useMemo(() => {
+    const listed = watchlistCatalogQuery.data?.instruments;
+    if (listed !== undefined && listed.length > 0) {
+      return listed;
     }
-    const sourceRows = fullHistoryQuery.data?.rows ?? allRows;
-    const targetRow = sourceRows.find(
-      (row) => row.instrument.id === annualDrawerInstrument.id,
-    );
-    if (targetRow === undefined) {
-      return [];
-    }
-    return Object.values(targetRow.cellsByYear)
-      .filter(
-        (cell): cell is typeof cell & { returnBps: number } =>
-          cell.returnBps !== null,
-      )
-      .map((cell) => ({
-        year: cell.year,
-        returnBps: cell.returnBps,
-      }))
-      .sort((a, b) => b.year - a.year);
-  }, [annualDrawerInstrument, fullHistoryQuery.data, allRows]);
+    return allInstruments;
+  }, [watchlistCatalogQuery.data?.instruments, allInstruments]);
 
   const activeRangeLabel = useMemo(() => {
     if (rangePreset === "custom" && customRange !== null) {
@@ -419,27 +446,59 @@ export function WatchlistPage() {
     toast.success(`Dato de ${year} eliminado.`);
   }
 
-  async function handleSubmitAnnualReturns(input: UpsertAnnualReturnsInput) {
-    if (annualDrawerInstrument === null) {
+  async function handleSubmitManualAnnualReturns(
+    input: UpsertAnnualReturnsInput,
+  ) {
+    if (manualDrawerInstrument === null) {
       return;
     }
-    setAnnualSubmitError(null);
+    setManualSubmitError(null);
     try {
       await upsertAnnualMutation.mutateAsync({
-        instrumentId: annualDrawerInstrument.id,
+        instrumentId: manualDrawerInstrument.id,
         input,
       });
       toast.success(
-        `Rentabilidades anuales de «${annualDrawerInstrument.name}» actualizadas.`,
+        `Rentabilidades anuales de «${manualDrawerInstrument.name}» actualizadas.`,
       );
-      setAnnualDrawerInstrument(null);
+      setManualDrawerInstrument(null);
     } catch (err) {
-      setAnnualSubmitError(
+      setManualSubmitError(
         err instanceof Error
           ? err.message
           : "No se pudieron guardar las rentabilidades anuales.",
       );
     }
+  }
+
+  async function handleSubmitManualMonthlyReturns(
+    input: UpsertMonthlyReturnsInput,
+  ) {
+    if (manualDrawerInstrument === null) {
+      return;
+    }
+    setManualSubmitError(null);
+    try {
+      await upsertMonthlyMutation.mutateAsync({
+        instrumentId: manualDrawerInstrument.id,
+        input,
+      });
+      toast.success(
+        `Histórico mensual de «${manualDrawerInstrument.name}» guardado correctamente.`,
+      );
+      setManualDrawerInstrument(null);
+    } catch (err) {
+      setManualSubmitError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron guardar los datos mensuales.",
+      );
+    }
+  }
+
+  function handleOpenCsvImport(targetInstrument?: WatchlistInstrumentDto) {
+    setCsvDefaultInstrumentId(targetInstrument?.id ?? null);
+    setCsvDialogOpen(true);
   }
 
   async function handleSubmitBatchYear(input: UpsertAnnualReturnsByYearInput) {
@@ -493,11 +552,11 @@ export function WatchlistPage() {
         ? comparisonQuery.error.message
         : "No se pudo actualizar la Watchlist de instrumentos."
       : null;
-  const annualHistoryError =
-    annualDrawerInstrument !== null && fullHistoryQuery.isError
-      ? fullHistoryQuery.error instanceof Error
-        ? fullHistoryQuery.error.message
-        : "No se pudo cargar el histórico anual del instrumento."
+  const manualHistoryError =
+    manualDrawerInstrument !== null && manualDetailQuery.isError
+      ? manualDetailQuery.error instanceof Error
+        ? manualDetailQuery.error.message
+        : "No se pudo cargar el histórico del instrumento."
       : null;
 
   const isCatalogEmpty =
@@ -531,6 +590,15 @@ export function WatchlistPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={allInstruments.length === 0 && !hasActiveCatalogFilters}
+            onClick={() => handleOpenCsvImport()}
+          >
+            <Upload className="h-4 w-4" />
+            Importar CSV
+          </Button>
           <Button type="button" onClick={handleOpenCreateInstrument}>
             <Plus className="h-4 w-4" />
             Nuevo instrumento
@@ -916,23 +984,40 @@ export function WatchlistPage() {
             rows={filteredTableRows}
             isLoading={isInitialLoading}
             title="Rentabilidades anuales por instrumento"
-            subtitle="Haz clic en cualquier celda de año para editar · Datos puros en EUR (acumulación)"
+            subtitle="Haz clic en cualquier celda de año para editar · Clic en el nombre para ver la ficha completa y el detalle mensual"
             searchQuery={searchQuery}
             hasActiveFilters={hasActiveCatalogFilters}
             emptyActionLabel={
               hasActiveCatalogFilters ? "Limpiar filtros" : "Limpiar búsqueda"
             }
             onClearSearch={handleClearAllFilters}
+            getInstrumentDetailPath={(instrument) =>
+              `/watchlist/${instrument.id}`
+            }
             onAddYear={() => {
               setBatchSubmitError(null);
               setBatchDrawerOpen(true);
             }}
             onSaveCell={handleSaveCell}
             onDeleteCell={handleDeleteCell}
-            onEditAnnualReturns={(instrument) => {
-              setAnnualSubmitError(null);
-              setAnnualDrawerInstrument(instrument);
+            onViewDetail={(instrument) => {
+              void navigate(`/watchlist/${instrument.id}`);
             }}
+            viewDetailLabel="Ver ficha completa"
+            onCopyToAnalysis={(instrument) => {
+              setCopyDialogInstrument(instrument);
+            }}
+            onEditAnnualReturns={(instrument) => {
+              setManualSubmitError(null);
+              setManualDrawerTab("annual");
+              setManualDrawerInstrument(instrument);
+            }}
+            onEditMonthlyReturns={(instrument) => {
+              setManualSubmitError(null);
+              setManualDrawerTab("monthly");
+              setManualDrawerInstrument(instrument);
+            }}
+            onImportCsv={(instrument) => handleOpenCsvImport(instrument)}
             onEditMetadata={handleOpenEditInstrument}
             editMetadataLabel="Editar ficha"
             onDeleteInstrument={(instrument) => {
@@ -963,28 +1048,56 @@ export function WatchlistPage() {
         submitError={formSubmitError}
       />
 
-      <WatchlistAnnualReturnsDrawer
-        open={annualDrawerInstrument !== null}
+      <ManualReturnsDrawer
+        open={manualDrawerInstrument !== null}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
-            setAnnualDrawerInstrument(null);
-            setAnnualSubmitError(null);
+            setManualDrawerInstrument(null);
+            setManualSubmitError(null);
           }
         }}
-        instrument={annualDrawerInstrument}
-        existingEntries={annualDrawerEntries}
+        instrument={manualDrawerInstrument}
+        initialTab={manualDrawerTab}
+        yearRows={manualDrawerYearRows}
         isLoadingHistory={
-          annualDrawerInstrument !== null &&
-          fullHistoryQuery.isLoading &&
-          fullHistoryQuery.data === undefined
+          manualDrawerInstrument !== null &&
+          manualDetailQuery.isLoading &&
+          manualDetailQuery.data === undefined
         }
-        historyError={annualHistoryError}
+        historyError={manualHistoryError}
         onRetryHistory={() => {
-          void fullHistoryQuery.refetch();
+          void manualDetailQuery.refetch();
         }}
-        onSubmit={handleSubmitAnnualReturns}
-        isSubmitting={upsertAnnualMutation.isPending}
-        submitError={annualSubmitError}
+        onSubmitAnnual={handleSubmitManualAnnualReturns}
+        onSubmitMonthly={handleSubmitManualMonthlyReturns}
+        isSubmitting={
+          upsertAnnualMutation.isPending || upsertMonthlyMutation.isPending
+        }
+        submitError={manualSubmitError}
+      />
+
+      <CsvImportDialog
+        open={csvDialogOpen}
+        onOpenChange={setCsvDialogOpen}
+        instruments={csvInstruments}
+        defaultInstrumentId={csvDefaultInstrumentId}
+        onPreviewCsv={(params) => previewCsvMutation.mutateAsync(params)}
+        onApplyCsv={(params) => importCsvMutation.mutateAsync(params)}
+        onImported={(result) => {
+          toast.success(
+            `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
+          );
+        }}
+      />
+
+      <CopyToAnalysisDialog
+        open={copyDialogInstrument !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setCopyDialogInstrument(null);
+          }
+        }}
+        instrument={copyDialogInstrument}
       />
 
       <AddYearBatchDrawer

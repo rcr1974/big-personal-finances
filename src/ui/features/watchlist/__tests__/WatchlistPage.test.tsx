@@ -191,7 +191,7 @@ function renderWatchlistPage() {
 }
 
 describe("WatchlistPage (/watchlist)", () => {
-  it("renderiza cabecera, filtros combinados, Gráficas 5 y 6, tabla Excel con badges Watchlist y omite controles diferidos/prohibidos", async () => {
+  it("renderiza cabecera con Importar CSV, enlaces a /watchlist/:id, filtros combinados, Gráficas 5 y 6, tabla Excel con badges Watchlist y menú ⋯ completo (sin Drawdown)", async () => {
     const user = userEvent.setup({ delay: null });
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://localhost");
@@ -217,9 +217,12 @@ describe("WatchlistPage (/watchlist)", () => {
 
     renderWatchlistPage();
 
-    // Cabecera y CTA
+    // Cabecera y CTAs
     expect(
       screen.getByRole("heading", { name: "Watchlist de instrumentos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Importar CSV/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Nuevo instrumento/i }),
@@ -236,25 +239,52 @@ describe("WatchlistPage (/watchlist)", () => {
       screen.getByText("Evolución anual multi-instrumento"),
     ).toBeInTheDocument();
 
-    // Restricciones críticas S34: SIN Importar CSV, SIN Drawdown, SIN Máx. DD, SIN enlaces /watchlist/:id
-    expect(
-      screen.queryByRole("button", { name: /Importar CSV/i }),
-    ).not.toBeInTheDocument();
+    // Sin Drawdown / Máx. DD
     expect(screen.queryByText(/Drawdown/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Máx\. DD/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+
+    // Nombres clickables hacia /watchlist/:id
+    expect(
+      screen.getByRole("link", { name: "Fidelity MSCI World Index" }),
+    ).toHaveAttribute("href", `/watchlist/${FUND_ID}`);
+    expect(
+      screen.getByRole("link", { name: "MSCI World (EUR, Acumulación)" }),
+    ).toHaveAttribute("href", `/watchlist/${MSCI_ID}`);
 
     const table = screen.getByRole("table");
     expect(within(table).getByText("En cartera")).toBeInTheDocument();
     expect(within(table).getByText("TER 0,12%")).toBeInTheDocument();
     expect(within(table).getByText("#RV Global")).toBeInTheDocument();
 
-    // Menú ⋯ de Fidelity: solo Editar ficha, Editar anuales, Eliminar de Watchlist (sin Copiar ni Ver ficha)
+    // Menú ⋯ de MSCI World (índice): sin Copiar histórico a Análisis ni Eliminar
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para MSCI World \(EUR, Acumulación\)/i,
+      }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Ver ficha completa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Eliminar de Watchlist" }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    // Menú ⋯ de Fidelity: completo con Ver ficha completa, Copiar histórico a Análisis, Editar mensuales e Importar CSV
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para Fidelity MSCI World Index/i,
       }),
     );
+    expect(
+      screen.getByRole("menuitem", { name: "Ver ficha completa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("menuitem", { name: "Editar ficha" }),
     ).toBeInTheDocument();
@@ -262,14 +292,14 @@ describe("WatchlistPage (/watchlist)", () => {
       screen.getByRole("menuitem", { name: "Editar anuales" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("menuitem", { name: "Eliminar de Watchlist" }),
+      screen.getByRole("menuitem", { name: "Editar mensuales" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("menuitem", { name: /Copiar histórico/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("menuitem", { name: "Importar CSV" }),
+    ).toBeInTheDocument();
     expect(
-      screen.queryByRole("menuitem", { name: /Ver ficha/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("menuitem", { name: "Eliminar de Watchlist" }),
+    ).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     // Filtro de rango 5A
@@ -441,6 +471,57 @@ describe("WatchlistPage (/watchlist)", () => {
         if (url.pathname === "/api/watchlist/comparison" && method === "GET") {
           return createJsonResponse(createComparisonResponse());
         }
+        if (url.pathname === "/api/watchlist" && method === "GET") {
+          return createJsonResponse({
+            instruments: [MSCI_INSTRUMENT, FUND_INSTRUMENT],
+          });
+        }
+        if (
+          url.pathname === `/api/watchlist/${FUND_ID}/detail` &&
+          method === "GET"
+        ) {
+          return createJsonResponse({
+            instrument: FUND_INSTRUMENT,
+            availableYears: [2025, 2024, 2023],
+            selectedYear: 2025,
+            yearRows: [
+              {
+                year: 2025,
+                months: Array.from({ length: 12 }, (_, i) => ({
+                  month: i + 1,
+                  yearMonth: `2025-${String(i + 1).padStart(2, "0")}`,
+                  closePrice: null,
+                  storedReturnBps: null,
+                  effectiveReturnBps: null,
+                  returnOrigin: "missing",
+                  source: null,
+                })),
+                explicitAnnualReturnBps: 662,
+                explicitAnnualSource: "manual",
+                effectiveAnnualReturnBps: 662,
+                annualOrigin: "explicit",
+                monthsWithReturnCount: 0,
+              },
+            ],
+            selectedYearSeries: Array.from({ length: 12 }, (_, i) => ({
+              month: i + 1,
+              yearMonth: `2025-${String(i + 1).padStart(2, "0")}`,
+              closePrice: null,
+              storedReturnBps: null,
+              effectiveReturnBps: null,
+              returnOrigin: "missing",
+              source: null,
+            })),
+            summary: {
+              yearsWithData: 3,
+              positiveYearsCount: 3,
+              cagrBps: 1721,
+              bestYear: { year: 2024, returnBps: 2641 },
+              worstYear: { year: 2025, returnBps: 662 },
+              positiveYearsRatio: 1,
+            },
+          });
+        }
         if (url.pathname === "/api/vehicles" && method === "GET") {
           return createJsonResponse({
             vehicles: [],
@@ -552,7 +633,27 @@ describe("WatchlistPage (/watchlist)", () => {
       ).toBe(true);
     });
 
-    // 4. Eliminar de Watchlist con ConfirmDialog
+    // 4. Abrir modal Copiar histórico a Análisis e Importar CSV desde WatchlistPage
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para Fidelity MSCI World Index/i,
+      }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    );
+    expect(
+      await screen.findByText("Copiar histórico a Análisis"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await user.click(screen.getByRole("button", { name: /Importar CSV/i }));
+    expect(
+      await screen.findByText("Importar históricos desde CSV"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // 5. Eliminar de Watchlist con ConfirmDialog
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para Fidelity MSCI World Index/i,

@@ -6,7 +6,8 @@ import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
-import { ManualReturnsDrawer } from "@/ui/features/analysis/ManualReturnsDrawer";
+import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
+import { ManualReturnsDrawer } from "@/ui/components/domain/historical/ManualReturnsDrawer";
 
 afterEach(() => {
   cleanup();
@@ -26,6 +27,36 @@ const SAMPLE_INSTRUMENT: AnalysisInstrumentDto = {
   monthlyRecordsCount: 2,
   firstYear: 2024,
   lastYear: 2026,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const SAMPLE_WATCHLIST_INSTRUMENT: WatchlistInstrumentDto = {
+  id: "33333333-3333-4333-8333-333333333333",
+  name: "Fidelity MSCI World Index",
+  isin: "IE00BYX5NX33",
+  ticker: "FMWI",
+  morningstarId: "F00000X06T",
+  type: "fund",
+  assetManager: "Fidelity International",
+  terBps: 12,
+  benchmarkInstrumentId: null,
+  benchmarkInstrumentName: null,
+  benchmarkLabel: null,
+  linkedVehicleId: null,
+  inPortfolio: false,
+  matchedVehicleId: null,
+  matchedVehicleName: null,
+  benchmarkKey: null,
+  isBenchmark: false,
+  description: null,
+  notes: null,
+  links: [],
+  tags: [],
+  annualYearsCount: 1,
+  monthlyRecordsCount: 0,
+  firstYear: 2024,
+  lastYear: 2024,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
@@ -121,7 +152,6 @@ describe("ManualReturnsDrawer", () => {
 
     expect(screen.getByText("Editar históricos manuales")).toBeInTheDocument();
 
-    // 2025 es computed_monthly -> NO aparece como fila editable en Anuales (%)
     expect(
       screen.queryByLabelText(/Rentabilidad del año 2025/i),
     ).not.toBeInTheDocument();
@@ -132,7 +162,6 @@ describe("ManualReturnsDrawer", () => {
       "+22,10",
     );
 
-    // Eliminar 2023 y editar 2024
     await user.click(
       screen.getByRole("button", { name: /Eliminar fila del año 2023/i }),
     );
@@ -167,7 +196,6 @@ describe("ManualReturnsDrawer", () => {
       />,
     );
 
-    // Verificar orden Dic → Ene en las etiquetas de mes
     const monthLabels = screen
       .getAllByTestId("monthly-drawer-row-label")
       .map((el) => el.textContent?.trim());
@@ -198,11 +226,9 @@ describe("ManualReturnsDrawer", () => {
     expect(octPrice).toHaveAttribute("placeholder", "N/D");
     expect(octReturn).toHaveAttribute("placeholder", "N/D");
 
-    // Vaciar ambos campos de Nov 2026 (mes existente -> debe ir en deletions)
     await user.clear(novPrice);
     await user.clear(novReturn);
 
-    // Añadir dato nuevo en Oct 2026 (solo precio Último)
     await user.type(octPrice, "224,967");
 
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
@@ -217,6 +243,26 @@ describe("ManualReturnsDrawer", () => {
         deletions: ["2026-11"],
       });
     });
+  });
+
+  it("soporta instrumentos de Watchlist mostrando ISIN, ticker y Morningstar ID en la descripción", () => {
+    render(
+      <ManualReturnsDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        instrument={SAMPLE_WATCHLIST_INSTRUMENT}
+        initialTab="annual"
+        yearRows={SAMPLE_YEAR_ROWS}
+        onSubmitAnnual={vi.fn()}
+        onSubmitMonthly={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Fidelity MSCI World Index · IE00BYX5NX33 · FMWI · F00000X06T",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("valida con Zod precios decimales o porcentajes inválidos en pestaña Mensuales sin enviar", async () => {

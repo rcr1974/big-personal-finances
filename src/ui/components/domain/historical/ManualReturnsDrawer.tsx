@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import {
-  type AnalysisInstrumentDto,
   ClosePriceTextSchema,
   type InstrumentDetailYearRowDto,
   ReturnBpsSchema,
@@ -21,6 +20,17 @@ import {
 } from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import {
+  type AnnualReturnEntry,
+  AnnualReturnsEditorForm,
+} from "@/ui/components/domain/historical/AnnualReturnsEditorForm";
+import {
+  getInstrumentIdentifierText,
+  type HistoricalInstrumentLike,
+  MONTH_SHORT_LABELS,
+  MONTHS_DESC_ORDER,
+  parseYearInput,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -37,15 +47,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/ui/components/ui/tabs";
-import {
-  type AnnualReturnEntry,
-  AnnualReturnsEditorForm,
-} from "@/ui/components/domain/historical/AnnualReturnsEditorForm";
-import { parseYearInput } from "@/ui/components/domain/historical/historical-utils";
-import {
-  MONTH_SHORT_LABELS,
-  MONTHS_DESC_ORDER,
-} from "@/ui/features/analysis/utils";
 
 export type ManualReturnsDrawerTab = "annual" | "monthly";
 
@@ -200,7 +201,7 @@ function buildInitialMonthlyRows(
 export interface ManualReturnsDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  instrument: AnalysisInstrumentDto | null;
+  instrument: HistoricalInstrumentLike | null;
   initialTab?: ManualReturnsDrawerTab;
   initialYear?: number | null;
   yearRows: readonly InstrumentDetailYearRowDto[];
@@ -405,6 +406,8 @@ export function ManualReturnsDrawer({
     activeTab === "annual" ? FORM_ID_ANNUAL : FORM_ID_MONTHLY;
   const hasHistoryError =
     historyError !== null && historyError.trim().length > 0;
+  const instrumentIdentifier =
+    instrument !== null ? getInstrumentIdentifierText(instrument) : null;
 
   return (
     <DrawerShell
@@ -413,7 +416,7 @@ export function ManualReturnsDrawer({
       title="Editar históricos manuales"
       description={
         instrument !== null
-          ? `${instrument.name}${instrument.isinOrTicker !== null ? ` · ${instrument.isinOrTicker}` : ""}`
+          ? `${instrument.name}${instrumentIdentifier !== null ? ` · ${instrumentIdentifier}` : ""}`
           : "Introduce rentabilidades anuales o mensuales en EUR (acumulación)."
       }
       footer={

@@ -10,7 +10,7 @@ import type {
 import type { ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
 import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBatchDrawer";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
-import { ManualReturnsDrawer } from "@/ui/features/analysis/ManualReturnsDrawer";
+import { ManualReturnsDrawer } from "@/ui/components/domain/historical/ManualReturnsDrawer";
 
 afterEach(() => {
   cleanup();

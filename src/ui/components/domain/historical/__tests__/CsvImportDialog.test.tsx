@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
   render,
@@ -13,11 +12,13 @@ import type {
   CsvImportApplyResponseDto,
   CsvImportPreviewResponseDto,
 } from "@/shared/contracts/instruments.contract";
-import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
+import {
+  CsvImportDialog,
+  type CsvImportDialogProps,
+} from "@/ui/components/domain/historical/CsvImportDialog";
 
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -61,39 +62,54 @@ const INSTRUMENTS: AnalysisInstrumentDto[] = [
   },
 ];
 
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
+function renderDialog(props: Partial<CsvImportDialogProps> = {}) {
+  const onPreviewCsv =
+    props.onPreviewCsv ??
+    vi.fn(async (): Promise<CsvImportPreviewResponseDto> => ({
+      isValid: true,
+      detectedFormat: "investing_monthly",
+      detectedGranularity: "monthly",
+      totalDataRows: 0,
+      validCount: 0,
+      newCount: 0,
+      overwriteCount: 0,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      errorCount: 0,
+      rows: [],
+      errors: [],
+    }));
+  const onApplyCsv =
+    props.onApplyCsv ??
+    vi.fn(async (): Promise<CsvImportApplyResponseDto> => ({
+      importedCount: 0,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      granularity: "monthly",
+    }));
 
-function renderDialog(props: Partial<Parameters<typeof CsvImportDialog>[0]> = {}) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-
-  return render(
-    <QueryClientProvider client={queryClient}>
+  return {
+    onPreviewCsv,
+    onApplyCsv,
+    ...render(
       <CsvImportDialog
         open={true}
         onOpenChange={vi.fn()}
         instruments={INSTRUMENTS}
         defaultInstrumentId={ETF_ID}
+        onPreviewCsv={onPreviewCsv}
+        onApplyCsv={onApplyCsv}
         {...props}
-      />
-    </QueryClientProvider>,
-  );
+      />,
+    ),
+  };
 }
 
 describe("CsvImportDialog", () => {
-  it("muestra ayuda desplegable de formato CSV y permite descargar plantilla CSV localmente sin red", async () => {
+  it("muestra ayuda desplegable con formato Investing.com y Yahoo Finance (Adj Close) y permite descargar plantilla CSV localmente", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    const onPreviewCsv = vi.fn();
+    const onApplyCsv = vi.fn();
 
     const createObjectURLSpy = vi
       .spyOn(URL, "createObjectURL")
@@ -105,7 +121,7 @@ describe("CsvImportDialog", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
 
-    renderDialog();
+    renderDialog({ onPreviewCsv, onApplyCsv });
 
     expect(
       screen.getByText("Importar históricos desde CSV"),
@@ -122,22 +138,30 @@ describe("CsvImportDialog", () => {
     expect(
       screen.getByText(/Fecha,"Último","Apertura","Máximo","Mínimo","% var\."/i),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /1\. Formato mensual \(Investing\.com, Yahoo Finance o genérico\)/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Date,Open,High,Low,Close,Adj Close,Volume/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Año,% var\./i)).toBeInTheDocument();
     expect(
       screen.getByText(/prevalece siempre sobre el compuesto/i),
     ).toBeInTheDocument();
 
-    // Descargar plantilla local sin llamar a fetch
     await user.click(
       screen.getByRole("button", { name: /Descargar plantilla CSV/i }),
     );
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
     expect(anchorClickSpy).toHaveBeenCalledTimes(1);
     expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:csv-template");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onPreviewCsv).not.toHaveBeenCalled();
+    expect(onApplyCsv).not.toHaveBeenCalled();
   });
 
-  it("sube un archivo CSV, muestra preview con resumen, badges Nuevo/Actualiza manual/Omitido y ejecuta apply", async () => {
+  it("sube un archivo CSV, invoca onPreviewCsv, muestra badges Nuevo/Actualiza manual/Omitido y ejecuta onApplyCsv", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const onImported = vi.fn();
@@ -201,30 +225,10 @@ describe("CsvImportDialog", () => {
       granularity: "monthly",
     };
 
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = new URL(String(input), "http://localhost");
-        if (
-          url.pathname === `/api/instruments/${ETF_ID}/import-csv/preview` &&
-          init?.method === "POST"
-        ) {
-          return createJsonResponse(previewResponse);
-        }
-        if (
-          url.pathname === `/api/instruments/${ETF_ID}/import-csv/apply` &&
-          init?.method === "POST"
-        ) {
-          return createJsonResponse(applyResponse);
-        }
-        return createJsonResponse(
-          { code: "NOT_FOUND", message: "No encontrada" },
-          404,
-        );
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
+    const onPreviewCsv = vi.fn(async () => previewResponse);
+    const onApplyCsv = vi.fn(async () => applyResponse);
 
-    renderDialog({ onOpenChange, onImported });
+    renderDialog({ onOpenChange, onImported, onPreviewCsv, onApplyCsv });
 
     const csvText = [
       'Fecha,"Último","Apertura","Máximo","Mínimo","% var."',
@@ -246,6 +250,14 @@ describe("CsvImportDialog", () => {
     expect(
       screen.getByText(/3 meses válidos · 1 N\/D ignorado/i),
     ).toBeInTheDocument();
+    expect(onPreviewCsv).toHaveBeenCalledWith({
+      instrumentId: ETF_ID,
+      input: {
+        granularity: "auto",
+        conflictPolicy: "overwrite_conflicts",
+        csvContent: csvText,
+      },
+    });
 
     const previewTable = screen.getByRole("table", {
       name: /Vista previa de validación CSV/i,
@@ -267,13 +279,14 @@ describe("CsvImportDialog", () => {
     await user.click(importBtn);
 
     await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(
-          ([arg, init]) =>
-            String(arg) === `/api/instruments/${ETF_ID}/import-csv/apply` &&
-            init?.method === "POST",
-        ),
-      ).toBe(true);
+      expect(onApplyCsv).toHaveBeenCalledWith({
+        instrumentId: ETF_ID,
+        input: {
+          granularity: "monthly",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: csvText,
+        },
+      });
     });
 
     expect(onImported).toHaveBeenCalledWith(applyResponse, ETF_ID);
@@ -308,10 +321,7 @@ describe("CsvImportDialog", () => {
       errors: ['Línea 2: Fecha mensual no válida ("fecha-mala").'],
     };
 
-    const fetchMock = vi.fn(async () => createJsonResponse(errorPreview));
-    vi.stubGlobal("fetch", fetchMock);
-
-    renderDialog();
+    renderDialog({ onPreviewCsv: vi.fn(async () => errorPreview) });
 
     await user.click(screen.getByRole("button", { name: /Pegar texto CSV/i }));
     const textarea = screen.getByLabelText(/Contenido CSV/i);
@@ -329,12 +339,8 @@ describe("CsvImportDialog", () => {
 
   it("no reinicia la ayuda desplegada ni el texto pegado cuando cambia la referencia de instruments mientras está abierto", async () => {
     const user = userEvent.setup();
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const onPreviewCsv = vi.fn();
+    const onApplyCsv = vi.fn();
 
     const firstInstrument = INSTRUMENTS[1];
     if (firstInstrument === undefined) {
@@ -342,14 +348,14 @@ describe("CsvImportDialog", () => {
     }
 
     const { rerender } = render(
-      <QueryClientProvider client={queryClient}>
-        <CsvImportDialog
-          open={true}
-          onOpenChange={vi.fn()}
-          instruments={[firstInstrument]}
-          defaultInstrumentId={ETF_ID}
-        />
-      </QueryClientProvider>,
+      <CsvImportDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        instruments={[firstInstrument]}
+        defaultInstrumentId={ETF_ID}
+        onPreviewCsv={onPreviewCsv}
+        onApplyCsv={onApplyCsv}
+      />,
     );
 
     const helpButton = screen.getByRole("button", {
@@ -362,16 +368,15 @@ describe("CsvImportDialog", () => {
     const textarea = screen.getByLabelText(/Contenido CSV/i);
     await user.type(textarea, 'Año,% var.\n2025,"+10,15%"');
 
-    // Simula la resolución asíncrona de useAnalysisInstruments cambiando la referencia de instruments
     rerender(
-      <QueryClientProvider client={queryClient}>
-        <CsvImportDialog
-          open={true}
-          onOpenChange={vi.fn()}
-          instruments={[...INSTRUMENTS]}
-          defaultInstrumentId={ETF_ID}
-        />
-      </QueryClientProvider>,
+      <CsvImportDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        instruments={[...INSTRUMENTS]}
+        defaultInstrumentId={ETF_ID}
+        onPreviewCsv={onPreviewCsv}
+        onApplyCsv={onApplyCsv}
+      />,
     );
 
     expect(helpButton).toHaveAttribute("aria-expanded", "true");
@@ -380,7 +385,7 @@ describe("CsvImportDialog", () => {
     );
   });
 
-  it("rechaza localmente archivos >900 KB sin llamar a la API, invalida preview al editar el texto pegado, muestra singular '1 registro' y error de API", async () => {
+  it("rechaza localmente archivos >900 KB sin llamar a onPreviewCsv, invalida preview al editar texto pegado, muestra singular '1 registro' y error de API", async () => {
     const user = userEvent.setup();
     const singlePreview: CsvImportPreviewResponseDto = {
       isValid: true,
@@ -408,20 +413,15 @@ describe("CsvImportDialog", () => {
     };
 
     let failPreview = false;
-    const fetchMock = vi.fn(async () => {
+    const onPreviewCsv = vi.fn(async () => {
       if (failPreview) {
-        return createJsonResponse(
-          { code: "INTERNAL_ERROR", message: "Error al validar CSV en servidor." },
-          500,
-        );
+        throw new Error("Error al validar CSV en servidor.");
       }
-      return createJsonResponse(singlePreview);
+      return singlePreview;
     });
-    vi.stubGlobal("fetch", fetchMock);
 
-    renderDialog();
+    renderDialog({ onPreviewCsv });
 
-    // Archivo >900 KB rechazado en cliente sin red
     const hugeFile = new File(["a".repeat(900_001)], "gigante.csv", {
       type: "text/csv",
     });
@@ -432,9 +432,8 @@ describe("CsvImportDialog", () => {
     expect(
       await screen.findByText(/supera el tamaño máximo permitido \(900 KB\)/i),
     ).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onPreviewCsv).not.toHaveBeenCalled();
 
-    // Pegar CSV válido -> botón en singular "Importar 1 registro"
     await user.click(screen.getByRole("button", { name: /Pegar texto CSV/i }));
     const textarea = screen.getByLabelText(/Contenido CSV/i);
     await user.type(textarea, 'Año,% var.\n2025,"+10,15%"');
@@ -445,13 +444,11 @@ describe("CsvImportDialog", () => {
     });
     expect(singleBtn).toBeEnabled();
 
-    // Editar el texto pegado invalida el preview previo (deshabilita Importar)
-    await user.type(textarea, "\n2024,\"+5,00%\"");
+    await user.type(textarea, '\n2024,"+5,00%"');
     expect(
       screen.getByRole("button", { name: "Importar 0 registros" }),
     ).toBeDisabled();
 
-    // Error de API al previsualizar -> muestra InlineBanner con el mensaje del servidor
     failPreview = true;
     await user.click(screen.getByRole("button", { name: /Previsualizar CSV/i }));
     expect(

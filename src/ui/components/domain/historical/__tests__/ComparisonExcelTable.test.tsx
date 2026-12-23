@@ -214,23 +214,44 @@ describe("ComparisonExcelTable", () => {
     expect(screen.getByText("N/D")).toBeInTheDocument();
   });
 
-  it("renderiza metadatos de Watchlist (En cartera, TER, #etiquetas), sin enlaces muertos ni controles de Spec 15", async () => {
+  it("renderiza metadatos de Watchlist (En cartera, TER, #etiquetas), enlace a ficha y Copiar histórico a Análisis (oculto en índices)", async () => {
     const user = userEvent.setup();
     const onSelectTag = vi.fn();
     const onEditMetadata = vi.fn();
     const onEditAnnualReturns = vi.fn();
     const onDeleteInstrument = vi.fn();
+    const onCopyToAnalysis = vi.fn();
+    const onViewDetail = vi.fn();
+
+    const msciWatchlistRow: WatchlistComparisonRowDto = {
+      ...WATCHLIST_ROW,
+      instrument: {
+        ...WATCHLIST_ROW.instrument,
+        id: MSCI_ROW.instrument.id,
+        name: "MSCI World (EUR, Acumulación)",
+        type: "index",
+        isBenchmark: true,
+        benchmarkKey: "msci_world_eur",
+        inPortfolio: false,
+        terBps: null,
+        tags: [],
+      },
+    };
 
     render(
       <MemoryRouter>
         <ComparisonExcelTable
           years={YEARS_ASC}
-          rows={[WATCHLIST_ROW]}
+          rows={[msciWatchlistRow, WATCHLIST_ROW]}
           isLoading={false}
           subtitle="Haz clic en cualquier celda de año para editar"
+          getInstrumentDetailPath={(inst) => `/watchlist/${inst.id}`}
           onAddYear={vi.fn()}
           onSaveCell={vi.fn()}
           onDeleteCell={vi.fn()}
+          onViewDetail={onViewDetail}
+          viewDetailLabel="Ver ficha completa"
+          onCopyToAnalysis={onCopyToAnalysis}
           onEditAnnualReturns={onEditAnnualReturns}
           onEditMetadata={onEditMetadata}
           editMetadataLabel="Editar ficha"
@@ -241,11 +262,9 @@ describe("ComparisonExcelTable", () => {
       </MemoryRouter>,
     );
 
-    // Sin enlaces muertos a /watchlist/:id
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(
-      screen.getByText("Fidelity MSCI World Watchlist"),
-    ).toBeInTheDocument();
+      screen.getByRole("link", { name: "Fidelity MSCI World Watchlist" }),
+    ).toHaveAttribute("href", `/watchlist/${WATCHLIST_ROW.instrument.id}`);
     expect(screen.getByText("En cartera")).toBeInTheDocument();
     expect(screen.getByText("TER 0,12%")).toBeInTheDocument();
 
@@ -253,12 +272,33 @@ describe("ComparisonExcelTable", () => {
     await user.click(tagBtn);
     expect(onSelectTag).toHaveBeenCalledWith("RV Global");
 
+    // En MSCI World (benchmark/índice): sin Copiar histórico a Análisis
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para MSCI World \(EUR, Acumulación\)/i,
+      }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Ver ficha completa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    // En Fidelity (fondo): incluye Ver ficha completa y Copiar histórico a Análisis
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para Fidelity MSCI World Watchlist/i,
       }),
     );
 
+    expect(
+      screen.getByRole("menuitem", { name: "Ver ficha completa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("menuitem", { name: "Editar ficha" }),
     ).toBeInTheDocument();
@@ -268,15 +308,11 @@ describe("ComparisonExcelTable", () => {
     expect(
       screen.getByRole("menuitem", { name: "Eliminar de Watchlist" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /Ver detalle/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /Editar mensuales/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /Importar CSV/i }),
-    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("menuitem", { name: "Copiar histórico a Análisis" }),
+    );
+    expect(onCopyToAnalysis).toHaveBeenCalledWith(WATCHLIST_ROW.instrument);
   });
 
   it("abre popover inline al hacer clic en una celda con dato, valida Zod, guarda y permite eliminar dato", async () => {

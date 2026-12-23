@@ -5,7 +5,7 @@ import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
-import { MonthlyMatrixTable } from "@/ui/features/analysis/MonthlyMatrixTable";
+import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
 
 afterEach(() => {
   cleanup();
@@ -133,7 +133,6 @@ describe("MonthlyMatrixTable", () => {
     expect(screen.getByText("+22,10%")).toBeInTheDocument();
     expect(screen.getByText("Manual")).toBeInTheDocument();
 
-    // Verifica N/D en meses sin dato (nunca 0,00% inventado)
     expect(screen.getAllByText("N/D").length).toBeGreaterThan(10);
   });
 
