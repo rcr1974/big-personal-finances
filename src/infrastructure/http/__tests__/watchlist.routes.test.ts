@@ -800,6 +800,70 @@ describe("Rutas HTTP /api/watchlist (Spec 14 — S32)", () => {
       },
     );
     expect(noCsrfMonthly.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noCsrfMonthly.json()).code).toBe(
+      "FORBIDDEN",
+    );
+
+    const noCsrfDeleteMonthly = await app.request(
+      `/api/watchlist/${fakeId}/monthly-returns/2025-01`,
+      {
+        method: "DELETE",
+        headers: {
+          Host: "127.0.0.1:3456",
+          Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+        },
+      },
+    );
+    expect(noCsrfDeleteMonthly.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noCsrfDeleteMonthly.json()).code).toBe(
+      "FORBIDDEN",
+    );
+
+    for (const csvPath of [
+      `/api/watchlist/${fakeId}/import-csv/preview`,
+      `/api/watchlist/${fakeId}/import-csv/apply`,
+    ]) {
+      const noCsrfCsv = await app.request(csvPath, {
+        method: "POST",
+        headers: {
+          Host: "127.0.0.1:3456",
+          Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          granularity: "monthly",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: "Date,Adj Close\n2025-01-01,100",
+        }),
+      });
+      expect(noCsrfCsv.status).toBe(403);
+      expect(ApiErrorSchema.parse(await noCsrfCsv.json()).code).toBe(
+        "FORBIDDEN",
+      );
+    }
+
+    // Validación HTTP 400 (ApiErrorSchema) para yearMonth y targetVehicleId inválidos
+    const invalidYmDeleteRes = await app.request(
+      `/api/watchlist/${fakeId}/monthly-returns/2025-13`,
+      { method: "DELETE", headers: authHeaders() },
+    );
+    expect(invalidYmDeleteRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await invalidYmDeleteRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const invalidTargetCopyRes = await app.request(
+      `/api/watchlist/${fakeId}/copy-to-analysis`,
+      {
+        method: "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ targetVehicleId: "no-es-uuid" }),
+      },
+    );
+    expect(invalidTargetCopyRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await invalidTargetCopyRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
 
     // Crear vehículo en Cartera + instrumento en Watchlist
     const vehicleRes = await app.request("/api/vehicles", {

@@ -392,9 +392,10 @@ export class BackupIntegrityValidator {
         instrumentMonthlyReturns,
       } = backup.data;
 
-      // 7. Instrumentos de análisis: unicidad ID, linkedVehicleId FK, benchmarkKey único y name no vacío
+      // 7. Instrumentos de análisis: unicidad ID, linkedVehicleId único/FK, tipo índice sin vehículo, benchmarkKey único y name no vacío
       const instrumentIds = new Set<string>();
       const benchmarkKeys = new Set<string>();
+      const linkedAnalysisVehicleIds = new Set<string>();
       for (const instrument of analysisInstruments) {
         if (instrumentIds.has(instrument.id)) {
           errors.push(
@@ -410,13 +411,24 @@ export class BackupIntegrityValidator {
           instrument.name,
         );
 
-        if (
-          instrument.linkedVehicleId !== null &&
-          !vehicleIds.has(instrument.linkedVehicleId)
-        ) {
-          errors.push(
-            `Instrumento "${instrument.id}" referencia un vehículo vinculado inexistente ("${instrument.linkedVehicleId}").`,
-          );
+        if (instrument.linkedVehicleId !== null) {
+          if (instrument.type === "index") {
+            errors.push(
+              `Instrumento "${instrument.id}": un índice de referencia no puede tener linkedVehicleId.`,
+            );
+          }
+          if (!vehicleIds.has(instrument.linkedVehicleId)) {
+            errors.push(
+              `Instrumento "${instrument.id}" referencia un vehículo vinculado inexistente ("${instrument.linkedVehicleId}").`,
+            );
+          }
+          if (linkedAnalysisVehicleIds.has(instrument.linkedVehicleId)) {
+            errors.push(
+              `Vehículo vinculado duplicado ("${instrument.linkedVehicleId}") en el instrumento de análisis "${instrument.id}".`,
+            );
+          } else {
+            linkedAnalysisVehicleIds.add(instrument.linkedVehicleId);
+          }
         }
 
         if (instrument.benchmarkKey !== null) {

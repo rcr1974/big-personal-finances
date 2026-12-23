@@ -1126,7 +1126,7 @@ export function WatchlistPage() {
         title="¿Eliminar instrumento de Watchlist?"
         description={
           deletingInstrument !== null
-            ? `Se eliminará «${deletingInstrument.name}» junto con sus etiquetas, enlaces externos y rentabilidades anuales de la Watchlist. Esta acción no altera tu cartera ni tu análisis.`
+            ? `Se eliminará «${deletingInstrument.name}» junto con sus etiquetas, enlaces externos y todos sus históricos anuales y mensuales de la Watchlist. Esta acción no altera tu cartera ni tu análisis.`
             : ""
         }
         confirmLabel="Eliminar de Watchlist"

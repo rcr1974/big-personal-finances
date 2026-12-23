@@ -822,6 +822,58 @@ describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
     });
     expect(blankFields.some((e) => e.includes("name"))).toBe(true);
     expect(blankFields.some((e) => e.includes("benchmarkKey"))).toBe(true);
+
+    // linkedVehicleId duplicado entre dos analysisInstruments (viola UNIQUE(user_id, linked_vehicle_id))
+    const etf = backup.data.analysisInstruments[2];
+    if (etf && fund.linkedVehicleId !== null) {
+      const duplicateLinkedVehicle = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            benchmark,
+            fund,
+            { ...etf, linkedVehicleId: fund.linkedVehicleId },
+          ],
+        },
+      });
+      expect(
+        duplicateLinkedVehicle.some((e) =>
+          e.includes(fund.linkedVehicleId ?? ""),
+        ),
+      ).toBe(true);
+    }
+
+    // Índice de referencia en analysisInstruments no puede tener linkedVehicleId
+    if (fund.linkedVehicleId !== null) {
+      const indexWithVehicle = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            { ...benchmark, linkedVehicleId: fund.linkedVehicleId },
+            { ...fund, linkedVehicleId: null },
+          ],
+        },
+      });
+      expect(
+        indexWithVehicle.some((e) => e.includes("linkedVehicleId")),
+      ).toBe(true);
+    }
+
+    // Retrocompatibilidad v2: instrumento no-índice sin linkedVehicleId sigue siendo válido
+    const legacyUnlinkedV2 = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        analysisInstruments: [
+          benchmark,
+          { ...fund, linkedVehicleId: null },
+          ...backup.data.analysisInstruments.slice(2),
+        ],
+      },
+    });
+    expect(legacyUnlinkedV2).toEqual([]);
   });
 
   it("en v2 valida FKs de instrumentId, unicidad de ID y claves compuestas en instrumentAnnualReturns e instrumentMonthlyReturns", () => {
