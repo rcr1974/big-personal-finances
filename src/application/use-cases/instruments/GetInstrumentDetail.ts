@@ -117,7 +117,10 @@ export class GetInstrumentDetailUseCase {
       userId,
       instrumentId,
     );
-    if (instrument === null) {
+    if (
+      instrument === null ||
+      (instrument.type !== "index" && instrument.linkedVehicleId === null)
+    ) {
       throw new NotFoundError("Instrumento de análisis no encontrado.", {
         instrumentId,
       });

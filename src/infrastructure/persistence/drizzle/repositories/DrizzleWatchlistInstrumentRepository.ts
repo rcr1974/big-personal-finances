@@ -130,6 +130,21 @@ export class DrizzleWatchlistInstrumentRepository
       );
   }
 
+  async clearBenchmarkReferences(
+    userId: string,
+    benchmarkInstrumentId: string,
+  ): Promise<void> {
+    await this.db
+      .update(watchlistInstruments)
+      .set({ benchmarkInstrumentId: null })
+      .where(
+        and(
+          eq(watchlistInstruments.userId, userId),
+          eq(watchlistInstruments.benchmarkInstrumentId, benchmarkInstrumentId),
+        ),
+      );
+  }
+
   async delete(userId: string, id: string): Promise<void> {
     await this.db
       .delete(watchlistInstruments)

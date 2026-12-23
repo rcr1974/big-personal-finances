@@ -309,6 +309,70 @@ describe("Rutas HTTP /api/watchlist (Spec 14 — S32)", () => {
       ).status,
     ).toBe(404);
 
+    // 6b. Cambiar tipo de MSCI World del sistema -> 400 VALIDATION_ERROR
+    const changeMsciTypeRes = await app.request(
+      `/api/watchlist/${msci?.id ?? ""}`,
+      {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ type: "fund" }),
+      },
+    );
+    expect(changeMsciTypeRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await changeMsciTypeRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    // 6c. Degradar tipo de índice propio referenciado limpia benchmarkInstrumentId y mantiene editable el dependiente
+    const customIdxHttp = WatchlistInstrumentDtoSchema.parse(
+      await (
+        await app.request("/api/watchlist", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ name: "Nasdaq 100 EUR", type: "index" }),
+        })
+      ).json(),
+    );
+    const dependentHttp = WatchlistInstrumentDtoSchema.parse(
+      await (
+        await app.request("/api/watchlist", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "ETF Nasdaq 100",
+            type: "etf",
+            benchmarkInstrumentId: customIdxHttp.id,
+          }),
+        })
+      ).json(),
+    );
+    expect(dependentHttp.benchmarkInstrumentId).toBe(customIdxHttp.id);
+
+    const downgradeRes = await app.request(
+      `/api/watchlist/${customIdxHttp.id}`,
+      {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ type: "etf" }),
+      },
+    );
+    expect(downgradeRes.status).toBe(200);
+
+    const patchDepRes = await app.request(
+      `/api/watchlist/${dependentHttp.id}`,
+      {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ notes: "Editable sin 400" }),
+      },
+    );
+    expect(patchDepRes.status).toBe(200);
+    const patchedDep = WatchlistInstrumentDtoSchema.parse(
+      await patchDepRes.json(),
+    );
+    expect(patchedDep.benchmarkInstrumentId).toBeNull();
+    expect(patchedDep.notes).toBe("Editable sin 400");
+
     // 7. DELETE sobre MSCI World -> 409 CONFLICT
     const deleteMsciRes = await app.request(
       `/api/watchlist/${msci?.id ?? ""}`,

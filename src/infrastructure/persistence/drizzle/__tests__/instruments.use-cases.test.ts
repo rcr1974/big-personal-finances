@@ -446,6 +446,16 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       ),
     ).toBeUndefined();
 
+    // GetInstrumentDetail también excluye instrumentos huérfanos no-índice (404), mientras mantiene accesibles índices
+    await expect(
+      container.useCases.instruments.getDetail.execute(USER_A, linked.id),
+    ).rejects.toThrow(NotFoundError);
+    const benchDetail = await container.useCases.instruments.getDetail.execute(
+      USER_A,
+      benchmark.id,
+    );
+    expect(benchDetail.instrument.id).toBe(benchmark.id);
+
     // Aislamiento por usuario en Delete
     await expect(
       container.useCases.instruments.remove.execute(USER_B, linked.id),

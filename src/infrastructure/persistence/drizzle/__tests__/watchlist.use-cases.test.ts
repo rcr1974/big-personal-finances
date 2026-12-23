@@ -420,6 +420,47 @@ describe("Casos de uso CRUD Watchlist (Spec 14 — S32, SQLite :memory: con migr
       }),
     ).rejects.toThrow(ValidationError);
 
+    // Cambiar el tipo del benchmark del sistema (MSCI World) -> ValidationError (400)
+    await expect(
+      container.useCases.watchlist.update.execute(USER_A, benchA.id, {
+        type: "fund",
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // Cambiar el tipo de un índice personalizado referenciado como benchmark limpia benchmarkInstrumentId en dependientes
+    const dependentFund = await container.useCases.watchlist.create.execute(
+      USER_A,
+      {
+        name: "Fondo Dependiente S&P 500",
+        type: "fund",
+        benchmarkInstrumentId: customIdx.id,
+      },
+    );
+    expect(dependentFund.benchmarkInstrumentId).toBe(customIdx.id);
+
+    const downgradedIndex = await container.useCases.watchlist.update.execute(
+      USER_A,
+      customIdx.id,
+      { type: "etf" },
+    );
+    expect(downgradedIndex.type).toBe("etf");
+
+    const dependentAfterDowngrade =
+      await container.repositories.watchlistInstruments.findById(
+        USER_A,
+        dependentFund.id,
+      );
+    expect(dependentAfterDowngrade?.benchmarkInstrumentId).toBeNull();
+
+    // El fondo dependiente sigue siendo editable sin error 400
+    const updatedDependent = await container.useCases.watchlist.update.execute(
+      USER_A,
+      dependentFund.id,
+      { notes: "Actualizable tras degradar índice" },
+    );
+    expect(updatedDependent.notes).toBe("Actualizable tras degradar índice");
+    expect(updatedDependent.benchmarkInstrumentId).toBeNull();
+
     // BOLA en Update -> NotFoundError
     await expect(
       container.useCases.watchlist.update.execute(USER_B, created.id, {

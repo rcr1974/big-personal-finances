@@ -311,6 +311,10 @@ export interface WatchlistInstrumentRepository {
   ): Promise<WatchlistInstrument | null>;
   save(userId: string, instrument: WatchlistInstrument): Promise<void>;
   update(userId: string, instrument: WatchlistInstrument): Promise<void>;
+  clearBenchmarkReferences(
+    userId: string,
+    benchmarkInstrumentId: string,
+  ): Promise<void>;
   delete(userId: string, id: string): Promise<void>;
   deleteAllByUser(userId: string): Promise<void>;
   insertMany(

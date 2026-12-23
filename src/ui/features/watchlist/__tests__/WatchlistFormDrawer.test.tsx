@@ -383,6 +383,68 @@ describe("WatchlistFormDrawer", () => {
       screen.queryByRole("option", { name: "S&P 500 Net EUR" }),
     ).not.toBeInTheDocument();
   });
+
+  it("no borra lo tecleado por el usuario cuando benchmarkOptions llega de forma asíncrona tras abrir el drawer", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSubmit = vi.fn(async () => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        new Response(JSON.stringify(VEHICLES_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <WatchlistFormDrawer
+          open={true}
+          onOpenChange={vi.fn()}
+          benchmarkOptions={[]}
+          onSubmit={onSubmit}
+        />
+      </QueryClientProvider>,
+    );
+
+    const nameInput = screen.getByLabelText(/Nombre del instrumento/i);
+    await user.type(nameInput, "Robeco Global Premium");
+    expect(nameInput).toHaveValue("Robeco Global Premium");
+
+    // Simular llegada asíncrona de fullHistoryQuery con MSCI World
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <WatchlistFormDrawer
+          open={true}
+          onOpenChange={vi.fn()}
+          benchmarkOptions={[SAMPLE_MSCI, SAMPLE_SP500_INDEX]}
+          onSubmit={onSubmit}
+        />
+      </QueryClientProvider>,
+    );
+
+    // El nombre tecleado NO debe haberse borrado y el benchmark por defecto queda aplicado
+    expect(screen.getByLabelText(/Nombre del instrumento/i)).toHaveValue(
+      "Robeco Global Premium",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Crear instrumento" }),
+    );
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Robeco Global Premium",
+          benchmarkInstrumentId: MSCI_ID,
+        }),
+      );
+    });
+  });
 });
 
 describe("WatchlistAnnualReturnsDrawer", () => {

@@ -26,7 +26,7 @@ import {
 export interface UpdateWatchlistInstrumentRepositories {
   readonly watchlistInstruments: Pick<
     WatchlistInstrumentRepository,
-    "findById" | "update"
+    "findById" | "update" | "clearBenchmarkReferences"
   >;
   readonly watchlistLinks: Pick<
     WatchlistLinkRepository,
@@ -163,6 +163,13 @@ export class UpdateWatchlistInstrumentUseCase {
       );
 
       await repos.watchlistInstruments.update(userId, updated);
+
+      if (existing.type === "index" && effectiveType !== "index") {
+        await repos.watchlistInstruments.clearBenchmarkReferences(
+          userId,
+          existing.id,
+        );
+      }
 
       let finalLinks = await repos.watchlistLinks.findByInstrument(
         userId,

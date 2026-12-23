@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ExternalLink, Plus, Trash2, X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -218,8 +218,9 @@ export function WatchlistFormDrawer({
     handleSubmit,
     reset,
     watch,
+    getValues,
     setValue,
-    formState: { errors },
+    formState: { errors, dirtyFields },
   } = useForm<WatchlistFormValues>({
     resolver: zodResolver(WatchlistFormSchema),
     defaultValues: getDefaultValues(instrument, defaultBenchmarkId),
@@ -234,13 +235,38 @@ export function WatchlistFormDrawer({
     name: "links",
   });
 
+  const defaultBenchmarkIdRef = useRef<string | null>(defaultBenchmarkId);
+  defaultBenchmarkIdRef.current = defaultBenchmarkId;
+
   useEffect(() => {
     if (open) {
-      reset(getDefaultValues(instrument, defaultBenchmarkId));
+      reset(getDefaultValues(instrument, defaultBenchmarkIdRef.current));
       setTagDraft("");
       setTagError(null);
     }
-  }, [open, instrument, defaultBenchmarkId, reset]);
+  }, [open, instrument, reset]);
+
+  useEffect(() => {
+    if (
+      open &&
+      instrument === null &&
+      defaultBenchmarkId !== null &&
+      getValues("benchmarkInstrumentId") === NO_SELECTION &&
+      !dirtyFields.benchmarkInstrumentId
+    ) {
+      setValue("benchmarkInstrumentId", defaultBenchmarkId, {
+        shouldValidate: false,
+        shouldDirty: false,
+      });
+    }
+  }, [
+    open,
+    instrument,
+    defaultBenchmarkId,
+    getValues,
+    setValue,
+    dirtyFields.benchmarkInstrumentId,
+  ]);
 
   const watchedType = watch("type");
   const watchedTags = watch("tags");
