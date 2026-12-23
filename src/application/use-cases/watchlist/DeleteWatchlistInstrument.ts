@@ -3,6 +3,7 @@ import type {
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
   WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
@@ -17,6 +18,10 @@ export interface DeleteWatchlistInstrumentRepositories {
   readonly watchlistTags: Pick<WatchlistTagRepository, "deleteByInstrument">;
   readonly watchlistAnnualReturns: Pick<
     WatchlistAnnualReturnRepository,
+    "deleteByInstrument"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
     "deleteByInstrument"
   >;
 }
@@ -57,6 +62,10 @@ export class DeleteWatchlistInstrumentUseCase {
       await repos.watchlistLinks.deleteByInstrument(userId, instrumentId);
       await repos.watchlistTags.deleteByInstrument(userId, instrumentId);
       await repos.watchlistAnnualReturns.deleteByInstrument(
+        userId,
+        instrumentId,
+      );
+      await repos.watchlistMonthlyReturns.deleteByInstrument(
         userId,
         instrumentId,
       );

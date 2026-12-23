@@ -8,6 +8,7 @@ import type {
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
   WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
@@ -38,6 +39,10 @@ export interface UpdateWatchlistInstrumentRepositories {
   >;
   readonly watchlistAnnualReturns: Pick<
     WatchlistAnnualReturnRepository,
+    "getStatsByInstrument"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
     "getStatsByInstrument"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById" | "findAll">;
@@ -209,10 +214,12 @@ export class UpdateWatchlistInstrumentUseCase {
         );
       }
 
-      const [annualStatsByInstrument, vehicles] = await Promise.all([
-        repos.watchlistAnnualReturns.getStatsByInstrument(userId),
-        repos.vehicles.findAll(userId, { includeArchived: true }),
-      ]);
+      const [annualStatsByInstrument, monthlyStatsByInstrument, vehicles] =
+        await Promise.all([
+          repos.watchlistAnnualReturns.getStatsByInstrument(userId),
+          repos.watchlistMonthlyReturns.getStatsByInstrument(userId),
+          repos.vehicles.findAll(userId, { includeArchived: true }),
+        ]);
       const portfolioIndex = buildPortfolioMatchIndex(vehicles);
 
       return toWatchlistInstrumentDto(updated, {
@@ -221,6 +228,7 @@ export class UpdateWatchlistInstrumentUseCase {
         links: finalLinks,
         tags: finalTags,
         stats: annualStatsByInstrument.get(updated.id),
+        monthlyStats: monthlyStatsByInstrument.get(updated.id),
       });
     });
   }

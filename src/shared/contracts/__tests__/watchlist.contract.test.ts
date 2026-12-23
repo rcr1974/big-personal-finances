@@ -4,6 +4,8 @@ import {
   WatchlistPortfolioFilterSchema,
 } from "@/shared/contracts/enums.contract";
 import {
+  CopyWatchlistToAnalysisInputSchema,
+  CopyWatchlistToAnalysisResponseSchema,
   CreateWatchlistInstrumentInputSchema,
   ListWatchlistInstrumentsResponseSchema,
   SafeHttpsUrlSchema,
@@ -11,6 +13,7 @@ import {
   UpdateWatchlistInstrumentInputSchema,
   WatchlistComparisonQuerySchema,
   WatchlistComparisonResponseSchema,
+  WatchlistDetailResponseSchema,
   WatchlistInstrumentDtoSchema,
   WatchlistLinkInputSchema,
   WatchlistTagInputSchema,
@@ -347,5 +350,122 @@ describe("Contratos Zod de Watchlist (Spec 14 — S32)", () => {
       ],
     });
     expect(comparison.rows).toHaveLength(1);
+  });
+
+  it("valida WatchlistDetailResponseSchema, CopyWatchlistToAnalysisInputSchema y CopyWatchlistToAnalysisResponseSchema (Spec 15 — S35)", () => {
+    const vehicleId = "33333333-3333-4333-8333-333333333333";
+    const copyDefault = CopyWatchlistToAnalysisInputSchema.parse({
+      targetVehicleId: vehicleId,
+    });
+    expect(copyDefault).toEqual({
+      targetVehicleId: vehicleId,
+      conflictPolicy: "overwrite_conflicts",
+      linkVehicle: true,
+    });
+
+    const copyExplicit = CopyWatchlistToAnalysisInputSchema.parse({
+      targetVehicleId: vehicleId,
+      conflictPolicy: "replace_all",
+      linkVehicle: false,
+    });
+    expect(copyExplicit).toEqual({
+      targetVehicleId: vehicleId,
+      conflictPolicy: "replace_all",
+      linkVehicle: false,
+    });
+
+    expect(
+      CopyWatchlistToAnalysisInputSchema.safeParse({
+        targetVehicleId: "not-a-uuid",
+      }).success,
+    ).toBe(false);
+    expect(
+      CopyWatchlistToAnalysisInputSchema.safeParse({
+        targetVehicleId: vehicleId,
+        conflictPolicy: "invalid_policy",
+      }).success,
+    ).toBe(false);
+
+    const copyResponse = CopyWatchlistToAnalysisResponseSchema.parse({
+      analysisInstrumentId: "44444444-4444-4444-8444-444444444444",
+      analysisInstrumentCreated: true,
+      annualCopiedCount: 5,
+      annualSkippedCount: 1,
+      monthlyCopiedCount: 24,
+      monthlySkippedCount: 2,
+    });
+    expect(copyResponse.analysisInstrumentCreated).toBe(true);
+    expect(
+      CopyWatchlistToAnalysisResponseSchema.safeParse({
+        ...copyResponse,
+        monthlyCopiedCount: -1,
+      }).success,
+    ).toBe(false);
+
+    const months = Array.from({ length: 12 }, (_, idx) => ({
+      month: idx + 1,
+      yearMonth: `2025-${String(idx + 1).padStart(2, "0")}`,
+      closePrice: idx === 0 ? "105.250" : null,
+      storedReturnBps: idx === 0 ? 150 : null,
+      effectiveReturnBps: idx === 0 ? 150 : null,
+      returnOrigin: idx === 0 ? ("stored" as const) : ("missing" as const),
+      source: idx === 0 ? ("csv" as const) : null,
+    }));
+
+    const detail = WatchlistDetailResponseSchema.parse({
+      instrument: {
+        id: "11111111-1111-4111-8111-111111111111",
+        name: "Fondo Watchlist Mensual",
+        isin: "IE00B03HD191",
+        ticker: "IWDA",
+        morningstarId: null,
+        type: "fund",
+        assetManager: "Vanguard",
+        terBps: 18,
+        benchmarkInstrumentId: null,
+        benchmarkInstrumentName: null,
+        benchmarkLabel: null,
+        linkedVehicleId: null,
+        inPortfolio: false,
+        matchedVehicleId: null,
+        matchedVehicleName: null,
+        benchmarkKey: null,
+        isBenchmark: false,
+        description: null,
+        notes: null,
+        links: [],
+        tags: ["Global"],
+        annualYearsCount: 1,
+        monthlyRecordsCount: 1,
+        firstYear: 2025,
+        lastYear: 2025,
+        createdAt: "2026-03-01T10:00:00.000Z",
+        updatedAt: "2026-03-01T10:00:00.000Z",
+      },
+      availableYears: [2025],
+      selectedYear: 2025,
+      yearRows: [
+        {
+          year: 2025,
+          months,
+          explicitAnnualReturnBps: 677,
+          explicitAnnualSource: "manual",
+          effectiveAnnualReturnBps: 677,
+          annualOrigin: "explicit",
+          monthsWithReturnCount: 1,
+        },
+      ],
+      selectedYearSeries: months,
+      summary: {
+        yearsWithData: 1,
+        positiveYearsCount: 1,
+        cagrBps: 677,
+        bestYear: { year: 2025, returnBps: 677 },
+        worstYear: { year: 2025, returnBps: 677 },
+        positiveYearsRatio: 1,
+      },
+    });
+    expect(detail.selectedYear).toBe(2025);
+    expect(detail.yearRows[0]?.months).toHaveLength(12);
   });
 });

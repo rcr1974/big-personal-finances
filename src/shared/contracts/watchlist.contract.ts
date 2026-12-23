@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CsvConflictPolicySchema,
   InstrumentTypeSchema,
   WatchlistLinkProviderSchema,
   WatchlistPortfolioFilterSchema,
@@ -8,6 +9,8 @@ import {
   AnalysisYearSchema,
   InstrumentAnnualCellSchema,
   InstrumentComparisonSummarySchema,
+  InstrumentDetailYearRowSchema,
+  MonthlyCellDtoSchema,
 } from "./instruments.contract";
 
 export const TerBpsSchema = z
@@ -368,4 +371,43 @@ export const WatchlistComparisonResponseSchema = z.object({
 
 export type WatchlistComparisonResponseDto = z.infer<
   typeof WatchlistComparisonResponseSchema
+>;
+
+export const WatchlistDetailResponseSchema = z.object({
+  instrument: WatchlistInstrumentDtoSchema,
+  availableYears: z.array(AnalysisYearSchema),
+  selectedYear: AnalysisYearSchema.nullable(),
+  yearRows: z.array(InstrumentDetailYearRowSchema),
+  selectedYearSeries: z.array(MonthlyCellDtoSchema),
+  summary: InstrumentComparisonSummarySchema,
+});
+
+export type WatchlistDetailResponseDto = z.infer<
+  typeof WatchlistDetailResponseSchema
+>;
+
+export const CopyWatchlistToAnalysisInputSchema = z.object({
+  targetVehicleId: z.string().uuid("Identificador de vehículo no válido"),
+  conflictPolicy: CsvConflictPolicySchema.default("overwrite_conflicts"),
+  linkVehicle: z.boolean().default(true),
+});
+
+export type CopyWatchlistToAnalysisInput = z.input<
+  typeof CopyWatchlistToAnalysisInputSchema
+>;
+export type ParsedCopyWatchlistToAnalysisInput = z.output<
+  typeof CopyWatchlistToAnalysisInputSchema
+>;
+
+export const CopyWatchlistToAnalysisResponseSchema = z.object({
+  analysisInstrumentId: z.string().uuid(),
+  analysisInstrumentCreated: z.boolean(),
+  annualCopiedCount: z.number().int().min(0),
+  annualSkippedCount: z.number().int().min(0),
+  monthlyCopiedCount: z.number().int().min(0),
+  monthlySkippedCount: z.number().int().min(0),
+});
+
+export type CopyWatchlistToAnalysisResponseDto = z.infer<
+  typeof CopyWatchlistToAnalysisResponseSchema
 >;

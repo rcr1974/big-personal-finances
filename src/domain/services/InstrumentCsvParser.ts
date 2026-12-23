@@ -44,6 +44,7 @@ interface HeaderColumns {
   readonly dateIndex: number;
   readonly dateHeaderNormalized: string;
   readonly priceIndex: number | null;
+  readonly hasAdjustedPrice: boolean;
   readonly returnIndex: number | null;
   readonly hasInvestingColumns: boolean;
 }
@@ -64,6 +65,17 @@ const DATE_HEADER_ALIASES = new Set([
 ]);
 
 const ANNUAL_DATE_HEADERS = new Set(["ano", "anio", "year"]);
+
+const ADJUSTED_PRICE_HEADER_ALIASES = new Set([
+  "adj close",
+  "adj. close",
+  "adj_close",
+  "adjclose",
+  "adjusted close",
+  "adjusted_close",
+  "adjustedclose",
+  "cierre ajustado",
+]);
 
 const PRICE_HEADER_ALIASES = new Set([
   "ultimo",
@@ -326,7 +338,8 @@ function resolveHeaderColumns(
 ): HeaderColumns | null {
   let dateIndex: number | null = null;
   let dateHeaderNormalized = "";
-  let priceIndex: number | null = null;
+  let adjustedPriceIndex: number | null = null;
+  let fallbackPriceIndex: number | null = null;
   let returnIndex: number | null = null;
   let investingExtraCount = 0;
 
@@ -337,8 +350,12 @@ function resolveHeaderColumns(
       dateHeaderNormalized = norm;
       continue;
     }
-    if (priceIndex === null && PRICE_HEADER_ALIASES.has(norm)) {
-      priceIndex = i;
+    if (adjustedPriceIndex === null && ADJUSTED_PRICE_HEADER_ALIASES.has(norm)) {
+      adjustedPriceIndex = i;
+      continue;
+    }
+    if (fallbackPriceIndex === null && PRICE_HEADER_ALIASES.has(norm)) {
+      fallbackPriceIndex = i;
       continue;
     }
     if (returnIndex === null && RETURN_HEADER_ALIASES.has(norm)) {
@@ -350,6 +367,7 @@ function resolveHeaderColumns(
     }
   }
 
+  const priceIndex = adjustedPriceIndex ?? fallbackPriceIndex;
   if (dateIndex === null || (priceIndex === null && returnIndex === null)) {
     return null;
   }
@@ -358,6 +376,7 @@ function resolveHeaderColumns(
     dateIndex,
     dateHeaderNormalized,
     priceIndex,
+    hasAdjustedPrice: adjustedPriceIndex !== null,
     returnIndex,
     hasInvestingColumns: investingExtraCount >= 2,
   };
@@ -530,10 +549,11 @@ function detectGranularityAndFormat(
   }
 
   const isInvestingStyle =
-    columns.hasInvestingColumns ||
-    (monthNameMatches > 0 &&
-      columns.priceIndex !== null &&
-      columns.returnIndex !== null);
+    !columns.hasAdjustedPrice &&
+    ((columns.hasInvestingColumns && columns.returnIndex !== null) ||
+      (monthNameMatches > 0 &&
+        columns.priceIndex !== null &&
+        columns.returnIndex !== null));
 
   if (requestedGranularity === "annual") {
     return {

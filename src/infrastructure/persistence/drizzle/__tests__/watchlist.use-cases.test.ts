@@ -30,6 +30,7 @@ import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/r
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
 import { DrizzleWatchlistLinkRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistLinkRepository";
+import { DrizzleWatchlistMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistMonthlyReturnRepository";
 import { DrizzleWatchlistTagRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistTagRepository";
 import {
   watchlistAnnualReturns,
@@ -489,6 +490,8 @@ describe("Casos de uso CRUD Watchlist (Spec 14 — S32, SQLite :memory: con migr
               },
             },
             watchlistAnnualReturns: realAnnual,
+            watchlistMonthlyReturns:
+              new DrizzleWatchlistMonthlyReturnRepository(tx),
             vehicles: realVehicles,
           };
         },
@@ -594,6 +597,8 @@ describe("Casos de uso CRUD Watchlist (Spec 14 — S32, SQLite :memory: con migr
             watchlistLinks: realLinks,
             watchlistTags: realTags,
             watchlistAnnualReturns: realAnnual,
+            watchlistMonthlyReturns:
+              new DrizzleWatchlistMonthlyReturnRepository(tx),
           };
         },
       );

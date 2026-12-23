@@ -5,6 +5,7 @@ import type {
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
   WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { ListWatchlistInstrumentsResponseDto } from "@/shared/contracts/watchlist.contract";
@@ -22,6 +23,7 @@ export class ListWatchlistInstrumentsUseCase {
   private readonly linkRepository: WatchlistLinkRepository;
   private readonly tagRepository: WatchlistTagRepository;
   private readonly annualReturnRepository: WatchlistAnnualReturnRepository;
+  private readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
   private readonly vehicleRepository: VehicleRepository;
 
   constructor(
@@ -30,6 +32,7 @@ export class ListWatchlistInstrumentsUseCase {
     linkRepository: WatchlistLinkRepository,
     tagRepository: WatchlistTagRepository,
     annualReturnRepository: WatchlistAnnualReturnRepository,
+    monthlyReturnRepository: WatchlistMonthlyReturnRepository,
     vehicleRepository: VehicleRepository,
   ) {
     this.ensureWatchlistBenchmark = ensureWatchlistBenchmark;
@@ -37,20 +40,28 @@ export class ListWatchlistInstrumentsUseCase {
     this.linkRepository = linkRepository;
     this.tagRepository = tagRepository;
     this.annualReturnRepository = annualReturnRepository;
+    this.monthlyReturnRepository = monthlyReturnRepository;
     this.vehicleRepository = vehicleRepository;
   }
 
   async execute(userId: string): Promise<ListWatchlistInstrumentsResponseDto> {
     await this.ensureWatchlistBenchmark.execute(userId);
 
-    const [instruments, links, tags, annualStatsByInstrument, vehicles] =
-      await Promise.all([
-        this.instrumentRepository.findAll(userId),
-        this.linkRepository.findAll(userId),
-        this.tagRepository.findAll(userId),
-        this.annualReturnRepository.getStatsByInstrument(userId),
-        this.vehicleRepository.findAll(userId, { includeArchived: true }),
-      ]);
+    const [
+      instruments,
+      links,
+      tags,
+      annualStatsByInstrument,
+      monthlyStatsByInstrument,
+      vehicles,
+    ] = await Promise.all([
+      this.instrumentRepository.findAll(userId),
+      this.linkRepository.findAll(userId),
+      this.tagRepository.findAll(userId),
+      this.annualReturnRepository.getStatsByInstrument(userId),
+      this.monthlyReturnRepository.getStatsByInstrument(userId),
+      this.vehicleRepository.findAll(userId, { includeArchived: true }),
+    ]);
 
     const nameById = new Map<string, string>();
     for (const instrument of instruments) {
@@ -91,6 +102,7 @@ export class ListWatchlistInstrumentsUseCase {
           links: linksByInstrument.get(instrument.id),
           tags: tagsByInstrument.get(instrument.id),
           stats: annualStatsByInstrument.get(instrument.id),
+          monthlyStats: monthlyStatsByInstrument.get(instrument.id),
         }),
       ),
     };

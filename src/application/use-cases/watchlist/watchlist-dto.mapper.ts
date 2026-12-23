@@ -2,8 +2,31 @@ import type { Vehicle } from "@/domain/entities/Vehicle";
 import type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
 import type { WatchlistLink } from "@/domain/entities/WatchlistLink";
 import type { WatchlistTag } from "@/domain/entities/WatchlistTag";
-import type { InstrumentAnnualReturnStats } from "@/domain/ports/repositories";
+import type {
+  InstrumentAnnualReturnStats,
+  InstrumentMonthlyReturnStats,
+} from "@/domain/ports/repositories";
 import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
+
+function minNullableYear(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null {
+  if (a != null && b != null) {
+    return Math.min(a, b);
+  }
+  return a ?? b ?? null;
+}
+
+function maxNullableYear(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null {
+  if (a != null && b != null) {
+    return Math.max(a, b);
+  }
+  return a ?? b ?? null;
+}
 
 export interface PortfolioMatchResult {
   readonly inPortfolio: boolean;
@@ -99,6 +122,7 @@ export interface ToWatchlistInstrumentDtoOptions {
   readonly links?: readonly WatchlistLink[] | undefined;
   readonly tags?: readonly WatchlistTag[] | undefined;
   readonly stats?: InstrumentAnnualReturnStats | undefined;
+  readonly monthlyStats?: InstrumentMonthlyReturnStats | undefined;
 }
 
 export function toWatchlistInstrumentDto(
@@ -144,9 +168,15 @@ export function toWatchlistInstrumentDto(
     links: sortedLinks,
     tags: sortedTags,
     annualYearsCount: options.stats?.count ?? 0,
-    monthlyRecordsCount: 0,
-    firstYear: options.stats?.firstYear ?? null,
-    lastYear: options.stats?.lastYear ?? null,
+    monthlyRecordsCount: options.monthlyStats?.count ?? 0,
+    firstYear: minNullableYear(
+      options.stats?.firstYear,
+      options.monthlyStats?.firstYear,
+    ),
+    lastYear: maxNullableYear(
+      options.stats?.lastYear,
+      options.monthlyStats?.lastYear,
+    ),
     createdAt: instrument.createdAt,
     updatedAt: instrument.updatedAt,
   };

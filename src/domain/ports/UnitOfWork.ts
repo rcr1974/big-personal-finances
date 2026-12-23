@@ -12,6 +12,7 @@ import type {
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
   WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 
@@ -30,6 +31,7 @@ export interface TransactionalRepositories {
   watchlistLinks: WatchlistLinkRepository;
   watchlistTags: WatchlistTagRepository;
   watchlistAnnualReturns: WatchlistAnnualReturnRepository;
+  watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

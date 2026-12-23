@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createWatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
+import { createWatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 import {
   createWatchlistInstrument,
   updateWatchlistInstrument,
@@ -268,6 +269,122 @@ describe("Entidades de Dominio de Watchlist (Spec 14 — S32)", () => {
         instrumentId: "inst-1",
         year: 2025,
         returnBps: 12.34,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it("WatchlistMonthlyReturn valida closePrice/returnBps (al menos uno no nulo), rango de año y normaliza -0 (Spec 15 — S35)", () => {
+    const both = createWatchlistMonthlyReturn({
+      id: "mret-1",
+      userId: "user-1",
+      instrumentId: "inst-1",
+      yearMonth: "2026-12",
+      closePrice: "217.572",
+      returnBps: -0,
+      source: "csv",
+      updatedAt: NOW_ISO,
+    });
+    expect(both).toEqual({
+      id: "mret-1",
+      userId: "user-1",
+      instrumentId: "inst-1",
+      yearMonth: "2026-12",
+      closePrice: "217.572",
+      returnBps: 0,
+      source: "csv",
+      updatedAt: NOW_ISO,
+    });
+    expect(Object.is(both.returnBps, -0)).toBe(false);
+
+    const priceOnly = createWatchlistMonthlyReturn({
+      id: "mret-2",
+      userId: "user-1",
+      instrumentId: "inst-1",
+      yearMonth: "2026-11",
+      closePrice: "108.423456",
+      returnBps: null,
+      source: "manual",
+      updatedAt: NOW_ISO,
+    });
+    expect(priceOnly.closePrice).toBe("108.423456");
+    expect(priceOnly.returnBps).toBeNull();
+
+    const returnOnly = createWatchlistMonthlyReturn({
+      id: "mret-3",
+      userId: "user-1",
+      instrumentId: "inst-1",
+      yearMonth: "2026-10",
+      closePrice: null,
+      returnBps: -298,
+      source: "manual",
+      updatedAt: NOW_ISO,
+    });
+    expect(returnOnly.closePrice).toBeNull();
+    expect(returnOnly.returnBps).toBe(-298);
+
+    // Ambos nulos -> ValidationError
+    expect(() =>
+      createWatchlistMonthlyReturn({
+        id: "mret-4",
+        userId: "user-1",
+        instrumentId: "inst-1",
+        yearMonth: "2026-09",
+        closePrice: null,
+        returnBps: null,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+
+    // Precio <= 0 o > 6 decimales -> ValidationError
+    expect(() =>
+      createWatchlistMonthlyReturn({
+        id: "mret-5",
+        userId: "user-1",
+        instrumentId: "inst-1",
+        yearMonth: "2026-09",
+        closePrice: "0.00",
+        returnBps: null,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+    expect(() =>
+      createWatchlistMonthlyReturn({
+        id: "mret-6",
+        userId: "user-1",
+        instrumentId: "inst-1",
+        yearMonth: "2026-09",
+        closePrice: "10.1234567",
+        returnBps: null,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+
+    // Año fuera de 1900..2100 o returnBps fuera de rango
+    expect(() =>
+      createWatchlistMonthlyReturn({
+        id: "mret-7",
+        userId: "user-1",
+        instrumentId: "inst-1",
+        yearMonth: "1899-12",
+        closePrice: "100",
+        returnBps: null,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+    expect(() =>
+      createWatchlistMonthlyReturn({
+        id: "mret-8",
+        userId: "user-1",
+        instrumentId: "inst-1",
+        yearMonth: "2025-12",
+        closePrice: null,
+        returnBps: -10001,
         source: "manual",
         updatedAt: NOW_ISO,
       }),
