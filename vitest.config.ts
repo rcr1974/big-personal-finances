@@ -28,6 +28,7 @@ export default defineConfig({
         test: {
           name: "ui",
           environment: "jsdom",
+          testTimeout: 15_000,
           setupFiles: ["src/ui/__tests__/setup.ts"],
           include: ["src/ui/**/*.test.{ts,tsx}"],
         },

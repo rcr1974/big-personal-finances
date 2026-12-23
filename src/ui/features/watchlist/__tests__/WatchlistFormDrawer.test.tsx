@@ -166,25 +166,42 @@ describe("WatchlistFormDrawer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
 
     // 2. Rellenar identificación + TER inválido negativo
-    await user.type(nameInput, "Fundsmith Equity T EUR");
-    await user.type(screen.getByLabelText(/Gestora \/ Emisor/i), "Fundsmith");
-    await user.type(screen.getByLabelText(/^ISIN$/i), "lu0690375182");
-    await user.type(screen.getByLabelText(/^Ticker$/i), "fseq");
-    await user.type(screen.getByLabelText(/ID de Morningstar/i), "f00000lk2q");
+    await user.click(nameInput);
+    await user.paste("Fundsmith Equity T EUR");
+
+    const assetManagerInput = screen.getByLabelText(/Gestora \/ Emisor/i);
+    await user.click(assetManagerInput);
+    await user.paste("Fundsmith");
+
+    const isinInput = screen.getByLabelText(/^ISIN$/i);
+    await user.click(isinInput);
+    await user.paste("lu0690375182");
+
+    const tickerInput = screen.getByLabelText(/^Ticker$/i);
+    await user.click(tickerInput);
+    await user.paste("fseq");
+
+    const morningstarIdInput = screen.getByLabelText(/ID de Morningstar/i);
+    await user.click(morningstarIdInput);
+    await user.paste("f00000lk2q");
 
     const terInput = screen.getByLabelText(/TER anual/i);
-    await user.type(terInput, "-0,50");
+    await user.click(terInput);
+    await user.paste("-0,50");
 
     // 3. Añadir etiquetas (con deduplicación case-insensitive)
     const tagInput = screen.getByLabelText(/Añadir etiqueta/i);
-    await user.type(tagInput, "Quality");
+    await user.click(tagInput);
+    await user.paste("Quality");
     await user.click(screen.getByRole("button", { name: /^Añadir$/i }));
-    await user.type(tagInput, "quality");
+    await user.click(tagInput);
+    await user.paste("quality");
     await user.click(screen.getByRole("button", { name: /^Añadir$/i }));
     expect(screen.getByText(/ya está añadida/i)).toBeInTheDocument();
 
     await user.clear(tagInput);
-    await user.type(tagInput, "Candidato{Enter}");
+    await user.paste("Candidato");
+    await user.keyboard("{Enter}");
     expect(screen.getByText("#Quality")).toBeInTheDocument();
     expect(screen.getByText("#Candidato")).toBeInTheDocument();
 
@@ -192,8 +209,10 @@ describe("WatchlistFormDrawer", () => {
     await user.click(screen.getByRole("button", { name: /Añadir enlace/i }));
     const linkLabelInput = screen.getByLabelText(/Etiqueta del enlace 1/i);
     const linkUrlInput = screen.getByLabelText(/URL del enlace 1/i);
-    await user.type(linkLabelInput, "Morningstar");
-    await user.type(linkUrlInput, "javascript:alert(1)");
+    await user.click(linkLabelInput);
+    await user.paste("Morningstar");
+    await user.click(linkUrlInput);
+    await user.paste("javascript:alert(1)");
 
     await user.click(
       screen.getByRole("button", { name: "Crear instrumento" }),
@@ -207,7 +226,8 @@ describe("WatchlistFormDrawer", () => {
 
     // Probar http:// (también rechazado)
     await user.clear(linkUrlInput);
-    await user.type(linkUrlInput, "http://morningstar.es/fund");
+    await user.click(linkUrlInput);
+    await user.paste("http://morningstar.es/fund");
     await user.click(
       screen.getByRole("button", { name: "Crear instrumento" }),
     );
@@ -218,7 +238,8 @@ describe("WatchlistFormDrawer", () => {
 
     // 5. Corregir TER (1,04 -> 104 bps) y URL a https://
     await user.clear(terInput);
-    await user.type(terInput, "1,04");
+    await user.click(terInput);
+    await user.paste("1,04");
     await user.clear(linkUrlInput);
     await user.click(linkUrlInput);
     await user.paste(
