@@ -79,4 +79,40 @@ describe("DefaultBenchmarkSeed (MSCI World EUR 2001–2025)", () => {
       expect(entry.updatedAt).toBe("2026-03-01T10:00:00.000Z");
     }
   });
+
+  it("construye de forma pura la semilla MSCI World EUR (2001–2025) también para Watchlist", () => {
+    let counter = 0;
+    const generateId = (): string => {
+      counter += 1;
+      return `11111111-1111-4111-8111-${String(counter).padStart(12, "0")}`;
+    };
+
+    const built = DefaultBenchmarkSeed.buildWatchlist({
+      userId: "user-watchlist",
+      nowIso: "2026-03-01T10:00:00.000Z",
+      generateId,
+    });
+
+    expect(built.instrument.id).toBe("11111111-1111-4111-8111-000000000001");
+    expect(built.instrument.userId).toBe("user-watchlist");
+    expect(built.instrument.name).toBe("MSCI World (EUR, Acumulación)");
+    expect(built.instrument.ticker).toBe("NDDUWI");
+    expect(built.instrument.type).toBe("index");
+    expect(built.instrument.benchmarkKey).toBe("msci_world_eur");
+    expect(built.instrument.isBenchmark).toBe(true);
+    expect(built.instrument.linkedVehicleId).toBeNull();
+    expect(built.instrument.benchmarkInstrumentId).toBeNull();
+    expect(built.annualReturns).toHaveLength(25);
+    expect(
+      built.annualReturns.map((r) => [r.year, r.returnBps]),
+    ).toEqual(EXPECTED_MSCI_WORLD_RETURNS);
+    expect(
+      built.annualReturns.every(
+        (r) =>
+          r.userId === "user-watchlist" &&
+          r.instrumentId === built.instrument.id &&
+          r.source === "system_seed",
+      ),
+    ).toBe(true);
+  });
 });

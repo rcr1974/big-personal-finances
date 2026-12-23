@@ -163,10 +163,10 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       notes: "ETF seguimiento",
     });
 
-    // Instrumento de otro usuario que nunca debe filtrarse en USER_A
+    // Instrumento de otro usuario (índice propio) que nunca debe filtrarse en USER_A
     await container.useCases.instruments.create.execute(USER_B, {
-      name: "Ajeno Fondo",
-      type: "fund",
+      name: "Ajeno Índice",
+      type: "index",
     });
 
     const list = await container.useCases.instruments.list.execute(USER_A);
@@ -200,11 +200,18 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
     expect(zeta?.linkedVehicleName).toBe("Vanguard Global Stock");
   });
 
-  it("CreateAnalysisInstrument y UpdateAnalysisInstrument validan linkedVehicleId por usuario y actualizan metadatos", async () => {
+  it("CreateAnalysisInstrument y UpdateAnalysisInstrument acotan /analysis a vehículos de Cartera (400/404/409) e índices propios (Spec 14)", async () => {
     const vehicleA = await container.useCases.vehicles.create.execute(USER_A, {
       name: "Fondo Cartera A",
       type: "fund",
       institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
+    const vehicleA2 = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "ETF Cartera A2",
+      type: "etf",
+      institution: "DEGIRO",
       initialValueCents: 0,
       startMonth: "2026-01",
     });
@@ -216,7 +223,24 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       startMonth: "2026-01",
     });
 
-    // Vehículo inexistente o de otro usuario -> NotFoundError
+    // 1. No-índice sin linkedVehicleId -> ValidationError (400)
+    await expect(
+      container.useCases.instruments.create.execute(USER_A, {
+        name: "Sin vehículo",
+        type: "fund",
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // 2. Índice con linkedVehicleId informado -> ValidationError (400)
+    await expect(
+      container.useCases.instruments.create.execute(USER_A, {
+        name: "Índice mal vinculado",
+        type: "index",
+        linkedVehicleId: vehicleA.id,
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // 3. Vehículo inexistente o de otro usuario -> NotFoundError (404)
     await expect(
       container.useCases.instruments.create.execute(USER_A, {
         name: "Con vínculo inexistente",
@@ -233,6 +257,7 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       }),
     ).rejects.toThrow(NotFoundError);
 
+    // 4. Alta válida vinculada a vehicleA
     const created = await container.useCases.instruments.create.execute(
       USER_A,
       {
@@ -246,21 +271,74 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
     expect(created.linkedVehicleId).toBe(vehicleA.id);
     expect(created.linkedVehicleName).toBe("Fondo Cartera A");
 
+    // 5. Duplicar linkedVehicleId para otro análisis del mismo usuario -> ConflictError (409)
+    await expect(
+      container.useCases.instruments.create.execute(USER_A, {
+        name: "Fondo Duplicado",
+        type: "fund",
+        linkedVehicleId: vehicleA.id,
+      }),
+    ).rejects.toThrow(ConflictError);
+
+    // 6. Índice personalizado (type = "index", linkedVehicleId = null) -> válido y eliminable
+    const customIndex = await container.useCases.instruments.create.execute(
+      USER_A,
+      {
+        name: "S&P 500 EUR",
+        isinOrTicker: "SPX",
+        type: "index",
+      },
+    );
+    expect(customIndex.type).toBe("index");
+    expect(customIndex.linkedVehicleId).toBeNull();
+    expect(customIndex.isBenchmark).toBe(false);
+    expect(customIndex.benchmarkKey).toBeNull();
+
+    // Update: desvincular no-índice -> ValidationError (400)
+    await expect(
+      container.useCases.instruments.update.execute(USER_A, created.id, {
+        linkedVehicleId: null,
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // Update: vincular índice a vehículo -> ValidationError (400)
+    await expect(
+      container.useCases.instruments.update.execute(USER_A, customIndex.id, {
+        linkedVehicleId: vehicleA2.id,
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // Update: cambiar a vehicleA2 libre -> válido
     clock.setIso("2026-03-08T12:00:00.000Z");
     const updated = await container.useCases.instruments.update.execute(
       USER_A,
       created.id,
       {
         name: "Fondo Global Editado",
-        linkedVehicleId: null,
+        linkedVehicleId: vehicleA2.id,
         notes: "",
       },
     );
     expect(updated.name).toBe("Fondo Global Editado");
-    expect(updated.linkedVehicleId).toBeNull();
-    expect(updated.linkedVehicleName).toBeNull();
+    expect(updated.linkedVehicleId).toBe(vehicleA2.id);
+    expect(updated.linkedVehicleName).toBe("ETF Cartera A2");
     expect(updated.notes).toBeNull();
     expect(updated.updatedAt).toBe("2026-03-08T12:00:00.000Z");
+
+    // Crear segundo instrumento en vehicleA y comprobar conflicto al reasignar -> 409
+    const secondInst = await container.useCases.instruments.create.execute(
+      USER_A,
+      {
+        name: "Segundo Análisis",
+        type: "fund",
+        linkedVehicleId: vehicleA.id,
+      },
+    );
+    await expect(
+      container.useCases.instruments.update.execute(USER_A, secondInst.id, {
+        linkedVehicleId: vehicleA2.id,
+      }),
+    ).rejects.toThrow(ConflictError);
 
     // Actualizar con linkedVehicleId inexistente -> NotFoundError
     await expect(
@@ -268,6 +346,27 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
         linkedVehicleId: "99999999-9999-4999-8999-999999999999",
       }),
     ).rejects.toThrow(NotFoundError);
+
+    // Benchmark del sistema no puede cambiar de tipo -> ValidationError
+    const sysBench =
+      await container.useCases.instruments.ensureDefaultBenchmark.execute(
+        USER_A,
+      );
+    await expect(
+      container.useCases.instruments.update.execute(USER_A, sysBench.id, {
+        type: "etf",
+        linkedVehicleId: vehicleA.id,
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    // Índice personalizado SÍ puede eliminarse
+    await container.useCases.instruments.remove.execute(USER_A, customIndex.id);
+    expect(
+      await container.repositories.analysisInstruments.findById(
+        USER_A,
+        customIndex.id,
+      ),
+    ).toBeNull();
 
     // Aislamiento por usuario
     await expect(
@@ -323,17 +422,29 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       updatedAt: clock.nowIso(),
     });
 
-    // Borrar vehículo en Cartera -> ON DELETE SET NULL, instrumento sobrevive
+    // Borrar vehículo en Cartera -> ON DELETE SET NULL: fila sobrevive en SQLite pero queda excluida de List/Comparison (Spec 14)
     await container.useCases.vehicles.remove.execute(USER_A, vehicle.id);
+    const survivingRow =
+      await container.repositories.analysisInstruments.findById(
+        USER_A,
+        linked.id,
+      );
+    expect(survivingRow).not.toBeNull();
+    expect(survivingRow?.linkedVehicleId).toBeNull();
+
     const listAfterVehicleDelete =
       await container.useCases.instruments.list.execute(USER_A);
-    const surviving = listAfterVehicleDelete.instruments.find(
-      (i) => i.id === linked.id,
-    );
-    expect(surviving).toBeDefined();
-    expect(surviving?.linkedVehicleId).toBeNull();
-    expect(surviving?.linkedVehicleName).toBeNull();
-    expect(surviving?.annualYearsCount).toBe(1);
+    expect(
+      listAfterVehicleDelete.instruments.find((i) => i.id === linked.id),
+    ).toBeUndefined();
+
+    const comparisonAfterVehicleDelete =
+      await container.useCases.instruments.getComparison.execute(USER_A, {});
+    expect(
+      comparisonAfterVehicleDelete.rows.find(
+        (r) => r.instrument.id === linked.id,
+      ),
+    ).toBeUndefined();
 
     // Aislamiento por usuario en Delete
     await expect(
@@ -419,9 +530,17 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       await container.useCases.instruments.ensureDefaultBenchmark.execute(
         USER_A,
       );
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Vanguard Global Stock",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
     const fund = await container.useCases.instruments.create.execute(USER_A, {
       name: "Vanguard Global Stock",
       type: "fund",
+      linkedVehicleId: vehicle.id,
     });
 
     // 1. Insertar años en fondo propio
@@ -576,13 +695,29 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
       await container.useCases.instruments.ensureDefaultBenchmark.execute(
         USER_A,
       );
+    const vehicleA = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Fondo A",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
+    const vehicleB = await container.useCases.vehicles.create.execute(USER_B, {
+      name: "Fondo Otro Usuario",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
     const fundA = await container.useCases.instruments.create.execute(USER_A, {
       name: "Fondo A",
       type: "fund",
+      linkedVehicleId: vehicleA.id,
     });
     const fundB = await container.useCases.instruments.create.execute(USER_B, {
       name: "Fondo Otro Usuario",
       type: "fund",
+      linkedVehicleId: vehicleB.id,
     });
 
     // 1. Si un instrumentId no existe -> NotFoundError y 0 escrituras parciales
@@ -720,9 +855,17 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
   });
 
   it("DeleteAnnualReturn elimina un año existente y lanza 404 si falta el instrumento, el año o pertenece a otro usuario", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Fondo Borrable",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2026-01",
+    });
     const fund = await container.useCases.instruments.create.execute(USER_A, {
       name: "Fondo Borrable",
       type: "fund",
+      linkedVehicleId: vehicle.id,
     });
 
     await container.useCases.instruments.upsertAnnualReturns.execute(
@@ -807,11 +950,22 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
     );
 
     // Datos de otro usuario que no deben interferir
+    const otherUserVehicle = await container.useCases.vehicles.create.execute(
+      USER_B,
+      {
+        name: "Fondo Ajeno",
+        type: "etf",
+        institution: "DEGIRO",
+        initialValueCents: 0,
+        startMonth: "2026-01",
+      },
+    );
     const otherUserFund = await container.useCases.instruments.create.execute(
       USER_B,
       {
         name: "Fondo Ajeno",
         type: "etf",
+        linkedVehicleId: otherUserVehicle.id,
       },
     );
     await container.useCases.instruments.upsertAnnualReturns.execute(

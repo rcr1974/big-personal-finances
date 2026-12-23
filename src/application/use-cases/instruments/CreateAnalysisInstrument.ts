@@ -1,5 +1,9 @@
 import { createAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import { NotFoundError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AnalysisInstrumentRepository,
@@ -34,7 +38,21 @@ export class CreateAnalysisInstrumentUseCase {
     const parsed = CreateAnalysisInstrumentInputSchema.parse(input);
     let linkedVehicleName: string | null = null;
 
-    if (parsed.linkedVehicleId !== null) {
+    if (parsed.type === "index") {
+      if (parsed.linkedVehicleId !== null) {
+        throw new ValidationError(
+          "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
+          { field: "linkedVehicleId" },
+        );
+      }
+    } else {
+      if (parsed.linkedVehicleId === null) {
+        throw new ValidationError(
+          "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
+          { field: "linkedVehicleId" },
+        );
+      }
+
       const vehicle = await this.vehicleRepository.findById(
         userId,
         parsed.linkedVehicleId,
@@ -44,6 +62,22 @@ export class CreateAnalysisInstrumentUseCase {
           linkedVehicleId: parsed.linkedVehicleId,
         });
       }
+
+      const existingForVehicle =
+        await this.instrumentRepository.findByLinkedVehicleId(
+          userId,
+          parsed.linkedVehicleId,
+        );
+      if (existingForVehicle !== null) {
+        throw new ConflictError(
+          "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
+          {
+            linkedVehicleId: parsed.linkedVehicleId,
+            existingInstrumentId: existingForVehicle.id,
+          },
+        );
+      }
+
       linkedVehicleName = vehicle.name;
     }
 

@@ -38,10 +38,19 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
   });
 
   it("UpsertMonthlyReturns guarda, actualiza, borra deletions atómicamente y hace rollback en fallo; DeleteMonthlyReturn elimina y valida 404", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "iShares Core MSCI World",
+      isinOrTicker: "IWDA",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 0,
+      startMonth: "2024-01",
+    });
     const etf = await container.useCases.instruments.create.execute(USER_A, {
       name: "iShares Core MSCI World",
       isinOrTicker: "IWDA",
       type: "etf",
+      linkedVehicleId: vehicle.id,
     });
 
     const firstSave =
@@ -172,9 +181,17 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
   });
 
   it("PreviewInstrumentCsvImport autodetecta Investing.com ES sin escribir en BD y clasifica new, overwrite, skipped, ignored_empty y error", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Vanguard FTSE All-World",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 0,
+      startMonth: "2024-01",
+    });
     const etf = await container.useCases.instruments.create.execute(USER_A, {
       name: "Vanguard FTSE All-World",
       type: "etf",
+      linkedVehicleId: vehicle.id,
     });
 
     await container.useCases.instruments.upsertMonthlyReturns.execute(
@@ -249,9 +266,17 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
   });
 
   it("ImportInstrumentCsv aplica skip_conflicts, overwrite_conflicts y replace_all de forma atómica con rollback ante fallo", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "ETF Global",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 0,
+      startMonth: "2024-01",
+    });
     const etf = await container.useCases.instruments.create.execute(USER_A, {
       name: "ETF Global",
       type: "etf",
+      linkedVehicleId: vehicle.id,
     });
 
     // Datos iniciales: 1 anual explícito (2023) y 2 mensuales manuales (2026-10 y 2026-11)
@@ -463,9 +488,19 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
     );
 
     // Otro usuario con datos propios (no debe filtrarse)
+    const userBVehicle = await container.useCases.vehicles.create.execute(
+      USER_B,
+      {
+        name: "Fondo B",
+        type: "etf",
+        institution: "DEGIRO",
+        initialValueCents: 0,
+        startMonth: "2024-01",
+      },
+    );
     const userBFund = await container.useCases.instruments.create.execute(
       USER_B,
-      { name: "Fondo B", type: "etf" },
+      { name: "Fondo B", type: "etf", linkedVehicleId: userBVehicle.id },
     );
     await container.useCases.instruments.upsertMonthlyReturns.execute(
       USER_B,
@@ -536,9 +571,17 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
   });
 
   it("PreviewInstrumentCsvImport e ImportInstrumentCsv soportan granularidad anual (skip/overwrite/replace_all + rollback) y rechazan CSV con errores o 0 filas válidas", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Fondo Anual CSV",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 0,
+      startMonth: "2024-01",
+    });
     const fund = await container.useCases.instruments.create.execute(USER_A, {
       name: "Fondo Anual CSV",
       type: "fund",
+      linkedVehicleId: vehicle.id,
     });
 
     // Datos previos: 2 anuales manuales (2022, 2023) y 1 mensual (2026-01, no debe borrarse en replace_all anual)
@@ -726,9 +769,17 @@ describe("Casos de uso de series mensuales, CSV y detalle (Spec 13 — S29, SQLi
   });
 
   it("aplica aislamiento BOLA por userId, 404 NotFoundError y validaciones de borde en todos los casos de uso mensuales y CSV", async () => {
+    const vehicleA = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Fondo Privado A",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 0,
+      startMonth: "2024-01",
+    });
     const fundA = await container.useCases.instruments.create.execute(USER_A, {
       name: "Fondo Privado A",
       type: "etf",
+      linkedVehicleId: vehicleA.id,
     });
     await container.useCases.instruments.upsertMonthlyReturns.execute(
       USER_A,

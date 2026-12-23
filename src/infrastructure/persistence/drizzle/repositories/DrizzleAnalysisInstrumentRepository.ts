@@ -98,6 +98,25 @@ export class DrizzleAnalysisInstrumentRepository
     return row !== undefined ? mapRowToAnalysisInstrument(row) : null;
   }
 
+  async findByLinkedVehicleId(
+    userId: string,
+    linkedVehicleId: string,
+  ): Promise<AnalysisInstrument | null> {
+    const rows = await this.db
+      .select()
+      .from(analysisInstruments)
+      .where(
+        and(
+          eq(analysisInstruments.userId, userId),
+          eq(analysisInstruments.linkedVehicleId, linkedVehicleId),
+        ),
+      )
+      .limit(1);
+
+    const row = rows[0];
+    return row !== undefined ? mapRowToAnalysisInstrument(row) : null;
+  }
+
   async save(userId: string, instrument: AnalysisInstrument): Promise<void> {
     await this.db
       .insert(analysisInstruments)

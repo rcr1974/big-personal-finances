@@ -29,6 +29,7 @@ import { createShutdownRoutes } from "@/infrastructure/http/routes/shutdown.rout
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
 import { createValuationsRoutes } from "@/infrastructure/http/routes/valuations.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
+import { createWatchlistRoutes } from "@/infrastructure/http/routes/watchlist.routes";
 import type { AppEnv } from "@/infrastructure/http/types";
 
 export interface CreateAppOptions {
@@ -115,6 +116,10 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/instruments",
       createInstrumentsRoutes(options.container.useCases.instruments),
+    );
+    app.route(
+      "/api/watchlist",
+      createWatchlistRoutes(options.container.useCases.watchlist),
     );
   }
 

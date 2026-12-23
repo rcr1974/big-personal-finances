@@ -5,6 +5,7 @@ import type {
   InstrumentMonthlyReturnRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
+import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 
 export interface DeleteAnalysisInstrumentRepositories {
   readonly analysisInstruments: Pick<
@@ -41,7 +42,10 @@ export class DeleteAnalysisInstrumentUseCase {
         });
       }
 
-      if (existing.isBenchmark) {
+      if (
+        existing.isBenchmark ||
+        existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY
+      ) {
         throw new ConflictError(
           "No se puede eliminar un índice de referencia del sistema.",
           {

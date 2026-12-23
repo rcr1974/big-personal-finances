@@ -8,3 +8,7 @@ export type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthl
 export type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 export type { Valuation } from "@/domain/entities/Valuation";
 export type { Vehicle } from "@/domain/entities/Vehicle";
+export type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
+export type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
+export type { WatchlistLink } from "@/domain/entities/WatchlistLink";
+export type { WatchlistTag } from "@/domain/entities/WatchlistTag";

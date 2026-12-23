@@ -1,4 +1,10 @@
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from "drizzle-orm/sqlite-core";
 import type {
   AccountType,
   GoalScope,
@@ -7,6 +13,7 @@ import type {
   ReturnSource,
   TransactionType,
   VehicleType,
+  WatchlistLinkProvider,
 } from "@/shared/contracts/enums.contract";
 
 export const accounts = sqliteTable("accounts", {
@@ -157,6 +164,10 @@ export const analysisInstruments = sqliteTable(
       table.userId,
       table.benchmarkKey,
     ),
+    uniqueIndex("analysis_instruments_user_linked_vehicle_idx").on(
+      table.userId,
+      table.linkedVehicleId,
+    ),
   ],
 );
 
@@ -205,6 +216,99 @@ export const instrumentMonthlyReturns = sqliteTable(
   ],
 );
 
+export const watchlistInstruments = sqliteTable(
+  "watchlist_instruments",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    name: text("name").notNull(),
+    isin: text("isin"),
+    ticker: text("ticker"),
+    morningstarId: text("morningstar_id"),
+    type: text("type").$type<InstrumentType>().notNull(),
+    assetManager: text("asset_manager"),
+    terBps: integer("ter_bps"),
+    benchmarkInstrumentId: text("benchmark_instrument_id").references(
+      (): AnySQLiteColumn => watchlistInstruments.id,
+      { onDelete: "set null" },
+    ),
+    benchmarkLabel: text("benchmark_label"),
+    linkedVehicleId: text("linked_vehicle_id").references(() => vehicles.id, {
+      onDelete: "set null",
+    }),
+    benchmarkKey: text("benchmark_key"),
+    isBenchmark: integer("is_benchmark", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    description: text("description"),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("watchlist_instruments_user_benchmark_key_idx").on(
+      table.userId,
+      table.benchmarkKey,
+    ),
+  ],
+);
+
+export const watchlistLinks = sqliteTable("watchlist_links", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().default("local-user"),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => watchlistInstruments.id, { onDelete: "cascade" }),
+  provider: text("provider").$type<WatchlistLinkProvider>().notNull(),
+  label: text("label").notNull(),
+  url: text("url").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+});
+
+export const watchlistTags = sqliteTable(
+  "watchlist_tags",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    instrumentId: text("instrument_id")
+      .notNull()
+      .references(() => watchlistInstruments.id, { onDelete: "cascade" }),
+    tag: text("tag").notNull(),
+    normalizedTag: text("normalized_tag").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("watchlist_tags_user_instrument_tag_idx").on(
+      table.userId,
+      table.instrumentId,
+      table.normalizedTag,
+    ),
+  ],
+);
+
+export const watchlistAnnualReturns = sqliteTable(
+  "watchlist_annual_returns",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    instrumentId: text("instrument_id")
+      .notNull()
+      .references(() => watchlistInstruments.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    returnBps: integer("return_bps").notNull(),
+    source: text("source").$type<ReturnSource>().notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("watchlist_annual_returns_user_instrument_year_idx").on(
+      table.userId,
+      table.instrumentId,
+      table.year,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -216,4 +320,8 @@ export const schema = {
   analysisInstruments,
   instrumentAnnualReturns,
   instrumentMonthlyReturns,
+  watchlistInstruments,
+  watchlistLinks,
+  watchlistTags,
+  watchlistAnnualReturns,
 };
