@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: "2026-12-19T10:15:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -36,11 +36,16 @@ const SAMPLE_BACKUP: BackupFileDto = {
     analysisInstruments: [],
     instrumentAnnualReturns: [],
     instrumentMonthlyReturns: [],
+    watchlistInstruments: [],
+    watchlistLinks: [],
+    watchlistTags: [],
+    watchlistAnnualReturns: [],
+    watchlistMonthlyReturns: [],
   },
 };
 
 describe("settings/utils", () => {
-  it("BACKUP_COUNT_ITEMS incluye las 6 colecciones patrimoniales y las 3 de Análisis", () => {
+  it("BACKUP_COUNT_ITEMS incluye las 6 colecciones patrimoniales, las 3 de Análisis y las 5 de Watchlist", () => {
     expect(BACKUP_COUNT_ITEMS.map((item) => item.key)).toEqual([
       "accounts",
       "vehicles",
@@ -51,6 +56,11 @@ describe("settings/utils", () => {
       "analysisInstruments",
       "instrumentAnnualReturns",
       "instrumentMonthlyReturns",
+      "watchlistInstruments",
+      "watchlistLinks",
+      "watchlistTags",
+      "watchlistAnnualReturns",
+      "watchlistMonthlyReturns",
     ]);
   });
   it("buildBackupFilename genera el nombre finanzas-backup-YYYY-MM-DD.json", () => {

@@ -399,7 +399,15 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
                       <InlineBanner
                         variant="info"
                         title="Copia v1 (retrocompatible)"
-                        message="Este archivo solo incluye datos patrimoniales. Al restaurarlo se limpiará el análisis previo y se mantendrá precargado el índice base MSCI World (2001–2025)."
+                        message="Este archivo solo incluye datos patrimoniales. Al restaurarlo se limpiarán Análisis y Watchlist, manteniendo precargado el índice base MSCI World (2001–2025) en ambos módulos."
+                      />
+                    )}
+
+                    {previewResult.schemaVersion === 2 && (
+                      <InlineBanner
+                        variant="info"
+                        title="Copia v2 (retrocompatible)"
+                        message="Este archivo incluye datos patrimoniales y Análisis, pero no Watchlist. Al restaurarlo se limpiará la Watchlist previa y se mantendrá precargado el índice base MSCI World (2001–2025)."
                       />
                     )}
 
@@ -488,7 +496,7 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
         open={confirmImportOpen}
         onOpenChange={setConfirmImportOpen}
         title="Restaurar copia de seguridad"
-        description="Esta acción sustituirá todos tus datos actuales (cuentas, flujos, cartera, movimientos, objetivos, análisis histórico y preferencias) por el contenido del archivo seleccionado."
+        description="Esta acción sustituirá todos tus datos actuales (cuentas, flujos, cartera, movimientos, objetivos, análisis histórico, Watchlist y preferencias) por el contenido del archivo seleccionado."
         confirmLabel="Sí, restaurar copia"
         variant="destructive"
         isLoading={importMutation.isPending}

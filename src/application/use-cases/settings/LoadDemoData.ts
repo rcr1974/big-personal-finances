@@ -10,6 +10,11 @@ import type {
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
+  WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
@@ -47,6 +52,26 @@ export interface LoadDemoDataRepositories {
     InstrumentMonthlyReturnRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly watchlistInstruments: Pick<
+    WatchlistInstrumentRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistLinks: Pick<
+    WatchlistLinkRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistTags: Pick<
+    WatchlistTagRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistAnnualReturns: Pick<
+    WatchlistAnnualReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 export class LoadDemoDataUseCase {
@@ -62,7 +87,12 @@ export class LoadDemoDataUseCase {
     const demo = DemoDataBuilder.build(userId, this.clock);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (9 tablas)
+      // Orden estricto de borrado por FKs: hijos -> padres (14 tablas de datos)
+      await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
+      await repos.watchlistAnnualReturns.deleteAllByUser(userId);
+      await repos.watchlistTags.deleteAllByUser(userId);
+      await repos.watchlistLinks.deleteAllByUser(userId);
+      await repos.watchlistInstruments.deleteAllByUser(userId);
       await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
       await repos.instrumentAnnualReturns.deleteAllByUser(userId);
       await repos.analysisInstruments.deleteAllByUser(userId);
@@ -73,7 +103,7 @@ export class LoadDemoDataUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Orden estricto de inserción por FKs: padres -> hijos (10 tablas)
+      // Orden estricto de inserción por FKs: padres -> hijos (15 tablas)
       await repos.settings.upsert(userId, demo.settings);
       await repos.accounts.insertMany(userId, demo.accounts);
       await repos.vehicles.insertMany(userId, demo.vehicles);
@@ -93,6 +123,20 @@ export class LoadDemoDataUseCase {
         userId,
         demo.instrumentMonthlyReturns,
       );
+      await repos.watchlistInstruments.insertMany(
+        userId,
+        demo.watchlistInstruments,
+      );
+      await repos.watchlistLinks.insertMany(userId, demo.watchlistLinks);
+      await repos.watchlistTags.insertMany(userId, demo.watchlistTags);
+      await repos.watchlistAnnualReturns.insertMany(
+        userId,
+        demo.watchlistAnnualReturns,
+      );
+      await repos.watchlistMonthlyReturns.insertMany(
+        userId,
+        demo.watchlistMonthlyReturns,
+      );
     });
 
     return LoadDemoDataResponseSchema.parse({
@@ -107,6 +151,11 @@ export class LoadDemoDataUseCase {
         analysisInstruments: demo.analysisInstruments.length,
         instrumentAnnualReturns: demo.instrumentAnnualReturns.length,
         instrumentMonthlyReturns: demo.instrumentMonthlyReturns.length,
+        watchlistInstruments: demo.watchlistInstruments.length,
+        watchlistLinks: demo.watchlistLinks.length,
+        watchlistTags: demo.watchlistTags.length,
+        watchlistAnnualReturns: demo.watchlistAnnualReturns.length,
+        watchlistMonthlyReturns: demo.watchlistMonthlyReturns.length,
       },
     });
   }

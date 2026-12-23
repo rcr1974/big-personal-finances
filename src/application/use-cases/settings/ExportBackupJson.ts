@@ -14,11 +14,16 @@ import type {
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
+  WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV2Schema,
-  type BackupFileV2Dto,
+  BackupFileV3Schema,
+  type BackupFileV3Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -38,6 +43,17 @@ export interface ExportBackupRepositories {
     InstrumentMonthlyReturnRepository,
     "findAll"
   >;
+  readonly watchlistInstruments: Pick<WatchlistInstrumentRepository, "findAll">;
+  readonly watchlistLinks: Pick<WatchlistLinkRepository, "findAll">;
+  readonly watchlistTags: Pick<WatchlistTagRepository, "findAll">;
+  readonly watchlistAnnualReturns: Pick<
+    WatchlistAnnualReturnRepository,
+    "findAll"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
+    "findAll"
+  >;
 }
 
 export class ExportBackupJsonUseCase {
@@ -55,7 +71,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV2Dto> {
+  async execute(userId: string): Promise<BackupFileV3Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -70,6 +86,11 @@ export class ExportBackupJsonUseCase {
         analysisInstruments,
         instrumentAnnualReturns,
         instrumentMonthlyReturns,
+        watchlistInstruments,
+        watchlistLinks,
+        watchlistTags,
+        watchlistAnnualReturns,
+        watchlistMonthlyReturns,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -81,6 +102,11 @@ export class ExportBackupJsonUseCase {
         repos.analysisInstruments.findAll(userId),
         repos.instrumentAnnualReturns.findAll(userId),
         repos.instrumentMonthlyReturns.findAll(userId),
+        repos.watchlistInstruments.findAll(userId),
+        repos.watchlistLinks.findAll(userId),
+        repos.watchlistTags.findAll(userId),
+        repos.watchlistAnnualReturns.findAll(userId),
+        repos.watchlistMonthlyReturns.findAll(userId),
       ]);
 
       const baseSettings =
@@ -94,8 +120,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV2Schema.parse({
-        schemaVersion: 2,
+      return BackupFileV3Schema.parse({
+        schemaVersion: 3,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -124,6 +150,21 @@ export class ExportBackupJsonUseCase {
             ({ userId: _userId, ...rest }) => rest,
           ),
           instrumentMonthlyReturns: instrumentMonthlyReturns.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          watchlistInstruments: watchlistInstruments.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          watchlistLinks: watchlistLinks.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          watchlistTags: watchlistTags.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          watchlistAnnualReturns: watchlistAnnualReturns.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          watchlistMonthlyReturns: watchlistMonthlyReturns.map(
             ({ userId: _userId, ...rest }) => rest,
           ),
         },

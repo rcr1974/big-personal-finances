@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BackupFileSchema,
   BackupFileV2Schema,
+  BackupFileV3Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
@@ -12,7 +13,41 @@ import {
   UpdateSettingsInputSchema,
 } from "@/shared/contracts/settings.contract";
 
-describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
+const ZERO_COUNTS = {
+  accounts: 0,
+  monthlyFlows: 0,
+  vehicles: 0,
+  valuations: 0,
+  transactions: 0,
+  goals: 0,
+  analysisInstruments: 0,
+  instrumentAnnualReturns: 0,
+  instrumentMonthlyReturns: 0,
+  watchlistInstruments: 0,
+  watchlistLinks: 0,
+  watchlistTags: 0,
+  watchlistAnnualReturns: 0,
+  watchlistMonthlyReturns: 0,
+};
+
+const SAMPLE_DEMO_COUNTS = {
+  accounts: 3,
+  monthlyFlows: 18,
+  vehicles: 4,
+  valuations: 24,
+  transactions: 8,
+  goals: 3,
+  analysisInstruments: 4,
+  instrumentAnnualReturns: 41,
+  instrumentMonthlyReturns: 33,
+  watchlistInstruments: 5,
+  watchlistLinks: 7,
+  watchlistTags: 9,
+  watchlistAnnualReturns: 49,
+  watchlistMonthlyReturns: 33,
+};
+
+describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
   describe("AppSettingsDtoSchema y UpdateSettingsInputSchema", () => {
     it("acepta preferencias válidas y rechaza umbral fuera del rango 5..100 o decimal", () => {
       const dto = AppSettingsDtoSchema.parse({
@@ -50,30 +85,38 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
       expect(UpdateSettingsInputSchema.safeParse({}).success).toBe(false);
     });
 
-    it("valida respuestas de LoadDemoData y ResetAppData", () => {
+    it("valida respuestas de LoadDemoData (14 contadores) y ResetAppData", () => {
       const demo = LoadDemoDataResponseSchema.parse({
         loaded: true,
-        counts: {
-          accounts: 3,
-          monthlyFlows: 18,
-          vehicles: 4,
-          valuations: 24,
-          transactions: 8,
-          goals: 3,
-          analysisInstruments: 4,
-          instrumentAnnualReturns: 41,
-          instrumentMonthlyReturns: 33,
-        },
+        counts: SAMPLE_DEMO_COUNTS,
       });
       expect(demo.loaded).toBe(true);
+      expect(demo.counts.watchlistInstruments).toBe(5);
+      expect(demo.counts.watchlistMonthlyReturns).toBe(33);
+
+      // Falta bloque watchlist en counts -> inválido
+      const {
+        watchlistInstruments: _wi,
+        watchlistLinks: _wl,
+        watchlistTags: _wt,
+        watchlistAnnualReturns: _wa,
+        watchlistMonthlyReturns: _wm,
+        ...legacyCounts
+      } = SAMPLE_DEMO_COUNTS;
+      expect(
+        LoadDemoDataResponseSchema.safeParse({
+          loaded: true,
+          counts: legacyCounts,
+        }).success,
+      ).toBe(false);
 
       const reset = ResetAppDataResponseSchema.parse({ reset: true });
       expect(reset.reset).toBe(true);
     });
   });
 
-  describe("BackupFileSchema (unión discriminada v1 | v2)", () => {
-    it("acepta backups válidos v1 y v2, rechaza v2 sin tablas de análisis y rechaza schemaVersion 3", () => {
+  describe("BackupFileSchema (unión discriminada v1 | v2 | v3)", () => {
+    it("acepta backups válidos v1, v2 y v3, rechaza v2/v3 incompletos, URLs no-https en Watchlist y rechaza schemaVersion 4", () => {
       const validV1Payload = {
         schemaVersion: 1 as const,
         exportedAt: "2026-11-15T10:00:00.000Z",
@@ -213,9 +256,81 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
         },
       };
 
+      const validV3Payload = {
+        ...validV2Payload,
+        schemaVersion: 3 as const,
+        data: {
+          ...validV2Payload.data,
+          watchlistInstruments: [
+            {
+              id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              name: "MSCI World (EUR, Acumulación)",
+              isin: null,
+              ticker: "NDDUWI",
+              morningstarId: null,
+              type: "index" as const,
+              assetManager: "MSCI",
+              terBps: null,
+              benchmarkInstrumentId: null,
+              benchmarkLabel: null,
+              linkedVehicleId: null,
+              benchmarkKey: "msci_world_eur",
+              isBenchmark: true,
+              description: "Índice global desarrollado",
+              notes: null,
+              createdAt: "2026-11-15T10:00:00.000Z",
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          watchlistLinks: [
+            {
+              id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+              instrumentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              provider: "morningstar" as const,
+              label: "Ficha Morningstar",
+              url: "https://www.morningstar.es/es/funds/snapshot/snapshot.aspx?id=F0GBR04SKK",
+              sortOrder: 0,
+              createdAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          watchlistTags: [
+            {
+              id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1",
+              instrumentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              tag: "Indexado",
+              normalizedTag: "indexado",
+              createdAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          watchlistAnnualReturns: [
+            {
+              id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+              instrumentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              year: 2024,
+              returnBps: 2660,
+              source: "system_seed" as const,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+          watchlistMonthlyReturns: [
+            {
+              id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1",
+              instrumentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+              yearMonth: "2025-01",
+              closePrice: "105.420",
+              returnBps: 312,
+              source: "csv" as const,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+        },
+      };
+
       expect(BackupFileSchema.safeParse(validV1Payload).success).toBe(true);
       expect(BackupFileSchema.safeParse(validV2Payload).success).toBe(true);
       expect(BackupFileV2Schema.safeParse(validV2Payload).success).toBe(true);
+      expect(BackupFileSchema.safeParse(validV3Payload).success).toBe(true);
+      expect(BackupFileV3Schema.safeParse(validV3Payload).success).toBe(true);
 
       // v2 sin tablas de análisis es inválido
       expect(
@@ -223,9 +338,46 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
           .success,
       ).toBe(false);
 
-      // schemaVersion 3 no soportada
+      // v3 sin tablas de watchlist es inválido
       expect(
         BackupFileSchema.safeParse({ ...validV2Payload, schemaVersion: 3 })
+          .success,
+      ).toBe(false);
+
+      // v3 con URL insegura (http:// o javascript:) en watchlistLinks es inválido
+      expect(
+        BackupFileV3Schema.safeParse({
+          ...validV3Payload,
+          data: {
+            ...validV3Payload.data,
+            watchlistLinks: [
+              {
+                ...validV3Payload.data.watchlistLinks[0],
+                url: "http://inseguro.example.com",
+              },
+            ],
+          },
+        }).success,
+      ).toBe(false);
+
+      expect(
+        BackupFileV3Schema.safeParse({
+          ...validV3Payload,
+          data: {
+            ...validV3Payload.data,
+            watchlistLinks: [
+              {
+                ...validV3Payload.data.watchlistLinks[0],
+                url: "javascript:alert(1)",
+              },
+            ],
+          },
+        }).success,
+      ).toBe(false);
+
+      // schemaVersion 4 no soportada
+      expect(
+        BackupFileSchema.safeParse({ ...validV3Payload, schemaVersion: 4 })
           .success,
       ).toBe(false);
     });
@@ -235,29 +387,19 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
     it("valida respuestas válidas e inválidas de PreviewBackupImport", () => {
       const validPreview = PreviewBackupImportResponseSchema.parse({
         isValid: true,
-        schemaVersion: 2,
+        schemaVersion: 3,
         exportedAt: "2026-11-15T10:00:00.000Z",
-        incomingCounts: {
-          accounts: 3,
-          monthlyFlows: 18,
-          vehicles: 4,
-          valuations: 24,
-          transactions: 8,
-          goals: 3,
-          analysisInstruments: 4,
-          instrumentAnnualReturns: 41,
-          instrumentMonthlyReturns: 33,
-        },
+        incomingCounts: SAMPLE_DEMO_COUNTS,
         currentCounts: {
+          ...ZERO_COUNTS,
           accounts: 1,
           monthlyFlows: 2,
           vehicles: 1,
           valuations: 1,
-          transactions: 0,
-          goals: 0,
           analysisInstruments: 1,
           instrumentAnnualReturns: 25,
-          instrumentMonthlyReturns: 0,
+          watchlistInstruments: 1,
+          watchlistAnnualReturns: 25,
         },
         errors: [],
       });
@@ -265,20 +407,10 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
 
       const invalidPreview = PreviewBackupImportResponseSchema.parse({
         isValid: false,
-        schemaVersion: 3,
+        schemaVersion: 4,
         exportedAt: null,
         incomingCounts: null,
-        currentCounts: {
-          accounts: 0,
-          monthlyFlows: 0,
-          vehicles: 0,
-          valuations: 0,
-          transactions: 0,
-          goals: 0,
-          analysisInstruments: 0,
-          instrumentAnnualReturns: 0,
-          instrumentMonthlyReturns: 0,
-        },
+        currentCounts: ZERO_COUNTS,
         errors: ["schemaVersion: Versión no soportada"],
       });
       expect(invalidPreview.isValid).toBe(false);
@@ -290,17 +422,7 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
           schemaVersion: 1.5,
           exportedAt: null,
           incomingCounts: null,
-          currentCounts: {
-            accounts: 0,
-            monthlyFlows: 0,
-            vehicles: 0,
-            valuations: 0,
-            transactions: 0,
-            goals: 0,
-            analysisInstruments: 0,
-            instrumentAnnualReturns: 0,
-            instrumentMonthlyReturns: 0,
-          },
+          currentCounts: ZERO_COUNTS,
           errors: [],
         }).success,
       ).toBe(false);
@@ -309,34 +431,14 @@ describe("Contratos Zod de Ajustes y Backup (v1 y v2 — S30)", () => {
     it("valida ImportBackupResponseSchema y exige imported: true", () => {
       const imported = ImportBackupResponseSchema.parse({
         imported: true,
-        counts: {
-          accounts: 3,
-          monthlyFlows: 18,
-          vehicles: 4,
-          valuations: 24,
-          transactions: 8,
-          goals: 3,
-          analysisInstruments: 4,
-          instrumentAnnualReturns: 41,
-          instrumentMonthlyReturns: 33,
-        },
+        counts: SAMPLE_DEMO_COUNTS,
       });
       expect(imported.imported).toBe(true);
 
       expect(
         ImportBackupResponseSchema.safeParse({
           imported: false,
-          counts: {
-            accounts: 0,
-            monthlyFlows: 0,
-            vehicles: 0,
-            valuations: 0,
-            transactions: 0,
-            goals: 0,
-            analysisInstruments: 0,
-            instrumentAnnualReturns: 0,
-            instrumentMonthlyReturns: 0,
-          },
+          counts: ZERO_COUNTS,
         }).success,
       ).toBe(false);
     });

@@ -29,6 +29,26 @@ import {
 } from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
 import { createVehicle, type Vehicle } from "@/domain/entities/Vehicle";
+import {
+  createWatchlistAnnualReturn,
+  type WatchlistAnnualReturn,
+} from "@/domain/entities/WatchlistAnnualReturn";
+import {
+  createWatchlistInstrument,
+  type WatchlistInstrument,
+} from "@/domain/entities/WatchlistInstrument";
+import {
+  buildWatchlistLinks,
+  type WatchlistLink,
+} from "@/domain/entities/WatchlistLink";
+import {
+  createWatchlistMonthlyReturn,
+  type WatchlistMonthlyReturn,
+} from "@/domain/entities/WatchlistMonthlyReturn";
+import {
+  deduplicateWatchlistTags,
+  type WatchlistTag,
+} from "@/domain/entities/WatchlistTag";
 import type { Clock } from "@/domain/ports/Clock";
 import { DefaultBenchmarkSeed } from "@/domain/services/DefaultBenchmarkSeed";
 import type { YearMonth } from "@/domain/value-objects/YearMonth";
@@ -44,6 +64,11 @@ export interface DemoDataSet {
   readonly analysisInstruments: readonly AnalysisInstrument[];
   readonly instrumentAnnualReturns: readonly InstrumentAnnualReturn[];
   readonly instrumentMonthlyReturns: readonly InstrumentMonthlyReturn[];
+  readonly watchlistInstruments: readonly WatchlistInstrument[];
+  readonly watchlistLinks: readonly WatchlistLink[];
+  readonly watchlistTags: readonly WatchlistTag[];
+  readonly watchlistAnnualReturns: readonly WatchlistAnnualReturn[];
+  readonly watchlistMonthlyReturns: readonly WatchlistMonthlyReturn[];
 }
 
 function fnv1a32(input: string, seed: number): number {
@@ -695,6 +720,343 @@ export class DemoDataBuilder {
         }),
       );
 
+    // Bloque Watchlist (Spec 15 — S36): MSCI World + S&P 500 + 3 instrumentos realistas
+    let wlBenchmarkSeq = 0;
+    const wlBenchmarkSeed = DefaultBenchmarkSeed.buildWatchlist({
+      userId,
+      nowIso,
+      generateId: () => {
+        const key =
+          wlBenchmarkSeq === 0
+            ? "watchlist:instrument:msci_world_eur"
+            : `watchlist:annual:msci_world_eur:${wlBenchmarkSeq}`;
+        wlBenchmarkSeq += 1;
+        return id(key);
+      },
+    });
+
+    const wlSp500Index = createWatchlistInstrument({
+      id: id("watchlist:instrument:sp500_eur"),
+      userId,
+      name: "S&P 500 (EUR, Acumulación)",
+      isin: null,
+      ticker: "SPXEUR",
+      morningstarId: null,
+      type: "index",
+      assetManager: "S&P Dow Jones Indices",
+      terBps: null,
+      benchmarkInstrumentId: null,
+      benchmarkLabel: null,
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      description:
+        "Índice de las 500 mayores empresas cotizadas de Estados Unidos en EUR (dividendos netos reinvertidos).",
+      notes: "Referencia secundaria para fondos y ETFs de bolsa estadounidense.",
+      nowIso,
+    });
+
+    const wlVanguardGlobal = createWatchlistInstrument({
+      id: id("watchlist:instrument:vanguard_global"),
+      userId,
+      name: "Vanguard Global Stock Index Fund EUR Acc",
+      isin: "IE00B03HD191",
+      ticker: "0P00000T7J",
+      morningstarId: "F0GBR04SKK",
+      type: "fund",
+      assetManager: "Vanguard",
+      terBps: 18,
+      benchmarkInstrumentId: wlBenchmarkSeed.instrument.id,
+      benchmarkLabel: "MSCI World NR EUR",
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      description:
+        "Fondo índice de acumulación que replica el MSCI World con traspasabilidad fiscal en España.",
+      notes:
+        "Coincide por ISIN con la posición principal de Cartera; listo para sincronizar históricos hacia Análisis.",
+      nowIso,
+    });
+
+    const wlVanguardSp500Etf = createWatchlistInstrument({
+      id: id("watchlist:instrument:vanguard_sp500_etf"),
+      userId,
+      name: "Vanguard S&P 500 UCITS ETF (EUR Acc)",
+      isin: "IE00BFMXXD54",
+      ticker: "VUAA",
+      morningstarId: "0P0001I3RL",
+      type: "etf",
+      assetManager: "Vanguard",
+      terBps: 7,
+      benchmarkInstrumentId: wlSp500Index.id,
+      benchmarkLabel: "S&P 500 NR EUR",
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      description:
+        "ETF UCITS de réplica física completa sobre el S&P 500 en acumulación con costes ultrabajos.",
+      notes:
+        "Candidato en seguimiento con serie mensual 2024–2026 (incluye hueco N/D en agosto 2026).",
+      nowIso,
+    });
+
+    const wlFundsmithQuality = createWatchlistInstrument({
+      id: id("watchlist:instrument:fundsmith_equity"),
+      userId,
+      name: "Fundsmith Equity Fund T EUR Acc",
+      isin: "LU0690375182",
+      ticker: "FSEQTEA",
+      morningstarId: "F00000OHB3",
+      type: "fund",
+      assetManager: "Fundsmith",
+      terBps: 104,
+      benchmarkInstrumentId: wlBenchmarkSeed.instrument.id,
+      benchmarkLabel: "MSCI World NR EUR",
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      description:
+        "Fondo de gestión activa estilo quality growth concentrado en compañías globales con altos retornos sobre capital.",
+      notes:
+        "Seguimiento con histórico únicamente anual para comparar alpha y consistencia frente al MSCI World.",
+      nowIso,
+    });
+
+    // Índices primero para satisfacer la auto-FK benchmark_instrument_id en inserción por lotes
+    const watchlistInstruments: readonly WatchlistInstrument[] = [
+      wlBenchmarkSeed.instrument,
+      wlSp500Index,
+      wlVanguardGlobal,
+      wlVanguardSp500Etf,
+      wlFundsmithQuality,
+    ];
+
+    let wlLinkSeq = 0;
+    const nextWlLinkId = () => {
+      wlLinkSeq += 1;
+      return id(`watchlist:link:${wlLinkSeq}`);
+    };
+
+    const watchlistLinks: readonly WatchlistLink[] = [
+      ...buildWatchlistLinks({
+        userId,
+        instrumentId: wlVanguardGlobal.id,
+        createdAt: nowIso,
+        generateId: nextWlLinkId,
+        links: [
+          {
+            provider: "morningstar",
+            label: "Morningstar España",
+            url: "https://www.morningstar.es/es/funds/snapshot/snapshot.aspx?id=F0GBR04SKK",
+          },
+          {
+            provider: "finect",
+            label: "Ficha Finect",
+            url: "https://www.finect.com/fondos-inversion/IE00B03HD191-Vanguard_global_stock_index_eur_acc",
+          },
+        ],
+      }),
+      ...buildWatchlistLinks({
+        userId,
+        instrumentId: wlVanguardSp500Etf.id,
+        createdAt: nowIso,
+        generateId: nextWlLinkId,
+        links: [
+          {
+            provider: "justetf",
+            label: "Ficha JustETF",
+            url: "https://www.justetf.com/en/etf-profile.html?isin=IE00BFMXXD54",
+          },
+          {
+            provider: "morningstar",
+            label: "Morningstar ETF",
+            url: "https://www.morningstar.es/es/etf/snapshot/snapshot.aspx?id=0P0001I3RL",
+          },
+        ],
+      }),
+      ...buildWatchlistLinks({
+        userId,
+        instrumentId: wlFundsmithQuality.id,
+        createdAt: nowIso,
+        generateId: nextWlLinkId,
+        links: [
+          {
+            provider: "morningstar",
+            label: "Morningstar España",
+            url: "https://www.morningstar.es/es/funds/snapshot/snapshot.aspx?id=F00000OHB3",
+          },
+          {
+            provider: "finect",
+            label: "Ficha Finect",
+            url: "https://www.finect.com/fondos-inversion/LU0690375182-Fundsmith_equity_t_eur_acc",
+          },
+          {
+            provider: "prospectus",
+            label: "Folleto Fundsmith",
+            url: "https://www.fundsmith.eu/factsheets/",
+          },
+        ],
+      }),
+    ];
+
+    let wlTagSeq = 0;
+    const nextWlTagId = () => {
+      wlTagSeq += 1;
+      return id(`watchlist:tag:${wlTagSeq}`);
+    };
+
+    const watchlistTags: readonly WatchlistTag[] = [
+      ...deduplicateWatchlistTags({
+        userId,
+        instrumentId: wlVanguardGlobal.id,
+        createdAt: nowIso,
+        generateId: nextWlTagId,
+        tags: ["Renta Variable Global", "Indexado", "Core"],
+      }),
+      ...deduplicateWatchlistTags({
+        userId,
+        instrumentId: wlVanguardSp500Etf.id,
+        createdAt: nowIso,
+        generateId: nextWlTagId,
+        tags: ["EE. UU.", "Indexado", "Bajo coste"],
+      }),
+      ...deduplicateWatchlistTags({
+        userId,
+        instrumentId: wlFundsmithQuality.id,
+        createdAt: nowIso,
+        generateId: nextWlTagId,
+        tags: ["Quality", "Gestión Activa", "Renta Variable Global"],
+      }),
+    ];
+
+    const wlSp500AnnualSpecs = [
+      { year: 2019, returnBps: 3325 },
+      { year: 2020, returnBps: 815 },
+      { year: 2021, returnBps: 3820 },
+      { year: 2022, returnBps: -1305 },
+      { year: 2023, returnBps: 2170 },
+      { year: 2024, returnBps: 3310 },
+      { year: 2025, returnBps: 745 },
+    ] as const;
+
+    const wlVanguardSp500PriorSpecs = [
+      { year: 2021, returnBps: 3805 },
+      { year: 2022, returnBps: -1312 },
+      { year: 2023, returnBps: 2158 },
+    ] as const;
+
+    const wlFundsmithAnnualSpecs = [
+      { year: 2019, returnBps: 3250 },
+      { year: 2020, returnBps: 1085 },
+      { year: 2021, returnBps: 2890 },
+      { year: 2022, returnBps: -1755 },
+      { year: 2023, returnBps: 1410 },
+      { year: 2024, returnBps: 1585 },
+      { year: 2025, returnBps: 420 },
+    ] as const;
+
+    const watchlistAnnualReturns: readonly WatchlistAnnualReturn[] = [
+      ...wlBenchmarkSeed.annualReturns,
+      ...wlSp500AnnualSpecs.map((entry) =>
+        createWatchlistAnnualReturn({
+          id: id(`watchlist:annual:sp500_eur:${entry.year}`),
+          userId,
+          instrumentId: wlSp500Index.id,
+          year: entry.year,
+          returnBps: entry.returnBps,
+          source: "manual",
+          updatedAt: nowIso,
+        }),
+      ),
+      ...linkedFundAnnualSpecs.map((entry) =>
+        createWatchlistAnnualReturn({
+          id: id(`watchlist:annual:vanguard_global:${entry.year}`),
+          userId,
+          instrumentId: wlVanguardGlobal.id,
+          year: entry.year,
+          returnBps: entry.returnBps,
+          source: "manual",
+          updatedAt: nowIso,
+        }),
+      ),
+      ...wlVanguardSp500PriorSpecs.map((entry) =>
+        createWatchlistAnnualReturn({
+          id: id(`watchlist:annual:vanguard_sp500_etf:${entry.year}`),
+          userId,
+          instrumentId: wlVanguardSp500Etf.id,
+          year: entry.year,
+          returnBps: entry.returnBps,
+          source: "manual",
+          updatedAt: nowIso,
+        }),
+      ),
+      ...wlFundsmithAnnualSpecs.map((entry) =>
+        createWatchlistAnnualReturn({
+          id: id(`watchlist:annual:fundsmith_equity:${entry.year}`),
+          userId,
+          instrumentId: wlFundsmithQuality.id,
+          year: entry.year,
+          returnBps: entry.returnBps,
+          source: "manual",
+          updatedAt: nowIso,
+        }),
+      ),
+    ];
+
+    const wlSp500MonthlySpecs: readonly {
+      readonly yearMonth: string;
+      readonly closePrice: string | null;
+      readonly returnBps: number | null;
+    }[] = [
+      { yearMonth: "2024-01", closePrice: "87.450", returnBps: 310 },
+      { yearMonth: "2024-02", closePrice: "91.997", returnBps: 520 },
+      { yearMonth: "2024-03", closePrice: "95.309", returnBps: 360 },
+      { yearMonth: "2024-04", closePrice: "92.259", returnBps: -320 },
+      { yearMonth: "2024-05", closePrice: "95.857", returnBps: null },
+      { yearMonth: "2024-06", closePrice: "99.979", returnBps: 430 },
+      { yearMonth: "2024-07", closePrice: "100.379", returnBps: 40 },
+      { yearMonth: "2024-08", closePrice: "100.680", returnBps: 30 },
+      { yearMonth: "2024-09", closePrice: "101.989", returnBps: 130 },
+      { yearMonth: "2024-10", closePrice: "103.519", returnBps: 150 },
+      { yearMonth: "2024-11", closePrice: "112.422", returnBps: 860 },
+      { yearMonth: "2024-12", closePrice: "111.747", returnBps: -60 },
+      { yearMonth: "2025-01", closePrice: "114.652", returnBps: 260 },
+      { yearMonth: "2025-02", closePrice: "113.047", returnBps: -140 },
+      { yearMonth: "2025-03", closePrice: "102.760", returnBps: -910 },
+      { yearMonth: "2025-04", closePrice: "97.828", returnBps: -480 },
+      { yearMonth: "2025-05", closePrice: "104.285", returnBps: 660 },
+      { yearMonth: "2025-06", closePrice: "105.641", returnBps: 130 },
+      { yearMonth: "2025-07", closePrice: "110.289", returnBps: 440 },
+      { yearMonth: "2025-08", closePrice: "110.730", returnBps: 40 },
+      { yearMonth: "2025-09", closePrice: "114.273", returnBps: 320 },
+      { yearMonth: "2025-10", closePrice: "118.958", returnBps: 410 },
+      { yearMonth: "2025-11", closePrice: "118.482", returnBps: -40 },
+      { yearMonth: "2025-12", closePrice: "118.127", returnBps: -30 },
+      { yearMonth: "2026-01", closePrice: "120.962", returnBps: 240 },
+      { yearMonth: "2026-02", closePrice: "119.389", returnBps: -130 },
+      { yearMonth: "2026-03", closePrice: "123.090", returnBps: 310 },
+      { yearMonth: "2026-04", closePrice: "124.936", returnBps: 150 },
+      { yearMonth: "2026-05", closePrice: "127.310", returnBps: 190 },
+      { yearMonth: "2026-06", closePrice: "126.292", returnBps: -80 },
+      { yearMonth: "2026-07", closePrice: "129.576", returnBps: 260 },
+      { yearMonth: "2026-09", closePrice: "131.131", returnBps: 120 },
+      { yearMonth: "2026-10", closePrice: "133.426", returnBps: 175 },
+    ];
+
+    const watchlistMonthlyReturns: readonly WatchlistMonthlyReturn[] =
+      wlSp500MonthlySpecs.map((entry) =>
+        createWatchlistMonthlyReturn({
+          id: id(`watchlist:monthly:vanguard_sp500_etf:${entry.yearMonth}`),
+          userId,
+          instrumentId: wlVanguardSp500Etf.id,
+          yearMonth: entry.yearMonth,
+          closePrice: entry.closePrice,
+          returnBps: entry.returnBps,
+          source: "csv",
+          updatedAt: nowIso,
+        }),
+      );
+
     return {
       settings,
       accounts,
@@ -706,6 +1068,11 @@ export class DemoDataBuilder {
       analysisInstruments,
       instrumentAnnualReturns,
       instrumentMonthlyReturns,
+      watchlistInstruments,
+      watchlistLinks,
+      watchlistTags,
+      watchlistAnnualReturns,
+      watchlistMonthlyReturns,
     };
   }
 }

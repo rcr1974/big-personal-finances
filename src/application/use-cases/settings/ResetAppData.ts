@@ -11,6 +11,11 @@ import type {
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
+  WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import { DefaultBenchmarkSeed } from "@/domain/services/DefaultBenchmarkSeed";
@@ -39,6 +44,20 @@ export interface ResetAppDataRepositories {
     InstrumentMonthlyReturnRepository,
     "deleteAllByUser"
   >;
+  readonly watchlistInstruments: Pick<
+    WatchlistInstrumentRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistLinks: Pick<WatchlistLinkRepository, "deleteAllByUser">;
+  readonly watchlistTags: Pick<WatchlistTagRepository, "deleteAllByUser">;
+  readonly watchlistAnnualReturns: Pick<
+    WatchlistAnnualReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
+    "deleteAllByUser"
+  >;
 }
 
 export class ResetAppDataUseCase {
@@ -58,9 +77,19 @@ export class ResetAppDataUseCase {
       nowIso,
       generateId: () => crypto.randomUUID(),
     });
+    const watchlistBenchmarkSeed = DefaultBenchmarkSeed.buildWatchlist({
+      userId,
+      nowIso,
+      generateId: () => crypto.randomUUID(),
+    });
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (9 tablas)
+      // Orden estricto de borrado por FKs: hijos -> padres (14 tablas de datos)
+      await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
+      await repos.watchlistAnnualReturns.deleteAllByUser(userId);
+      await repos.watchlistTags.deleteAllByUser(userId);
+      await repos.watchlistLinks.deleteAllByUser(userId);
+      await repos.watchlistInstruments.deleteAllByUser(userId);
       await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
       await repos.instrumentAnnualReturns.deleteAllByUser(userId);
       await repos.analysisInstruments.deleteAllByUser(userId);
@@ -71,7 +100,7 @@ export class ResetAppDataUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Restablecer app_settings a valores por defecto y re-sembrar únicamente MSCI World
+      // Restablecer app_settings a valores por defecto y re-sembrar MSCI World en Análisis y Watchlist
       await repos.settings.upsert(userId, defaultSettings);
       await repos.analysisInstruments.insertMany(userId, [
         benchmarkSeed.instrument,
@@ -79,6 +108,13 @@ export class ResetAppDataUseCase {
       await repos.instrumentAnnualReturns.insertMany(
         userId,
         benchmarkSeed.annualReturns,
+      );
+      await repos.watchlistInstruments.insertMany(userId, [
+        watchlistBenchmarkSeed.instrument,
+      ]);
+      await repos.watchlistAnnualReturns.insertMany(
+        userId,
+        watchlistBenchmarkSeed.annualReturns,
       );
     });
 

@@ -9,6 +9,11 @@ import type {
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
+  WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import {
   PreviewBackupImportResponseSchema,
@@ -34,6 +39,20 @@ export interface PreviewBackupRepositories {
     InstrumentMonthlyReturnRepository,
     "countByUser"
   >;
+  readonly watchlistInstruments: Pick<
+    WatchlistInstrumentRepository,
+    "countByUser"
+  >;
+  readonly watchlistLinks: Pick<WatchlistLinkRepository, "countByUser">;
+  readonly watchlistTags: Pick<WatchlistTagRepository, "countByUser">;
+  readonly watchlistAnnualReturns: Pick<
+    WatchlistAnnualReturnRepository,
+    "countByUser"
+  >;
+  readonly watchlistMonthlyReturns: Pick<
+    WatchlistMonthlyReturnRepository,
+    "countByUser"
+  >;
 }
 
 export class PreviewBackupImportUseCase {
@@ -57,6 +76,11 @@ export class PreviewBackupImportUseCase {
       analysisInstruments,
       instrumentAnnualReturns,
       instrumentMonthlyReturns,
+      watchlistInstruments,
+      watchlistLinks,
+      watchlistTags,
+      watchlistAnnualReturns,
+      watchlistMonthlyReturns,
     ] = await Promise.all([
       this.repositories.accounts.countByUser(userId),
       this.repositories.monthlyFlows.countByUser(userId),
@@ -67,6 +91,11 @@ export class PreviewBackupImportUseCase {
       this.repositories.analysisInstruments.countByUser(userId),
       this.repositories.instrumentAnnualReturns.countByUser(userId),
       this.repositories.instrumentMonthlyReturns.countByUser(userId),
+      this.repositories.watchlistInstruments.countByUser(userId),
+      this.repositories.watchlistLinks.countByUser(userId),
+      this.repositories.watchlistTags.countByUser(userId),
+      this.repositories.watchlistAnnualReturns.countByUser(userId),
+      this.repositories.watchlistMonthlyReturns.countByUser(userId),
     ]);
 
     const currentCounts = {
@@ -79,6 +108,11 @@ export class PreviewBackupImportUseCase {
       analysisInstruments,
       instrumentAnnualReturns,
       instrumentMonthlyReturns,
+      watchlistInstruments,
+      watchlistLinks,
+      watchlistTags,
+      watchlistAnnualReturns,
+      watchlistMonthlyReturns,
     };
 
     const validation = validateBackupPayload(rawPayload);

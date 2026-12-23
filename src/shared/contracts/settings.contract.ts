@@ -36,6 +36,11 @@ export const DataCountsSchema = z.object({
   analysisInstruments: z.number().int().min(0),
   instrumentAnnualReturns: z.number().int().min(0),
   instrumentMonthlyReturns: z.number().int().min(0),
+  watchlistInstruments: z.number().int().min(0),
+  watchlistLinks: z.number().int().min(0),
+  watchlistTags: z.number().int().min(0),
+  watchlistAnnualReturns: z.number().int().min(0),
+  watchlistMonthlyReturns: z.number().int().min(0),
 });
 
 export type DataCountsDto = z.infer<typeof DataCountsSchema>;

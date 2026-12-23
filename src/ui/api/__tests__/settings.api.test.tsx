@@ -37,7 +37,7 @@ const SAMPLE_SETTINGS: AppSettingsDto = {
 };
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: "2026-12-19T12:00:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -55,12 +55,17 @@ const SAMPLE_BACKUP: BackupFileDto = {
     analysisInstruments: [],
     instrumentAnnualReturns: [],
     instrumentMonthlyReturns: [],
+    watchlistInstruments: [],
+    watchlistLinks: [],
+    watchlistTags: [],
+    watchlistAnnualReturns: [],
+    watchlistMonthlyReturns: [],
   },
 };
 
 const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: true,
-  schemaVersion: 2,
+  schemaVersion: 3,
   exportedAt: "2026-12-19T12:00:00.000Z",
   incomingCounts: {
     accounts: 3,
@@ -72,6 +77,11 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     analysisInstruments: 4,
     instrumentAnnualReturns: 41,
     instrumentMonthlyReturns: 33,
+    watchlistInstruments: 5,
+    watchlistLinks: 7,
+    watchlistTags: 9,
+    watchlistAnnualReturns: 49,
+    watchlistMonthlyReturns: 33,
   },
   currentCounts: {
     accounts: 1,
@@ -83,6 +93,11 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     analysisInstruments: 1,
     instrumentAnnualReturns: 25,
     instrumentMonthlyReturns: 0,
+    watchlistInstruments: 1,
+    watchlistLinks: 0,
+    watchlistTags: 0,
+    watchlistAnnualReturns: 25,
+    watchlistMonthlyReturns: 0,
   },
   errors: [],
 };
@@ -99,6 +114,11 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     analysisInstruments: 4,
     instrumentAnnualReturns: 41,
     instrumentMonthlyReturns: 33,
+    watchlistInstruments: 5,
+    watchlistLinks: 7,
+    watchlistTags: 9,
+    watchlistAnnualReturns: 49,
+    watchlistMonthlyReturns: 33,
   },
 };
 
@@ -114,6 +134,11 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     analysisInstruments: 4,
     instrumentAnnualReturns: 41,
     instrumentMonthlyReturns: 33,
+    watchlistInstruments: 5,
+    watchlistLinks: 7,
+    watchlistTags: 9,
+    watchlistAnnualReturns: 49,
+    watchlistMonthlyReturns: 33,
   },
 };
 
@@ -221,7 +246,7 @@ describe("settings.api", () => {
 
     await act(async () => {
       const response = await result.current.mutateAsync();
-      expect(response.schemaVersion).toBe(2);
+      expect(response.schemaVersion).toBe(3);
     });
 
     expect(fetchMock).toHaveBeenCalledWith(

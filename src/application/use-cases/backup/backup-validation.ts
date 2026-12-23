@@ -27,12 +27,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1 o 2).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2 o 3).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
 
 export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
+  const hasAnalysis = backup.schemaVersion === 2 || backup.schemaVersion === 3;
+  const hasWatchlist = backup.schemaVersion === 3;
   return {
     accounts: backup.data.accounts.length,
     monthlyFlows: backup.data.monthlyFlows.length,
@@ -40,16 +42,26 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     valuations: backup.data.valuations.length,
     transactions: backup.data.transactions.length,
     goals: backup.data.goals.length,
-    analysisInstruments:
-      backup.schemaVersion === 2 ? backup.data.analysisInstruments.length : 0,
-    instrumentAnnualReturns:
-      backup.schemaVersion === 2
-        ? backup.data.instrumentAnnualReturns.length
-        : 0,
-    instrumentMonthlyReturns:
-      backup.schemaVersion === 2
-        ? backup.data.instrumentMonthlyReturns.length
-        : 0,
+    analysisInstruments: hasAnalysis
+      ? backup.data.analysisInstruments.length
+      : 0,
+    instrumentAnnualReturns: hasAnalysis
+      ? backup.data.instrumentAnnualReturns.length
+      : 0,
+    instrumentMonthlyReturns: hasAnalysis
+      ? backup.data.instrumentMonthlyReturns.length
+      : 0,
+    watchlistInstruments: hasWatchlist
+      ? backup.data.watchlistInstruments.length
+      : 0,
+    watchlistLinks: hasWatchlist ? backup.data.watchlistLinks.length : 0,
+    watchlistTags: hasWatchlist ? backup.data.watchlistTags.length : 0,
+    watchlistAnnualReturns: hasWatchlist
+      ? backup.data.watchlistAnnualReturns.length
+      : 0,
+    watchlistMonthlyReturns: hasWatchlist
+      ? backup.data.watchlistMonthlyReturns.length
+      : 0,
   };
 }
 
