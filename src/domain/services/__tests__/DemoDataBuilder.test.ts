@@ -131,8 +131,10 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => 
     );
     expect(fundAnnuals.length).toBeGreaterThanOrEqual(5);
 
-    // ETF con serie mensual detallada realista 2024-2026 incluyendo algún mes N/D
+    // ETF con serie mensual detallada realista 2024-2026 incluyendo algún mes N/D (vinculado a su vehículo Cartera)
+    const demoEtfVehicle = first.vehicles.find((v) => v.type === "etf");
     expect(etfInstrument).toBeDefined();
+    expect(etfInstrument?.linkedVehicleId).toBe(demoEtfVehicle?.id);
     const etfMonthlies = first.instrumentMonthlyReturns.filter(
       (r) => r.instrumentId === etfInstrument?.id,
     );
@@ -157,8 +159,12 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => 
       true,
     );
 
-    // Plan de pensiones solo con serie anual (0 mensuales)
+    // Plan de pensiones solo con serie anual (0 mensuales) vinculado a su vehículo Cartera
+    const demoPensionVehicle = first.vehicles.find(
+      (v) => v.type === "pension_plan",
+    );
     expect(pensionInstrument).toBeDefined();
+    expect(pensionInstrument?.linkedVehicleId).toBe(demoPensionVehicle?.id);
     const pensionAnnuals = first.instrumentAnnualReturns.filter(
       (r) => r.instrumentId === pensionInstrument?.id,
     );

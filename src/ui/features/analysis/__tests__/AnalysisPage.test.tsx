@@ -357,12 +357,15 @@ describe("AnalysisPage (/analysis)", () => {
 
     await screen.findByText("Rentabilidades anuales por instrumento");
 
-    // 1. Crear instrumento
+    // 1. Crear índice de referencia en Análisis
     await user.click(
       screen.getByRole("button", { name: /Añadir instrumento/i }),
     );
+    await user.click(
+      screen.getByRole("button", { name: /Índice de referencia/i }),
+    );
     await user.type(
-      screen.getByLabelText(/Nombre del instrumento/i),
+      screen.getByLabelText(/Nombre del índice/i),
       "Vanguard S&P 500 UCITS",
     );
     await user.click(

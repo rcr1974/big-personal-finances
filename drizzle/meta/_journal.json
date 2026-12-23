@@ -22,6 +22,13 @@
       "when": 1797932517983,
       "tag": "0002_spicy_celestials",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798020307731,
+      "tag": "0003_goofy_firedrake",
+      "breakpoints": true
     }
   ]
 }

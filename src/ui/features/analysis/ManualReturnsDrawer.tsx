@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import {
@@ -10,7 +10,6 @@ import {
   type InstrumentDetailYearRowDto,
   ReturnBpsSchema,
   type UpsertAnnualReturnsInput,
-  UpsertAnnualReturnsInputSchema,
   type UpsertMonthlyReturnsInput,
   UpsertMonthlyReturnsInputSchema,
 } from "@/shared/contracts/instruments.contract";
@@ -39,24 +38,19 @@ import {
   TabsTrigger,
 } from "@/ui/components/ui/tabs";
 import {
+  type AnnualReturnEntry,
+  AnnualReturnsEditorForm,
+} from "@/ui/components/domain/historical/AnnualReturnsEditorForm";
+import { parseYearInput } from "@/ui/components/domain/historical/historical-utils";
+import {
   MONTH_SHORT_LABELS,
   MONTHS_DESC_ORDER,
-  parseYearInput,
 } from "@/ui/features/analysis/utils";
 
 export type ManualReturnsDrawerTab = "annual" | "monthly";
 
 const FORM_ID_ANNUAL = "manual-returns-annual-form";
 const FORM_ID_MONTHLY = "manual-returns-monthly-form";
-
-interface AnnualRowFormValue {
-  yearInput: string;
-  returnInput: string;
-}
-
-interface AnnualFormValues {
-  rows: AnnualRowFormValue[];
-}
 
 interface MonthlyRowFormValue {
   month: number;
@@ -67,60 +61,6 @@ interface MonthlyRowFormValue {
 
 interface MonthlyFormValues {
   rows: MonthlyRowFormValue[];
-}
-
-function createAnnualSchema(initialYears: ReadonlySet<number>) {
-  return z
-    .object({
-      rows: z.array(
-        z.object({
-          yearInput: z.string(),
-          returnInput: z.string(),
-        }),
-      ),
-    })
-    .superRefine((data, ctx) => {
-      const seenYears = new Set<number>();
-
-      data.rows.forEach((row, index) => {
-        const year = parseYearInput(row.yearInput);
-        if (year === null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["rows", index, "yearInput"],
-            message: "Año inválido (1900–2100)",
-          });
-        } else if (seenYears.has(year)) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["rows", index, "yearInput"],
-            message: `El año ${year} está duplicado`,
-          });
-        } else {
-          seenYears.add(year);
-        }
-
-        const bps = parsePercentInputToBps(row.returnInput);
-        if (bps === null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["rows", index, "returnInput"],
-            message: "Porcentaje válido entre -100,00% y +10.000,00%",
-          });
-        }
-      });
-
-      const hasDeletions = Array.from(initialYears).some(
-        (year) => !seenYears.has(year),
-      );
-      if (data.rows.length === 0 && !hasDeletions) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["rows"],
-          message: "Añade al menos un año con rentabilidad para guardar.",
-        });
-      }
-    });
 }
 
 function createMonthlySchema(initialExistingMonths: ReadonlySet<string>) {
@@ -198,23 +138,22 @@ function createMonthlySchema(initialExistingMonths: ReadonlySet<string>) {
     });
 }
 
-function buildInitialAnnualRows(
+function extractExplicitAnnualEntries(
   yearRows: readonly InstrumentDetailYearRowDto[],
-): {
-  rows: AnnualRowFormValue[];
-  initialYears: Set<number>;
-} {
-  const explicitRows = yearRows
-    .filter((row) => row.explicitAnnualReturnBps !== null)
+): AnnualReturnEntry[] {
+  return yearRows
+    .filter(
+      (
+        row,
+      ): row is InstrumentDetailYearRowDto & {
+        explicitAnnualReturnBps: number;
+      } => row.explicitAnnualReturnBps !== null,
+    )
+    .map((row) => ({
+      year: row.year,
+      returnBps: row.explicitAnnualReturnBps,
+    }))
     .sort((a, b) => b.year - a.year);
-
-  const initialYears = new Set<number>(explicitRows.map((row) => row.year));
-  const rows = explicitRows.map((row) => ({
-    yearInput: String(row.year),
-    returnInput: formatBpsToInput(row.explicitAnnualReturnBps),
-  }));
-
-  return { rows, initialYears };
 }
 
 function buildInitialMonthlyRows(
@@ -368,33 +307,11 @@ export function ManualReturnsDrawer({
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [yearRows, currentCalendarYear, selectedYear, initialYear, customYears]);
 
-  // Formulario pestaña Anuales (%)
-  const { rows: defaultAnnualRows, initialYears } = useMemo(
-    () => buildInitialAnnualRows(yearRows),
+  // Entradas anuales explícitas para el formulario compartido
+  const explicitAnnualEntries = useMemo(
+    () => extractExplicitAnnualEntries(yearRows),
     [yearRows],
   );
-  const annualSchema = useMemo(
-    () => createAnnualSchema(initialYears),
-    [initialYears],
-  );
-
-  const annualForm = useForm<AnnualFormValues>({
-    resolver: zodResolver(annualSchema),
-    defaultValues: { rows: defaultAnnualRows },
-  });
-
-  const annualFieldArray = useFieldArray({
-    control: annualForm.control,
-    name: "rows",
-  });
-
-  useEffect(() => {
-    if (open && !isLoadingHistory) {
-      annualForm.reset({ rows: defaultAnnualRows });
-    }
-  }, [open, isLoadingHistory, defaultAnnualRows, annualForm]);
-
-  const watchedAnnualRows = annualForm.watch("rows");
 
   // Formulario pestaña Mensuales
   const { rows: defaultMonthlyRows, initialExistingMonths } = useMemo(
@@ -424,19 +341,6 @@ export function ManualReturnsDrawer({
     onOpenChange(nextOpen);
   }
 
-  function handleAddAnnualRow() {
-    const usedYears = watchedAnnualRows
-      .map((row) => parseYearInput(row.yearInput))
-      .filter((year): year is number => year !== null);
-    const maxYear =
-      usedYears.length > 0 ? Math.max(...usedYears) : currentCalendarYear - 1;
-    const suggestedYear = Math.min(2100, maxYear + 1);
-    annualFieldArray.append({
-      yearInput: String(suggestedYear),
-      returnInput: "",
-    });
-  }
-
   function handleAddCustomMonthlyYear() {
     const parsed = parseYearInput(newYearDraft);
     if (parsed === null) {
@@ -448,31 +352,6 @@ export function ManualReturnsDrawer({
     setAddingYearOpen(false);
     setNewYearDraft("");
     setNewYearError(null);
-  }
-
-  async function handleSubmitAnnualForm(values: AnnualFormValues) {
-    const entries: Array<{ year: number; returnBps: number }> = [];
-    const presentYears = new Set<number>();
-
-    for (const row of values.rows) {
-      const year = parseYearInput(row.yearInput);
-      const returnBps = parsePercentInputToBps(row.returnInput);
-      if (year !== null && returnBps !== null) {
-        entries.push({ year, returnBps });
-        presentYears.add(year);
-      }
-    }
-
-    const deletions = Array.from(initialYears)
-      .filter((year) => !presentYears.has(year))
-      .sort((a, b) => a - b);
-
-    const payload = UpsertAnnualReturnsInputSchema.parse({
-      entries,
-      deletions,
-    });
-
-    await onSubmitAnnual(payload);
   }
 
   async function handleSubmitMonthlyForm(values: MonthlyFormValues) {
@@ -515,12 +394,6 @@ export function ManualReturnsDrawer({
 
     await onSubmitMonthly(payload);
   }
-
-  const annualRootError =
-    annualForm.formState.errors.rows?.root?.message ??
-    (typeof annualForm.formState.errors.rows?.message === "string"
-      ? annualForm.formState.errors.rows.message
-      : undefined);
 
   const monthlyRootError =
     monthlyForm.formState.errors.rows?.root?.message ??
@@ -604,157 +477,16 @@ export function ManualReturnsDrawer({
           </TabsList>
 
           <TabsContent value="annual">
-            <form
-              id={FORM_ID_ANNUAL}
-              noValidate
-              onSubmit={(event) => {
-                void annualForm.handleSubmit(handleSubmitAnnualForm)(event);
-              }}
-              className="space-y-4"
-            >
-              {annualRootError !== undefined && (
-                <p role="alert" className="text-xs text-negative">
-                  {annualRootError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-ink-secondary">
-                  Los datos anuales explícitos prevalecen sobre el compuesto de
-                  12 meses.
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={isSubmitting || isLoadingHistory}
-                  onClick={handleAddAnnualRow}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Añadir año
-                </Button>
-              </div>
-
-              {isLoadingHistory ? (
-                <div className="space-y-2.5" aria-label="Cargando histórico anual">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              ) : annualFieldArray.fields.length === 0 ? (
-                <div className="rounded-card border border-dashed border-border bg-surface-subtle/40 px-4 py-6 text-center text-xs text-ink-secondary">
-                  No hay rentabilidades anuales explícitas. Pulsa «Añadir año» o
-                  guarda para eliminar los años quitados.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {annualFieldArray.fields.map((field, index) => {
-                    const rowValues = watchedAnnualRows[index];
-                    const rowYear = rowValues?.yearInput ?? "";
-                    const yearError =
-                      annualForm.formState.errors.rows?.[index]?.yearInput
-                        ?.message;
-                    const returnError =
-                      annualForm.formState.errors.rows?.[index]?.returnInput
-                        ?.message;
-
-                    return (
-                      <div
-                        key={field.id}
-                        className="space-y-2 rounded-control border border-border bg-surface p-3"
-                      >
-                        <div className="grid grid-cols-[96px_1fr_auto] items-start gap-2.5">
-                          <div className="space-y-1">
-                            <label
-                              htmlFor={`manual-annual-year-${field.id}`}
-                              className="block text-[11px] font-medium text-ink-muted"
-                            >
-                              Año
-                            </label>
-                            <Input
-                              id={`manual-annual-year-${field.id}`}
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={4}
-                              aria-label="Año"
-                              aria-invalid={
-                                yearError !== undefined ? "true" : undefined
-                              }
-                              className="h-8 tabular-nums"
-                              {...annualForm.register(`rows.${index}.yearInput`)}
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label
-                              htmlFor={`manual-annual-return-${field.id}`}
-                              className="block text-[11px] font-medium text-ink-muted"
-                            >
-                              Rentabilidad (%)
-                            </label>
-                            <div className="relative">
-                              <Input
-                                id={`manual-annual-return-${field.id}`}
-                                type="text"
-                                inputMode="decimal"
-                                placeholder="Ej. +6,62"
-                                aria-label={
-                                  rowYear.trim().length === 4
-                                    ? `Rentabilidad del año ${rowYear.trim()}`
-                                    : "Rentabilidad (%)"
-                                }
-                                aria-invalid={
-                                  returnError !== undefined ? "true" : undefined
-                                }
-                                className="h-8 pr-7 tabular-nums"
-                                {...annualForm.register(
-                                  `rows.${index}.returnInput`,
-                                )}
-                              />
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted"
-                              >
-                                %
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="pt-5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-ink-muted hover:text-negative"
-                              aria-label={`Eliminar fila del año ${rowYear.trim() || String(index + 1)}`}
-                              onClick={() => annualFieldArray.remove(index)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </div>
-
-                        {(yearError !== undefined ||
-                          returnError !== undefined) && (
-                          <div className="space-y-0.5">
-                            {yearError !== undefined && (
-                              <p role="alert" className="text-xs text-negative">
-                                {yearError}
-                              </p>
-                            )}
-                            {returnError !== undefined && (
-                              <p role="alert" className="text-xs text-negative">
-                                {returnError}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </form>
+            <AnnualReturnsEditorForm
+              formId={FORM_ID_ANNUAL}
+              open={open}
+              existingEntries={explicitAnnualEntries}
+              isLoadingHistory={isLoadingHistory}
+              isSubmitting={isSubmitting}
+              helperText="Los datos anuales explícitos prevalecen sobre el compuesto de 12 meses."
+              emptyText="No hay rentabilidades anuales explícitas. Pulsa «Añadir año» o guarda para eliminar los años quitados."
+              onSubmit={onSubmitAnnual}
+            />
           </TabsContent>
 
           <TabsContent value="monthly">

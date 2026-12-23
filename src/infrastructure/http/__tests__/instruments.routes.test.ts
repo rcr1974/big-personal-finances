@@ -121,13 +121,45 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     expect(msci?.firstYear).toBe(2001);
     expect(msci?.lastYear).toBe(2025);
 
-    // Crear dos instrumentos para validar orden (MSCI World primero, resto alfabético)
+    // Crear dos vehículos y sus instrumentos para validar orden (MSCI World primero, resto alfabético)
+    const vehZeta = VehicleDtoSchema.parse(
+      await (
+        await app.request("/api/vehicles", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "Zeta Renta Variable",
+            type: "fund",
+            institution: "MyInvestor",
+            initialValueCents: 0,
+            startMonth: "2026-01",
+          }),
+        })
+      ).json(),
+    );
+    const vehAlfa = VehicleDtoSchema.parse(
+      await (
+        await app.request("/api/vehicles", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "Alfa ETF Global",
+            type: "etf",
+            institution: "DEGIRO",
+            initialValueCents: 0,
+            startMonth: "2026-01",
+          }),
+        })
+      ).json(),
+    );
+
     await app.request("/api/instruments", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         name: "Zeta Renta Variable",
         type: "fund",
+        linkedVehicleId: vehZeta.id,
       }),
     });
     await app.request("/api/instruments", {
@@ -136,6 +168,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       body: JSON.stringify({
         name: "Alfa ETF Global",
         type: "etf",
+        linkedVehicleId: vehAlfa.id,
       }),
     });
 
@@ -169,6 +202,20 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     expect(ApiErrorSchema.parse(JSON.parse(invalidRaw)).code).toBe(
       "VALIDATION_ERROR",
     );
+
+    // 1b. POST no-índice sin linkedVehicleId -> 400 VALIDATION_ERROR (Spec 14)
+    const missingVehicleIdPost = await app.request("/api/instruments", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Fondo Sin Vehículo",
+        type: "fund",
+      }),
+    });
+    expect(missingVehicleIdPost.status).toBe(400);
+    expect(
+      ApiErrorSchema.parse(await missingVehicleIdPost.json()).code,
+    ).toBe("VALIDATION_ERROR");
 
     // 2. POST con linkedVehicleId inexistente -> 404
     const missingVehiclePost = await app.request("/api/instruments", {
@@ -216,6 +263,45 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     const created = AnalysisInstrumentDtoSchema.parse(await createRes.json());
     expect(created.linkedVehicleId).toBe(vehicle.id);
     expect(created.linkedVehicleName).toBe("Vanguard Global Stock");
+
+    // 3b. Duplicar linkedVehicleId -> 409 CONFLICT (Spec 14)
+    const duplicateVehiclePost = await app.request("/api/instruments", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Duplicado de vehículo",
+        type: "fund",
+        linkedVehicleId: vehicle.id,
+      }),
+    });
+    expect(duplicateVehiclePost.status).toBe(409);
+    expect(
+      ApiErrorSchema.parse(await duplicateVehiclePost.json()).code,
+    ).toBe("CONFLICT");
+
+    // 3c. Índice propio sin linkedVehicleId -> 201 y eliminable con 204
+    const customIndexRes = await app.request("/api/instruments", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "EuroStoxx 50 EUR",
+        isinOrTicker: "SX5E",
+        type: "index",
+      }),
+    });
+    expect(customIndexRes.status).toBe(201);
+    const customIndex = AnalysisInstrumentDtoSchema.parse(
+      await customIndexRes.json(),
+    );
+    expect(customIndex.isBenchmark).toBe(false);
+    expect(
+      (
+        await app.request(`/api/instruments/${customIndex.id}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        })
+      ).status,
+    ).toBe(204);
 
     // 4. PATCH actualización válida (200), payload vacío (400) y 404
     clock.setIso("2026-03-04T12:00:00.000Z");
@@ -293,7 +379,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       "VALIDATION_ERROR",
     );
 
-    // 5. Borrar vehículo en Cartera -> ON DELETE SET NULL en análisis
+    // 5. Borrar vehículo en Cartera -> ON DELETE SET NULL en SQLite y excluido de GET /api/instruments (Spec 14)
     const deleteVehRes = await app.request(`/api/vehicles/${vehicle.id}`, {
       method: "DELETE",
       headers: authHeaders(),
@@ -310,8 +396,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       (i) => i.id === created.id,
     );
     expect(benchmark).toBeDefined();
-    expect(unlinked?.linkedVehicleId).toBeNull();
-    expect(unlinked?.linkedVehicleName).toBeNull();
+    expect(unlinked).toBeUndefined();
 
     // 6. DELETE sobre MSCI World -> 409 CONFLICT
     const deleteBenchRes = await app.request(
@@ -352,7 +437,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       await app.request("/api/portfolio?range=6m", { headers: authHeaders() })
     ).json();
 
-    // Ejecutar ciclo completo de instrumentos (semilla MSCI World + crear + editar + borrar)
+    // Ejecutar ciclo completo de instrumentos (semilla MSCI World + índice propio + editar + borrar)
     const listRes = await app.request("/api/instruments", {
       headers: authHeaders(),
     });
@@ -362,9 +447,9 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        name: "Fondo Comparativa Aislado",
-        isinOrTicker: "LU0996182563",
-        type: "fund",
+        name: "Índice Comparativa Aislado",
+        isinOrTicker: "SPX",
+        type: "index",
       }),
     });
     expect(createdRes.status).toBe(201);
@@ -479,7 +564,23 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
     expect(initialComp.rows).toHaveLength(1);
     const msciId = initialComp.rows[0]?.instrument.id ?? "";
 
-    // Crear un fondo para comparar
+    // Crear vehículo y fondo vinculado para comparar
+    const fidelityVeh = VehicleDtoSchema.parse(
+      await (
+        await app.request("/api/vehicles", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "Fidelity MSCI World Index",
+            isinOrTicker: "IE00BYX5NX33",
+            type: "fund",
+            institution: "MyInvestor",
+            initialValueCents: 0,
+            startMonth: "2026-01",
+          }),
+        })
+      ).json(),
+    );
     const createRes = await app.request("/api/instruments", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -487,6 +588,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
         name: "Fidelity MSCI World Index",
         isinOrTicker: "IE00BYX5NX33",
         type: "fund",
+        linkedVehicleId: fidelityVeh.id,
       }),
     });
     expect(createRes.status).toBe(201);
@@ -700,8 +802,8 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
-            name: "ETF Aislado S27",
-            type: "etf",
+            name: "Índice Aislado S27",
+            type: "index",
           }),
         })
       ).json(),
@@ -846,6 +948,22 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
   });
 
   it("flujo HTTP completo S29: PUT/DELETE monthly-returns, POST import-csv/preview y apply (Investing.com ES), GET detail y reflejo Regla 2B en comparison", async () => {
+    const amundiVeh = VehicleDtoSchema.parse(
+      await (
+        await app.request("/api/vehicles", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            name: "Amundi MSCI World",
+            isinOrTicker: "LU0996182563",
+            type: "fund",
+            institution: "MyInvestor",
+            initialValueCents: 0,
+            startMonth: "2024-01",
+          }),
+        })
+      ).json(),
+    );
     const createdFund = AnalysisInstrumentDtoSchema.parse(
       await (
         await app.request("/api/instruments", {
@@ -855,6 +973,7 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
             name: "Amundi MSCI World",
             isinOrTicker: "LU0996182563",
             type: "fund",
+            linkedVehicleId: amundiVeh.id,
           }),
         })
       ).json(),
@@ -1000,8 +1119,8 @@ describe("Rutas HTTP /api/instruments (Spec 12 — S26)", () => {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
-            name: "ETF Errores S29",
-            type: "etf",
+            name: "Índice Errores S29",
+            type: "index",
           }),
         })
       ).json(),

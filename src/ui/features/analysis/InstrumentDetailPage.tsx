@@ -47,7 +47,7 @@ import {
 } from "@/ui/features/analysis/ManualReturnsDrawer";
 import { MonthlyMatrixTable } from "@/ui/features/analysis/MonthlyMatrixTable";
 import { MonthlyYearChart } from "@/ui/features/analysis/MonthlyYearChart";
-import { getInstrumentBadgeLabel } from "@/ui/features/analysis/utils";
+import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
 
 function resolveKpiTone(bps: number | null | undefined): KpiCardTone {
   if (bps === null || bps === undefined || bps === 0) {
@@ -91,8 +91,16 @@ export function InstrumentDetailPage() {
     keepPrevious: true,
   });
   const instrumentsListQuery = useAnalysisInstruments({
-    enabled: csvDialogOpen,
+    enabled: csvDialogOpen || metadataDrawerOpen,
   });
+
+  const usedVehicleIds = useMemo(
+    () =>
+      (instrumentsListQuery.data?.instruments ?? [])
+        .map((item) => item.linkedVehicleId)
+        .filter((vehicleId): vehicleId is string => vehicleId !== null),
+    [instrumentsListQuery.data?.instruments],
+  );
 
   const upsertAnnualMutation = useUpsertAnnualReturns();
   const upsertMonthlyMutation = useUpsertMonthlyReturns();
@@ -525,6 +533,7 @@ export function InstrumentDetailPage() {
           }
         }}
         instrument={instrument}
+        usedVehicleIds={usedVehicleIds}
         onSubmit={handleSubmitMetadata}
         isSubmitting={updateInstrumentMutation.isPending}
         submitError={metadataSubmitError}

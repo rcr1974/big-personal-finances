@@ -6,6 +6,14 @@ import {
   createInstrumentAnnualReturn,
   type InstrumentAnnualReturn,
 } from "@/domain/entities/InstrumentAnnualReturn";
+import {
+  createWatchlistAnnualReturn,
+  type WatchlistAnnualReturn,
+} from "@/domain/entities/WatchlistAnnualReturn";
+import {
+  createWatchlistInstrument,
+  type WatchlistInstrument,
+} from "@/domain/entities/WatchlistInstrument";
 
 export const MSCI_WORLD_BENCHMARK_KEY = "msci_world_eur" as const;
 
@@ -73,6 +81,11 @@ export interface DefaultBenchmarkSeedResult {
   readonly annualReturns: readonly InstrumentAnnualReturn[];
 }
 
+export interface DefaultWatchlistBenchmarkSeedResult {
+  readonly instrument: WatchlistInstrument;
+  readonly annualReturns: readonly WatchlistAnnualReturn[];
+}
+
 export const DefaultBenchmarkSeed = {
   build(params: BuildDefaultBenchmarkParams): DefaultBenchmarkSeedResult {
     const instrument = createAnalysisInstrument({
@@ -90,6 +103,48 @@ export const DefaultBenchmarkSeed = {
 
     const annualReturns = MSCI_WORLD_EUR_SEED.annualReturns.map((entry) =>
       createInstrumentAnnualReturn({
+        id: params.generateId(),
+        userId: params.userId,
+        instrumentId: instrument.id,
+        year: entry.year,
+        returnBps: entry.returnBps,
+        source: MSCI_WORLD_EUR_SEED.source,
+        updatedAt: params.nowIso,
+      }),
+    );
+
+    return {
+      instrument,
+      annualReturns,
+    };
+  },
+
+  buildWatchlist(
+    params: BuildDefaultBenchmarkParams,
+  ): DefaultWatchlistBenchmarkSeedResult {
+    const instrument = createWatchlistInstrument({
+      id: params.generateId(),
+      userId: params.userId,
+      name: MSCI_WORLD_EUR_SEED.name,
+      isin: null,
+      ticker: "NDDUWI",
+      morningstarId: null,
+      type: MSCI_WORLD_EUR_SEED.type,
+      assetManager: "MSCI",
+      terBps: null,
+      benchmarkInstrumentId: null,
+      benchmarkLabel: null,
+      linkedVehicleId: null,
+      benchmarkKey: MSCI_WORLD_EUR_SEED.benchmarkKey,
+      isBenchmark: MSCI_WORLD_EUR_SEED.isBenchmark,
+      description:
+        "Índice de referencia global de renta variable desarrollada en EUR (dividendos netos reinvertidos).",
+      notes: MSCI_WORLD_EUR_SEED.notes,
+      nowIso: params.nowIso,
+    });
+
+    const annualReturns = MSCI_WORLD_EUR_SEED.annualReturns.map((entry) =>
+      createWatchlistAnnualReturn({
         id: params.generateId(),
         userId: params.userId,
         instrumentId: instrument.id,

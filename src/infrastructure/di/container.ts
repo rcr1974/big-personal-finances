@@ -85,6 +85,23 @@ import {
   UnarchiveVehicleUseCase,
   UpdateVehicleUseCase,
 } from "@/application/use-cases/vehicles";
+import {
+  CreateWatchlistInstrumentUseCase,
+  DeleteWatchlistAnnualReturnUseCase,
+  DeleteWatchlistInstrumentUseCase,
+  EnsureWatchlistBenchmarkUseCase,
+  GetWatchlistComparisonUseCase,
+  ListWatchlistInstrumentsUseCase,
+  UpdateWatchlistInstrumentUseCase,
+  UpsertWatchlistAnnualReturnsByYearUseCase,
+  UpsertWatchlistAnnualReturnsUseCase,
+  type CreateWatchlistInstrumentRepositories,
+  type DeleteWatchlistInstrumentRepositories,
+  type EnsureWatchlistBenchmarkRepositories,
+  type UpdateWatchlistInstrumentRepositories,
+  type UpsertWatchlistAnnualReturnsByYearRepositories,
+  type UpsertWatchlistAnnualReturnsRepositories,
+} from "@/application/use-cases/watchlist";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -97,6 +114,10 @@ import type {
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { TransactionalRepositories } from "@/domain/ports/UnitOfWork";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
@@ -117,6 +138,10 @@ import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persi
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
+import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
+import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
+import { DrizzleWatchlistLinkRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistLinkRepository";
+import { DrizzleWatchlistTagRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistTagRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 
 export interface CreateContainerOptions {
@@ -215,6 +240,18 @@ export interface InstrumentsUseCases {
   readonly importCsv: ImportInstrumentCsvUseCase;
 }
 
+export interface WatchlistUseCases {
+  readonly ensureBenchmark: EnsureWatchlistBenchmarkUseCase;
+  readonly list: ListWatchlistInstrumentsUseCase;
+  readonly create: CreateWatchlistInstrumentUseCase;
+  readonly update: UpdateWatchlistInstrumentUseCase;
+  readonly remove: DeleteWatchlistInstrumentUseCase;
+  readonly upsertAnnualReturns: UpsertWatchlistAnnualReturnsUseCase;
+  readonly upsertAnnualReturnsByYear: UpsertWatchlistAnnualReturnsByYearUseCase;
+  readonly deleteAnnualReturn: DeleteWatchlistAnnualReturnUseCase;
+  readonly getComparison: GetWatchlistComparisonUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
@@ -226,6 +263,10 @@ export interface AppRepositories {
   readonly analysisInstruments: AnalysisInstrumentRepository;
   readonly instrumentAnnualReturns: InstrumentAnnualReturnRepository;
   readonly instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;
+  readonly watchlistInstruments: WatchlistInstrumentRepository;
+  readonly watchlistLinks: WatchlistLinkRepository;
+  readonly watchlistTags: WatchlistTagRepository;
+  readonly watchlistAnnualReturns: WatchlistAnnualReturnRepository;
 }
 
 export interface AppUseCases {
@@ -241,6 +282,7 @@ export interface AppUseCases {
   readonly settings: SettingsUseCases;
   readonly backup: BackupUseCases;
   readonly instruments: InstrumentsUseCases;
+  readonly watchlist: WatchlistUseCases;
 }
 
 export interface AppContainer {
@@ -279,6 +321,16 @@ export async function createContainer(
     new DrizzleInstrumentAnnualReturnRepository(connection.db);
   const instrumentMonthlyReturnRepository =
     new DrizzleInstrumentMonthlyReturnRepository(connection.db);
+  const watchlistInstrumentRepository =
+    new DrizzleWatchlistInstrumentRepository(connection.db);
+  const watchlistLinkRepository = new DrizzleWatchlistLinkRepository(
+    connection.db,
+  );
+  const watchlistTagRepository = new DrizzleWatchlistTagRepository(
+    connection.db,
+  );
+  const watchlistAnnualReturnRepository =
+    new DrizzleWatchlistAnnualReturnRepository(connection.db);
 
   const transactionUnitOfWork =
     new DrizzleUnitOfWork<RecordTransactionRepositories>(connection.db, (tx) => ({
@@ -330,8 +382,27 @@ export async function createContainer(
       instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(
         tx,
       ),
+      watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+      watchlistLinks: new DrizzleWatchlistLinkRepository(tx),
+      watchlistTags: new DrizzleWatchlistTagRepository(tx),
+      watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
     }),
   );
+
+  const watchlistUnitOfWork = new DrizzleUnitOfWork<
+    EnsureWatchlistBenchmarkRepositories &
+      CreateWatchlistInstrumentRepositories &
+      UpdateWatchlistInstrumentRepositories &
+      DeleteWatchlistInstrumentRepositories &
+      UpsertWatchlistAnnualReturnsRepositories &
+      UpsertWatchlistAnnualReturnsByYearRepositories
+  >(connection.db, (tx) => ({
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+    watchlistLinks: new DrizzleWatchlistLinkRepository(tx),
+    watchlistTags: new DrizzleWatchlistTagRepository(tx),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+  }));
 
   const instrumentsUnitOfWork = new DrizzleUnitOfWork<
     EnsureDefaultBenchmarkRepositories &
@@ -351,6 +422,11 @@ export async function createContainer(
     clock,
   );
 
+  const ensureWatchlistBenchmarkUseCase = new EnsureWatchlistBenchmarkUseCase(
+    watchlistUnitOfWork,
+    clock,
+  );
+
   const repositories: AppRepositories = {
     accounts: accountRepository,
     monthlyFlows: monthlyFlowRepository,
@@ -362,6 +438,10 @@ export async function createContainer(
     analysisInstruments: analysisInstrumentRepository,
     instrumentAnnualReturns: instrumentAnnualReturnRepository,
     instrumentMonthlyReturns: instrumentMonthlyReturnRepository,
+    watchlistInstruments: watchlistInstrumentRepository,
+    watchlistLinks: watchlistLinkRepository,
+    watchlistTags: watchlistTagRepository,
+    watchlistAnnualReturns: watchlistAnnualReturnRepository,
   };
 
   const useCases: AppUseCases = {
@@ -574,6 +654,40 @@ export async function createContainer(
         instrumentMonthlyReturnRepository,
       ),
       importCsv: new ImportInstrumentCsvUseCase(instrumentsUnitOfWork, clock),
+    },
+    watchlist: {
+      ensureBenchmark: ensureWatchlistBenchmarkUseCase,
+      list: new ListWatchlistInstrumentsUseCase(
+        ensureWatchlistBenchmarkUseCase,
+        watchlistInstrumentRepository,
+        watchlistLinkRepository,
+        watchlistTagRepository,
+        watchlistAnnualReturnRepository,
+        vehicleRepository,
+      ),
+      create: new CreateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
+      update: new UpdateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
+      remove: new DeleteWatchlistInstrumentUseCase(watchlistUnitOfWork),
+      upsertAnnualReturns: new UpsertWatchlistAnnualReturnsUseCase(
+        watchlistUnitOfWork,
+        clock,
+      ),
+      upsertAnnualReturnsByYear: new UpsertWatchlistAnnualReturnsByYearUseCase(
+        watchlistUnitOfWork,
+        clock,
+      ),
+      deleteAnnualReturn: new DeleteWatchlistAnnualReturnUseCase(
+        watchlistInstrumentRepository,
+        watchlistAnnualReturnRepository,
+      ),
+      getComparison: new GetWatchlistComparisonUseCase(
+        ensureWatchlistBenchmarkUseCase,
+        watchlistInstrumentRepository,
+        watchlistLinkRepository,
+        watchlistTagRepository,
+        watchlistAnnualReturnRepository,
+        vehicleRepository,
+      ),
     },
   };
 

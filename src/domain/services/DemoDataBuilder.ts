@@ -550,7 +550,7 @@ export class DemoDataBuilder {
       name: "iShares Core MSCI World ETF",
       isinOrTicker: "IWDA / IE00B4L5Y983",
       type: "etf",
-      linkedVehicleId: null,
+      linkedVehicleId: etfVehicle.id,
       benchmarkKey: null,
       isBenchmark: false,
       notes:
@@ -564,7 +564,7 @@ export class DemoDataBuilder {
       name: "Plan Pensiones Indexado Global",
       isinOrTicker: "N5394",
       type: "pension_plan",
-      linkedVehicleId: null,
+      linkedVehicleId: pensionVehicle.id,
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Plan de pensiones con histórico únicamente anual.",

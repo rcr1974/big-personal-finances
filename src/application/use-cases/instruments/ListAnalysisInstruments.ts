@@ -52,7 +52,12 @@ export class ListAnalysisInstrumentsUseCase {
       vehicleNameById.set(vehicle.id, vehicle.name);
     }
 
-    const sorted = sortAnalysisInstruments(instruments);
+    const scopedInstruments = instruments.filter(
+      (instrument) =>
+        instrument.type === "index" || instrument.linkedVehicleId !== null,
+    );
+
+    const sorted = sortAnalysisInstruments(scopedInstruments);
 
     return {
       instruments: sorted.map((instrument) =>

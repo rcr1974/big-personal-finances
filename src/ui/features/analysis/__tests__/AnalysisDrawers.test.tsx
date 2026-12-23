@@ -8,7 +8,7 @@ import type {
   InstrumentDetailYearRowDto,
 } from "@/shared/contracts/instruments.contract";
 import type { ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
-import { AddYearBatchDrawer } from "@/ui/features/analysis/AddYearBatchDrawer";
+import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBatchDrawer";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 import { ManualReturnsDrawer } from "@/ui/features/analysis/ManualReturnsDrawer";
 
@@ -21,6 +21,7 @@ afterEach(() => {
 const MSCI_ID = "11111111-1111-4111-8111-111111111111";
 const FUND_ID = "22222222-2222-4222-8222-222222222222";
 const VEHICLE_ID = "33333333-3333-4333-8333-333333333333";
+const VEHICLE_FREE_ID = "44444444-4444-4444-8444-444444444444";
 
 const SAMPLE_MSCI: AnalysisInstrumentDto = {
   id: MSCI_ID,
@@ -77,9 +78,26 @@ const VEHICLES_RESPONSE: ListVehiclesResponseDto = {
       createdAt: "2025-01-01T00:00:00.000Z",
       updatedAt: "2025-01-01T00:00:00.000Z",
     },
+    {
+      id: VEHICLE_FREE_ID,
+      name: "Vanguard S&P 500 UCITS",
+      isinOrTicker: "IE00BFMXXD54",
+      type: "etf",
+      institution: "Interactive Brokers",
+      initialValueCents: 500000,
+      currentValueCents: 600000,
+      startMonth: "2025-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+      infoUpdatedAt: null,
+      hasHistory: false,
+      archivedAt: null,
+      createdAt: "2025-01-01T00:00:00.000Z",
+      updatedAt: "2025-01-01T00:00:00.000Z",
+    },
   ],
-  totalActiveValueCents: 1200000,
-  availableInstitutions: ["MyInvestor"],
+  totalActiveValueCents: 1800000,
+  availableInstitutions: ["MyInvestor", "Interactive Brokers"],
 };
 
 function renderWithQueryClient(ui: ReactNode) {
@@ -92,7 +110,7 @@ function renderWithQueryClient(ui: ReactNode) {
 }
 
 describe("InstrumentFormDrawer", () => {
-  it("valida con Zod el nombre obligatorio y crea instrumento con payload limpio", async () => {
+  it("restringe el alta a vehículos de Cartera sin análisis aún, pre-rellena nombre/ISIN/tipo y exige selección con Zod", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn(async () => {});
     vi.stubGlobal(
@@ -109,23 +127,39 @@ describe("InstrumentFormDrawer", () => {
       <InstrumentFormDrawer
         open={true}
         onOpenChange={vi.fn()}
+        usedVehicleIds={[VEHICLE_ID]}
         onSubmit={onSubmit}
       />,
     );
 
-    // Enviar vacío → error Zod
+    // Enviar sin seleccionar vehículo → error Zod
     await user.click(
       screen.getByRole("button", { name: "Crear instrumento" }),
     );
-
-    const nameInput = screen.getByLabelText(/Nombre del instrumento/i);
-    expect(await screen.findByText("El nombre es obligatorio")).toBeInTheDocument();
-    expect(nameInput).toHaveAttribute("aria-invalid", "true");
+    expect(
+      await screen.findByText(/Selecciona un vehículo de tu Cartera/i),
+    ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
 
-    // Rellenar y enviar
-    await user.type(nameInput, "Vanguard S&P 500 UCITS");
-    await user.type(screen.getByLabelText(/ISIN o Ticker/i), "IE00BFMXXD54");
+    // Abrir selector de vehículo: Fidelity Cartera (usado) NO debe aparecer, solo Vanguard S&P 500
+    const vehicleTrigger = screen.getByLabelText(/Vehículo de tu Cartera/i);
+    await user.click(vehicleTrigger);
+    expect(
+      screen.queryByRole("option", { name: /Fidelity Cartera/i }),
+    ).not.toBeInTheDocument();
+    const freeOption = await screen.findByRole("option", {
+      name: /Vanguard S&P 500 UCITS/i,
+    });
+    await user.click(freeOption);
+
+    // Pre-rellena nombre, ISIN y tipo automáticamente
+    expect(screen.getByLabelText(/Nombre del instrumento/i)).toHaveValue(
+      "Vanguard S&P 500 UCITS",
+    );
+    expect(screen.getByLabelText(/ISIN o Ticker/i)).toHaveValue(
+      "IE00BFMXXD54",
+    );
+
     await user.type(screen.getByLabelText(/Notas/i), "Acumulación EUR");
 
     await user.click(
@@ -136,9 +170,135 @@ describe("InstrumentFormDrawer", () => {
       expect(onSubmit).toHaveBeenCalledWith({
         name: "Vanguard S&P 500 UCITS",
         isinOrTicker: "IE00BFMXXD54",
-        type: "fund",
-        linkedVehicleId: null,
+        type: "etf",
+        linkedVehicleId: VEHICLE_FREE_ID,
         notes: "Acumulación EUR",
+      });
+    });
+  });
+
+  it("no sobrescribe el nombre personalizado si el usuario lo escribió antes de elegir vehículo", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn(async () => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        new Response(JSON.stringify(VEHICLES_RESPONSE), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    renderWithQueryClient(
+      <InstrumentFormDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        usedVehicleIds={[VEHICLE_ID]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText(/Nombre del instrumento/i),
+      "Nombre Personalizado ETF",
+    );
+    await user.click(screen.getByLabelText(/Vehículo de tu Cartera/i));
+    await user.click(
+      await screen.findByRole("option", { name: /Vanguard S&P 500 UCITS/i }),
+    );
+
+    expect(screen.getByLabelText(/Nombre del instrumento/i)).toHaveValue(
+      "Nombre Personalizado ETF",
+    );
+    expect(screen.getByLabelText(/ISIN o Ticker/i)).toHaveValue(
+      "IE00BFMXXD54",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Crear instrumento" }),
+    );
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Nombre Personalizado ETF",
+          isinOrTicker: "IE00BFMXXD54",
+          type: "etf",
+          linkedVehicleId: VEHICLE_FREE_ID,
+        }),
+      );
+    });
+  });
+
+  it("permite crear un Índice de referencia (type = index, linkedVehicleId = null) con validación Zod", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn(async () => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        new Response(
+          JSON.stringify({
+            vehicles: [],
+            totalActiveValueCents: 0,
+            availableInstitutions: [],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      ),
+    );
+
+    renderWithQueryClient(
+      <InstrumentFormDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        usedVehicleIds={[]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    // Aviso informativo cuando no hay vehículos disponibles
+    expect(
+      await screen.findByText(/no hay vehículos disponibles/i),
+    ).toBeInTheDocument();
+
+    // Cambiar a modo Índice de referencia
+    await user.click(
+      screen.getByRole("button", { name: /Índice de referencia/i }),
+    );
+
+    expect(
+      screen.queryByLabelText(/Vehículo de tu Cartera/i),
+    ).not.toBeInTheDocument();
+
+    // Enviar vacío → error Zod de nombre
+    await user.click(
+      screen.getByRole("button", { name: "Crear instrumento" }),
+    );
+    const nameInput = screen.getByLabelText(/Nombre del índice/i);
+    expect(
+      await screen.findByText("El nombre es obligatorio"),
+    ).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute("aria-invalid", "true");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.type(nameInput, "S&P 500 Net EUR");
+    await user.type(screen.getByLabelText(/ISIN o Ticker/i), "SPX");
+    await user.type(screen.getByLabelText(/Notas/i), "Referencia EE. UU.");
+
+    await user.click(
+      screen.getByRole("button", { name: "Crear instrumento" }),
+    );
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({
+        name: "S&P 500 Net EUR",
+        isinOrTicker: "SPX",
+        type: "index",
+        linkedVehicleId: null,
+        notes: "Referencia EE. UU.",
       });
     });
   });
@@ -161,6 +321,7 @@ describe("InstrumentFormDrawer", () => {
         open={true}
         onOpenChange={vi.fn()}
         instrument={SAMPLE_FUND}
+        usedVehicleIds={[VEHICLE_ID]}
         onSubmit={onSubmit}
       />,
     );

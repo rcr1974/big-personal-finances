@@ -8,6 +8,8 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 
+import { cn } from "@/ui/lib/utils";
+
 export interface DrawerShellProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -15,6 +17,7 @@ export interface DrawerShellProps {
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  contentClassName?: string;
 }
 
 export function DrawerShell({
@@ -24,10 +27,14 @@ export function DrawerShell({
   description,
   children,
   footer,
+  contentClassName,
 }: DrawerShellProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="max-w-[420px] p-0">
+      <SheetContent
+        side="right"
+        className={cn("max-w-[420px] p-0", contentClassName)}
+      >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           {description !== undefined && (

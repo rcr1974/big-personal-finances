@@ -60,6 +60,7 @@ import {
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Textarea } from "@/ui/components/ui/textarea";
+import { getReturnToneClass } from "@/ui/components/domain/historical/historical-utils";
 import {
   buildAnnualCsvTemplate,
   buildMonthlyCsvTemplate,
@@ -67,7 +68,6 @@ import {
   CSV_DETECTED_FORMAT_LABELS,
   formatFileSizeEs,
   formatMonthYearLabel,
-  getReturnToneClass,
   triggerCsvDownload,
 } from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";

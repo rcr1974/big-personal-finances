@@ -10,21 +10,21 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { InstrumentComparisonRowDto } from "@/shared/contracts/instruments.contract";
 import { formatBpsToPercent } from "@/shared/formatters";
 import { ChartCard } from "@/ui/components/ChartCard";
 import { ChartTooltip } from "@/ui/components/ChartTooltip";
 import { EmptyState } from "@/ui/components/EmptyState";
+import {
+  formatBase100Value,
+  getReturnToneClass,
+  type HistoricalComparisonRowLike,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Button } from "@/ui/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
-import {
-  formatBase100Value,
-  getReturnToneClass,
-} from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
 
 export type LineChartMode = "return_pct" | "base100";
@@ -33,7 +33,7 @@ export interface AnnualLineTooltipContentProps {
   active?: boolean | undefined;
   label?: string | number | undefined;
   mode: LineChartMode;
-  rows: readonly InstrumentComparisonRowDto[];
+  rows: readonly HistoricalComparisonRowLike[];
   colorByInstrumentId: ReadonlyMap<string, string>;
 }
 
@@ -88,7 +88,7 @@ export function AnnualLineTooltipContent({
 
 export interface AnnualComparisonLineChartProps {
   years: readonly number[];
-  rows: readonly InstrumentComparisonRowDto[];
+  rows: readonly HistoricalComparisonRowLike[];
   colorByInstrumentId: ReadonlyMap<string, string>;
   isLoading: boolean;
   error?: string | null;
@@ -403,7 +403,11 @@ export function AnnualComparisonLineChart({
                       stroke={color}
                       strokeWidth={isBenchmark ? 2.5 : 1.75}
                       connectNulls={false}
-                      dot={{ r: isBenchmark ? 3 : 2.5, fill: color, strokeWidth: 0 }}
+                      dot={{
+                        r: isBenchmark ? 3 : 2.5,
+                        fill: color,
+                        strokeWidth: 0,
+                      }}
                       activeDot={{
                         r: isBenchmark ? 5 : 4,
                         fill: color,

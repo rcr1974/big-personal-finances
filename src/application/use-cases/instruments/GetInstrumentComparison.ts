@@ -139,11 +139,24 @@ export class GetInstrumentComparisonUseCase {
       vehicleNameById.set(vehicle.id, vehicle.name);
     }
 
-    const annualStatsByInstrument = buildAnnualStatsByInstrument(annualReturns);
-    const monthlyStatsByInstrument =
-      buildMonthlyStatsByInstrument(monthlyReturns);
+    const scopedInstruments = instruments.filter(
+      (instrument) =>
+        instrument.type === "index" || instrument.linkedVehicleId !== null,
+    );
+    const scopedInstrumentIds = new Set(scopedInstruments.map((i) => i.id));
+    const scopedAnnualReturns = annualReturns.filter((r) =>
+      scopedInstrumentIds.has(r.instrumentId),
+    );
+    const scopedMonthlyReturns = monthlyReturns.filter((r) =>
+      scopedInstrumentIds.has(r.instrumentId),
+    );
 
-    const instrumentDtos = instruments.map((instrument) =>
+    const annualStatsByInstrument =
+      buildAnnualStatsByInstrument(scopedAnnualReturns);
+    const monthlyStatsByInstrument =
+      buildMonthlyStatsByInstrument(scopedMonthlyReturns);
+
+    const instrumentDtos = scopedInstruments.map((instrument) =>
       toAnalysisInstrumentDto(instrument, {
         linkedVehicleName:
           instrument.linkedVehicleId !== null
@@ -156,8 +169,8 @@ export class GetInstrumentComparisonUseCase {
 
     return InstrumentAnalyticsCalculator.buildComparison({
       instruments: instrumentDtos,
-      annualReturns,
-      monthlyReturns,
+      annualReturns: scopedAnnualReturns,
+      monthlyReturns: scopedMonthlyReturns,
       fromYear: query?.fromYear,
       toYear: query?.toYear,
       onlyCommonYears: query?.onlyCommonYears ?? false,

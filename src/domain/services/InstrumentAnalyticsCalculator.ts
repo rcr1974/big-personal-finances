@@ -1,5 +1,3 @@
-import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
-import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { ReturnMath } from "@/domain/services/ReturnMath";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
@@ -11,28 +9,79 @@ import type {
 import type {
   AnalysisInstrumentDto,
   InstrumentAnnualCellDto,
-  InstrumentComparisonResponseDto,
-  InstrumentComparisonRowDto,
   InstrumentComparisonSummaryDto,
-  InstrumentDetailResponseDto,
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
 
-export interface BuildInstrumentComparisonParams {
-  readonly instruments: readonly AnalysisInstrumentDto[];
-  readonly annualReturns: readonly InstrumentAnnualReturn[];
-  readonly monthlyReturns?: readonly InstrumentMonthlyReturn[] | undefined;
+export interface ComparableInstrumentLike {
+  readonly id: string;
+  readonly name: string;
+  readonly isBenchmark: boolean;
+}
+
+export interface AnnualReturnLike {
+  readonly instrumentId: string;
+  readonly year: number;
+  readonly returnBps: number;
+  readonly source: ReturnSource;
+}
+
+export interface MonthlyReturnLike {
+  readonly instrumentId: string;
+  readonly yearMonth: string;
+  readonly closePrice: string | null;
+  readonly returnBps: number | null;
+  readonly source: ReturnSource;
+}
+
+export interface BuildInstrumentComparisonParams<
+  TInstrument extends ComparableInstrumentLike = AnalysisInstrumentDto,
+> {
+  readonly instruments: readonly TInstrument[];
+  readonly annualReturns: readonly AnnualReturnLike[];
+  readonly monthlyReturns?: readonly MonthlyReturnLike[] | undefined;
   readonly fromYear?: number | undefined;
   readonly toYear?: number | undefined;
   readonly onlyCommonYears?: boolean | undefined;
 }
 
-export interface BuildInstrumentDetailParams {
-  readonly instrument: AnalysisInstrumentDto;
-  readonly annualReturns: readonly InstrumentAnnualReturn[];
-  readonly monthlyReturns: readonly InstrumentMonthlyReturn[];
+export interface ComparisonRowResult<
+  TInstrument extends ComparableInstrumentLike,
+> {
+  instrument: TInstrument;
+  cellsByYear: Record<string, InstrumentAnnualCellDto>;
+  base100ByYear: Record<string, number | null>;
+  summary: InstrumentComparisonSummaryDto;
+}
+
+export interface ComparisonResult<
+  TInstrument extends ComparableInstrumentLike,
+> {
+  years: number[];
+  availableMinYear: number | null;
+  availableMaxYear: number | null;
+  onlyCommonYears: boolean;
+  commonYearsCount: number;
+  rows: ComparisonRowResult<TInstrument>[];
+}
+
+export interface BuildInstrumentDetailParams<
+  TInstrument extends ComparableInstrumentLike = AnalysisInstrumentDto,
+> {
+  readonly instrument: TInstrument;
+  readonly annualReturns: readonly AnnualReturnLike[];
+  readonly monthlyReturns: readonly MonthlyReturnLike[];
   readonly selectedYear?: number | undefined;
+}
+
+export interface DetailResult<TInstrument extends ComparableInstrumentLike> {
+  instrument: TInstrument;
+  availableYears: number[];
+  selectedYear: number | null;
+  yearRows: InstrumentDetailYearRowDto[];
+  selectedYearSeries: MonthlyCellDto[];
+  summary: InstrumentComparisonSummaryDto;
 }
 
 interface SummaryDataPoint {
@@ -51,9 +100,9 @@ interface EffectiveAnnualResolution {
   readonly months: MonthlyCellDto[];
 }
 
-function sortInstrumentDtos(
-  instruments: readonly AnalysisInstrumentDto[],
-): AnalysisInstrumentDto[] {
+function sortInstrumentDtos<TInstrument extends ComparableInstrumentLike>(
+  instruments: readonly TInstrument[],
+): TInstrument[] {
   return [...instruments].sort((a, b) => {
     if (a.isBenchmark !== b.isBenchmark) {
       return a.isBenchmark ? -1 : 1;
@@ -123,7 +172,7 @@ function calculateSummary(
 
 function buildMonthlyCellsForYear(
   year: number,
-  monthlyByYm: ReadonlyMap<string, InstrumentMonthlyReturn>,
+  monthlyByYm: ReadonlyMap<string, MonthlyReturnLike>,
 ): MonthlyCellDto[] {
   const cells: MonthlyCellDto[] = [];
 
@@ -182,8 +231,8 @@ function buildMonthlyCellsForYear(
 
 function resolveYearRule2B(
   year: number,
-  explicitAnnual: InstrumentAnnualReturn | undefined,
-  monthlyByYm: ReadonlyMap<string, InstrumentMonthlyReturn>,
+  explicitAnnual: AnnualReturnLike | undefined,
+  monthlyByYm: ReadonlyMap<string, MonthlyReturnLike>,
 ): EffectiveAnnualResolution {
   const months = buildMonthlyCellsForYear(year, monthlyByYm);
   const monthlyReturnsBps: number[] = [];
@@ -242,9 +291,11 @@ function resolveYearRule2B(
   };
 }
 
-function buildComparison(
-  params: BuildInstrumentComparisonParams,
-): InstrumentComparisonResponseDto {
+function buildComparison<
+  TInstrument extends ComparableInstrumentLike = AnalysisInstrumentDto,
+>(
+  params: BuildInstrumentComparisonParams<TInstrument>,
+): ComparisonResult<TInstrument> {
   const { fromYear, toYear } = params;
   const onlyCommonYears = params.onlyCommonYears ?? false;
 
@@ -258,14 +309,8 @@ function buildComparison(
   const sortedInstruments = sortInstrumentDtos(params.instruments);
   const instrumentIds = new Set(sortedInstruments.map((i) => i.id));
 
-  const annualByInstrument = new Map<
-    string,
-    Map<number, InstrumentAnnualReturn>
-  >();
-  const monthlyByInstrument = new Map<
-    string,
-    Map<string, InstrumentMonthlyReturn>
-  >();
+  const annualByInstrument = new Map<string, Map<number, AnnualReturnLike>>();
+  const monthlyByInstrument = new Map<string, Map<string, MonthlyReturnLike>>();
   const candidateYearsByInstrument = new Map<string, Set<number>>();
 
   for (const instrument of sortedInstruments) {
@@ -354,7 +399,7 @@ function buildComparison(
 
   const summaryTargetYears = onlyCommonYears ? commonYears : years;
 
-  const rows: InstrumentComparisonRowDto[] = sortedInstruments.map(
+  const rows: ComparisonRowResult<TInstrument>[] = sortedInstruments.map(
     (instrument) => {
       const effectiveMap = effectiveCellsByInstrument.get(instrument.id);
       const cellsByYear: Record<string, InstrumentAnnualCellDto> = {};
@@ -406,13 +451,13 @@ function buildComparison(
   };
 }
 
-function buildDetail(
-  params: BuildInstrumentDetailParams,
-): InstrumentDetailResponseDto {
+function buildDetail<
+  TInstrument extends ComparableInstrumentLike = AnalysisInstrumentDto,
+>(params: BuildInstrumentDetailParams<TInstrument>): DetailResult<TInstrument> {
   const { instrument, annualReturns, monthlyReturns } = params;
 
-  const annualByYear = new Map<number, InstrumentAnnualReturn>();
-  const monthlyByYm = new Map<string, InstrumentMonthlyReturn>();
+  const annualByYear = new Map<number, AnnualReturnLike>();
+  const monthlyByYm = new Map<string, MonthlyReturnLike>();
   const allYearsSet = new Set<number>();
   const monthlyYearsSet = new Set<number>();
 

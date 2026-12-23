@@ -356,8 +356,8 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
-| **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`. |
-| **12** | `PATCH /api/instruments/:id` | `UpdateAnalysisInstrument` | Metadatos y vínculo informativo opcional `linkedVehicleId`. |
+| **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |
+| **12** | `PATCH /api/instruments/:id` | `UpdateAnalysisInstrument` | Metadatos y `linkedVehicleId` (obligatorio y único por vehículo para `type ≠ "index"`, `null` obligatorio para `type = "index"`). |
 | **12** | `DELETE /api/instruments/:id` | `DeleteAnalysisInstrument` | HTTP `204`; borrado atómico en cascada (bloqueado `409` si `isBenchmark`). |
 | **12** | `GET /api/instruments/comparison` | `GetInstrumentComparison` | `?fromYear=&toYear=&onlyCommonYears=true\|false` (Tabla Excel + Gráficas 5 y 6). |
 | **12** | `PUT /api/instruments/annual-returns/by-year` | `UpsertAnnualReturnsByYear` | Carga batch atómica de un año para múltiples instrumentos (`+ Añadir año`). |

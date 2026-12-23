@@ -3,20 +3,21 @@ import { useEffect, useMemo } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
-  type AnalysisInstrumentDto,
   type UpsertAnnualReturnsByYearInput,
   UpsertAnnualReturnsByYearInputSchema,
 } from "@/shared/contracts/instruments.contract";
 import { parsePercentInputToBps } from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import {
+  getInstrumentBadgeLabel,
+  getInstrumentIdentifierText,
+  type HistoricalInstrumentLike,
+  parseYearInput,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
-import {
-  getInstrumentBadgeLabel,
-  parseYearInput,
-} from "@/ui/features/analysis/utils";
 
 const FORM_ID = "add-year-batch-form";
 
@@ -70,7 +71,7 @@ type AddYearBatchFormValues = z.infer<typeof AddYearBatchFormSchema>;
 export interface AddYearBatchDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  instruments: readonly AnalysisInstrumentDto[];
+  instruments: readonly HistoricalInstrumentLike[];
   existingYears?: readonly number[];
   defaultYear: number;
   onSubmit: (input: UpsertAnnualReturnsByYearInput) => Promise<void> | void;
@@ -160,7 +161,7 @@ export function AddYearBatchDrawer({
   }
 
   const instrumentById = useMemo(() => {
-    const map = new Map<string, AnalysisInstrumentDto>();
+    const map = new Map<string, HistoricalInstrumentLike>();
     for (const instrument of instruments) {
       map.set(instrument.id, instrument);
     }
@@ -169,7 +170,9 @@ export function AddYearBatchDrawer({
 
   const rowsRootError =
     errors.rows?.root?.message ??
-    (typeof errors.rows?.message === "string" ? errors.rows.message : undefined);
+    (typeof errors.rows?.message === "string"
+      ? errors.rows.message
+      : undefined);
 
   return (
     <DrawerShell
@@ -265,6 +268,7 @@ export function AddYearBatchDrawer({
                 return null;
               }
               const rowError = errors.rows?.[index]?.returnInput?.message;
+              const identifierText = getInstrumentIdentifierText(instrument);
 
               return (
                 <div
@@ -284,9 +288,9 @@ export function AddYearBatchDrawer({
                           {getInstrumentBadgeLabel(instrument)}
                         </Badge>
                       </div>
-                      {instrument.isinOrTicker !== null && (
+                      {identifierText !== null && (
                         <p className="truncate text-[11px] text-ink-muted">
-                          {instrument.isinOrTicker}
+                          {identifierText}
                         </p>
                       )}
                     </div>

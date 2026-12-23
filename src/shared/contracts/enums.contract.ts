@@ -100,3 +100,21 @@ export const CsvPreviewRowStatusSchema = z.enum([
   "error",
 ]);
 export type CsvPreviewRowStatus = z.infer<typeof CsvPreviewRowStatusSchema>;
+
+export const WatchlistLinkProviderSchema = z.enum([
+  "morningstar",
+  "finect",
+  "justetf",
+  "prospectus",
+  "other",
+]);
+export type WatchlistLinkProvider = z.infer<typeof WatchlistLinkProviderSchema>;
+
+export const WatchlistPortfolioFilterSchema = z.enum([
+  "all",
+  "in_portfolio",
+  "not_in_portfolio",
+]);
+export type WatchlistPortfolioFilter = z.infer<
+  typeof WatchlistPortfolioFilterSchema
+>;

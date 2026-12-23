@@ -1,5 +1,9 @@
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import { NotFoundError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AnalysisInstrumentRepository,
@@ -7,6 +11,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   UpdateAnalysisInstrumentInputSchema,
   type AnalysisInstrumentDto,
@@ -52,29 +57,68 @@ export class UpdateAnalysisInstrumentUseCase {
       });
     }
 
-    let linkedVehicleName: string | null = null;
+    const effectiveType = parsed.type ?? existing.type;
     const effectiveLinkedVehicleId =
       parsed.linkedVehicleId !== undefined
         ? parsed.linkedVehicleId
         : existing.linkedVehicleId;
 
-    if (parsed.linkedVehicleId !== undefined && parsed.linkedVehicleId !== null) {
-      const vehicle = await this.vehicleRepository.findById(
-        userId,
-        parsed.linkedVehicleId,
+    const isSystemBenchmark =
+      existing.isBenchmark ||
+      existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY;
+    if (isSystemBenchmark && effectiveType !== "index") {
+      throw new ValidationError(
+        "No se puede cambiar el tipo del índice de referencia del sistema.",
+        { field: "type" },
       );
-      if (vehicle === null) {
-        throw new NotFoundError("Vehículo vinculado no encontrado.", {
-          linkedVehicleId: parsed.linkedVehicleId,
-        });
+    }
+
+    let linkedVehicleName: string | null = null;
+
+    if (effectiveType === "index") {
+      if (effectiveLinkedVehicleId !== null) {
+        throw new ValidationError(
+          "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
+          { field: "linkedVehicleId" },
+        );
       }
-      linkedVehicleName = vehicle.name;
-    } else if (effectiveLinkedVehicleId !== null) {
+    } else {
+      if (effectiveLinkedVehicleId === null) {
+        throw new ValidationError(
+          "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
+          { field: "linkedVehicleId" },
+        );
+      }
+
       const vehicle = await this.vehicleRepository.findById(
         userId,
         effectiveLinkedVehicleId,
       );
-      linkedVehicleName = vehicle?.name ?? null;
+      if (vehicle === null) {
+        throw new NotFoundError("Vehículo vinculado no encontrado.", {
+          linkedVehicleId: effectiveLinkedVehicleId,
+        });
+      }
+
+      const existingForVehicle =
+        await this.instrumentRepository.findByLinkedVehicleId(
+          userId,
+          effectiveLinkedVehicleId,
+        );
+      if (
+        existingForVehicle !== null &&
+        existingForVehicle.id !== existing.id
+      ) {
+        throw new ConflictError(
+          "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
+          {
+            linkedVehicleId: effectiveLinkedVehicleId,
+            existingInstrumentId: existingForVehicle.id,
+          },
+        );
+      }
+
+      linkedVehicleName = vehicle.name;
     }
 
     const updated = updateAnalysisInstrument(

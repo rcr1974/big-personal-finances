@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
+import type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
 import { ValidationError } from "@/domain/errors/DomainError";
-import { InstrumentAnalyticsCalculator } from "@/domain/services/InstrumentAnalyticsCalculator";
+import {
+  InstrumentAnalyticsCalculator,
+  type AnnualReturnLike,
+  type ComparableInstrumentLike,
+  type MonthlyReturnLike,
+} from "@/domain/services/InstrumentAnalyticsCalculator";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
+import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
 
 const USER_ID = "user-calc-test";
 const NOW_ISO = "2026-03-01T10:00:00.000Z";
@@ -467,5 +474,202 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
     expect(detail2024.selectedYear).toBe(2024);
     expect(detail2024.selectedYearSeries[0]?.yearMonth).toBe("2024-01");
     expect(detail2024.selectedYearSeries[0]?.effectiveReturnBps).toBe(100);
+  });
+
+  it("funciona de forma genérica sobre WatchlistInstrumentDto y WatchlistAnnualReturn (interfaces estructurales puras)", () => {
+    function makeWatchlistDto(
+      overrides: Partial<WatchlistInstrumentDto> & {
+        readonly id: string;
+        readonly name: string;
+      },
+    ): WatchlistInstrumentDto {
+      return {
+        isin: null,
+        ticker: null,
+        morningstarId: null,
+        type: "fund",
+        assetManager: null,
+        terBps: null,
+        benchmarkInstrumentId: null,
+        benchmarkInstrumentName: null,
+        benchmarkLabel: null,
+        linkedVehicleId: null,
+        inPortfolio: false,
+        matchedVehicleId: null,
+        matchedVehicleName: null,
+        benchmarkKey: null,
+        isBenchmark: false,
+        description: null,
+        notes: null,
+        links: [],
+        tags: [],
+        annualYearsCount: 0,
+        monthlyRecordsCount: 0,
+        firstYear: null,
+        lastYear: null,
+        createdAt: NOW_ISO,
+        updatedAt: NOW_ISO,
+        ...overrides,
+      };
+    }
+
+    const wlMsci = makeWatchlistDto({
+      id: msciId,
+      name: "MSCI World (EUR, Acumulación)",
+      type: "index",
+      benchmarkKey: "msci_world_eur",
+      isBenchmark: true,
+    });
+    const wlZeta = makeWatchlistDto({
+      id: zetaId,
+      name: "Zeta Quality",
+      type: "fund",
+      terBps: 104,
+      tags: ["Calidad"],
+    });
+    const wlAlfa = makeWatchlistDto({
+      id: alfaId,
+      name: "Álfa Indexado",
+      type: "etf",
+      terBps: 12,
+      inPortfolio: true,
+      tags: ["Global"],
+    });
+
+    const watchlistReturns: WatchlistAnnualReturn[] = [
+      {
+        id: "wl-msci-2022",
+        userId: USER_ID,
+        instrumentId: msciId,
+        year: 2022,
+        returnBps: -1278,
+        source: "system_seed",
+        updatedAt: NOW_ISO,
+      },
+      {
+        id: "wl-msci-2023",
+        userId: USER_ID,
+        instrumentId: msciId,
+        year: 2023,
+        returnBps: 1960,
+        source: "system_seed",
+        updatedAt: NOW_ISO,
+      },
+      {
+        id: "wl-msci-2024",
+        userId: USER_ID,
+        instrumentId: msciId,
+        year: 2024,
+        returnBps: 2660,
+        source: "system_seed",
+        updatedAt: NOW_ISO,
+      },
+      // Álfa tiene 2022 y 2024 (hueco N/D en 2023 sin interpolar)
+      {
+        id: "wl-alfa-2022",
+        userId: USER_ID,
+        instrumentId: alfaId,
+        year: 2022,
+        returnBps: -1000,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      },
+      {
+        id: "wl-alfa-2024",
+        userId: USER_ID,
+        instrumentId: alfaId,
+        year: 2024,
+        returnBps: 2000,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      },
+      // Zeta solo tiene 2024
+      {
+        id: "wl-zeta-2024",
+        userId: USER_ID,
+        instrumentId: zetaId,
+        year: 2024,
+        returnBps: 1500,
+        source: "manual",
+        updatedAt: NOW_ISO,
+      },
+    ];
+
+    // Compatibilidad estructural verificada en tiempo de compilación
+    const firstAnnualReturn: WatchlistAnnualReturn = {
+      id: "wl-msci-2022",
+      userId: USER_ID,
+      instrumentId: msciId,
+      year: 2022,
+      returnBps: -1278,
+      source: "system_seed",
+      updatedAt: NOW_ISO,
+    };
+    const checkInstrument: ComparableInstrumentLike = wlAlfa;
+    const checkAnnual: AnnualReturnLike = firstAnnualReturn;
+    const checkMonthly: MonthlyReturnLike = makeMonthlyReturn(
+      alfaId,
+      "2024-01",
+      "100.00",
+      100,
+    );
+    expect(checkInstrument.id).toBe(alfaId);
+    expect(checkAnnual.year).toBe(2022);
+    expect(checkMonthly.yearMonth).toBe("2024-01");
+
+    const comparison = InstrumentAnalyticsCalculator.buildComparison({
+      instruments: [wlZeta, wlAlfa, wlMsci],
+      annualReturns: watchlistReturns,
+      onlyCommonYears: false,
+    });
+
+    expect(comparison.years).toEqual([2022, 2023, 2024]);
+    expect(comparison.availableMinYear).toBe(2022);
+    expect(comparison.availableMaxYear).toBe(2024);
+    expect(comparison.commonYearsCount).toBe(1); // Solo 2024 común a los 3
+    expect(comparison.rows.map((r) => r.instrument.name)).toEqual([
+      "MSCI World (EUR, Acumulación)",
+      "Álfa Indexado",
+      "Zeta Quality",
+    ]);
+
+    const alfaRow = comparison.rows[1];
+    expect(alfaRow?.instrument.terBps).toBe(12);
+    expect(alfaRow?.instrument.inPortfolio).toBe(true);
+    expect(alfaRow?.cellsByYear["2023"]).toEqual({
+      year: 2023,
+      returnBps: null,
+      origin: "missing",
+      source: null,
+    });
+    expect(alfaRow?.base100ByYear).toEqual({
+      "2022": 90,
+      "2023": null,
+      "2024": 120,
+    });
+    expect(alfaRow?.summary).toEqual({
+      yearsWithData: 2,
+      positiveYearsCount: 1,
+      cagrBps: 392,
+      bestYear: { year: 2024, returnBps: 2000 },
+      worstYear: { year: 2022, returnBps: -1000 },
+      positiveYearsRatio: 0.5,
+    });
+
+    // Con onlyCommonYears=true solo cuenta 2024 en summary
+    const commonOnly = InstrumentAnalyticsCalculator.buildComparison({
+      instruments: [wlZeta, wlAlfa, wlMsci],
+      annualReturns: watchlistReturns,
+      onlyCommonYears: true,
+    });
+    expect(commonOnly.commonYearsCount).toBe(1);
+    expect(commonOnly.rows[0]?.summary).toEqual({
+      yearsWithData: 1,
+      positiveYearsCount: 1,
+      cagrBps: 2660,
+      bestYear: { year: 2024, returnBps: 2660 },
+      worstYear: { year: 2024, returnBps: 2660 },
+      positiveYearsRatio: 1,
+    });
   });
 });
