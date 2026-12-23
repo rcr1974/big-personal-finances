@@ -19,18 +19,18 @@ import { formatBpsToPercent, formatDecimalPrice } from "@/shared/formatters";
 import { ChartCard } from "@/ui/components/ChartCard";
 import { ChartTooltip } from "@/ui/components/ChartTooltip";
 import { EmptyState } from "@/ui/components/EmptyState";
+import {
+  formatMonthYearLabel,
+  getMonthlyReturnOriginLabel,
+  getReturnToneClass,
+  MONTH_SHORT_LABELS,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Button } from "@/ui/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
-import { getReturnToneClass } from "@/ui/components/domain/historical/historical-utils";
-import {
-  formatMonthYearLabel,
-  getMonthlyReturnOriginLabel,
-  MONTH_SHORT_LABELS,
-} from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
 
 type MonthlyChartMode = "return" | "price";

@@ -6,8 +6,9 @@ import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV2Schema,
+  BackupFileV3Schema,
 } from "@/shared/contracts/backup.contract";
+import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
 function makeClock(iso: string): Clock {
   const date = new Date(iso);
@@ -20,8 +21,8 @@ function makeClock(iso: string): Clock {
   };
 }
 
-describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => {
-  it("genera un escenario determinista de 6 meses patrimoniales + bloque de Análisis (MSCI World 2001-2025 + 3 instrumentos demo)", () => {
+describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S36)", () => {
+  it("genera un escenario determinista completo (6 meses patrimonio + Análisis + Watchlist con 2 índices y 3 instrumentos)", () => {
     const clock = makeClock("2026-11-15T10:00:00.000Z");
 
     const first = DemoDataBuilder.build("user-demo-1", clock);
@@ -174,9 +175,105 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => 
     expect(pensionAnnuals.length).toBeGreaterThanOrEqual(5);
     expect(pensionMonthlies).toHaveLength(0);
 
-    // Integridad referencial y cumplimiento total con BackupFileV2Schema + BackupIntegrityValidator
-    const asBackupV2 = BackupFileV2Schema.parse({
-      schemaVersion: 2,
+    // Bloque Watchlist (S36): MSCI World + S&P 500 + 3 instrumentos realistas
+    expect(first.watchlistInstruments).toHaveLength(5);
+    const wlMsci = first.watchlistInstruments.find(
+      (i) => i.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY,
+    );
+    const wlSp500 = first.watchlistInstruments.find(
+      (i) => i.type === "index" && !i.isBenchmark,
+    );
+    const wlNonIndices = first.watchlistInstruments.filter(
+      (i) => i.type !== "index",
+    );
+
+    expect(wlMsci).toBeDefined();
+    expect(wlMsci?.isBenchmark).toBe(true);
+    expect(wlMsci?.name).toBe("MSCI World (EUR, Acumulación)");
+
+    expect(wlSp500).toBeDefined();
+    expect(wlSp500?.name).toBe("S&P 500 (EUR, Acumulación)");
+    expect(wlSp500?.isBenchmark).toBe(false);
+    expect(wlSp500?.benchmarkKey).toBeNull();
+
+    expect(wlNonIndices).toHaveLength(3);
+
+    // 1. Instrumento coincidente por ISIN con un vehículo de Cartera (fundVehicle: IE00B03HD191)
+    const portfolioMatchingIsin = first.watchlistInstruments.find(
+      (i) => i.isin !== null && i.isin === demoFundVehicle?.isinOrTicker,
+    );
+    expect(portfolioMatchingIsin).toBeDefined();
+    expect(portfolioMatchingIsin?.morningstarId).not.toBeNull();
+    expect(portfolioMatchingIsin?.assetManager).not.toBeNull();
+    expect(portfolioMatchingIsin?.terBps).not.toBeNull();
+    expect(portfolioMatchingIsin?.description).not.toBeNull();
+    expect(portfolioMatchingIsin?.notes).not.toBeNull();
+
+    // 2. Instrumento con serie mensual 2024-2026 (con mes derivado por precio y hueco N/D)
+    const wlMonthlyInstrument = wlNonIndices.find((i) =>
+      first.watchlistMonthlyReturns.some((m) => m.instrumentId === i.id),
+    );
+    expect(wlMonthlyInstrument).toBeDefined();
+    const wlMonthlies = first.watchlistMonthlyReturns.filter(
+      (m) => m.instrumentId === wlMonthlyInstrument?.id,
+    );
+    expect(
+      wlMonthlies.filter((m) => m.yearMonth.startsWith("2024-")),
+    ).toHaveLength(12);
+    expect(
+      wlMonthlies.filter((m) => m.yearMonth.startsWith("2025-")),
+    ).toHaveLength(12);
+    const wlMonths2026 = wlMonthlies.filter((m) =>
+      m.yearMonth.startsWith("2026-"),
+    );
+    expect(wlMonths2026.length).toBeGreaterThanOrEqual(6);
+    expect(wlMonths2026.length).toBeLessThan(12);
+    expect(wlMonths2026.some((m) => m.yearMonth === "2026-08")).toBe(false);
+
+    // 3. Instrumento quality solo anual (0 mensuales)
+    const wlAnnualOnly = wlNonIndices.find(
+      (i) =>
+        i.id !== portfolioMatchingIsin?.id &&
+        i.id !== wlMonthlyInstrument?.id,
+    );
+    expect(wlAnnualOnly).toBeDefined();
+    expect(
+      first.watchlistMonthlyReturns.filter(
+        (m) => m.instrumentId === wlAnnualOnly?.id,
+      ),
+    ).toHaveLength(0);
+    expect(
+      first.watchlistAnnualReturns.filter(
+        (a) => a.instrumentId === wlAnnualOnly?.id,
+      ).length,
+    ).toBeGreaterThanOrEqual(5);
+
+    // Todos los 3 instrumentos tienen ISIN, Morningstar ID, gestora, TER, descripción, notas, etiquetas y enlaces https://
+    for (const item of wlNonIndices) {
+      expect(item.isin).not.toBeNull();
+      expect(item.morningstarId).not.toBeNull();
+      expect(item.assetManager).not.toBeNull();
+      expect(item.terBps).not.toBeNull();
+      expect(item.description).not.toBeNull();
+      expect(item.notes).not.toBeNull();
+      expect(
+        first.watchlistTags.filter((t) => t.instrumentId === item.id).length,
+      ).toBeGreaterThanOrEqual(2);
+      const itemLinks = first.watchlistLinks.filter(
+        (l) => l.instrumentId === item.id,
+      );
+      expect(itemLinks.length).toBeGreaterThanOrEqual(2);
+      expect(itemLinks.every((l) => isSafeHttpsUrl(l.url))).toBe(true);
+    }
+
+    expect(first.watchlistLinks).toHaveLength(7);
+    expect(first.watchlistTags).toHaveLength(9);
+    expect(first.watchlistAnnualReturns).toHaveLength(49);
+    expect(first.watchlistMonthlyReturns).toHaveLength(33);
+
+    // Integridad referencial y cumplimiento total con BackupFileV3Schema + BackupIntegrityValidator
+    const asBackupV3 = BackupFileV3Schema.parse({
+      schemaVersion: 3,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -203,13 +300,28 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => 
         instrumentMonthlyReturns: first.instrumentMonthlyReturns.map(
           ({ userId: _u, ...rest }) => rest,
         ),
+        watchlistInstruments: first.watchlistInstruments.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        watchlistLinks: first.watchlistLinks.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        watchlistTags: first.watchlistTags.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        watchlistAnnualReturns: first.watchlistAnnualReturns.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        watchlistMonthlyReturns: first.watchlistMonthlyReturns.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV2).schemaVersion).toBe(2);
-    expect(BackupIntegrityValidator.validate(asBackupV2)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV3).schemaVersion).toBe(3);
+    expect(BackupIntegrityValidator.validate(asBackupV3)).toEqual([]);
   });
 
-  it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis) y soporta cambio de año", () => {
+  it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {
     const clock = makeClock("2026-02-10T09:00:00.000Z");
 
     const userA = DemoDataBuilder.build("user-a", clock);
@@ -225,6 +337,17 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis S30)", () => 
     );
     expect(userA.instrumentMonthlyReturns[0]?.id).not.toBe(
       userB.instrumentMonthlyReturns[0]?.id,
+    );
+    expect(userA.watchlistInstruments[0]?.id).not.toBe(
+      userB.watchlistInstruments[0]?.id,
+    );
+    expect(userA.watchlistLinks[0]?.id).not.toBe(userB.watchlistLinks[0]?.id);
+    expect(userA.watchlistTags[0]?.id).not.toBe(userB.watchlistTags[0]?.id);
+    expect(userA.watchlistAnnualReturns[0]?.id).not.toBe(
+      userB.watchlistAnnualReturns[0]?.id,
+    );
+    expect(userA.watchlistMonthlyReturns[0]?.id).not.toBe(
+      userB.watchlistMonthlyReturns[0]?.id,
     );
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02

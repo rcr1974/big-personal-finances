@@ -11,24 +11,39 @@ import type {
   WatchlistPortfolioFilter,
 } from "@/shared/contracts/enums.contract";
 import {
+  type CsvImportApplyInput,
+  type CsvImportApplyResponseDto,
+  CsvImportApplyResponseSchema,
+  type CsvImportPreviewInput,
+  type CsvImportPreviewResponseDto,
+  CsvImportPreviewResponseSchema,
   type UpsertAnnualReturnsByYearInput,
   type UpsertAnnualReturnsByYearResponseDto,
   UpsertAnnualReturnsByYearResponseSchema,
   type UpsertAnnualReturnsInput,
   type UpsertAnnualReturnsResponseDto,
   UpsertAnnualReturnsResponseSchema,
+  type UpsertMonthlyReturnsInput,
+  type UpsertMonthlyReturnsResponseDto,
+  UpsertMonthlyReturnsResponseSchema,
 } from "@/shared/contracts/instruments.contract";
 import {
+  type CopyWatchlistToAnalysisInput,
+  type CopyWatchlistToAnalysisResponseDto,
+  CopyWatchlistToAnalysisResponseSchema,
   type CreateWatchlistInstrumentInput,
   type ListWatchlistInstrumentsResponseDto,
   ListWatchlistInstrumentsResponseSchema,
   type UpdateWatchlistInstrumentInput,
   type WatchlistComparisonResponseDto,
   WatchlistComparisonResponseSchema,
+  type WatchlistDetailResponseDto,
+  WatchlistDetailResponseSchema,
   type WatchlistInstrumentDto,
   WatchlistInstrumentDtoSchema,
 } from "@/shared/contracts/watchlist.contract";
 import { apiFetch } from "@/ui/api/http-client";
+import { instrumentsKeys } from "@/ui/api/instruments.api";
 
 export interface WatchlistComparisonQueryParams {
   readonly fromYear?: number | undefined;
@@ -44,6 +59,8 @@ export const watchlistKeys = {
   list: () => ["watchlist", "list"] as const,
   comparison: (query: WatchlistComparisonQueryParams) =>
     ["watchlist", "comparison", query] as const,
+  detail: (id: string, year?: number) =>
+    ["watchlist", "detail", id, year ?? null] as const,
 };
 
 function buildWatchlistComparisonUrl(
@@ -74,6 +91,16 @@ function buildWatchlistComparisonUrl(
   return qs.length > 0
     ? `/api/watchlist/comparison?${qs}`
     : "/api/watchlist/comparison";
+}
+
+function buildWatchlistDetailUrl(id: string, year?: number): string {
+  const base = `/api/watchlist/${encodeURIComponent(id)}/detail`;
+  if (year === undefined) {
+    return base;
+  }
+  const params = new URLSearchParams();
+  params.set("year", String(year));
+  return `${base}?${params.toString()}`;
 }
 
 async function invalidateWatchlistQueries(
@@ -113,6 +140,30 @@ export function useWatchlistComparison(
         WatchlistComparisonResponseSchema,
       ),
     enabled: options?.enabled ?? true,
+    ...(shouldKeepPrevious ? { placeholderData: keepPreviousData } : {}),
+  });
+}
+
+export interface UseWatchlistDetailOptions {
+  readonly enabled?: boolean;
+  readonly keepPrevious?: boolean;
+}
+
+export function useWatchlistDetail(
+  id: string | undefined,
+  year?: number,
+  options?: UseWatchlistDetailOptions,
+) {
+  const shouldKeepPrevious = options?.keepPrevious ?? true;
+  const resolvedId = id ?? "";
+  return useQuery<WatchlistDetailResponseDto>({
+    queryKey: watchlistKeys.detail(resolvedId, year),
+    queryFn: () =>
+      apiFetch(
+        buildWatchlistDetailUrl(resolvedId, year),
+        WatchlistDetailResponseSchema,
+      ),
+    enabled: (options?.enabled ?? true) && resolvedId.length > 0,
     ...(shouldKeepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
 }
@@ -248,6 +299,139 @@ export function useDeleteWatchlistAnnualReturn() {
       ),
     onSuccess: async () => {
       await invalidateWatchlistQueries(queryClient);
+    },
+  });
+}
+
+export interface UpsertWatchlistMonthlyReturnsVariables {
+  readonly instrumentId: string;
+  readonly input: UpsertMonthlyReturnsInput;
+}
+
+export function useUpsertWatchlistMonthlyReturns() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    UpsertMonthlyReturnsResponseDto,
+    Error,
+    UpsertWatchlistMonthlyReturnsVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/watchlist/${encodeURIComponent(instrumentId)}/monthly-returns`,
+        UpsertMonthlyReturnsResponseSchema,
+        {
+          method: "PUT",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateWatchlistQueries(queryClient);
+    },
+  });
+}
+
+export interface DeleteWatchlistMonthlyReturnVariables {
+  readonly instrumentId: string;
+  readonly yearMonth: string;
+}
+
+export function useDeleteWatchlistMonthlyReturn() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, DeleteWatchlistMonthlyReturnVariables>({
+    mutationFn: ({ instrumentId, yearMonth }) =>
+      apiFetch(
+        `/api/watchlist/${encodeURIComponent(instrumentId)}/monthly-returns/${encodeURIComponent(yearMonth)}`,
+        z.void(),
+        {
+          method: "DELETE",
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateWatchlistQueries(queryClient);
+    },
+  });
+}
+
+export interface PreviewWatchlistCsvVariables {
+  readonly instrumentId: string;
+  readonly input: CsvImportPreviewInput;
+}
+
+export function usePreviewWatchlistCsvImport() {
+  return useMutation<
+    CsvImportPreviewResponseDto,
+    Error,
+    PreviewWatchlistCsvVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/watchlist/${encodeURIComponent(instrumentId)}/import-csv/preview`,
+        CsvImportPreviewResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+  });
+}
+
+export interface ImportWatchlistCsvVariables {
+  readonly instrumentId: string;
+  readonly input: CsvImportApplyInput;
+}
+
+export function useImportWatchlistCsv() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CsvImportApplyResponseDto,
+    Error,
+    ImportWatchlistCsvVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/watchlist/${encodeURIComponent(instrumentId)}/import-csv/apply`,
+        CsvImportApplyResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async () => {
+      await invalidateWatchlistQueries(queryClient);
+    },
+  });
+}
+
+export interface CopyWatchlistToAnalysisVariables {
+  readonly instrumentId: string;
+  readonly input: CopyWatchlistToAnalysisInput;
+}
+
+export function useCopyWatchlistToAnalysis() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CopyWatchlistToAnalysisResponseDto,
+    Error,
+    CopyWatchlistToAnalysisVariables
+  >({
+    mutationFn: ({ instrumentId, input }) =>
+      apiFetch(
+        `/api/watchlist/${encodeURIComponent(instrumentId)}/copy-to-analysis`,
+        CopyWatchlistToAnalysisResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateWatchlistQueries(queryClient),
+        queryClient.invalidateQueries({ queryKey: instrumentsKeys.all }),
+      ]);
     },
   });
 }

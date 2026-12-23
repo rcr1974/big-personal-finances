@@ -17,6 +17,7 @@ import {
   watchlistAnnualReturns,
   watchlistInstruments,
   watchlistLinks,
+  watchlistMonthlyReturns,
   watchlistTags,
 } from "@/infrastructure/persistence/drizzle/schema";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -35,6 +36,7 @@ const EXPECTED_TABLES = [
   "watchlist_annual_returns",
   "watchlist_instruments",
   "watchlist_links",
+  "watchlist_monthly_returns",
   "watchlist_tags",
 ];
 
@@ -50,7 +52,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     await connection.close();
   });
 
-  it("crea las 14 tablas exactas del blueprint (Specs 01 + 12 + 13 + 14) mediante migraciones reales y sin columnas REAL", async () => {
+  it("crea las 15 tablas exactas del blueprint (Specs 01 + 12 + 13 + 14 + 15) mediante migraciones reales y sin columnas REAL", async () => {
     const tablesResult = await connection.client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name",
     );
@@ -413,7 +415,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     expect(remainingMonthly).toHaveLength(0);
   });
 
-  it("aplica índices únicos y FKs ON DELETE SET NULL / ON DELETE CASCADE en las 4 tablas watchlist_* (Spec 14)", async () => {
+  it("aplica índices únicos y FKs ON DELETE SET NULL / ON DELETE CASCADE en las 5 tablas watchlist_* (Specs 14 + 15)", async () => {
     await connection.db.insert(vehicles).values({
       id: "wl-veh-1",
       userId: "local-user",
@@ -573,6 +575,31 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
       }),
     ).rejects.toThrow();
 
+    await connection.db.insert(watchlistMonthlyReturns).values({
+      id: "wl-mon-1",
+      userId: "local-user",
+      instrumentId: "wl-fund-1",
+      yearMonth: "2026-12",
+      closePrice: "217.572",
+      returnBps: -298,
+      source: "csv",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    // Duplicar (user_id, instrument_id, year_month) falla
+    await expect(
+      connection.db.insert(watchlistMonthlyReturns).values({
+        id: "wl-mon-dup",
+        userId: "local-user",
+        instrumentId: "wl-fund-1",
+        yearMonth: "2026-12",
+        closePrice: "218.000",
+        returnBps: 100,
+        source: "manual",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+
     // ON DELETE SET NULL: borrar índice personalizado deja benchmark_instrument_id = NULL
     await connection.db
       .delete(watchlistInstruments)
@@ -591,7 +618,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
       .where(eq(watchlistInstruments.id, "wl-fund-1"));
     expect(afterVehDelete[0]?.linkedVehicleId).toBeNull();
 
-    // ON DELETE CASCADE: borrar instrumento Watchlist borra links, tags y annual returns
+    // ON DELETE CASCADE: borrar instrumento Watchlist borra links, tags, annual y monthly returns
     await connection.db
       .delete(watchlistInstruments)
       .where(eq(watchlistInstruments.id, "wl-fund-1"));
@@ -612,6 +639,12 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
         .select()
         .from(watchlistAnnualReturns)
         .where(eq(watchlistAnnualReturns.instrumentId, "wl-fund-1")),
+    ).toHaveLength(0);
+    expect(
+      await connection.db
+        .select()
+        .from(watchlistMonthlyReturns)
+        .where(eq(watchlistMonthlyReturns.instrumentId, "wl-fund-1")),
     ).toHaveLength(0);
   });
 });

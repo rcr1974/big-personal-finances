@@ -308,4 +308,72 @@ describe("InstrumentCsvParser (RFC-4180 puro, cero parseFloat)", () => {
     expect(trailingOkRes.rows[0]?.closePrice).toBe("100.50");
     expect(trailingOkRes.rows[0]?.returnBps).toBe(215);
   });
+
+  it("prioriza Adj Close sobre Close en CSV de Yahoo Finance (sin parseFloat, soporta filas null como ignored_empty) (Spec 15 — S35)", () => {
+    const yahooCsv = [
+      "Date,Open,High,Low,Close,Adj Close,Volume",
+      "2025-01-01,100.000000,105.500000,99.200000,104.500000,103.850125,1500000",
+      "2025-02-01,104.500000,108.000000,103.000000,107.000000,106.950000,1200000",
+      "2025-03-01,null,null,null,null,null,null",
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(yahooCsv, "auto");
+
+    expect(result.detectedGranularity).toBe("monthly");
+    expect(result.detectedFormat).toBe("generic_monthly");
+    expect(result.errors).toEqual([]);
+    expect(result.totalDataRows).toBe(3);
+    expect(result.rows).toEqual([
+      {
+        lineNumber: 2,
+        period: "2025-01",
+        closePrice: "103.850125",
+        returnBps: null,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 3,
+        period: "2025-02",
+        closePrice: "106.950000",
+        returnBps: null,
+        kind: "valid",
+        errorMessage: null,
+      },
+      {
+        lineNumber: 4,
+        period: "2025-03",
+        closePrice: null,
+        returnBps: null,
+        kind: "ignored_empty",
+        errorMessage: null,
+      },
+    ]);
+  });
+
+  it("reconoce Adjusted Close y Cierre ajustado priorizándolos sobre Close/Cierre independientemente del orden de columnas (Spec 15 — S35)", () => {
+    const adjustedFirst = [
+      "Date,Adjusted Close,Close",
+      "2025-04-01,98.125,99.500",
+    ].join("\n");
+    const resAdjustedFirst = InstrumentCsvParser.parse(adjustedFirst, "auto");
+    expect(resAdjustedFirst.errors).toEqual([]);
+    expect(resAdjustedFirst.detectedGranularity).toBe("monthly");
+    expect(resAdjustedFirst.rows[0]?.closePrice).toBe("98.125");
+
+    const spanishAdjustedAfter = [
+      "Fecha;Cierre;Cierre ajustado",
+      "2025-05;110,00;112,345",
+    ].join("\n");
+    const resSpanish = InstrumentCsvParser.parse(spanishAdjustedAfter, "auto");
+    expect(resSpanish.errors).toEqual([]);
+    expect(resSpanish.detectedGranularity).toBe("monthly");
+    expect(resSpanish.rows[0]?.closePrice).toBe("112.345");
+
+    const onlyAdjClose = ["Date,Adj Close", "2025-06-30,215.40"].join("\n");
+    const resOnly = InstrumentCsvParser.parse(onlyAdjClose, "auto");
+    expect(resOnly.errors).toEqual([]);
+    expect(resOnly.detectedGranularity).toBe("monthly");
+    expect(resOnly.rows[0]?.closePrice).toBe("215.40");
+  });
 });

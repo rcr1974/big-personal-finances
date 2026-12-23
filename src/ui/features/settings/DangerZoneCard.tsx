@@ -77,7 +77,8 @@ export function DangerZoneCard() {
             <p className="text-[13px] text-ink-secondary">
               Puebla la aplicación con un patrimonio ficticio de los últimos 6
               meses (cuentas, vehículos, flujos, movimientos y objetivos) junto
-              con MSCI World y 3 instrumentos demo en Análisis. Reemplazará tus
+              con datos demo en Análisis y Watchlist (MSCI World, S&amp;P 500 e
+              instrumentos con fichas, etiquetas y enlaces). Reemplazará tus
               datos actuales.
             </p>
           </div>
@@ -101,9 +102,9 @@ export function DangerZoneCard() {
             </h3>
             <p className="text-[13px] text-ink-secondary">
               Elimina todos los cierres, cuentas, cartera, movimientos,
-              objetivos e instrumentos propios locales, conservando únicamente
-              el índice base MSCI World y las preferencias por defecto.
-              Requiere doble confirmación.
+              objetivos e instrumentos propios locales de Análisis y Watchlist,
+              conservando únicamente el índice base MSCI World en ambos módulos
+              y las preferencias por defecto. Requiere doble confirmación.
             </p>
           </div>
           <Button
@@ -124,7 +125,7 @@ export function DangerZoneCard() {
         open={demoConfirmOpen}
         onOpenChange={setDemoConfirmOpen}
         title="Cargar datos de demostración"
-        description="Esta acción reemplazará todos tus datos actuales por un escenario ficticio de los últimos 6 meses y un catálogo demo en Análisis (MSCI World + 3 instrumentos con series anuales y mensuales)."
+        description="Esta acción reemplazará todos tus datos actuales por un escenario ficticio de los últimos 6 meses y catálogos demo en Análisis y Watchlist (MSCI World, S&P 500 e instrumentos con series anuales y mensuales)."
         confirmLabel="Cargar datos demo"
         variant="destructive"
         isLoading={loadDemoMutation.isPending}
@@ -135,7 +136,7 @@ export function DangerZoneCard() {
         open={resetConfirmOpen}
         onOpenChange={setResetConfirmOpen}
         title="Borrar todos los datos"
-        description="Esta acción es irreversible y eliminará todas tus cuentas, flujos mensuales, vehículos, valoraciones, movimientos, objetivos e instrumentos propios de análisis (se conservará únicamente el índice base MSCI World)."
+        description="Esta acción es irreversible y eliminará todas tus cuentas, flujos mensuales, vehículos, valoraciones, movimientos, objetivos e instrumentos propios de Análisis y Watchlist (se conservará únicamente el índice base MSCI World en ambos módulos)."
         confirmLabel="Borrar todo"
         variant="destructive"
         confirmKeyword="BORRAR"

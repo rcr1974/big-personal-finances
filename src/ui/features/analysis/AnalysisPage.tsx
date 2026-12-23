@@ -14,8 +14,10 @@ import {
   useCreateAnalysisInstrument,
   useDeleteAnalysisInstrument,
   useDeleteAnnualReturn,
+  useImportInstrumentCsv,
   useInstrumentComparison,
   useInstrumentDetail,
+  usePreviewInstrumentCsvImport,
   useUpdateAnalysisInstrument,
   useUpsertAnnualReturns,
   useUpsertAnnualReturnsByYear,
@@ -36,6 +38,7 @@ import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBat
 import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
+import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
 import {
   type AnalysisRangePreset,
   assignInstrumentColors,
@@ -43,12 +46,11 @@ import {
   matchesInstrumentSearch,
   parseYearInput,
 } from "@/ui/components/domain/historical/historical-utils";
-import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
-import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 import {
   ManualReturnsDrawer,
   type ManualReturnsDrawerTab,
-} from "@/ui/features/analysis/ManualReturnsDrawer";
+} from "@/ui/components/domain/historical/ManualReturnsDrawer";
+import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 import { cn } from "@/ui/lib/utils";
 
 export function AnalysisPage() {
@@ -191,6 +193,8 @@ export function AnalysisPage() {
   const upsertMonthlyReturnsMutation = useUpsertMonthlyReturns();
   const upsertByYearMutation = useUpsertAnnualReturnsByYear();
   const deleteAnnualReturnMutation = useDeleteAnnualReturn();
+  const previewCsvMutation = usePreviewInstrumentCsvImport();
+  const importCsvMutation = useImportInstrumentCsv();
 
   const allRows = useMemo(
     () => comparisonQuery.data?.rows ?? [],
@@ -845,6 +849,8 @@ export function AnalysisPage() {
         onOpenChange={setCsvDialogOpen}
         instruments={allInstruments}
         defaultInstrumentId={csvDefaultInstrumentId}
+        onPreviewCsv={(params) => previewCsvMutation.mutateAsync(params)}
+        onApplyCsv={(params) => importCsvMutation.mutateAsync(params)}
         onImported={(result) => {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,

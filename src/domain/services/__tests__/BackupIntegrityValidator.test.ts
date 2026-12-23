@@ -7,6 +7,7 @@ import type {
   BackupFileDto,
   BackupFileV1Dto,
   BackupFileV2Dto,
+  BackupFileV3Dto,
 } from "@/shared/contracts/backup.contract";
 
 const FIXED_ISO = "2026-11-15T10:00:00.000Z";
@@ -151,12 +152,185 @@ function buildValidDemoBackupV2(): BackupFileV2Dto {
   };
 }
 
-describe("BackupIntegrityValidator (v1 y v2)", () => {
-  it("acepta backups completos y vacíos válidos tanto en schemaVersion 1 como en schemaVersion 2", () => {
+function buildValidDemoBackupV3(): BackupFileV3Dto {
+  const v2 = buildValidDemoBackupV2();
+  const linkedVehicleId = v2.data.vehicles[0]?.id ?? null;
+  const wlMsciId = "aaaa1111-1111-4111-8111-111111111111";
+  const wlSp500Id = "aaaa2222-2222-4222-8222-222222222222";
+  const wlFundId = "aaaa3333-3333-4333-8333-333333333333";
+  const wlEtfId = "aaaa4444-4444-4444-8444-444444444444";
+
+  return {
+    schemaVersion: 3,
+    exportedAt: FIXED_ISO,
+    appVersion: "1.0.0",
+    data: {
+      ...v2.data,
+      watchlistInstruments: [
+        {
+          id: wlMsciId,
+          name: "MSCI World (EUR, Acumulación)",
+          isin: null,
+          ticker: "NDDUWI",
+          morningstarId: null,
+          type: "index",
+          assetManager: "MSCI",
+          terBps: null,
+          benchmarkInstrumentId: null,
+          benchmarkLabel: null,
+          linkedVehicleId: null,
+          benchmarkKey: "msci_world_eur",
+          isBenchmark: true,
+          description: "Índice global",
+          notes: null,
+          createdAt: FIXED_ISO,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: wlSp500Id,
+          name: "S&P 500 (EUR, Acumulación)",
+          isin: null,
+          ticker: "SPXEUR",
+          morningstarId: null,
+          type: "index",
+          assetManager: "S&P Dow Jones Indices",
+          terBps: null,
+          benchmarkInstrumentId: null,
+          benchmarkLabel: null,
+          linkedVehicleId: null,
+          benchmarkKey: null,
+          isBenchmark: false,
+          description: "Índice renta variable estadounidense",
+          notes: null,
+          createdAt: FIXED_ISO,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: wlFundId,
+          name: "Vanguard Global Stock Index",
+          isin: "IE00B03HD191",
+          ticker: "0P00000T7J",
+          morningstarId: "F0GBR04SKK",
+          type: "fund",
+          assetManager: "Vanguard",
+          terBps: 18,
+          benchmarkInstrumentId: wlMsciId,
+          benchmarkLabel: "MSCI World NR EUR",
+          linkedVehicleId,
+          benchmarkKey: null,
+          isBenchmark: false,
+          description: "Fondo indexado global",
+          notes: "En cartera",
+          createdAt: FIXED_ISO,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: wlEtfId,
+          name: "Vanguard S&P 500 UCITS ETF",
+          isin: "IE00BFMXXD54",
+          ticker: "VUAA",
+          morningstarId: "0P0001I3RL",
+          type: "etf",
+          assetManager: "Vanguard",
+          terBps: 7,
+          benchmarkInstrumentId: wlSp500Id,
+          benchmarkLabel: "S&P 500 NR EUR",
+          linkedVehicleId: null,
+          benchmarkKey: null,
+          isBenchmark: false,
+          description: "ETF réplica física S&P 500",
+          notes: "Seguimiento mensual",
+          createdAt: FIXED_ISO,
+          updatedAt: FIXED_ISO,
+        },
+      ],
+      watchlistLinks: [
+        {
+          id: "bbbb1111-1111-4111-8111-111111111111",
+          instrumentId: wlFundId,
+          provider: "morningstar",
+          label: "Ficha Morningstar",
+          url: "https://www.morningstar.es/es/funds/snapshot/snapshot.aspx?id=F0GBR04SKK",
+          sortOrder: 0,
+          createdAt: FIXED_ISO,
+        },
+        {
+          id: "bbbb2222-2222-4222-8222-222222222222",
+          instrumentId: wlEtfId,
+          provider: "justetf",
+          label: "Ficha JustETF",
+          url: "https://www.justetf.com/en/etf-profile.html?isin=IE00BFMXXD54",
+          sortOrder: 0,
+          createdAt: FIXED_ISO,
+        },
+      ],
+      watchlistTags: [
+        {
+          id: "cccc1111-1111-4111-8111-111111111111",
+          instrumentId: wlFundId,
+          tag: "Indexado",
+          normalizedTag: "indexado",
+          createdAt: FIXED_ISO,
+        },
+        {
+          id: "cccc2222-2222-4222-8222-222222222222",
+          instrumentId: wlEtfId,
+          tag: "EE. UU.",
+          normalizedTag: "ee. uu.",
+          createdAt: FIXED_ISO,
+        },
+      ],
+      watchlistAnnualReturns: [
+        {
+          id: "dddd1111-1111-4111-8111-111111111111",
+          instrumentId: wlMsciId,
+          year: 2024,
+          returnBps: 2660,
+          source: "system_seed",
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: "dddd2222-2222-4222-8222-222222222222",
+          instrumentId: wlFundId,
+          year: 2024,
+          returnBps: 2635,
+          source: "manual",
+          updatedAt: FIXED_ISO,
+        },
+      ],
+      watchlistMonthlyReturns: [
+        {
+          id: "eeee1111-1111-4111-8111-111111111111",
+          instrumentId: wlEtfId,
+          yearMonth: "2025-01",
+          closePrice: "105.420",
+          returnBps: 312,
+          source: "csv",
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: "eeee2222-2222-4222-8222-222222222222",
+          instrumentId: wlEtfId,
+          yearMonth: "2025-02",
+          closePrice: "104.800",
+          returnBps: null,
+          source: "csv",
+          updatedAt: FIXED_ISO,
+        },
+      ],
+    },
+  };
+}
+
+describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
+  it("acepta backups completos y vacíos válidos en schemaVersion 1, 2 y 3", () => {
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV1())).toEqual(
       [],
     );
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV2())).toEqual(
+      [],
+    );
+    expect(BackupIntegrityValidator.validate(buildValidDemoBackupV3())).toEqual(
       [],
     );
 
@@ -192,13 +366,28 @@ describe("BackupIntegrityValidator (v1 y v2)", () => {
       },
     };
     expect(BackupIntegrityValidator.validate(emptyV2)).toEqual([]);
+
+    const emptyV3: BackupFileV3Dto = {
+      schemaVersion: 3,
+      exportedAt: FIXED_ISO,
+      appVersion: "1.0.0",
+      data: {
+        ...emptyV2.data,
+        watchlistInstruments: [],
+        watchlistLinks: [],
+        watchlistTags: [],
+        watchlistAnnualReturns: [],
+        watchlistMonthlyReturns: [],
+      },
+    };
+    expect(BackupIntegrityValidator.validate(emptyV3)).toEqual([]);
   });
 
-  it("detecta schemaVersion distinta de 1 y 2 en runtime", () => {
-    const backup = buildValidDemoBackupV2();
+  it("detecta schemaVersion distinta de 1, 2 y 3 en runtime", () => {
+    const backup = buildValidDemoBackupV3();
     const invalidVersionBackup = {
       ...backup,
-      schemaVersion: 3,
+      schemaVersion: 4,
     } as unknown as BackupFileDto;
 
     const errors = BackupIntegrityValidator.validate(invalidVersionBackup);
@@ -633,6 +822,58 @@ describe("BackupIntegrityValidator (v1 y v2)", () => {
     });
     expect(blankFields.some((e) => e.includes("name"))).toBe(true);
     expect(blankFields.some((e) => e.includes("benchmarkKey"))).toBe(true);
+
+    // linkedVehicleId duplicado entre dos analysisInstruments (viola UNIQUE(user_id, linked_vehicle_id))
+    const etf = backup.data.analysisInstruments[2];
+    if (etf && fund.linkedVehicleId !== null) {
+      const duplicateLinkedVehicle = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            benchmark,
+            fund,
+            { ...etf, linkedVehicleId: fund.linkedVehicleId },
+          ],
+        },
+      });
+      expect(
+        duplicateLinkedVehicle.some((e) =>
+          e.includes(fund.linkedVehicleId ?? ""),
+        ),
+      ).toBe(true);
+    }
+
+    // Índice de referencia en analysisInstruments no puede tener linkedVehicleId
+    if (fund.linkedVehicleId !== null) {
+      const indexWithVehicle = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          analysisInstruments: [
+            { ...benchmark, linkedVehicleId: fund.linkedVehicleId },
+            { ...fund, linkedVehicleId: null },
+          ],
+        },
+      });
+      expect(
+        indexWithVehicle.some((e) => e.includes("linkedVehicleId")),
+      ).toBe(true);
+    }
+
+    // Retrocompatibilidad v2: instrumento no-índice sin linkedVehicleId sigue siendo válido
+    const legacyUnlinkedV2 = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        analysisInstruments: [
+          benchmark,
+          { ...fund, linkedVehicleId: null },
+          ...backup.data.analysisInstruments.slice(2),
+        ],
+      },
+    });
+    expect(legacyUnlinkedV2).toEqual([]);
   });
 
   it("en v2 valida FKs de instrumentId, unicidad de ID y claves compuestas en instrumentAnnualReturns e instrumentMonthlyReturns", () => {
@@ -811,5 +1052,314 @@ describe("BackupIntegrityValidator (v1 y v2)", () => {
         missingKeyForBenchmark.some((e) => e.includes("benchmarkKey")),
       ).toBe(true);
     }
+  });
+
+  it("en v3 valida tablas de análisis + Watchlist instruments (FKs linkedVehicleId y benchmarkInstrumentId hacia índice, auto-referencia, ciclos, terBps, unicidades)", () => {
+    const backup = buildValidDemoBackupV3();
+    const missingId = "99999999-9999-4999-8999-999999999999";
+    const wlMsci = backup.data.watchlistInstruments[0];
+    const wlSp500 = backup.data.watchlistInstruments[1];
+    const wlFund = backup.data.watchlistInstruments[2];
+    const wlEtf = backup.data.watchlistInstruments[3];
+    const vehicle0 = backup.data.vehicles[0];
+    if (!wlMsci || !wlSp500 || !wlFund || !wlEtf || !vehicle0) {
+      return;
+    }
+
+    // 1. También valida errores en tablas de Análisis dentro de v3
+    const firstAnalysisAnnual = backup.data.instrumentAnnualReturns[0];
+    if (firstAnalysisAnnual) {
+      expect(
+        BackupIntegrityValidator.validate({
+          ...backup,
+          data: {
+            ...backup.data,
+            instrumentAnnualReturns: [
+              { ...firstAnalysisAnnual, instrumentId: missingId },
+            ],
+          },
+        }).some((e) => e.includes(missingId)),
+      ).toBe(true);
+    }
+
+    // 2. linkedVehicleId inexistente y linkedVehicleId en índice
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            wlMsci,
+            { ...wlSp500, linkedVehicleId: vehicle0.id },
+            { ...wlFund, linkedVehicleId: missingId },
+            wlEtf,
+          ],
+        },
+      }).length,
+    ).toBeGreaterThanOrEqual(2);
+
+    // 3. benchmarkInstrumentId inexistente, apuntando a no-índice y auto-referencia
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            wlMsci,
+            wlSp500,
+            { ...wlFund, benchmarkInstrumentId: missingId },
+            wlEtf,
+          ],
+        },
+      }).some((e) => e.includes(missingId)),
+    ).toBe(true);
+
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            wlMsci,
+            wlSp500,
+            wlFund,
+            { ...wlEtf, benchmarkInstrumentId: wlFund.id },
+          ],
+        },
+      }).some((e) => e.includes("índice")),
+    ).toBe(true);
+
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            wlMsci,
+            { ...wlSp500, benchmarkInstrumentId: wlSp500.id },
+            wlFund,
+            wlEtf,
+          ],
+        },
+      }).some((e) => e.includes("sí mismo")),
+    ).toBe(true);
+
+    // 4. Ciclo entre índices en benchmarkInstrumentId
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            { ...wlMsci, benchmarkInstrumentId: wlSp500.id },
+            { ...wlSp500, benchmarkInstrumentId: wlMsci.id },
+            wlFund,
+            wlEtf,
+          ],
+        },
+      }).some((e) => e.includes("ciclo")),
+    ).toBe(true);
+
+    // 5. terBps fuera de rango, name vacío y benchmarkKey duplicado
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistInstruments: [
+            wlMsci,
+            { ...wlSp500, benchmarkKey: "msci_world_eur" },
+            { ...wlFund, name: "   ", terBps: 10_001 },
+            wlEtf,
+          ],
+        },
+      }).length,
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("en v3 rechaza infracciones OWASP en watchlistLinks (http://, javascript:, credenciales, >10 enlaces) y en watchlistTags (>15 tags, duplicados, normalizedTag incoherente)", () => {
+    const backup = buildValidDemoBackupV3();
+    const firstLink = backup.data.watchlistLinks[0];
+    const firstTag = backup.data.watchlistTags[0];
+    const wlFund = backup.data.watchlistInstruments[2];
+    if (!firstLink || !firstTag || !wlFund) {
+      return;
+    }
+
+    // 1. URLs no-https / javascript / credenciales embebidas
+    for (const badUrl of [
+      "http://www.morningstar.es/fondo",
+      "javascript:alert(1)",
+      "https://user:pass@evil.example.com/path",
+      "data:text/html,<script>alert(1)</script>",
+    ]) {
+      const errs = BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistLinks: [{ ...firstLink, url: badUrl }],
+        },
+      });
+      expect(errs.some((e) => e.includes("https://"))).toBe(true);
+    }
+
+    // 2. Más de 10 enlaces en un mismo instrumento
+    const elevenLinks = Array.from({ length: 11 }, (_, idx) => ({
+      ...firstLink,
+      id: `bbbb0000-0000-4000-8000-${String(idx + 1).padStart(12, "0")}`,
+      label: `Enlace ${idx + 1}`,
+      url: `https://example.com/link-${idx + 1}`,
+      sortOrder: idx,
+    }));
+    const tooManyLinksErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        watchlistLinks: elevenLinks,
+      },
+    });
+    expect(tooManyLinksErrors.some((e) => e.includes("10"))).toBe(true);
+
+    // 3. Más de 15 tags en un mismo instrumento
+    const sixteenTags = Array.from({ length: 16 }, (_, idx) => ({
+      ...firstTag,
+      id: `cccc0000-0000-4000-8000-${String(idx + 1).padStart(12, "0")}`,
+      tag: `Etiqueta ${idx + 1}`,
+      normalizedTag: `etiqueta ${idx + 1}`,
+    }));
+    const tooManyTagsErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        watchlistTags: sixteenTags,
+      },
+    });
+    expect(tooManyTagsErrors.some((e) => e.includes("15"))).toBe(true);
+
+    // 4. Tag duplicado por normalizedTag y tag con normalizedTag manipulado
+    const dupTagErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        watchlistTags: [
+          firstTag,
+          {
+            ...firstTag,
+            id: "cccc9999-9999-4999-8999-999999999999",
+            tag: "INDEXADO",
+            normalizedTag: "indexado",
+          },
+        ],
+      },
+    });
+    expect(dupTagErrors.some((e) => e.includes("indexado"))).toBe(true);
+
+    const mismatchedTagErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        watchlistTags: [
+          {
+            ...firstTag,
+            tag: "Quality",
+            normalizedTag: "otro-valor",
+          },
+        ],
+      },
+    });
+    expect(mismatchedTagErrors.some((e) => e.includes("normalizedTag"))).toBe(
+      true,
+    );
+
+    // 5. FK instrumentId rota en links y tags
+    const missingId = "99999999-9999-4999-8999-999999999999";
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistLinks: [{ ...firstLink, instrumentId: missingId }],
+          watchlistTags: [{ ...firstTag, instrumentId: missingId }],
+        },
+      }).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it("en v3 valida watchlistAnnualReturns y watchlistMonthlyReturns (FKs, unicidades, rangos e invariante mensual)", () => {
+    const backup = buildValidDemoBackupV3();
+    const missingId = "99999999-9999-4999-8999-999999999999";
+    const firstAnnual = backup.data.watchlistAnnualReturns[0];
+    const firstMonthly = backup.data.watchlistMonthlyReturns[0];
+    if (!firstAnnual || !firstMonthly) {
+      return;
+    }
+
+    // Annual: FK rota, duplicado (instrumentId, year), rangos
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistAnnualReturns: [{ ...firstAnnual, instrumentId: missingId }],
+        },
+      }).some((e) => e.includes(missingId)),
+    ).toBe(true);
+
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistAnnualReturns: [
+            ...backup.data.watchlistAnnualReturns,
+            {
+              ...firstAnnual,
+              id: "dddd9999-9999-4999-8999-999999999999",
+            },
+          ],
+        },
+      }).some((e) => e.includes(String(firstAnnual.year))),
+    ).toBe(true);
+
+    // Monthly: FK rota, duplicado (instrumentId, yearMonth), ambos nulos e inválidos
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistMonthlyReturns: [
+            { ...firstMonthly, instrumentId: missingId },
+          ],
+        },
+      }).some((e) => e.includes(missingId)),
+    ).toBe(true);
+
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistMonthlyReturns: [
+            { ...firstMonthly, closePrice: null, returnBps: null },
+          ],
+        },
+      }).some((e) => e.includes(firstMonthly.yearMonth)),
+    ).toBe(true);
+
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: {
+          ...backup.data,
+          watchlistMonthlyReturns: [
+            ...backup.data.watchlistMonthlyReturns,
+            {
+              ...firstMonthly,
+              id: "eeee9999-9999-4999-8999-999999999999",
+            },
+          ],
+        },
+      }).some((e) => e.includes(firstMonthly.yearMonth)),
+    ).toBe(true);
   });
 });

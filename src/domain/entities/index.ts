@@ -11,4 +11,5 @@ export type { Vehicle } from "@/domain/entities/Vehicle";
 export type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
 export type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
 export type { WatchlistLink } from "@/domain/entities/WatchlistLink";
+export type { WatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 export type { WatchlistTag } from "@/domain/entities/WatchlistTag";

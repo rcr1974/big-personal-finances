@@ -288,7 +288,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `AnnualReturnOrigin` | `explicit`, `computed_monthly`, `missing` | Anual explícito, Compuesto 12m, N/D |
 | `MonthlyReturnOrigin` | `stored`, `derived_from_price`, `missing` | Registrado, Derivado de precio, N/D |
 | `CsvGranularity` | `auto`, `annual`, `monthly` | Detección automática, Anual, Mensual |
-| `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico (Fecha, Último / % var.), Anual (Año, % var.) |
+| `CsvDetectedFormat` | `investing_monthly`, `generic_monthly`, `annual` | Investing.com (Fecha, Último, % var.), Mensual genérico / Yahoo (Fecha, Adj Close / % var.), Anual (Año, % var.) |
 | `CsvConflictPolicy` | `skip_conflicts`, `overwrite_conflicts`, `replace_all` | Omitir existentes, Sobrescribir datos existentes, Reemplazar serie completa |
 | `CsvPreviewRowStatus` | `new`, `overwrite`, `skipped`, `ignored_empty`, `error` | Nuevo, Actualiza existente, Omitido, N/D ignorado, Error |
 | `WatchlistLinkProvider` | `morningstar`, `finect`, `justetf`, `prospectus`, `other` | Morningstar, Finect, JustETF, Folleto / KID, Otro |
@@ -366,7 +366,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **13** | `GET /api/instruments/:id/detail` | `GetInstrumentDetail` | `?year=YYYY` (Matriz Año × 12 Meses + Gráfica 7). |
 | **13** | `PUT /api/instruments/:id/monthly-returns` | `UpsertMonthlyReturns` | Upsert/eliminación atómica de registros mensuales (`closePrice` y/o `returnBps`, `deletions`). |
 | **13** | `DELETE /api/instruments/:id/monthly-returns/:yearMonth` | `DeleteMonthlyReturn` | HTTP `204`. |
-| **13** | `POST /api/instruments/:id/import-csv/preview` | `PreviewInstrumentCsvImport` | Autodetecta formato y valida CSV (incl. Investing.com ES e `ignored_empty`) sin escribir en BD. |
+| **13** | `POST /api/instruments/:id/import-csv/preview` | `PreviewInstrumentCsvImport` | Autodetecta formato y valida CSV (incl. Investing.com ES, Yahoo Finance `Adj Close` e `ignored_empty`) sin escribir en BD. |
 | **13** | `POST /api/instruments/:id/import-csv/apply` | `ImportInstrumentCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
 | **14** | `GET /api/watchlist` | `ListWatchlistInstruments` | Catálogo Watchlist con `links`, `tags`, `inPortfolio` y semilla MSCI World garantizada. |
 | **14** | `POST /api/watchlist` | `CreateWatchlistInstrument` | HTTP `201`; atómico (`UnitOfWork`) con `links` (`https://`) y `tags`. |

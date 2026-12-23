@@ -309,6 +309,29 @@ export const watchlistAnnualReturns = sqliteTable(
   ],
 );
 
+export const watchlistMonthlyReturns = sqliteTable(
+  "watchlist_monthly_returns",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    instrumentId: text("instrument_id")
+      .notNull()
+      .references(() => watchlistInstruments.id, { onDelete: "cascade" }),
+    yearMonth: text("year_month").notNull(),
+    closePrice: text("close_price"),
+    returnBps: integer("return_bps"),
+    source: text("source").$type<ReturnSource>().notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("watchlist_monthly_returns_user_instrument_month_idx").on(
+      table.userId,
+      table.instrumentId,
+      table.yearMonth,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -324,4 +347,5 @@ export const schema = {
   watchlistLinks,
   watchlistTags,
   watchlistAnnualReturns,
+  watchlistMonthlyReturns,
 };

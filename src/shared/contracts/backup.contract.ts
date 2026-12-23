@@ -8,6 +8,7 @@ import {
   ReturnSourceSchema,
   TransactionTypeSchema,
   VehicleTypeSchema,
+  WatchlistLinkProviderSchema,
 } from "./enums.contract";
 import {
   AnalysisYearSchema,
@@ -16,6 +17,7 @@ import {
 } from "./instruments.contract";
 import { DataCountsSchema } from "./settings.contract";
 import { InfoUnitsSchema, NonNegativeCentsSchema } from "./vehicles.contract";
+import { SafeHttpsUrlSchema, TerBpsSchema } from "./watchlist.contract";
 
 export const BackupSettingsSchema = z.object({
   currency: z.literal("EUR"),
@@ -132,6 +134,63 @@ export const BackupInstrumentMonthlyReturnSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const BackupWatchlistInstrumentSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(120),
+  isin: z.string().max(20).nullable(),
+  ticker: z.string().max(24).nullable(),
+  morningstarId: z.string().max(32).nullable(),
+  type: InstrumentTypeSchema,
+  assetManager: z.string().max(100).nullable(),
+  terBps: TerBpsSchema.nullable(),
+  benchmarkInstrumentId: z.string().uuid().nullable(),
+  benchmarkLabel: z.string().max(120).nullable(),
+  linkedVehicleId: z.string().uuid().nullable(),
+  benchmarkKey: z.string().max(40).nullable(),
+  isBenchmark: z.boolean(),
+  description: z.string().max(2000).nullable(),
+  notes: z.string().max(2000).nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export const BackupWatchlistLinkSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  provider: WatchlistLinkProviderSchema,
+  label: z.string().min(1).max(60),
+  url: SafeHttpsUrlSchema,
+  sortOrder: z.number().int().min(0),
+  createdAt: z.string().datetime(),
+});
+
+export const BackupWatchlistTagSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  tag: z.string().min(1).max(40),
+  normalizedTag: z.string().min(1).max(40),
+  createdAt: z.string().datetime(),
+});
+
+export const BackupWatchlistAnnualReturnSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  year: AnalysisYearSchema,
+  returnBps: ReturnBpsSchema,
+  source: ReturnSourceSchema,
+  updatedAt: z.string().datetime(),
+});
+
+export const BackupWatchlistMonthlyReturnSchema = z.object({
+  id: z.string().uuid(),
+  instrumentId: z.string().uuid(),
+  yearMonth: YearMonthSchema,
+  closePrice: ClosePriceTextSchema.nullable(),
+  returnBps: ReturnBpsSchema.nullable(),
+  source: ReturnSourceSchema,
+  updatedAt: z.string().datetime(),
+});
+
 const BackupCommonDataShape = {
   settings: BackupSettingsSchema,
   accounts: z.array(BackupAccountSchema),
@@ -140,6 +199,20 @@ const BackupCommonDataShape = {
   valuations: z.array(BackupValuationSchema),
   transactions: z.array(BackupTransactionSchema),
   goals: z.array(BackupGoalSchema),
+};
+
+const BackupAnalysisDataShape = {
+  analysisInstruments: z.array(BackupAnalysisInstrumentSchema),
+  instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
+  instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
+};
+
+const BackupWatchlistDataShape = {
+  watchlistInstruments: z.array(BackupWatchlistInstrumentSchema),
+  watchlistLinks: z.array(BackupWatchlistLinkSchema),
+  watchlistTags: z.array(BackupWatchlistTagSchema),
+  watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
+  watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
 };
 
 export const BackupFileV1Schema = z.object({
@@ -157,17 +230,29 @@ export const BackupFileV2Schema = z.object({
   appVersion: z.string().min(1),
   data: z.object({
     ...BackupCommonDataShape,
-    analysisInstruments: z.array(BackupAnalysisInstrumentSchema),
-    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
-    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
+    ...BackupAnalysisDataShape,
   }),
 });
 
 export type BackupFileV2Dto = z.infer<typeof BackupFileV2Schema>;
 
+export const BackupFileV3Schema = z.object({
+  schemaVersion: z.literal(3),
+  exportedAt: z.string().datetime(),
+  appVersion: z.string().min(1),
+  data: z.object({
+    ...BackupCommonDataShape,
+    ...BackupAnalysisDataShape,
+    ...BackupWatchlistDataShape,
+  }),
+});
+
+export type BackupFileV3Dto = z.infer<typeof BackupFileV3Schema>;
+
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
   BackupFileV2Schema,
+  BackupFileV3Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

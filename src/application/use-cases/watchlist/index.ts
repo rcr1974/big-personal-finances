@@ -1,4 +1,8 @@
 export {
+  CopyWatchlistToAnalysisUseCase,
+  type CopyWatchlistToAnalysisRepositories,
+} from "@/application/use-cases/watchlist/CopyWatchlistToAnalysis";
+export {
   CreateWatchlistInstrumentUseCase,
   type CreateWatchlistInstrumentRepositories,
 } from "@/application/use-cases/watchlist/CreateWatchlistInstrument";
@@ -7,6 +11,7 @@ export {
   DeleteWatchlistInstrumentUseCase,
   type DeleteWatchlistInstrumentRepositories,
 } from "@/application/use-cases/watchlist/DeleteWatchlistInstrument";
+export { DeleteWatchlistMonthlyReturnUseCase } from "@/application/use-cases/watchlist/DeleteWatchlistMonthlyReturn";
 export {
   EnsureWatchlistBenchmarkUseCase,
   type EnsureWatchlistBenchmarkRepositories,
@@ -15,7 +20,16 @@ export {
   GetWatchlistComparisonUseCase,
   type GetWatchlistComparisonQuery,
 } from "@/application/use-cases/watchlist/GetWatchlistComparison";
+export {
+  GetWatchlistDetailUseCase,
+  type GetWatchlistDetailQuery,
+} from "@/application/use-cases/watchlist/GetWatchlistDetail";
+export {
+  ImportWatchlistCsvUseCase,
+  type ImportWatchlistCsvRepositories,
+} from "@/application/use-cases/watchlist/ImportWatchlistCsv";
 export { ListWatchlistInstrumentsUseCase } from "@/application/use-cases/watchlist/ListWatchlistInstruments";
+export { PreviewWatchlistCsvImportUseCase } from "@/application/use-cases/watchlist/PreviewWatchlistCsvImport";
 export {
   UpdateWatchlistInstrumentUseCase,
   type UpdateWatchlistInstrumentRepositories,
@@ -28,3 +42,7 @@ export {
   UpsertWatchlistAnnualReturnsByYearUseCase,
   type UpsertWatchlistAnnualReturnsByYearRepositories,
 } from "@/application/use-cases/watchlist/UpsertWatchlistAnnualReturnsByYear";
+export {
+  UpsertWatchlistMonthlyReturnsUseCase,
+  type UpsertWatchlistMonthlyReturnsRepositories,
+} from "@/application/use-cases/watchlist/UpsertWatchlistMonthlyReturns";

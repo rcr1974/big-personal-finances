@@ -14,7 +14,7 @@ import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   BackupFileSchema,
-  BackupFileV2Schema,
+  BackupFileV3Schema,
 } from "@/shared/contracts/backup.contract";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import {
@@ -130,7 +130,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     expect(patched.lastBackupAt).toBeNull();
     expect(patched.updatedAt).toBe("2026-11-16T11:00:00.000Z");
 
-    // 3. POST /api/settings/demo-data puebla las 10 tablas (patrimonio + análisis)
+    // 3. POST /api/settings/demo-data puebla las 15 tablas (patrimonio + análisis + watchlist)
     clock.setIso("2026-11-17T09:00:00.000Z");
     const demoRes = await app.request("/api/settings/demo-data", {
       method: "POST",
@@ -149,17 +149,22 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       analysisInstruments: 4,
       instrumentAnnualReturns: 41,
       instrumentMonthlyReturns: 33,
+      watchlistInstruments: 5,
+      watchlistLinks: 7,
+      watchlistTags: 9,
+      watchlistAnnualReturns: 49,
+      watchlistMonthlyReturns: 33,
     });
 
-    // 4. GET /api/backup/export devuelve BackupFileV2Schema (schemaVersion: 2) y actualiza lastBackupAt
+    // 4. GET /api/backup/export devuelve BackupFileV3Schema (schemaVersion: 3) y actualiza lastBackupAt
     clock.setIso("2026-11-18T14:20:00.000Z");
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
     expect(exportRes.status).toBe(200);
-    const backup = BackupFileV2Schema.parse(await exportRes.json());
-    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(2);
-    expect(backup.schemaVersion).toBe(2);
+    const backup = BackupFileV3Schema.parse(await exportRes.json());
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(3);
+    expect(backup.schemaVersion).toBe(3);
     expect(backup.exportedAt).toBe("2026-11-18T14:20:00.000Z");
     expect(backup.data.accounts).toHaveLength(3);
     expect(backup.data.vehicles).toHaveLength(4);
@@ -170,6 +175,11 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     expect(backup.data.analysisInstruments).toHaveLength(4);
     expect(backup.data.instrumentAnnualReturns).toHaveLength(41);
     expect(backup.data.instrumentMonthlyReturns).toHaveLength(33);
+    expect(backup.data.watchlistInstruments).toHaveLength(5);
+    expect(backup.data.watchlistLinks).toHaveLength(7);
+    expect(backup.data.watchlistTags).toHaveLength(9);
+    expect(backup.data.watchlistAnnualReturns).toHaveLength(49);
+    expect(backup.data.watchlistMonthlyReturns).toHaveLength(33);
 
     const afterExportSettingsRes = await app.request("/api/settings", {
       headers: authHeaders(),
@@ -180,7 +190,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     );
     expect(afterExportSettings.lastBackupAt).toBe("2026-11-18T14:20:00.000Z");
 
-    // 5. POST /api/settings/reset borra todo, restablece defaults y re-siembra únicamente MSCI World
+    // 5. POST /api/settings/reset borra todo, restablece defaults y re-siembra MSCI World en Análisis y Watchlist
     clock.setIso("2026-11-19T18:00:00.000Z");
     const resetRes = await app.request("/api/settings/reset", {
       method: "POST",
@@ -195,7 +205,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       headers: authHeaders(),
     });
     expect(afterResetExportRes.status).toBe(200);
-    const afterResetBackup = BackupFileV2Schema.parse(
+    const afterResetBackup = BackupFileV3Schema.parse(
       await afterResetExportRes.json(),
     );
     expect(afterResetBackup.data.accounts).toEqual([]);
@@ -210,6 +220,14 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     );
     expect(afterResetBackup.data.instrumentAnnualReturns).toHaveLength(25);
     expect(afterResetBackup.data.instrumentMonthlyReturns).toEqual([]);
+    expect(afterResetBackup.data.watchlistInstruments).toHaveLength(1);
+    expect(afterResetBackup.data.watchlistInstruments[0]?.benchmarkKey).toBe(
+      MSCI_WORLD_BENCHMARK_KEY,
+    );
+    expect(afterResetBackup.data.watchlistAnnualReturns).toHaveLength(25);
+    expect(afterResetBackup.data.watchlistLinks).toEqual([]);
+    expect(afterResetBackup.data.watchlistTags).toEqual([]);
+    expect(afterResetBackup.data.watchlistMonthlyReturns).toEqual([]);
     expect(afterResetBackup.data.settings).toEqual({
       currency: "EUR",
       anomalyThresholdPct: 25,

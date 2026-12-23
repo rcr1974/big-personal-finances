@@ -20,7 +20,9 @@ import { ApiClientError } from "@/ui/api/http-client";
 import {
   useAnalysisInstruments,
   useDeleteAnalysisInstrument,
+  useImportInstrumentCsv,
   useInstrumentDetail,
+  usePreviewInstrumentCsvImport,
   useUpdateAnalysisInstrument,
   useUpsertAnnualReturns,
   useUpsertMonthlyReturns,
@@ -39,15 +41,15 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
-import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
+import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
+import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
 import {
   ManualReturnsDrawer,
   type ManualReturnsDrawerTab,
-} from "@/ui/features/analysis/ManualReturnsDrawer";
-import { MonthlyMatrixTable } from "@/ui/features/analysis/MonthlyMatrixTable";
-import { MonthlyYearChart } from "@/ui/features/analysis/MonthlyYearChart";
-import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
+} from "@/ui/components/domain/historical/ManualReturnsDrawer";
+import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
+import { MonthlyYearChart } from "@/ui/components/domain/historical/MonthlyYearChart";
+import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 
 function resolveKpiTone(bps: number | null | undefined): KpiCardTone {
   if (bps === null || bps === undefined || bps === 0) {
@@ -106,6 +108,8 @@ export function InstrumentDetailPage() {
   const upsertMonthlyMutation = useUpsertMonthlyReturns();
   const updateInstrumentMutation = useUpdateAnalysisInstrument();
   const deleteInstrumentMutation = useDeleteAnalysisInstrument();
+  const previewCsvMutation = usePreviewInstrumentCsvImport();
+  const importCsvMutation = useImportInstrumentCsv();
 
   const detail = detailQuery.data;
   const instrument = detail?.instrument ?? null;
@@ -517,6 +521,8 @@ export function InstrumentDetailPage() {
         onOpenChange={setCsvDialogOpen}
         instruments={csvInstruments}
         defaultInstrumentId={instrument?.id ?? null}
+        onPreviewCsv={(params) => previewCsvMutation.mutateAsync(params)}
+        onApplyCsv={(params) => importCsvMutation.mutateAsync(params)}
         onImported={(result) => {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,

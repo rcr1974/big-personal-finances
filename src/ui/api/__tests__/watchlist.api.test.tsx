@@ -3,24 +3,36 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
+  CsvImportApplyResponseDto,
+  CsvImportPreviewResponseDto,
   UpsertAnnualReturnsByYearResponseDto,
   UpsertAnnualReturnsResponseDto,
+  UpsertMonthlyReturnsResponseDto,
 } from "@/shared/contracts/instruments.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import type {
+  CopyWatchlistToAnalysisResponseDto,
   ListWatchlistInstrumentsResponseDto,
   WatchlistComparisonResponseDto,
+  WatchlistDetailResponseDto,
   WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
+import { instrumentsKeys } from "@/ui/api/instruments.api";
 import { useUpdateVehicle } from "@/ui/api/vehicles.api";
 import {
+  useCopyWatchlistToAnalysis,
   useCreateWatchlistInstrument,
   useDeleteWatchlistAnnualReturn,
   useDeleteWatchlistInstrument,
+  useDeleteWatchlistMonthlyReturn,
+  useImportWatchlistCsv,
+  usePreviewWatchlistCsvImport,
   useUpdateWatchlistInstrument,
   useUpsertWatchlistAnnualReturns,
   useUpsertWatchlistAnnualReturnsByYear,
+  useUpsertWatchlistMonthlyReturns,
   useWatchlistComparison,
+  useWatchlistDetail,
   useWatchlistInstruments,
   watchlistKeys,
 } from "@/ui/api/watchlist.api";
@@ -401,6 +413,245 @@ describe("watchlist.api", () => {
 
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: watchlistKeys.all,
+    });
+  });
+
+  it("useWatchlistDetail consulta GET /api/watchlist/:id/detail con query year opcional y valida con Zod", async () => {
+    const detailResponse: WatchlistDetailResponseDto = {
+      instrument: SAMPLE_WATCHLIST_INSTRUMENT,
+      availableYears: [2025, 2024],
+      selectedYear: 2025,
+      yearRows: [
+        {
+          year: 2025,
+          months: Array.from({ length: 12 }, (_, idx) => ({
+            month: idx + 1,
+            yearMonth: `2025-${String(idx + 1).padStart(2, "0")}`,
+            closePrice: idx === 11 ? "217.572" : null,
+            storedReturnBps: idx === 11 ? -298 : null,
+            effectiveReturnBps: idx === 11 ? -298 : null,
+            returnOrigin: idx === 11 ? "stored" : "missing",
+            source: idx === 11 ? "csv" : null,
+          })),
+          explicitAnnualReturnBps: 662,
+          explicitAnnualSource: "manual",
+          effectiveAnnualReturnBps: 662,
+          annualOrigin: "explicit",
+          monthsWithReturnCount: 1,
+        },
+      ],
+      selectedYearSeries: Array.from({ length: 12 }, (_, idx) => ({
+        month: idx + 1,
+        yearMonth: `2025-${String(idx + 1).padStart(2, "0")}`,
+        closePrice: idx === 11 ? "217.572" : null,
+        storedReturnBps: idx === 11 ? -298 : null,
+        effectiveReturnBps: idx === 11 ? -298 : null,
+        returnOrigin: idx === 11 ? "stored" : "missing",
+        source: idx === 11 ? "csv" : null,
+      })),
+      summary: {
+        yearsWithData: 2,
+        positiveYearsCount: 2,
+        cagrBps: 1609,
+        bestYear: { year: 2024, returnBps: 2641 },
+        worstYear: { year: 2025, returnBps: 662 },
+        positiveYearsRatio: 1,
+      },
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(detailResponse),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useWatchlistDetail(FUND_ID, 2025), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/watchlist/${FUND_ID}/detail?year=2025`,
+      expect.any(Object),
+    );
+    expect(result.current.data?.selectedYear).toBe(2025);
+    expect(result.current.data?.instrument.id).toBe(FUND_ID);
+  });
+
+  it("mutaciones mensuales y CSV de Watchlist (PUT/DELETE monthly, POST preview/apply) gestionan caché correctamente", async () => {
+    const monthlyRes: UpsertMonthlyReturnsResponseDto = {
+      instrumentId: FUND_ID,
+      upsertedCount: 2,
+      deletedCount: 1,
+    };
+    const previewRes: CsvImportPreviewResponseDto = {
+      isValid: true,
+      detectedFormat: "generic_monthly",
+      detectedGranularity: "monthly",
+      totalDataRows: 1,
+      validCount: 1,
+      newCount: 1,
+      overwriteCount: 0,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      errorCount: 0,
+      rows: [
+        {
+          lineNumber: 2,
+          period: "2025-12",
+          closePrice: "217.572",
+          returnBps: null,
+          status: "new",
+          existingSource: null,
+          errorMessage: null,
+        },
+      ],
+      errors: [],
+    };
+    const applyRes: CsvImportApplyResponseDto = {
+      importedCount: 1,
+      skippedCount: 0,
+      ignoredEmptyCount: 0,
+      granularity: "monthly",
+    };
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(createJsonResponse(monthlyRes))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(createJsonResponse(previewRes))
+      .mockResolvedValueOnce(createJsonResponse(applyRes));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const upsertMonthlyHook = renderHook(
+      () => useUpsertWatchlistMonthlyReturns(),
+      { wrapper: Wrapper },
+    );
+    const deleteMonthlyHook = renderHook(
+      () => useDeleteWatchlistMonthlyReturn(),
+      { wrapper: Wrapper },
+    );
+    const previewCsvHook = renderHook(() => usePreviewWatchlistCsvImport(), {
+      wrapper: Wrapper,
+    });
+    const importCsvHook = renderHook(() => useImportWatchlistCsv(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      await upsertMonthlyHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          entries: [
+            { yearMonth: "2025-12", closePrice: "217.572", returnBps: -298 },
+          ],
+          deletions: ["2025-11"],
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `/api/watchlist/${FUND_ID}/monthly-returns`,
+      expect.objectContaining({ method: "PUT" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: watchlistKeys.all });
+
+    invalidateSpy.mockClear();
+    await act(async () => {
+      await deleteMonthlyHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        yearMonth: "2025-12",
+      });
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `/api/watchlist/${FUND_ID}/monthly-returns/2025-12`,
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: watchlistKeys.all });
+
+    invalidateSpy.mockClear();
+    await act(async () => {
+      await previewCsvHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          granularity: "auto",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: "Date,Adj Close\n2025-12-01,217.572",
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      `/api/watchlist/${FUND_ID}/import-csv/preview`,
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await importCsvHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          granularity: "monthly",
+          conflictPolicy: "overwrite_conflicts",
+          csvContent: "Date,Adj Close\n2025-12-01,217.572",
+        },
+      });
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      `/api/watchlist/${FUND_ID}/import-csv/apply`,
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: watchlistKeys.all });
+  });
+
+  it("useCopyWatchlistToAnalysis envía POST /copy-to-analysis e invalida caché de ['watchlist'] y ['instruments']", async () => {
+    const copyRes: CopyWatchlistToAnalysisResponseDto = {
+      analysisInstrumentId: "55555555-5555-4555-8555-555555555555",
+      analysisInstrumentCreated: true,
+      annualCopiedCount: 2,
+      annualSkippedCount: 0,
+      monthlyCopiedCount: 12,
+      monthlySkippedCount: 0,
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(copyRes),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const copyHook = renderHook(() => useCopyWatchlistToAnalysis(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      const res = await copyHook.result.current.mutateAsync({
+        instrumentId: FUND_ID,
+        input: {
+          targetVehicleId: VEHICLE_ID,
+          conflictPolicy: "overwrite_conflicts",
+          linkVehicle: true,
+        },
+      });
+      expect(res.analysisInstrumentCreated).toBe(true);
+      expect(res.monthlyCopiedCount).toBe(12);
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/watchlist/${FUND_ID}/copy-to-analysis`,
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: watchlistKeys.all });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: instrumentsKeys.all,
     });
   });
 });

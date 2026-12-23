@@ -12,12 +12,12 @@ import {
   DataTableRow,
 } from "@/ui/components/DataTableCard";
 import { EmptyState } from "@/ui/components/EmptyState";
-import { Button } from "@/ui/components/ui/button";
-import { getReturnToneClass } from "@/ui/components/domain/historical/historical-utils";
 import {
   getAnnualOriginSubtitle,
+  getReturnToneClass,
   MONTH_SHORT_LABELS,
-} from "@/ui/features/analysis/utils";
+} from "@/ui/components/domain/historical/historical-utils";
+import { Button } from "@/ui/components/ui/button";
 import { cn } from "@/ui/lib/utils";
 
 type MatrixDisplayMode = "return" | "price";

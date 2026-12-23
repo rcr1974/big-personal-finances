@@ -5,7 +5,7 @@ import type { MonthlyCellDto } from "@/shared/contracts/instruments.contract";
 import {
   MonthlyYearChart,
   MonthlyYearTooltipContent,
-} from "@/ui/features/analysis/MonthlyYearChart";
+} from "@/ui/components/domain/historical/MonthlyYearChart";
 
 afterEach(() => {
   cleanup();
@@ -88,11 +88,9 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
     expect(prevButton).toBeEnabled();
     expect(nextButton).toBeDisabled();
 
-    // Navegar al año anterior con flecha izquierda
     await user.click(prevButton);
     expect(onSelectYear).toHaveBeenCalledWith(2025);
 
-    // Abrir selector de años en popover y elegir 2024
     await user.click(yearPickerButton);
     const option2026 = screen.getByRole("button", { name: "2026" });
     const option2024 = screen.getByRole("button", { name: "2024" });
@@ -134,11 +132,9 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
       />,
     );
 
-    // Con el popover cerrado, los años del histórico no se renderizan como pills en la cabecera
     expect(screen.queryByRole("button", { name: "2025" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "2011" })).not.toBeInTheDocument();
 
-    // En el año más antiguo (2001): anterior deshabilitado, siguiente habilitado (2002)
     expect(
       screen.getByRole("button", { name: "Año anterior" }),
     ).toBeDisabled();
@@ -148,7 +144,6 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
     await user.click(nextButton);
     expect(onSelectYear).toHaveBeenCalledWith(2002);
 
-    // Al abrir el popover se muestran los 25 años y se puede saltar directo a 2011
     await user.click(
       screen.getByRole("button", { name: /Seleccionar año mensual/i }),
     );
@@ -156,7 +151,6 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
     await user.click(screen.getByRole("button", { name: "2011" }));
     expect(onSelectYear).toHaveBeenCalledWith(2011);
 
-    // Si solo hay un año disponible, ambas flechas están deshabilitadas
     rerender(
       <MonthlyYearChart
         availableYears={[2025]}
@@ -185,7 +179,6 @@ describe("MonthlyYearChart (Gráfica 7)", () => {
       />,
     );
 
-    // Aviso / resumen accesible de meses N/D sin barra
     expect(
       screen.getByText(/Sin dato \(N\/D\) en: May, Jun/i),
     ).toBeInTheDocument();

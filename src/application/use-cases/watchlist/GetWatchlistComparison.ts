@@ -1,15 +1,19 @@
 import type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
 import type { WatchlistLink } from "@/domain/entities/WatchlistLink";
+import type { WatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 import type { WatchlistTag } from "@/domain/entities/WatchlistTag";
 import type {
   InstrumentAnnualReturnStats,
+  InstrumentMonthlyReturnStats,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
   WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import { InstrumentAnalyticsCalculator } from "@/domain/services/InstrumentAnalyticsCalculator";
+import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type {
   InstrumentType,
   WatchlistPortfolioFilter,
@@ -70,6 +74,46 @@ function buildAnnualStatsByInstrument(
   return result;
 }
 
+function buildMonthlyStatsByInstrument(
+  monthlyReturns: readonly WatchlistMonthlyReturn[],
+): Map<string, InstrumentMonthlyReturnStats> {
+  const statsMap = new Map<
+    string,
+    { count: number; firstYear: number; lastYear: number }
+  >();
+
+  for (const entry of monthlyReturns) {
+    const year = YearMonth.parse(entry.yearMonth).year;
+    const existing = statsMap.get(entry.instrumentId);
+    if (existing === undefined) {
+      statsMap.set(entry.instrumentId, {
+        count: 1,
+        firstYear: year,
+        lastYear: year,
+      });
+    } else {
+      existing.count += 1;
+      if (year < existing.firstYear) {
+        existing.firstYear = year;
+      }
+      if (year > existing.lastYear) {
+        existing.lastYear = year;
+      }
+    }
+  }
+
+  const result = new Map<string, InstrumentMonthlyReturnStats>();
+  for (const [instrumentId, stats] of statsMap.entries()) {
+    result.set(instrumentId, {
+      instrumentId,
+      count: stats.count,
+      firstYear: stats.firstYear,
+      lastYear: stats.lastYear,
+    });
+  }
+  return result;
+}
+
 function normalizeTagFilter(raw: string | undefined): string | undefined {
   if (raw === undefined) {
     return undefined;
@@ -107,6 +151,7 @@ export class GetWatchlistComparisonUseCase {
   private readonly linkRepository: WatchlistLinkRepository;
   private readonly tagRepository: WatchlistTagRepository;
   private readonly annualReturnRepository: WatchlistAnnualReturnRepository;
+  private readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
   private readonly vehicleRepository: VehicleRepository;
 
   constructor(
@@ -115,6 +160,7 @@ export class GetWatchlistComparisonUseCase {
     linkRepository: WatchlistLinkRepository,
     tagRepository: WatchlistTagRepository,
     annualReturnRepository: WatchlistAnnualReturnRepository,
+    monthlyReturnRepository: WatchlistMonthlyReturnRepository,
     vehicleRepository: VehicleRepository,
   ) {
     this.ensureWatchlistBenchmark = ensureWatchlistBenchmark;
@@ -122,6 +168,7 @@ export class GetWatchlistComparisonUseCase {
     this.linkRepository = linkRepository;
     this.tagRepository = tagRepository;
     this.annualReturnRepository = annualReturnRepository;
+    this.monthlyReturnRepository = monthlyReturnRepository;
     this.vehicleRepository = vehicleRepository;
   }
 
@@ -131,12 +178,13 @@ export class GetWatchlistComparisonUseCase {
   ): Promise<WatchlistComparisonResponseDto> {
     await this.ensureWatchlistBenchmark.execute(userId);
 
-    const [instruments, links, tags, annualReturns, vehicles] =
+    const [instruments, links, tags, annualReturns, monthlyReturns, vehicles] =
       await Promise.all([
         this.instrumentRepository.findAll(userId),
         this.linkRepository.findAll(userId),
         this.tagRepository.findAll(userId),
         this.annualReturnRepository.findAll(userId),
+        this.monthlyReturnRepository.findAll(userId),
         this.vehicleRepository.findAll(userId, { includeArchived: true }),
       ]);
 
@@ -178,6 +226,8 @@ export class GetWatchlistComparisonUseCase {
 
     const availableTags = collectAvailableTags(tags);
     const annualStatsByInstrument = buildAnnualStatsByInstrument(annualReturns);
+    const monthlyStatsByInstrument =
+      buildMonthlyStatsByInstrument(monthlyReturns);
     const portfolioIndex = buildPortfolioMatchIndex(vehicles);
 
     const allDtos = instruments.map((instrument) =>
@@ -190,6 +240,7 @@ export class GetWatchlistComparisonUseCase {
         links: linksByInstrument.get(instrument.id),
         tags: tagsByInstrument.get(instrument.id),
         stats: annualStatsByInstrument.get(instrument.id),
+        monthlyStats: monthlyStatsByInstrument.get(instrument.id),
       }),
     );
 
@@ -235,10 +286,14 @@ export class GetWatchlistComparisonUseCase {
     const scopedAnnualReturns = annualReturns.filter((entry) =>
       filteredIds.has(entry.instrumentId),
     );
+    const scopedMonthlyReturns = monthlyReturns.filter((entry) =>
+      filteredIds.has(entry.instrumentId),
+    );
 
     const comparison = InstrumentAnalyticsCalculator.buildComparison({
       instruments: filteredDtos,
       annualReturns: scopedAnnualReturns,
+      monthlyReturns: scopedMonthlyReturns,
       fromYear: query?.fromYear,
       toYear: query?.toYear,
       onlyCommonYears: query?.onlyCommonYears ?? false,

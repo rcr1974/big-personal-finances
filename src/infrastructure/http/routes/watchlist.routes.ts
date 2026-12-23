@@ -3,19 +3,30 @@ import { z } from "zod";
 import type { WatchlistUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
+import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import {
   AnalysisYearSchema,
+  CsvImportApplyInputSchema,
+  CsvImportApplyResponseSchema,
+  CsvImportPreviewInputSchema,
+  CsvImportPreviewResponseSchema,
+  InstrumentDetailQuerySchema,
   UpsertAnnualReturnsByYearInputSchema,
   UpsertAnnualReturnsByYearResponseSchema,
   UpsertAnnualReturnsInputSchema,
   UpsertAnnualReturnsResponseSchema,
+  UpsertMonthlyReturnsInputSchema,
+  UpsertMonthlyReturnsResponseSchema,
 } from "@/shared/contracts/instruments.contract";
 import {
+  CopyWatchlistToAnalysisInputSchema,
+  CopyWatchlistToAnalysisResponseSchema,
   CreateWatchlistInstrumentInputSchema,
   ListWatchlistInstrumentsResponseSchema,
   UpdateWatchlistInstrumentInputSchema,
   WatchlistComparisonQuerySchema,
   WatchlistComparisonResponseSchema,
+  WatchlistDetailResponseSchema,
   WatchlistInstrumentDtoSchema,
 } from "@/shared/contracts/watchlist.contract";
 
@@ -88,6 +99,18 @@ export function createWatchlistRoutes(
   });
 
   // Rutas parametrizadas por instrumento /:id
+  router.get("/:id/detail", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const query = InstrumentDetailQuerySchema.parse({
+      year: nonEmptyQueryParam(c.req.query("year")),
+    });
+    const result = await useCases.getDetail.execute(userId, instrumentId, {
+      year: query.year,
+    });
+    return c.json(WatchlistDetailResponseSchema.parse(result), 200);
+  });
+
   router.put("/:id/annual-returns", async (c) => {
     const userId = c.get("userId");
     const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
@@ -106,6 +129,62 @@ export function createWatchlistRoutes(
     const year = YearParamSchema.parse(c.req.param("year"));
     await useCases.deleteAnnualReturn.execute(userId, instrumentId, year);
     return c.body(null, 204);
+  });
+
+  router.put("/:id/monthly-returns", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, UpsertMonthlyReturnsInputSchema);
+    const result = await useCases.upsertMonthlyReturns.execute(
+      userId,
+      instrumentId,
+      input,
+    );
+    return c.json(UpsertMonthlyReturnsResponseSchema.parse(result), 200);
+  });
+
+  router.delete("/:id/monthly-returns/:yearMonth", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const yearMonth = YearMonthSchema.parse(c.req.param("yearMonth"));
+    await useCases.deleteMonthlyReturn.execute(userId, instrumentId, yearMonth);
+    return c.body(null, 204);
+  });
+
+  router.post("/:id/import-csv/preview", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, CsvImportPreviewInputSchema);
+    const result = await useCases.previewCsvImport.execute(
+      userId,
+      instrumentId,
+      input,
+    );
+    return c.json(CsvImportPreviewResponseSchema.parse(result), 200);
+  });
+
+  router.post("/:id/import-csv/apply", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, CsvImportApplyInputSchema);
+    const result = await useCases.importCsv.execute(
+      userId,
+      instrumentId,
+      input,
+    );
+    return c.json(CsvImportApplyResponseSchema.parse(result), 200);
+  });
+
+  router.post("/:id/copy-to-analysis", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, CopyWatchlistToAnalysisInputSchema);
+    const result = await useCases.copyToAnalysis.execute(
+      userId,
+      instrumentId,
+      input,
+    );
+    return c.json(CopyWatchlistToAnalysisResponseSchema.parse(result), 200);
   });
 
   router.patch("/:id", async (c) => {

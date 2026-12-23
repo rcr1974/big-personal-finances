@@ -17,6 +17,7 @@ import type {
   WatchlistAnnualReturn,
   WatchlistInstrument,
   WatchlistLink,
+  WatchlistMonthlyReturn,
   WatchlistTag,
 } from "@/domain/entities";
 
@@ -392,6 +393,44 @@ export interface WatchlistAnnualReturnRepository {
   insertMany(
     userId: string,
     items: readonly WatchlistAnnualReturn[],
+  ): Promise<void>;
+  countByUser(userId: string): Promise<number>;
+}
+
+export interface WatchlistMonthlyReturnRepository {
+  findAll(userId: string): Promise<WatchlistMonthlyReturn[]>;
+  findByInstrument(
+    userId: string,
+    instrumentId: string,
+  ): Promise<WatchlistMonthlyReturn[]>;
+  findByInstrumentAndYearMonth(
+    userId: string,
+    instrumentId: string,
+    yearMonth: string,
+  ): Promise<WatchlistMonthlyReturn | null>;
+  getStatsByInstrument(
+    userId: string,
+  ): Promise<Map<string, InstrumentMonthlyReturnStats>>;
+  upsert(userId: string, entry: WatchlistMonthlyReturn): Promise<void>;
+  upsertMany(
+    userId: string,
+    entries: readonly WatchlistMonthlyReturn[],
+  ): Promise<void>;
+  deleteByInstrumentAndYearMonth(
+    userId: string,
+    instrumentId: string,
+    yearMonth: string,
+  ): Promise<void>;
+  deleteByInstrumentAndYearMonths(
+    userId: string,
+    instrumentId: string,
+    yearMonths: readonly string[],
+  ): Promise<void>;
+  deleteByInstrument(userId: string, instrumentId: string): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(
+    userId: string,
+    items: readonly WatchlistMonthlyReturn[],
   ): Promise<void>;
   countByUser(userId: string): Promise<number>;
 }

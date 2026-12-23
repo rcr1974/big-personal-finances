@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   CalendarRange,
   ExternalLink,
   MoreHorizontal,
@@ -70,6 +71,9 @@ export interface ComparisonExcelTableProps<
   onEditMonthlyReturns?: (instrument: TInstrument) => void;
   onImportCsv?: (instrument: TInstrument) => void;
   onViewDetail?: (instrument: TInstrument) => void;
+  viewDetailLabel?: string;
+  onCopyToAnalysis?: (instrument: TInstrument) => void;
+  canCopyToAnalysis?: (instrument: TInstrument) => boolean;
   onEditMetadata: (instrument: TInstrument) => void;
   editMetadataLabel?: string;
   onDeleteInstrument: (instrument: TInstrument) => void;
@@ -115,6 +119,9 @@ export function ComparisonExcelTable<
   onEditMonthlyReturns,
   onImportCsv,
   onViewDetail,
+  viewDetailLabel = "Ver detalle mensual",
+  onCopyToAnalysis,
+  canCopyToAnalysis = (inst) => !inst.isBenchmark && inst.type !== "index",
   onEditMetadata,
   editMetadataLabel = "Editar metadatos",
   onDeleteInstrument,
@@ -449,16 +456,25 @@ export function ComparisonExcelTable<
                             onSelect={() => onViewDetail(instrument)}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
-                            Ver detalle mensual
+                            {viewDetailLabel}
                           </DropdownMenuItem>
                         ) : detailPath !== null ? (
                           <DropdownMenuItem asChild>
                             <Link to={detailPath}>
                               <ExternalLink className="h-3.5 w-3.5" />
-                              Ver detalle mensual
+                              {viewDetailLabel}
                             </Link>
                           </DropdownMenuItem>
                         ) : null}
+                        {onCopyToAnalysis !== undefined &&
+                          canCopyToAnalysis(instrument) && (
+                            <DropdownMenuItem
+                              onSelect={() => onCopyToAnalysis(instrument)}
+                            >
+                              <ArrowRightLeft className="h-3.5 w-3.5" />
+                              Copiar histórico a Análisis
+                            </DropdownMenuItem>
+                          )}
                         <DropdownMenuItem
                           onSelect={() => onEditMetadata(instrument)}
                         >
