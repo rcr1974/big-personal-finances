@@ -25,10 +25,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
+import { getReturnToneClass } from "@/ui/components/domain/historical/historical-utils";
 import {
   formatMonthYearLabel,
   getMonthlyReturnOriginLabel,
-  getReturnToneClass,
   MONTH_SHORT_LABELS,
 } from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";

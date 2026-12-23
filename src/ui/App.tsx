@@ -13,6 +13,7 @@ import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
+import { WatchlistPage } from "@/ui/features/watchlist/WatchlistPage";
 import { AppShell } from "@/ui/layout/AppShell";
 
 export function App() {
@@ -61,6 +62,7 @@ export function App() {
               <Route path="/goals" element={<GoalsPage />} />
               <Route path="/analysis" element={<AnalysisPage />} />
               <Route path="/analysis/:id" element={<InstrumentDetailPage />} />
+              <Route path="/watchlist" element={<WatchlistPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

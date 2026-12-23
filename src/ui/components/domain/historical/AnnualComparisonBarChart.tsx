@@ -10,11 +10,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { InstrumentComparisonRowDto } from "@/shared/contracts/instruments.contract";
 import { formatBpsToPercent } from "@/shared/formatters";
 import { ChartCard } from "@/ui/components/ChartCard";
 import { ChartTooltip } from "@/ui/components/ChartTooltip";
 import { EmptyState } from "@/ui/components/EmptyState";
+import {
+  getReturnToneClass,
+  type HistoricalComparisonRowLike,
+  MAX_BAR_CHART_INSTRUMENTS,
+  reconcileBarSelection,
+  resolveInitialBarSelection,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -22,18 +28,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
-import {
-  getReturnToneClass,
-  MAX_BAR_CHART_INSTRUMENTS,
-  reconcileBarSelection,
-  resolveInitialBarSelection,
-} from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
 
 export interface AnnualBarTooltipContentProps {
   active?: boolean | undefined;
   label?: string | number | undefined;
-  rows: readonly InstrumentComparisonRowDto[];
+  rows: readonly HistoricalComparisonRowLike[];
   colorByInstrumentId: ReadonlyMap<string, string>;
 }
 
@@ -69,7 +69,7 @@ export function AnnualBarTooltipContent({
 
 export interface AnnualComparisonBarChartProps {
   years: readonly number[];
-  rows: readonly InstrumentComparisonRowDto[];
+  rows: readonly HistoricalComparisonRowLike[];
   colorByInstrumentId: ReadonlyMap<string, string>;
   isLoading: boolean;
   error?: string | null;

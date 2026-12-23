@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
+  Bookmark,
   CalendarCheck2,
   ChartNoAxesCombined,
   Flag,
@@ -41,6 +42,7 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/transactions", label: "Transacciones", icon: ArrowLeftRight },
   { to: "/goals", label: "Objetivos", icon: Flag },
   { to: "/analysis", label: "Análisis", icon: ChartNoAxesCombined },
+  { to: "/watchlist", label: "Watchlist", icon: Bookmark },
 ];
 
 function HealthIndicator({ enabled }: { enabled: boolean }) {

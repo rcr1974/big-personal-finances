@@ -32,23 +32,23 @@ import {
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
 import { Switch } from "@/ui/components/ui/switch";
-import { AddYearBatchDrawer } from "@/ui/features/analysis/AddYearBatchDrawer";
-import { AnnualComparisonBarChart } from "@/ui/features/analysis/AnnualComparisonBarChart";
-import { AnnualComparisonLineChart } from "@/ui/features/analysis/AnnualComparisonLineChart";
-import { ComparisonExcelTable } from "@/ui/features/analysis/ComparisonExcelTable";
-import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
-import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
-import {
-  ManualReturnsDrawer,
-  type ManualReturnsDrawerTab,
-} from "@/ui/features/analysis/ManualReturnsDrawer";
+import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBatchDrawer";
+import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
+import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
+import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import {
   type AnalysisRangePreset,
   assignInstrumentColors,
   computePresetYearRange,
   matchesInstrumentSearch,
   parseYearInput,
-} from "@/ui/features/analysis/utils";
+} from "@/ui/components/domain/historical/historical-utils";
+import { CsvImportDialog } from "@/ui/features/analysis/CsvImportDialog";
+import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
+import {
+  ManualReturnsDrawer,
+  type ManualReturnsDrawerTab,
+} from "@/ui/features/analysis/ManualReturnsDrawer";
 import { cn } from "@/ui/lib/utils";
 
 export function AnalysisPage() {
@@ -217,6 +217,14 @@ export function AnalysisPage() {
   const allInstruments = useMemo(
     () => allRows.map((row) => row.instrument),
     [allRows],
+  );
+
+  const usedVehicleIds = useMemo(
+    () =>
+      allInstruments
+        .map((item) => item.linkedVehicleId)
+        .filter((id): id is string => id !== null),
+    [allInstruments],
   );
 
   const defaultBatchYear = useMemo(() => {
@@ -753,6 +761,9 @@ export function AnalysisPage() {
             isLoading={isInitialLoading}
             searchQuery={searchQuery}
             onClearSearch={() => setSearchQuery("")}
+            getInstrumentDetailPath={(instrument) =>
+              `/analysis/${instrument.id}`
+            }
             onAddYear={() => {
               setBatchSubmitError(null);
               setBatchDrawerOpen(true);
@@ -791,6 +802,7 @@ export function AnalysisPage() {
           }
         }}
         instrument={editingInstrument}
+        usedVehicleIds={usedVehicleIds}
         onSubmit={handleSubmitInstrument}
         isSubmitting={
           createInstrumentMutation.isPending ||

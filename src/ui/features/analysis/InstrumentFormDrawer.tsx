@@ -1,8 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { InstrumentTypeSchema } from "@/shared/contracts/enums.contract";
+import {
+  InstrumentTypeSchema,
+  type VehicleType,
+} from "@/shared/contracts/enums.contract";
 import {
   type AnalysisInstrumentDto,
   type CreateAnalysisInstrumentInput,
@@ -11,6 +14,7 @@ import {
 import { useVehicles } from "@/ui/api/vehicles.api";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { INSTRUMENT_TYPE_OPTIONS } from "@/ui/components/domain/historical/historical-utils";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -21,22 +25,52 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Textarea } from "@/ui/components/ui/textarea";
-import { INSTRUMENT_TYPE_OPTIONS } from "@/ui/features/analysis/utils";
+import { cn } from "@/ui/lib/utils";
 
 const NO_LINKED_VEHICLE = "__none__";
 const FORM_ID = "analysis-instrument-form";
 
-const InstrumentFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "El nombre es obligatorio")
-    .max(120, "Máximo 120 caracteres"),
-  isinOrTicker: z.string().trim().max(40, "Máximo 40 caracteres"),
-  type: InstrumentTypeSchema,
-  linkedVehicleId: z.string(),
-  notes: z.string().trim().max(500, "Máximo 500 caracteres"),
-});
+const VEHICLE_INSTRUMENT_TYPE_OPTIONS = INSTRUMENT_TYPE_OPTIONS.filter(
+  (option): option is { readonly value: VehicleType; readonly label: string } =>
+    option.value !== "index",
+);
+
+type InstrumentFormMode = "vehicle" | "index";
+
+const InstrumentFormSchema = z
+  .object({
+    mode: z.enum(["vehicle", "index"]),
+    name: z
+      .string()
+      .trim()
+      .min(1, "El nombre es obligatorio")
+      .max(120, "Máximo 120 caracteres"),
+    isinOrTicker: z.string().trim().max(40, "Máximo 40 caracteres"),
+    type: InstrumentTypeSchema,
+    linkedVehicleId: z.string(),
+    notes: z.string().trim().max(500, "Máximo 500 caracteres"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.mode === "vehicle") {
+      if (
+        data.linkedVehicleId === "" ||
+        data.linkedVehicleId === NO_LINKED_VEHICLE
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["linkedVehicleId"],
+          message: "Selecciona un vehículo de tu Cartera",
+        });
+      }
+      if (data.type === "index") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["type"],
+          message: "Selecciona el tipo de vehículo de inversión",
+        });
+      }
+    }
+  });
 
 type InstrumentFormValues = z.infer<typeof InstrumentFormSchema>;
 
@@ -44,7 +78,10 @@ function getDefaultValues(
   instrument: AnalysisInstrumentDto | null | undefined,
 ): InstrumentFormValues {
   if (instrument !== null && instrument !== undefined) {
+    const mode: InstrumentFormMode =
+      instrument.type === "index" ? "index" : "vehicle";
     return {
+      mode,
       name: instrument.name,
       isinOrTicker: instrument.isinOrTicker ?? "",
       type: instrument.type,
@@ -54,6 +91,7 @@ function getDefaultValues(
   }
 
   return {
+    mode: "vehicle",
     name: "",
     isinOrTicker: "",
     type: "fund",
@@ -66,6 +104,7 @@ export interface InstrumentFormDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   instrument?: AnalysisInstrumentDto | null;
+  usedVehicleIds?: readonly string[];
   onSubmit: (values: CreateAnalysisInstrumentInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -75,6 +114,7 @@ export function InstrumentFormDrawer({
   open,
   onOpenChange,
   instrument = null,
+  usedVehicleIds = [],
   onSubmit,
   isSubmitting = false,
   submitError = null,
@@ -86,11 +126,20 @@ export function InstrumentFormDrawer({
     { enabled: open },
   );
 
+  const lastAutoFilledRef = useRef<{
+    name: string;
+    isinOrTicker: string;
+  } | null>(null);
+
   const {
     register,
     control,
     handleSubmit,
     reset,
+    watch,
+    getValues,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm<InstrumentFormValues>({
     resolver: zodResolver(InstrumentFormSchema),
@@ -99,9 +148,66 @@ export function InstrumentFormDrawer({
 
   useEffect(() => {
     if (open) {
+      lastAutoFilledRef.current = null;
       reset(getDefaultValues(instrument));
     }
   }, [open, instrument, reset]);
+
+  const mode = watch("mode");
+  const isIndexMode = mode === "index";
+
+  const availableVehicles = useMemo(() => {
+    const allVehicles = vehiclesQuery.data?.vehicles ?? [];
+    const usedSet = new Set(usedVehicleIds);
+    const currentVehicleId = instrument?.linkedVehicleId ?? null;
+    return allVehicles.filter(
+      (vehicle) =>
+        !usedSet.has(vehicle.id) || vehicle.id === currentVehicleId,
+    );
+  }, [vehiclesQuery.data?.vehicles, usedVehicleIds, instrument]);
+
+  function handleModeChange(nextMode: InstrumentFormMode) {
+    if (isEditing || nextMode === mode) {
+      return;
+    }
+    setValue("mode", nextMode, { shouldValidate: false });
+    clearErrors();
+    if (nextMode === "index") {
+      setValue("type", "index", { shouldValidate: false });
+      setValue("linkedVehicleId", NO_LINKED_VEHICLE, {
+        shouldValidate: false,
+      });
+    } else {
+      setValue("type", "fund", { shouldValidate: false });
+      setValue("linkedVehicleId", NO_LINKED_VEHICLE, {
+        shouldValidate: false,
+      });
+    }
+  }
+
+  function handleSelectVehicle(vehicleId: string) {
+    setValue("linkedVehicleId", vehicleId, { shouldValidate: true });
+    const selectedVehicle = availableVehicles.find((v) => v.id === vehicleId);
+    if (selectedVehicle !== undefined && !isEditing) {
+      const currentName = getValues("name").trim();
+      const currentIsin = getValues("isinOrTicker").trim();
+      const prevAuto = lastAutoFilledRef.current;
+
+      if (currentName.length === 0 || currentName === prevAuto?.name) {
+        setValue("name", selectedVehicle.name, { shouldValidate: true });
+      }
+      if (currentIsin.length === 0 || currentIsin === prevAuto?.isinOrTicker) {
+        setValue("isinOrTicker", selectedVehicle.isinOrTicker ?? "", {
+          shouldValidate: false,
+        });
+      }
+      setValue("type", selectedVehicle.type, { shouldValidate: true });
+      lastAutoFilledRef.current = {
+        name: selectedVehicle.name,
+        isinOrTicker: selectedVehicle.isinOrTicker ?? "",
+      };
+    }
+  }
 
   function handleOpenChange(nextOpen: boolean) {
     if (isSubmitting && !nextOpen) {
@@ -111,12 +217,15 @@ export function InstrumentFormDrawer({
   }
 
   async function handleFormSubmit(values: InstrumentFormValues) {
+    const isIndex = values.mode === "index";
     const payload = CreateAnalysisInstrumentInputSchema.parse({
       name: values.name,
-      isinOrTicker: values.isinOrTicker.length > 0 ? values.isinOrTicker : null,
-      type: values.type,
-      linkedVehicleId:
-        values.linkedVehicleId === NO_LINKED_VEHICLE
+      isinOrTicker:
+        values.isinOrTicker.length > 0 ? values.isinOrTicker : null,
+      type: isIndex ? "index" : values.type,
+      linkedVehicleId: isIndex
+        ? null
+        : values.linkedVehicleId === NO_LINKED_VEHICLE
           ? null
           : values.linkedVehicleId,
       notes: values.notes.length > 0 ? values.notes : null,
@@ -125,7 +234,11 @@ export function InstrumentFormDrawer({
     await onSubmit(payload);
   }
 
-  const vehicles = vehiclesQuery.data?.vehicles ?? [];
+  const noVehiclesAvailable =
+    !isIndexMode &&
+    !vehiclesQuery.isLoading &&
+    !vehiclesQuery.isError &&
+    availableVehicles.length === 0;
 
   return (
     <DrawerShell
@@ -135,7 +248,7 @@ export function InstrumentFormDrawer({
       description={
         isEditing
           ? "Actualiza los metadatos del instrumento de análisis histórico."
-          : "Añade un fondo, ETF, acción, plan o índice para comparar su rentabilidad anual en EUR."
+          : "Vincula un vehículo de tu Cartera o añade un índice de referencia para comparar rentabilidades anuales en EUR."
       }
       footer={
         <>
@@ -169,16 +282,121 @@ export function InstrumentFormDrawer({
           <InlineBanner variant="error" message={submitError} />
         )}
 
+        {!isEditing && (
+          <div className="space-y-1.5">
+            <span className="block text-[13px] font-medium text-ink-primary">
+              Origen del instrumento
+            </span>
+            <div
+              role="group"
+              aria-label="Origen del instrumento de análisis"
+              className="grid grid-cols-2 gap-1 rounded-control border border-border bg-surface-subtle p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={mode === "vehicle"}
+                onClick={() => handleModeChange("vehicle")}
+                className={cn(
+                  "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
+                  mode === "vehicle"
+                    ? "bg-brand text-white shadow-card"
+                    : "text-ink-secondary hover:text-ink-primary",
+                )}
+              >
+                Vehículo de tu Cartera
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "index"}
+                onClick={() => handleModeChange("index")}
+                className={cn(
+                  "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
+                  mode === "index"
+                    ? "bg-brand text-white shadow-card"
+                    : "text-ink-secondary hover:text-ink-primary",
+                )}
+              >
+                Índice de referencia
+              </button>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Análisis se reserva a vehículos en Cartera e índices. Para
+              candidatos externos, utiliza la Watchlist.
+            </p>
+          </div>
+        )}
+
+        {!isIndexMode && (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="analysis-instrument-vehicle"
+              className="block text-[13px] font-medium text-ink-primary"
+            >
+              Vehículo de tu Cartera *
+            </label>
+            <Controller
+              name="linkedVehicleId"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={
+                    field.value === NO_LINKED_VEHICLE ? "" : field.value
+                  }
+                  onValueChange={handleSelectVehicle}
+                  disabled={availableVehicles.length === 0}
+                >
+                  <SelectTrigger
+                    id="analysis-instrument-vehicle"
+                    aria-invalid={
+                      errors.linkedVehicleId !== undefined ? "true" : undefined
+                    }
+                    className="min-w-0 [&>span]:truncate"
+                  >
+                    <SelectValue placeholder="Selecciona un vehículo sin análisis" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableVehicles.map((vehicle) => (
+                      <SelectItem key={vehicle.id} value={vehicle.id}>
+                        {vehicle.name} · {vehicle.institution}
+                        {vehicle.archivedAt !== null ? " (Archivado)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.linkedVehicleId?.message !== undefined && (
+              <p role="alert" className="text-xs text-negative">
+                {errors.linkedVehicleId.message}
+              </p>
+            )}
+            {noVehiclesAvailable && (
+              <InlineBanner
+                variant="info"
+                message="Ahora mismo no hay vehículos disponibles sin análisis en tu Cartera. Puedes crear un Índice de referencia o añadir nuevos vehículos en Cartera."
+              />
+            )}
+            <p className="text-xs text-ink-muted">
+              Solo informativo: nunca modifica saldos ni valoraciones de tu
+              cartera personal.
+            </p>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <label
             htmlFor="analysis-instrument-name"
             className="block text-[13px] font-medium text-ink-primary"
           >
-            Nombre del instrumento
+            {isIndexMode ? "Nombre del índice *" : "Nombre del instrumento *"}
           </label>
           <Input
             id="analysis-instrument-name"
-            placeholder="Ej. Fidelity MSCI World Index"
+            placeholder={
+              isIndexMode
+                ? "Ej. S&P 500 Net EUR"
+                : "Ej. Fidelity MSCI World Index"
+            }
             maxLength={120}
             aria-invalid={errors.name !== undefined ? "true" : undefined}
             aria-describedby={
@@ -199,7 +417,12 @@ export function InstrumentFormDrawer({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4",
+            !isIndexMode && "sm:grid-cols-2",
+          )}
+        >
           <div className="space-y-1.5">
             <label
               htmlFor="analysis-instrument-isin"
@@ -209,7 +432,7 @@ export function InstrumentFormDrawer({
             </label>
             <Input
               id="analysis-instrument-isin"
-              placeholder="Ej. IE00BYX5NX33"
+              placeholder={isIndexMode ? "Ej. SPX · NDDUWI" : "Ej. IE00BYX5NX33"}
               maxLength={40}
               className="font-mono"
               aria-invalid={
@@ -233,75 +456,44 @@ export function InstrumentFormDrawer({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="analysis-instrument-type"
-              className="block text-[13px] font-medium text-ink-primary"
-            >
-              Tipo de instrumento
-            </label>
-            <Controller
-              name="type"
-              control={control}
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger
-                    id="analysis-instrument-type"
-                    aria-invalid={
-                      errors.type !== undefined ? "true" : undefined
-                    }
-                  >
-                    <SelectValue placeholder="Selecciona un tipo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INSTRUMENT_TYPE_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          {!isIndexMode && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="analysis-instrument-type"
+                className="block text-[13px] font-medium text-ink-primary"
+              >
+                Tipo de instrumento
+              </label>
+              <Controller
+                name="type"
+                control={control}
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger
+                      id="analysis-instrument-type"
+                      aria-invalid={
+                        errors.type !== undefined ? "true" : undefined
+                      }
+                    >
+                      <SelectValue placeholder="Selecciona un tipo" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VEHICLE_INSTRUMENT_TYPE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errors.type?.message !== undefined && (
+                <p role="alert" className="text-xs text-negative">
+                  {errors.type.message}
+                </p>
               )}
-            />
-            {errors.type?.message !== undefined && (
-              <p role="alert" className="text-xs text-negative">
-                {errors.type.message}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="analysis-instrument-vehicle"
-            className="block text-[13px] font-medium text-ink-primary"
-          >
-            Vehículo de cartera vinculado (opcional)
-          </label>
-          <Controller
-            name="linkedVehicleId"
-            control={control}
-            render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="analysis-instrument-vehicle">
-                  <SelectValue placeholder="Sin vínculo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_LINKED_VEHICLE}>Sin vínculo</SelectItem>
-                  {vehicles.map((vehicle) => (
-                    <SelectItem key={vehicle.id} value={vehicle.id}>
-                      {vehicle.name} · {vehicle.institution}
-                      {vehicle.archivedAt !== null ? " (Archivado)" : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-          <p className="text-xs text-ink-muted">
-            Solo informativo: nunca modifica saldos ni valoraciones de tu
-            cartera personal.
-          </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">

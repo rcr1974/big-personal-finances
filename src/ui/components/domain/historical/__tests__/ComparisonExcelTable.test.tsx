@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InstrumentComparisonRowDto } from "@/shared/contracts/instruments.contract";
-import { ComparisonExcelTable } from "@/ui/features/analysis/ComparisonExcelTable";
+import type { WatchlistComparisonRowDto } from "@/shared/contracts/watchlist.contract";
+import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 
 afterEach(() => {
   cleanup();
@@ -107,6 +108,41 @@ const FIDELITY_ROW: InstrumentComparisonRowDto = {
   },
 };
 
+const WATCHLIST_ROW: WatchlistComparisonRowDto = {
+  instrument: {
+    id: "44444444-4444-4444-8444-444444444444",
+    name: "Fidelity MSCI World Watchlist",
+    isin: "IE00BYX5NX33",
+    ticker: "FMWI",
+    morningstarId: "F00000X06T",
+    type: "fund",
+    assetManager: "Fidelity International",
+    terBps: 12,
+    benchmarkInstrumentId: MSCI_ROW.instrument.id,
+    benchmarkInstrumentName: MSCI_ROW.instrument.name,
+    benchmarkLabel: null,
+    linkedVehicleId: null,
+    inPortfolio: true,
+    matchedVehicleId: "33333333-3333-4333-8333-333333333333",
+    matchedVehicleName: "Fidelity World Cartera",
+    benchmarkKey: null,
+    isBenchmark: false,
+    description: null,
+    notes: null,
+    links: [],
+    tags: ["RV Global", "Bajo TER"],
+    annualYearsCount: 2,
+    monthlyRecordsCount: 0,
+    firstYear: 2024,
+    lastYear: 2025,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  cellsByYear: FIDELITY_ROW.cellsByYear,
+  base100ByYear: FIDELITY_ROW.base100ByYear,
+  summary: FIDELITY_ROW.summary,
+};
+
 const YEARS_ASC = [2023, 2024, 2025];
 
 describe("ComparisonExcelTable", () => {
@@ -117,6 +153,7 @@ describe("ComparisonExcelTable", () => {
           years={YEARS_ASC}
           rows={[MSCI_ROW, FIDELITY_ROW]}
           isLoading={false}
+          getInstrumentDetailPath={(inst) => `/analysis/${inst.id}`}
           onAddYear={vi.fn()}
           onSaveCell={vi.fn()}
           onDeleteCell={vi.fn()}
@@ -154,7 +191,9 @@ describe("ComparisonExcelTable", () => {
       `/analysis/${FIDELITY_ROW.instrument.id}`,
     );
 
-    const headers = screen.getAllByRole("columnheader").map((th) => th.textContent?.trim());
+    const headers = screen
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.trim());
     expect(headers).toEqual([
       "Instrumento",
       "2025",
@@ -175,6 +214,71 @@ describe("ComparisonExcelTable", () => {
     expect(screen.getByText("N/D")).toBeInTheDocument();
   });
 
+  it("renderiza metadatos de Watchlist (En cartera, TER, #etiquetas), sin enlaces muertos ni controles de Spec 15", async () => {
+    const user = userEvent.setup();
+    const onSelectTag = vi.fn();
+    const onEditMetadata = vi.fn();
+    const onEditAnnualReturns = vi.fn();
+    const onDeleteInstrument = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <ComparisonExcelTable
+          years={YEARS_ASC}
+          rows={[WATCHLIST_ROW]}
+          isLoading={false}
+          subtitle="Haz clic en cualquier celda de año para editar"
+          onAddYear={vi.fn()}
+          onSaveCell={vi.fn()}
+          onDeleteCell={vi.fn()}
+          onEditAnnualReturns={onEditAnnualReturns}
+          onEditMetadata={onEditMetadata}
+          editMetadataLabel="Editar ficha"
+          onDeleteInstrument={onDeleteInstrument}
+          deleteLabel="Eliminar de Watchlist"
+          onSelectTag={onSelectTag}
+        />
+      </MemoryRouter>,
+    );
+
+    // Sin enlaces muertos a /watchlist/:id
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Fidelity MSCI World Watchlist"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("En cartera")).toBeInTheDocument();
+    expect(screen.getByText("TER 0,12%")).toBeInTheDocument();
+
+    const tagBtn = screen.getByRole("button", { name: "#RV Global" });
+    await user.click(tagBtn);
+    expect(onSelectTag).toHaveBeenCalledWith("RV Global");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Acciones para Fidelity MSCI World Watchlist/i,
+      }),
+    );
+
+    expect(
+      screen.getByRole("menuitem", { name: "Editar ficha" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Editar anuales" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Eliminar de Watchlist" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /Ver detalle/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /Editar mensuales/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /Importar CSV/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("abre popover inline al hacer clic en una celda con dato, valida Zod, guarda y permite eliminar dato", async () => {
     const user = userEvent.setup();
     const onSaveCell = vi.fn(async () => {});
@@ -186,6 +290,7 @@ describe("ComparisonExcelTable", () => {
           years={YEARS_ASC}
           rows={[MSCI_ROW, FIDELITY_ROW]}
           isLoading={false}
+          getInstrumentDetailPath={(inst) => `/analysis/${inst.id}`}
           onAddYear={vi.fn()}
           onSaveCell={onSaveCell}
           onDeleteCell={onDeleteCell}
@@ -214,7 +319,6 @@ describe("ComparisonExcelTable", () => {
     const input = within(popover).getByLabelText(/Rentabilidad anual/i);
     expect(input).toHaveValue("+6,62");
 
-    // Validación Zod de entrada inválida
     await user.clear(input);
     await user.type(input, "-150");
     await user.click(within(popover).getByRole("button", { name: "Guardar" }));
@@ -223,14 +327,16 @@ describe("ComparisonExcelTable", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(onSaveCell).not.toHaveBeenCalled();
 
-    // Valor válido
     await user.clear(input);
     await user.type(input, "+7,15");
     await user.click(within(popover).getByRole("button", { name: "Guardar" }));
 
-    expect(onSaveCell).toHaveBeenCalledWith(FIDELITY_ROW.instrument.id, 2025, 715);
+    expect(onSaveCell).toHaveBeenCalledWith(
+      FIDELITY_ROW.instrument.id,
+      2025,
+      715,
+    );
 
-    // Reabrir para probar Eliminar dato
     await user.click(cellTrigger);
     const popover2 = screen.getByRole("dialog");
     await user.click(
@@ -249,6 +355,7 @@ describe("ComparisonExcelTable", () => {
           years={YEARS_ASC}
           rows={[FIDELITY_ROW]}
           isLoading={false}
+          getInstrumentDetailPath={(inst) => `/analysis/${inst.id}`}
           onAddYear={vi.fn()}
           onSaveCell={onSaveCell}
           onDeleteCell={vi.fn()}
@@ -278,10 +385,14 @@ describe("ComparisonExcelTable", () => {
     await user.type(input, "5,25");
     await user.click(within(popover).getByRole("button", { name: "Guardar" }));
 
-    expect(onSaveCell).toHaveBeenCalledWith(FIDELITY_ROW.instrument.id, 2023, 525);
+    expect(onSaveCell).toHaveBeenCalledWith(
+      FIDELITY_ROW.instrument.id,
+      2023,
+      525,
+    );
   });
 
-  it("dispara + Añadir año, icono lápiz y menú ⋯ ampliado (Ver detalle mensual, Editar mensuales, Importar CSV) omitiendo Eliminar en MSCI World", async () => {
+  it("dispara + Añadir año, icono lápiz y menú ⋯ ampliado omitiendo Eliminar en MSCI World", async () => {
     const user = userEvent.setup();
     const onAddYear = vi.fn();
     const onEditAnnualReturns = vi.fn();
@@ -297,6 +408,7 @@ describe("ComparisonExcelTable", () => {
           years={YEARS_ASC}
           rows={[MSCI_ROW, FIDELITY_ROW]}
           isLoading={false}
+          getInstrumentDetailPath={(inst) => `/analysis/${inst.id}`}
           onAddYear={onAddYear}
           onSaveCell={vi.fn()}
           onDeleteCell={vi.fn()}
@@ -313,7 +425,6 @@ describe("ComparisonExcelTable", () => {
     await user.click(screen.getByRole("button", { name: /Añadir año/i }));
     expect(onAddYear).toHaveBeenCalledTimes(1);
 
-    // Icono lápiz en Fidelity
     await user.click(
       screen.getByRole("button", {
         name: /Editar anuales de Fidelity MSCI World Index/i,
@@ -321,7 +432,6 @@ describe("ComparisonExcelTable", () => {
     );
     expect(onEditAnnualReturns).toHaveBeenCalledWith(FIDELITY_ROW.instrument);
 
-    // Menú ⋯ en MSCI World: incluye Ver detalle mensual, Editar mensuales, Importar CSV y NO tiene Eliminar
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para MSCI World \(EUR, Acumulación\)/i,
@@ -347,7 +457,6 @@ describe("ComparisonExcelTable", () => {
     ).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
 
-    // Menú ⋯ en Fidelity: probar Editar mensuales, Importar CSV, Editar metadatos y Eliminar
     await user.click(
       screen.getByRole("button", {
         name: /Acciones para Fidelity MSCI World Index/i,

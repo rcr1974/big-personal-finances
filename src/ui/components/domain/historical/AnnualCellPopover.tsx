@@ -9,6 +9,10 @@ import {
   formatBpsToPercent,
   parsePercentInputToBps,
 } from "@/shared/formatters";
+import {
+  getReturnSourceLabel,
+  getReturnToneClass,
+} from "@/ui/components/domain/historical/historical-utils";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -16,10 +20,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/ui/components/ui/popover";
-import {
-  getReturnSourceLabel,
-  getReturnToneClass,
-} from "@/ui/features/analysis/utils";
 import { cn } from "@/ui/lib/utils";
 
 const AnnualCellValueSchema = z

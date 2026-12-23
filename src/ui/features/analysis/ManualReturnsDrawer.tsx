@@ -38,10 +38,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/ui/components/ui/tabs";
+import { parseYearInput } from "@/ui/components/domain/historical/historical-utils";
 import {
   MONTH_SHORT_LABELS,
   MONTHS_DESC_ORDER,
-  parseYearInput,
 } from "@/ui/features/analysis/utils";
 
 export type ManualReturnsDrawerTab = "annual" | "monthly";

@@ -5,12 +5,12 @@ import type { InstrumentComparisonRowDto } from "@/shared/contracts/instruments.
 import {
   AnnualBarTooltipContent,
   AnnualComparisonBarChart,
-} from "@/ui/features/analysis/AnnualComparisonBarChart";
+} from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import {
   AnnualComparisonLineChart,
   AnnualLineTooltipContent,
-} from "@/ui/features/analysis/AnnualComparisonLineChart";
-import { assignInstrumentColors } from "@/ui/features/analysis/utils";
+} from "@/ui/components/domain/historical/AnnualComparisonLineChart";
+import { assignInstrumentColors } from "@/ui/components/domain/historical/historical-utils";
 
 afterEach(() => {
   cleanup();
@@ -35,7 +35,8 @@ function makeRow(
       year,
       returnBps: val,
       origin: val !== null ? "explicit" : "missing",
-      source: val !== null ? (options?.isBenchmark ? "system_seed" : "manual") : null,
+      source:
+        val !== null ? (options?.isBenchmark ? "system_seed" : "manual") : null,
     };
     base100ByYear[String(year)] = options?.base100?.[year] ?? null;
   }
@@ -115,13 +116,14 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
       />,
     );
 
-    expect(screen.getByText("Rentabilidad anual comparada")).toBeInTheDocument();
+    expect(
+      screen.getByText("Rentabilidad anual comparada"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Máx. 5 instrumentos")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /^Elegir \(5\/5\)$/i }),
     ).toBeInTheDocument();
 
-    // Los 5 primeros tienen chip activo y el 6.º (Groupama) no
     expect(
       screen.getByRole("button", {
         name: /Quitar MSCI World \(EUR, Acumulación\)/i,
@@ -131,7 +133,6 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
       screen.queryByRole("button", { name: /Quitar Groupama Trésorerie IC/i }),
     ).not.toBeInTheDocument();
 
-    // Abrir selector con 5/5: el 6.º está deshabilitado por límite máximo
     await user.click(
       screen.getByRole("button", { name: /^Elegir \(5\/5\)$/i }),
     );
@@ -140,7 +141,6 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
     });
     expect(groupamaOption).toBeDisabled();
 
-    // Cerrar popover y deseleccionar MSCI World
     await user.keyboard("{Escape}");
     await user.click(
       screen.getByRole("button", {
@@ -157,7 +157,6 @@ describe("AnnualComparisonBarChart (Gráfica 5)", () => {
       screen.getByRole("button", { name: /^Elegir \(4\/5\)$/i }),
     ).toBeInTheDocument();
 
-    // Ahora sí se puede seleccionar Groupama (5/5)
     await user.click(
       screen.getByRole("button", { name: /^Elegir \(4\/5\)$/i }),
     );
@@ -256,11 +255,13 @@ describe("AnnualComparisonLineChart (Gráfica 6)", () => {
       screen.getByText("Evolución anual multi-instrumento"),
     ).toBeInTheDocument();
 
-    // Los 6 instrumentos están activos por defecto (incluido el 6.º y MSCI World)
     for (const row of SIX_ROWS) {
       expect(
         screen.getByRole("button", {
-          name: new RegExp(`Ocultar ${row.instrument.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"),
+          name: new RegExp(
+            `Ocultar ${row.instrument.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+            "i",
+          ),
         }),
       ).toBeInTheDocument();
     }
@@ -268,7 +269,6 @@ describe("AnnualComparisonLineChart (Gráfica 6)", () => {
       screen.queryByRole("button", { name: /Mostrar ocultos/i }),
     ).not.toBeInTheDocument();
 
-    // Ocultar MSCI World y Groupama
     await user.click(
       screen.getByRole("button", {
         name: /Ocultar MSCI World \(EUR, Acumulación\)/i,
@@ -285,7 +285,6 @@ describe("AnnualComparisonLineChart (Gráfica 6)", () => {
     });
     expect(hiddenBtn).toBeInTheDocument();
 
-    // Abrir popover de ocultos y reactivar todos
     await user.click(hiddenBtn);
     const popover = screen.getByRole("dialog");
     expect(
