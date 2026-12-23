@@ -87,14 +87,20 @@ import {
 } from "@/application/use-cases/vehicles";
 import {
   CreateWatchlistInstrumentUseCase,
+  DeleteWatchlistAnnualReturnUseCase,
   DeleteWatchlistInstrumentUseCase,
   EnsureWatchlistBenchmarkUseCase,
+  GetWatchlistComparisonUseCase,
   ListWatchlistInstrumentsUseCase,
   UpdateWatchlistInstrumentUseCase,
+  UpsertWatchlistAnnualReturnsByYearUseCase,
+  UpsertWatchlistAnnualReturnsUseCase,
   type CreateWatchlistInstrumentRepositories,
   type DeleteWatchlistInstrumentRepositories,
   type EnsureWatchlistBenchmarkRepositories,
   type UpdateWatchlistInstrumentRepositories,
+  type UpsertWatchlistAnnualReturnsByYearRepositories,
+  type UpsertWatchlistAnnualReturnsRepositories,
 } from "@/application/use-cases/watchlist";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -240,6 +246,10 @@ export interface WatchlistUseCases {
   readonly create: CreateWatchlistInstrumentUseCase;
   readonly update: UpdateWatchlistInstrumentUseCase;
   readonly remove: DeleteWatchlistInstrumentUseCase;
+  readonly upsertAnnualReturns: UpsertWatchlistAnnualReturnsUseCase;
+  readonly upsertAnnualReturnsByYear: UpsertWatchlistAnnualReturnsByYearUseCase;
+  readonly deleteAnnualReturn: DeleteWatchlistAnnualReturnUseCase;
+  readonly getComparison: GetWatchlistComparisonUseCase;
 }
 
 export interface AppRepositories {
@@ -383,7 +393,9 @@ export async function createContainer(
     EnsureWatchlistBenchmarkRepositories &
       CreateWatchlistInstrumentRepositories &
       UpdateWatchlistInstrumentRepositories &
-      DeleteWatchlistInstrumentRepositories
+      DeleteWatchlistInstrumentRepositories &
+      UpsertWatchlistAnnualReturnsRepositories &
+      UpsertWatchlistAnnualReturnsByYearRepositories
   >(connection.db, (tx) => ({
     watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
     watchlistLinks: new DrizzleWatchlistLinkRepository(tx),
@@ -656,6 +668,26 @@ export async function createContainer(
       create: new CreateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
       update: new UpdateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
       remove: new DeleteWatchlistInstrumentUseCase(watchlistUnitOfWork),
+      upsertAnnualReturns: new UpsertWatchlistAnnualReturnsUseCase(
+        watchlistUnitOfWork,
+        clock,
+      ),
+      upsertAnnualReturnsByYear: new UpsertWatchlistAnnualReturnsByYearUseCase(
+        watchlistUnitOfWork,
+        clock,
+      ),
+      deleteAnnualReturn: new DeleteWatchlistAnnualReturnUseCase(
+        watchlistInstrumentRepository,
+        watchlistAnnualReturnRepository,
+      ),
+      getComparison: new GetWatchlistComparisonUseCase(
+        ensureWatchlistBenchmarkUseCase,
+        watchlistInstrumentRepository,
+        watchlistLinkRepository,
+        watchlistTagRepository,
+        watchlistAnnualReturnRepository,
+        vehicleRepository,
+      ),
     },
   };
 

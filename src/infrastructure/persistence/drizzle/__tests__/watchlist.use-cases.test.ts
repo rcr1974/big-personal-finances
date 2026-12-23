@@ -1,14 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import {
   CreateWatchlistInstrumentUseCase,
   DeleteWatchlistInstrumentUseCase,
   EnsureWatchlistBenchmarkUseCase,
   UpdateWatchlistInstrumentUseCase,
+  UpsertWatchlistAnnualReturnsByYearUseCase,
+  UpsertWatchlistAnnualReturnsUseCase,
   type CreateWatchlistInstrumentRepositories,
   type DeleteWatchlistInstrumentRepositories,
   type EnsureWatchlistBenchmarkRepositories,
   type UpdateWatchlistInstrumentRepositories,
+  type UpsertWatchlistAnnualReturnsByYearRepositories,
+  type UpsertWatchlistAnnualReturnsRepositories,
 } from "@/application/use-cases/watchlist";
 import {
   ConflictError,
@@ -603,5 +608,569 @@ describe("Casos de uso CRUD Watchlist (Spec 14 — S32, SQLite :memory: con migr
         .from(watchlistAnnualReturns)
         .where(eq(watchlistAnnualReturns.instrumentId, fund.id)),
     ).toHaveLength(0);
+  });
+
+  it("UpsertWatchlistAnnualReturns guarda manuales, sobrescribe semilla pasando source a manual, elimina deletions atómicamente y hace rollback en fallo", async () => {
+    const benchmark =
+      await container.useCases.watchlist.ensureBenchmark.execute(USER_A);
+    const fund = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Vanguard Global Stock Index",
+      isin: "IE00B03HD191",
+      type: "fund",
+      terBps: 18,
+    });
+
+    // 1. Insertar años en instrumento propio
+    const firstSave =
+      await container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        {
+          entries: [
+            { year: 2023, returnBps: 1948 },
+            { year: 2024, returnBps: 2641 },
+            { year: 2025, returnBps: 662 },
+          ],
+          deletions: [],
+        },
+      );
+    expect(firstSave).toEqual({
+      instrumentId: fund.id,
+      upsertedCount: 3,
+      deletedCount: 0,
+    });
+
+    // 2. Actualizar 2025 y eliminar 2023 en la misma operación atómica
+    clock.setIso("2026-03-05T09:00:00.000Z");
+    const secondSave =
+      await container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        {
+          entries: [{ year: 2025, returnBps: 700 }],
+          deletions: [2023],
+        },
+      );
+    expect(secondSave).toEqual({
+      instrumentId: fund.id,
+      upsertedCount: 1,
+      deletedCount: 1,
+    });
+
+    const fundAnnuals =
+      await container.repositories.watchlistAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(fundAnnuals.map((r) => [r.year, r.returnBps, r.source])).toEqual([
+      [2024, 2641, "manual"],
+      [2025, 700, "manual"],
+    ]);
+
+    // 3. Sobrescribir año de semilla en MSCI World cambia source a "manual"
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_A,
+      benchmark.id,
+      {
+        entries: [{ year: 2025, returnBps: 680 }],
+        deletions: [],
+      },
+    );
+    const msci2025 =
+      await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+        USER_A,
+        benchmark.id,
+        2025,
+      );
+    expect(msci2025?.returnBps).toBe(680);
+    expect(msci2025?.source).toBe("manual");
+    expect(msci2025?.updatedAt).toBe("2026-03-05T09:00:00.000Z");
+
+    // 4. BOLA, duplicados, solapamiento y límite Zod > 200
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_B,
+        fund.id,
+        { entries: [{ year: 2025, returnBps: 100 }], deletions: [] },
+      ),
+    ).rejects.toThrow(NotFoundError);
+
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        {
+          entries: [
+            { year: 2025, returnBps: 100 },
+            { year: 2025, returnBps: 200 },
+          ],
+          deletions: [],
+        },
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        {
+          entries: [{ year: 2024, returnBps: 100 }],
+          deletions: [2024],
+        },
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    const tooManyEntries = Array.from({ length: 201 }, (_, idx) => ({
+      year: 1900 + idx,
+      returnBps: 100,
+    }));
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturns.execute(
+        USER_A,
+        fund.id,
+        { entries: tooManyEntries, deletions: [] },
+      ),
+    ).rejects.toThrow(ZodError);
+
+    // 5. Rollback real en UnitOfWork si falla upsertMany tras deleteByInstrumentAndYears
+    const failingUow =
+      new DrizzleUnitOfWork<UpsertWatchlistAnnualReturnsRepositories>(
+        container.db,
+        (tx) => {
+          const realReturns = new DrizzleWatchlistAnnualReturnRepository(tx);
+          return {
+            watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+            watchlistAnnualReturns: {
+              deleteByInstrumentAndYears: (uId, instId, years) =>
+                realReturns.deleteByInstrumentAndYears(uId, instId, years),
+              upsertMany: async () => {
+                throw new Error("Fallo controlado en upsertMany Watchlist");
+              },
+            },
+          };
+        },
+      );
+    const failingUseCase = new UpsertWatchlistAnnualReturnsUseCase(
+      failingUow,
+      clock,
+    );
+    await expect(
+      failingUseCase.execute(USER_A, fund.id, {
+        entries: [{ year: 2026, returnBps: 500 }],
+        deletions: [2024],
+      }),
+    ).rejects.toThrow("Fallo controlado en upsertMany Watchlist");
+
+    const afterRollback =
+      await container.repositories.watchlistAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(afterRollback.map((r) => r.year)).toEqual([2024, 2025]);
+  });
+
+  it("UpsertWatchlistAnnualReturnsByYear guarda un año multi-instrumento atómicamente y evita escrituras parciales en error o rollback", async () => {
+    const benchmark =
+      await container.useCases.watchlist.ensureBenchmark.execute(USER_A);
+    const fundA = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Fondo Watchlist A",
+      type: "fund",
+    });
+    const fundB = await container.useCases.watchlist.create.execute(USER_B, {
+      name: "Fondo Watchlist B",
+      type: "fund",
+    });
+
+    // 1. Instrumento inexistente -> NotFoundError y 0 escrituras parciales
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturnsByYear.execute(USER_A, {
+        year: 2026,
+        entries: [
+          { instrumentId: benchmark.id, returnBps: 1120 },
+          {
+            instrumentId: "99999999-9999-4999-8999-999999999999",
+            returnBps: 900,
+          },
+        ],
+      }),
+    ).rejects.toThrow(NotFoundError);
+
+    expect(
+      await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+        USER_A,
+        benchmark.id,
+        2026,
+      ),
+    ).toBeNull();
+
+    // 2. Instrumento de otro usuario (BOLA) -> NotFoundError y 0 escrituras parciales
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturnsByYear.execute(USER_A, {
+        year: 2026,
+        entries: [
+          { instrumentId: fundA.id, returnBps: 1050 },
+          { instrumentId: fundB.id, returnBps: 900 },
+        ],
+      }),
+    ).rejects.toThrow(NotFoundError);
+
+    expect(
+      await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+        USER_A,
+        fundA.id,
+        2026,
+      ),
+    ).toBeNull();
+
+    // 3. Duplicado de instrumentId -> ValidationError; UUID inválido -> ZodError
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturnsByYear.execute(USER_A, {
+        year: 2026,
+        entries: [
+          { instrumentId: fundA.id, returnBps: 1000 },
+          { instrumentId: fundA.id, returnBps: 1100 },
+        ],
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.watchlist.upsertAnnualReturnsByYear.execute(USER_A, {
+        year: 2026,
+        entries: [{ instrumentId: "no-es-uuid", returnBps: 100 }],
+      }),
+    ).rejects.toThrow(ZodError);
+
+    // 4. Batch válido -> guarda todos los instrumentos en el mismo año
+    const saved =
+      await container.useCases.watchlist.upsertAnnualReturnsByYear.execute(
+        USER_A,
+        {
+          year: 2026,
+          entries: [
+            { instrumentId: benchmark.id, returnBps: 1120 },
+            { instrumentId: fundA.id, returnBps: 1085 },
+          ],
+        },
+      );
+    expect(saved).toEqual({ year: 2026, upsertedCount: 2 });
+
+    expect(
+      (
+        await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+          USER_A,
+          benchmark.id,
+          2026,
+        )
+      )?.returnBps,
+    ).toBe(1120);
+    expect(
+      (
+        await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+          USER_A,
+          fundA.id,
+          2026,
+        )
+      )?.returnBps,
+    ).toBe(1085);
+
+    // 5. Rollback real en UnitOfWork ante error a mitad de upsertMany
+    const failingUow =
+      new DrizzleUnitOfWork<UpsertWatchlistAnnualReturnsByYearRepositories>(
+        container.db,
+        (tx) => {
+          const realReturns = new DrizzleWatchlistAnnualReturnRepository(tx);
+          return {
+            watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+            watchlistAnnualReturns: {
+              upsertMany: async (uId, entries) => {
+                const first = entries[0];
+                if (first !== undefined) {
+                  await realReturns.upsert(uId, first);
+                }
+                throw new Error("Fallo controlado a mitad de batch Watchlist");
+              },
+            },
+          };
+        },
+      );
+    const failingBatch = new UpsertWatchlistAnnualReturnsByYearUseCase(
+      failingUow,
+      clock,
+    );
+    await expect(
+      failingBatch.execute(USER_A, {
+        year: 2027,
+        entries: [
+          { instrumentId: benchmark.id, returnBps: 500 },
+          { instrumentId: fundA.id, returnBps: 600 },
+        ],
+      }),
+    ).rejects.toThrow("Fallo controlado a mitad de batch Watchlist");
+
+    expect(
+      await container.repositories.watchlistAnnualReturns.findByInstrumentAndYear(
+        USER_A,
+        benchmark.id,
+        2027,
+      ),
+    ).toBeNull();
+  });
+
+  it("DeleteWatchlistAnnualReturn elimina un año existente y lanza 400/404 ante año inválido, instrumento ajeno o dato ausente", async () => {
+    const fund = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Fondo Watchlist Borrable",
+      type: "fund",
+    });
+
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_A,
+      fund.id,
+      {
+        entries: [
+          { year: 2024, returnBps: 1500 },
+          { year: 2025, returnBps: 800 },
+        ],
+        deletions: [],
+      },
+    );
+
+    await expect(
+      container.useCases.watchlist.deleteAnnualReturn.execute(
+        USER_A,
+        fund.id,
+        1899,
+      ),
+    ).rejects.toThrow(ValidationError);
+
+    await expect(
+      container.useCases.watchlist.deleteAnnualReturn.execute(
+        USER_B,
+        fund.id,
+        2024,
+      ),
+    ).rejects.toThrow(NotFoundError);
+
+    await expect(
+      container.useCases.watchlist.deleteAnnualReturn.execute(
+        USER_A,
+        "99999999-9999-4999-8999-999999999999",
+        2024,
+      ),
+    ).rejects.toThrow(NotFoundError);
+
+    await expect(
+      container.useCases.watchlist.deleteAnnualReturn.execute(
+        USER_A,
+        fund.id,
+        2020,
+      ),
+    ).rejects.toThrow(NotFoundError);
+
+    await container.useCases.watchlist.deleteAnnualReturn.execute(
+      USER_A,
+      fund.id,
+      2024,
+    );
+
+    const remaining =
+      await container.repositories.watchlistAnnualReturns.findByInstrument(
+        USER_A,
+        fund.id,
+      );
+    expect(remaining.map((r) => r.year)).toEqual([2025]);
+  });
+
+  it("GetWatchlistComparison aplica filtros combinables (fromYear, toYear, onlyCommonYears, type, tag, portfolioFilter), conserva MSCI World como referencia cuando aplica y devuelve availableTags globales", async () => {
+    const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Vanguard Cartera",
+      isinOrTicker: "IE00B03HD191",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 250_000,
+      startMonth: "2026-01",
+    });
+
+    const vanguard = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Vanguard Global Stock",
+      isin: "IE00B03HD191",
+      type: "fund",
+      terBps: 18,
+      tags: ["Global", "Indexado"],
+    });
+    const fundsmith = await container.useCases.watchlist.create.execute(
+      USER_A,
+      {
+        name: "Fundsmith Equity",
+        isin: "LU0690375182",
+        type: "fund",
+        terBps: 104,
+        tags: ["global", "Calidad"],
+      },
+    );
+    const etfEuropa = await container.useCases.watchlist.create.execute(
+      USER_A,
+      {
+        name: "iShares Core MSCI Europe",
+        isin: "IE00B4K48X80",
+        type: "etf",
+        terBps: 12,
+        tags: ["Europa", "Indexado"],
+      },
+    );
+
+    // Otro usuario no debe contaminar ni rows ni availableTags
+    const otherUserInst = await container.useCases.watchlist.create.execute(
+      USER_B,
+      {
+        name: "Ajeno ETF",
+        type: "etf",
+        tags: ["EtiquetaAjena"],
+      },
+    );
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_B,
+      otherUserInst.id,
+      { entries: [{ year: 2030, returnBps: 5000 }], deletions: [] },
+    );
+
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_A,
+      vanguard.id,
+      {
+        entries: [
+          { year: 2023, returnBps: 1948 },
+          { year: 2024, returnBps: 2641 },
+          { year: 2025, returnBps: 662 },
+        ],
+        deletions: [],
+      },
+    );
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_A,
+      fundsmith.id,
+      {
+        entries: [
+          { year: 2024, returnBps: 1500 },
+          { year: 2025, returnBps: 400 },
+        ],
+        deletions: [],
+      },
+    );
+    await container.useCases.watchlist.upsertAnnualReturns.execute(
+      USER_A,
+      etfEuropa.id,
+      {
+        entries: [
+          { year: 2023, returnBps: 1580 },
+          { year: 2025, returnBps: 900 },
+        ],
+        deletions: [],
+      },
+    );
+
+    // 1. Sin filtros de catálogo: todos ordenados (MSCI World primero, luego alfabético es-ES)
+    const allComp = await container.useCases.watchlist.getComparison.execute(
+      USER_A,
+      { fromYear: 2022, toYear: 2025, onlyCommonYears: false },
+    );
+    expect(allComp.availableMinYear).toBe(2001);
+    expect(allComp.availableMaxYear).toBe(2025);
+    expect(allComp.years).toEqual([2022, 2023, 2024, 2025]);
+    expect(allComp.commonYearsCount).toBe(1); // Solo 2025 común a los 4
+    expect(allComp.availableTags).toEqual([
+      "Calidad",
+      "Europa",
+      "Global",
+      "Indexado",
+    ]);
+    expect(allComp.rows.map((r) => r.instrument.name)).toEqual([
+      "MSCI World (EUR, Acumulación)",
+      "Fundsmith Equity",
+      "iShares Core MSCI Europe",
+      "Vanguard Global Stock",
+    ]);
+    const vanguardRow = allComp.rows.find(
+      (r) => r.instrument.id === vanguard.id,
+    );
+    expect(vanguardRow?.instrument.inPortfolio).toBe(true);
+    expect(vanguardRow?.instrument.matchedVehicleId).toBe(vehicle.id);
+    expect(vanguardRow?.cellsByYear["2022"]).toEqual({
+      year: 2022,
+      returnBps: null,
+      origin: "missing",
+      source: null,
+    });
+    expect(vanguardRow?.base100ByYear["2022"]).toBeNull();
+    expect(vanguardRow?.base100ByYear["2023"]).toBe(119.48);
+
+    // 2. portfolioFilter="in_portfolio" sin type -> devuelve Vanguard + MSCI World como referencia comparativa
+    const inPortfolioComp =
+      await container.useCases.watchlist.getComparison.execute(USER_A, {
+        fromYear: 2022,
+        toYear: 2025,
+        onlyCommonYears: true,
+        portfolioFilter: "in_portfolio",
+      });
+    expect(inPortfolioComp.rows.map((r) => r.instrument.name)).toEqual([
+      "MSCI World (EUR, Acumulación)",
+      "Vanguard Global Stock",
+    ]);
+    expect(inPortfolioComp.commonYearsCount).toBe(3); // 2023, 2024, 2025
+    expect(inPortfolioComp.rows[0]?.summary.yearsWithData).toBe(3);
+    // availableTags sigue mostrando todas las etiquetas del catálogo completo
+    expect(inPortfolioComp.availableTags).toEqual([
+      "Calidad",
+      "Europa",
+      "Global",
+      "Indexado",
+    ]);
+
+    // 3. Filtro por tag case-insensitive sin type -> conserva MSCI World
+    const byTagComp = await container.useCases.watchlist.getComparison.execute(
+      USER_A,
+      { tag: "  GLOBAL  " },
+    );
+    expect(byTagComp.rows.map((r) => r.instrument.name)).toEqual([
+      "MSCI World (EUR, Acumulación)",
+      "Fundsmith Equity",
+      "Vanguard Global Stock",
+    ]);
+
+    // 4. Filtro por type="fund" es excluyente -> NO incluye MSCI World
+    const byTypeComp = await container.useCases.watchlist.getComparison.execute(
+      USER_A,
+      { type: "fund", tag: "global" },
+    );
+    expect(byTypeComp.rows.map((r) => r.instrument.name)).toEqual([
+      "Fundsmith Equity",
+      "Vanguard Global Stock",
+    ]);
+
+    // 5. Combinación type="fund" + portfolioFilter="not_in_portfolio"
+    const notInPortfolioFunds =
+      await container.useCases.watchlist.getComparison.execute(USER_A, {
+        type: "fund",
+        portfolioFilter: "not_in_portfolio",
+      });
+    expect(notInPortfolioFunds.rows.map((r) => r.instrument.name)).toEqual([
+      "Fundsmith Equity",
+    ]);
+
+    // 6. Filtro sin coincidencias (tag inexistente) -> rows vacío [] (sin fila fantasma de MSCI World)
+    const noMatchComp =
+      await container.useCases.watchlist.getComparison.execute(USER_A, {
+        tag: "NoExiste",
+      });
+    expect(noMatchComp.rows).toEqual([]);
+    expect(noMatchComp.years).toEqual([]);
+    expect(noMatchComp.availableMinYear).toBeNull();
+    expect(noMatchComp.availableMaxYear).toBeNull();
+    expect(noMatchComp.commonYearsCount).toBe(0);
+    expect(noMatchComp.availableTags).toEqual([
+      "Calidad",
+      "Europa",
+      "Global",
+      "Indexado",
+    ]);
   });
 });
