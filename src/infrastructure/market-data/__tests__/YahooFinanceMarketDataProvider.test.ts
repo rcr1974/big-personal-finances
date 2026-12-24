@@ -10,6 +10,7 @@ import {
   type YahooChartResponse,
 } from "@/infrastructure/market-data/YahooFinanceMarketDataProvider";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
+import { YahooSymbolMetaSchema } from "@/shared/contracts/market-data.contract";
 
 describe("YahooFinanceMarketDataProvider (Spec 17 — S41)", () => {
   it("invoca chart() con interval='1d', prioriza adjclose con fallback a close, descarta puntos inválidos y normaliza precios <= 6 decimales", async () => {
@@ -106,6 +107,39 @@ describe("YahooFinanceMarketDataProvider (Spec 17 — S41)", () => {
     for (const q of result.quotes) {
       expect(ClosePriceTextSchema.safeParse(q.closePrice).success).toBe(true);
     }
+  });
+
+  it("trunca de forma segura metadatos externos sobredimensionados para cumplir YahooSymbolMetaSchema", async () => {
+    const chartMock = vi.fn<YahooChartClient["chart"]>().mockResolvedValue({
+      meta: {
+        symbol: "X".repeat(80),
+        shortName: `  ${"N".repeat(200)}  `,
+        exchangeName: "E".repeat(90),
+        currency: "usd_long_currency",
+      },
+      quotes: [{ date: new Date("2025-11-28T08:00:00.000Z"), adjclose: 100 }],
+    });
+
+    const provider = new YahooFinanceMarketDataProvider({
+      client: { chart: chartMock },
+    });
+
+    const result = await provider.fetchDailySeries({
+      symbol: "VWCE.DE",
+      fromDate: "2025-11-01",
+      toDate: "2025-11-30",
+    });
+
+    expect(result.meta.symbol).toHaveLength(32);
+    expect(result.meta.shortName).toHaveLength(120);
+    expect(result.meta.exchangeName).toHaveLength(40);
+    expect(result.meta.currency).toHaveLength(12);
+    expect(
+      YahooSymbolMetaSchema.safeParse({
+        ...result.meta,
+        isNonEurCurrency: result.meta.currency !== "EUR",
+      }).success,
+    ).toBe(true);
   });
 
   it("rechaza tickers inválidos anti-SSRF con ValidationError sin invocar al cliente externo", async () => {

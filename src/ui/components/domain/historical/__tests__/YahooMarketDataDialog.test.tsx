@@ -30,6 +30,7 @@ afterEach(() => {
 const ANALYSIS_VWCE_ID = "11111111-1111-4111-8111-111111111111";
 const ANALYSIS_SP500_ID = "22222222-2222-4222-8222-222222222222";
 const WATCHLIST_FUND_ID = "33333333-3333-4333-8333-333333333333";
+const WATCHLIST_BROKEN_ID = "44444444-4444-4444-8444-444444444444";
 
 const ANALYSIS_INSTRUMENTS: AnalysisInstrumentDto[] = [
   {
@@ -81,6 +82,36 @@ const WATCHLIST_INSTRUMENTS: WatchlistInstrumentDto[] = [
     type: "fund",
     assetManager: "Vanguard",
     terBps: 18,
+    benchmarkInstrumentId: null,
+    benchmarkInstrumentName: null,
+    benchmarkLabel: null,
+    linkedVehicleId: null,
+    inPortfolio: false,
+    matchedVehicleId: null,
+    matchedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    description: null,
+    notes: null,
+    links: [],
+    tags: [],
+    annualYearsCount: 0,
+    monthlyRecordsCount: 0,
+    firstYear: null,
+    lastYear: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: WATCHLIST_BROKEN_ID,
+    name: "Fondo Ticker Inexistente",
+    isin: "IE0000000009",
+    ticker: null,
+    yahooTicker: "BROKEN.XX",
+    morningstarId: null,
+    type: "etf",
+    assetManager: null,
+    terBps: null,
     benchmarkInstrumentId: null,
     benchmarkInstrumentName: null,
     benchmarkLabel: null,
@@ -316,6 +347,28 @@ describe("YahooMarketDataDialog", () => {
       screen.getByRole("button", { name: "Integrar 3 registros" }),
     ).toBeEnabled();
 
+    // 4b. Editar el ticker tras previsualizar invalida la vista previa y bloquea Integrar hasta re-consultar
+    await user.clear(tickerInput);
+    await user.type(tickerInput, "IWDA.AS");
+    expect(
+      screen.queryByRole("table", {
+        name: /Vista previa histórica de Yahoo Finance/i,
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Integrar 0 registros" }),
+    ).toBeDisabled();
+
+    // Restaurar VWCE.DE, re-consultar, marcar todos + activar Reemplazar serie completa
+    await user.clear(tickerInput);
+    await user.type(tickerInput, "VWCE.DE");
+    await user.click(screen.getByRole("button", { name: /Consultar Yahoo/i }));
+    await screen.findByRole("table", {
+      name: /Vista previa histórica de Yahoo Finance/i,
+    });
+    await user.click(screen.getByRole("button", { name: "Marcar todos" }));
+    await user.click(screen.getByLabelText(/Reemplazar serie completa/i));
+
     // 5. Confirmar integración
     await user.click(
       screen.getByRole("button", { name: "Integrar 3 registros" }),
@@ -335,7 +388,7 @@ describe("YahooMarketDataDialog", () => {
       yahooTicker: "VWCE.DE",
       saveYahooTicker: true,
       granularity: "monthly",
-      replaceAll: false,
+      replaceAll: true,
       entries: [
         { yearMonth: "2026-01", closePrice: "136.420", returnBps: 185 },
         { yearMonth: "2025-12", closePrice: "133.940", returnBps: 214 },
@@ -520,6 +573,30 @@ describe("YahooMarketDataDialog", () => {
           selectable: true,
           errorMessage: null,
         },
+        {
+          scope: "watchlist",
+          instrumentId: WATCHLIST_BROKEN_ID,
+          instrumentName: "Fondo Ticker Inexistente",
+          instrumentIsin: "IE0000000009",
+          yahooTicker: "BROKEN.XX",
+          tickerChanged: false,
+          yearMonth: "2026-11",
+          lastTradingDate: null,
+          closePrice: null,
+          returnBps: null,
+          currency: null,
+          isNonEurCurrency: false,
+          isPartialPeriod: false,
+          status: "error",
+          hasConflict: false,
+          existingClosePrice: null,
+          existingReturnBps: null,
+          existingSource: null,
+          defaultSelected: false,
+          selectable: false,
+          errorMessage:
+            "No se ha encontrado el ticker indicado en Yahoo Finance.",
+        },
       ],
     };
 
@@ -531,6 +608,7 @@ describe("YahooMarketDataDialog", () => {
       tickersSavedCount: 1,
     };
 
+    let previewCalls = 0;
     let applyBody: unknown = null;
 
     vi.stubGlobal(
@@ -544,6 +622,7 @@ describe("YahooMarketDataDialog", () => {
           return createJsonResponse({ instruments: WATCHLIST_INSTRUMENTS });
         }
         if (url.pathname === "/api/market-data/yahoo/monthly-batch/preview") {
+          previewCalls += 1;
           return createJsonResponse(batchPreview);
         }
         if (url.pathname === "/api/market-data/yahoo/monthly-batch/apply") {
@@ -563,31 +642,60 @@ describe("YahooMarketDataDialog", () => {
       onImported,
     });
 
-    // Inicialmente 2 instrumentos tienen ticker y 1 está "Sin ticker"
+    // Inicialmente 3 instrumentos tienen ticker (VWCE.DE, ^GSPC, BROKEN.XX) y 1 está "Sin ticker"
     expect(
-      await screen.findByRole("button", { name: /Consultar mes \(2 con ticker\)/i }),
+      await screen.findByRole("button", {
+        name: /Consultar mes \(3 con ticker\)/i,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText("Sin ticker")).toBeInTheDocument();
 
-    // Editar inline el ticker del instrumento de Watchlist
+    // Validación inline de ticker inválido en lote (no llama a API y marca aria-invalid)
     const watchlistTickerInput = screen.getByLabelText(
       /Ticker Yahoo de Vanguard Global Stock Index EUR/i,
     );
+    await user.type(watchlistTickerInput, "bad/ticker");
+    await user.click(
+      screen.getByRole("button", { name: /Consultar mes \(4 con ticker\)/i }),
+    );
+    expect(
+      await screen.findByText(/Revisa el formato de los tickers marcados/i),
+    ).toBeInTheDocument();
+    expect(watchlistTickerInput).toHaveAttribute("aria-invalid", "true");
+    expect(previewCalls).toBe(0);
+
+    // Corregir ticker inline y consultar los 4
+    await user.clear(watchlistTickerInput);
     await user.type(watchlistTickerInput, "0p00000rqc.f");
 
     expect(
-      screen.getByRole("button", { name: /Consultar mes \(3 con ticker\)/i }),
+      screen.getByRole("button", { name: /Consultar mes \(4 con ticker\)/i }),
     ).toBeEnabled();
 
     await user.click(
-      screen.getByRole("button", { name: /Consultar mes \(3 con ticker\)/i }),
+      screen.getByRole("button", { name: /Consultar mes \(4 con ticker\)/i }),
     );
 
-    // Banner amarillo por USD y 2 filas seleccionadas por defecto (1 Análisis, 1 Watchlist)
+    // Banner amarillo por USD, fila con error aislada (Ticker no encontrado + checkbox deshabilitado)
     expect(
       await screen.findByText(/devuelve cotización en divisa distinta de EUR/i),
     ).toBeInTheDocument();
     expect(screen.getByText("Divisa USD")).toBeInTheDocument();
+    expect(screen.getByText("Ticker no encontrado")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Seleccionar Fondo Ticker Inexistente"),
+    ).toBeDisabled();
+
+    // El aviso no-EUR reacciona al filtro de ámbito (Watchlist solo tiene EUR/error -> se oculta)
+    await user.click(screen.getByRole("button", { name: /^Watchlist \(2\)$/i }));
+    expect(
+      screen.queryByText(/devuelve cotización en divisa distinta de EUR/i),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Todos \(4\)$/i }));
+    expect(
+      screen.getByText(/devuelve cotización en divisa distinta de EUR/i),
+    ).toBeInTheDocument();
+
     expect(
       screen.getByText(/1 en Análisis, 1 en Watchlist/i),
     ).toBeInTheDocument();

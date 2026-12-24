@@ -25,10 +25,10 @@ export {
 };
 
 export const YahooSymbolMetaSchema = z.object({
-  symbol: z.string().min(1),
-  shortName: z.string().nullable(),
-  exchangeName: z.string().nullable(),
-  currency: z.string().nullable(),
+  symbol: z.string().min(1).max(32),
+  shortName: z.string().max(120).nullable(),
+  exchangeName: z.string().max(40).nullable(),
+  currency: z.string().max(12).nullable(),
   isNonEurCurrency: z.boolean(),
 });
 
@@ -201,7 +201,7 @@ export const YahooMonthlyBatchPreviewRowSchema = z.object({
   lastTradingDate: IsoDateSchema.nullable(),
   closePrice: ClosePriceTextSchema.nullable(),
   returnBps: ReturnBpsSchema.nullable(),
-  currency: z.string().nullable(),
+  currency: z.string().max(12).nullable(),
   isNonEurCurrency: z.boolean(),
   isPartialPeriod: z.boolean(),
   status: MarketDataPreviewRowStatusSchema,

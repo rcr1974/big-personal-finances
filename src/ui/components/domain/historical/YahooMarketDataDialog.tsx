@@ -337,7 +337,6 @@ export function YahooMarketDataDialog({
   const [batchRowsByKey, setBatchRowsByKey] = useState<
     ReadonlyMap<string, YahooMonthlyBatchPreviewRowDto>
   >(() => new Map());
-  const [batchNonEurCount, setBatchNonEurCount] = useState<number>(0);
   const [selectedBatchKeys, setSelectedBatchKeys] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -380,7 +379,6 @@ export function YahooMarketDataDialog({
     setBatchValidationError(null);
     setBatchApiError(null);
     setBatchRowsByKey(new Map());
-    setBatchNonEurCount(0);
     setSelectedBatchKeys(new Set());
     setSaveBatchTickers(true);
   }, [open, defaultScope, defaultTab, currentYm, currentYear]);
@@ -435,6 +433,12 @@ export function YahooMarketDataDialog({
           : "No se pudo cargar el catálogo de instrumentos."
       : null;
 
+  function invalidateRangePreview() {
+    setRangeApiError(null);
+    setRangePreview(null);
+    setSelectedRangePeriods(new Set());
+  }
+
   function handleRangeScopeChange(nextScopeValue: string) {
     if (nextScopeValue !== "analysis" && nextScopeValue !== "watchlist") {
       return;
@@ -446,9 +450,7 @@ export function YahooMarketDataDialog({
     setRangeInstrumentId(chosen?.id ?? "");
     setRangeTicker(chosen?.yahooTicker ?? "");
     setRangeFieldErrors({});
-    setRangeApiError(null);
-    setRangePreview(null);
-    setSelectedRangePeriods(new Set());
+    invalidateRangePreview();
   }
 
   function handleRangeInstrumentChange(nextId: string) {
@@ -456,9 +458,7 @@ export function YahooMarketDataDialog({
     const chosen = rangeScopeEntries.find((entry) => entry.id === nextId);
     setRangeTicker(chosen?.yahooTicker ?? "");
     setRangeFieldErrors({});
-    setRangeApiError(null);
-    setRangePreview(null);
-    setSelectedRangePeriods(new Set());
+    invalidateRangePreview();
   }
 
   function handleGranularityChange(nextGranularity: MarketDataGranularity) {
@@ -467,9 +467,7 @@ export function YahooMarketDataDialog({
     }
     setGranularity(nextGranularity);
     setRangeFieldErrors({});
-    setRangeApiError(null);
-    setRangePreview(null);
-    setSelectedRangePeriods(new Set());
+    invalidateRangePreview();
   }
 
   async function handlePreviewRange() {
@@ -697,7 +695,6 @@ export function YahooMarketDataDialog({
     setBatchValidationError(null);
     setBatchApiError(null);
     setBatchRowsByKey(new Map());
-    setBatchNonEurCount(0);
     setSelectedBatchKeys(new Set());
   }
 
@@ -807,7 +804,6 @@ export function YahooMarketDataDialog({
       }
 
       setBatchRowsByKey(nextMap);
-      setBatchNonEurCount(result.nonEurCount);
       setSelectedBatchKeys(nextSelected);
     } catch (err) {
       setBatchApiError(
@@ -874,6 +870,16 @@ export function YahooMarketDataDialog({
     }
     return rows;
   }, [visibleBatchEntries, selectedBatchKeys, batchRowsByKey]);
+
+  const visibleBatchNonEurCount = useMemo(() => {
+    let count = 0;
+    for (const entry of visibleBatchEntries) {
+      if (batchRowsByKey.get(entry.key)?.isNonEurCurrency === true) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [visibleBatchEntries, batchRowsByKey]);
 
   const selectedBatchAnalysisCount = useMemo(
     () => selectedBatchRows.filter((row) => row.scope === "analysis").length,
@@ -1076,6 +1082,7 @@ export function YahooMarketDataDialog({
                       value={rangeTicker}
                       onChange={(event) => {
                         setRangeTicker(event.target.value);
+                        invalidateRangePreview();
                         if (rangeFieldErrors.yahooTicker !== undefined) {
                           setRangeFieldErrors((prev) => ({
                             ...prev,
@@ -1186,6 +1193,7 @@ export function YahooMarketDataDialog({
                           } else {
                             setFromYear(event.target.value);
                           }
+                          invalidateRangePreview();
                           if (rangeFieldErrors.from !== undefined) {
                             setRangeFieldErrors((prev) => ({
                               ...prev,
@@ -1225,6 +1233,7 @@ export function YahooMarketDataDialog({
                           } else {
                             setToYear(event.target.value);
                           }
+                          invalidateRangePreview();
                           if (rangeFieldErrors.to !== undefined) {
                             setRangeFieldErrors((prev) => ({
                               ...prev,
@@ -1618,7 +1627,7 @@ export function YahooMarketDataDialog({
                 />
               )}
 
-              {batchNonEurCount > 0 && (
+              {visibleBatchNonEurCount > 0 && (
                 <div
                   role="status"
                   className="flex items-start gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink"
@@ -1628,14 +1637,18 @@ export function YahooMarketDataDialog({
                     className="mt-0.5 h-4 w-4 shrink-0 text-warning"
                   />
                   <p>
-                    {batchNonEurCount}{" "}
-                    {batchNonEurCount === 1
+                    {visibleBatchNonEurCount}{" "}
+                    {visibleBatchNonEurCount === 1
                       ? "instrumento devuelve"
                       : "instrumentos devuelven"}{" "}
                     cotización en divisa distinta de EUR. Cierre trabaja en EUR
                     y no convierte divisas automáticamente; revisa{" "}
-                    {batchNonEurCount === 1 ? "esa fila" : "esas filas"} antes
-                    de {batchNonEurCount === 1 ? "integrarla" : "integrarlas"}.
+                    {visibleBatchNonEurCount === 1 ? "esa fila" : "esas filas"}{" "}
+                    antes de{" "}
+                    {visibleBatchNonEurCount === 1
+                      ? "integrarla"
+                      : "integrarlas"}
+                    .
                   </p>
                 </div>
               )}

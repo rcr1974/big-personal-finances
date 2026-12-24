@@ -537,6 +537,90 @@ describe("Casos de uso Market Data Yahoo Finance (Spec 17 — S42, SQLite :memor
         }),
       ).rejects.toThrow(NotFoundError);
     });
+
+    it("rechaza periodos duplicados y periodos futuros en mensual y anual con ValidationError sin escribir en BD", async () => {
+      const { instrument } = await createVehicleAndAnalysis(
+        USER_A,
+        "ETF Validaciones Apply",
+        "IE0000000002",
+        null,
+      );
+      const useCase = new ApplyYahooHistoricalRangeUseCase(uow, clock);
+
+      // Meses duplicados
+      await expect(
+        useCase.execute(USER_A, {
+          scope: "analysis",
+          instrumentId: instrument.id,
+          yahooTicker: "VWCE.DE",
+          saveYahooTicker: false,
+          granularity: "monthly",
+          replaceAll: false,
+          entries: [
+            { yearMonth: "2026-05", closePrice: "100", returnBps: 100 },
+            { yearMonth: "2026-05", closePrice: "101", returnBps: 150 },
+          ],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // Años duplicados
+      await expect(
+        useCase.execute(USER_A, {
+          scope: "analysis",
+          instrumentId: instrument.id,
+          yahooTicker: "VWCE.DE",
+          saveYahooTicker: false,
+          granularity: "annual",
+          replaceAll: false,
+          entries: [
+            { year: 2025, returnBps: 500 },
+            { year: 2025, returnBps: 600 },
+          ],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // Mes futuro (clock está en 2026-06-20)
+      await expect(
+        useCase.execute(USER_A, {
+          scope: "analysis",
+          instrumentId: instrument.id,
+          yahooTicker: "VWCE.DE",
+          saveYahooTicker: false,
+          granularity: "monthly",
+          replaceAll: false,
+          entries: [
+            { yearMonth: "2026-07", closePrice: "105", returnBps: 200 },
+          ],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // Año futuro (clock está en 2026)
+      await expect(
+        useCase.execute(USER_A, {
+          scope: "analysis",
+          instrumentId: instrument.id,
+          yahooTicker: "VWCE.DE",
+          saveYahooTicker: false,
+          granularity: "annual",
+          replaceAll: false,
+          entries: [{ year: 2027, returnBps: 300 }],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // Cero escrituras en BD
+      expect(
+        await container.repositories.instrumentMonthlyReturns.findByInstrument(
+          USER_A,
+          instrument.id,
+        ),
+      ).toHaveLength(0);
+      expect(
+        await container.repositories.instrumentAnnualReturns.findByInstrument(
+          USER_A,
+          instrument.id,
+        ),
+      ).toHaveLength(0);
+    });
   });
 
   describe("PreviewYahooMonthlyBatchUseCase", () => {
@@ -869,6 +953,119 @@ describe("Casos de uso Market Data Yahoo Finance (Spec 17 — S42, SQLite :memor
           )
         )?.yahooTicker,
       ).toBe("0P00000RQC.F");
+    });
+
+    it("impone aislamiento userId (NotFoundError) y rechaza instrumentos duplicados o meses futuros con ValidationError", async () => {
+      const { instrument: aiFund } = await createVehicleAndAnalysis(
+        USER_A,
+        "ETF Aislamiento Batch",
+        "IE0000000003",
+        "VWCE.DE",
+      );
+      const wlFund = await container.useCases.watchlist.create.execute(USER_A, {
+        name: "Watchlist Aislamiento Batch",
+        isin: "IE0000000003",
+        yahooTicker: "VWCE.DE",
+        type: "etf",
+      });
+
+      const useCase = new ApplyYahooMonthlyBatchUseCase(uow, clock);
+
+      // Aislamiento userId: USER_B no puede escribir sobre instrumentos de USER_A
+      await expect(
+        useCase.execute(USER_B, {
+          yearMonth: "2026-05",
+          saveYahooTickers: true,
+          items: [
+            {
+              scope: "analysis",
+              instrumentId: aiFund.id,
+              yahooTicker: "IWDA.AS",
+              closePrice: "99",
+              returnBps: 100,
+            },
+          ],
+        }),
+      ).rejects.toThrow(NotFoundError);
+
+      await expect(
+        useCase.execute(USER_B, {
+          yearMonth: "2026-05",
+          saveYahooTickers: true,
+          items: [
+            {
+              scope: "watchlist",
+              instrumentId: wlFund.id,
+              yahooTicker: "IWDA.AS",
+              closePrice: "99",
+              returnBps: 100,
+            },
+          ],
+        }),
+      ).rejects.toThrow(NotFoundError);
+
+      // Instrumento duplicado en el mismo lote
+      await expect(
+        useCase.execute(USER_A, {
+          yearMonth: "2026-05",
+          saveYahooTickers: false,
+          items: [
+            {
+              scope: "analysis",
+              instrumentId: aiFund.id,
+              yahooTicker: "VWCE.DE",
+              closePrice: "100",
+              returnBps: 100,
+            },
+            {
+              scope: "analysis",
+              instrumentId: aiFund.id,
+              yahooTicker: "VWCE.DE",
+              closePrice: "101",
+              returnBps: 150,
+            },
+          ],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // Mes futuro (clock está en 2026-06-20)
+      await expect(
+        useCase.execute(USER_A, {
+          yearMonth: "2026-07",
+          saveYahooTickers: false,
+          items: [
+            {
+              scope: "watchlist",
+              instrumentId: wlFund.id,
+              yahooTicker: "VWCE.DE",
+              closePrice: "105",
+              returnBps: 200,
+            },
+          ],
+        }),
+      ).rejects.toThrow(ValidationError);
+
+      // BD de USER_A intacta
+      expect(
+        await container.repositories.instrumentMonthlyReturns.findByInstrument(
+          USER_A,
+          aiFund.id,
+        ),
+      ).toHaveLength(0);
+      expect(
+        await container.repositories.watchlistMonthlyReturns.findByInstrument(
+          USER_A,
+          wlFund.id,
+        ),
+      ).toHaveLength(0);
+      expect(
+        (
+          await container.repositories.analysisInstruments.findById(
+            USER_A,
+            aiFund.id,
+          )
+        )?.yahooTicker,
+      ).toBe("VWCE.DE");
     });
   });
 });

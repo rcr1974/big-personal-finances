@@ -191,6 +191,44 @@ describe("Contratos Zod de Yahoo Finance Market Data (Spec 17 — S41)", () => {
         ],
       });
       expect(response.rows).toHaveLength(1);
+
+      // Rechaza metadatos externos desproporcionados
+      expect(
+        PreviewYahooRangeResponseSchema.safeParse({
+          ...response,
+          meta: {
+            ...response.meta,
+            symbol: "A".repeat(33),
+          },
+        }).success,
+      ).toBe(false);
+      expect(
+        PreviewYahooRangeResponseSchema.safeParse({
+          ...response,
+          meta: {
+            ...response.meta,
+            shortName: "X".repeat(121),
+          },
+        }).success,
+      ).toBe(false);
+      expect(
+        PreviewYahooRangeResponseSchema.safeParse({
+          ...response,
+          meta: {
+            ...response.meta,
+            exchangeName: "E".repeat(41),
+          },
+        }).success,
+      ).toBe(false);
+      expect(
+        PreviewYahooRangeResponseSchema.safeParse({
+          ...response,
+          meta: {
+            ...response.meta,
+            currency: "CURRENCY_TOO_LONG",
+          },
+        }).success,
+      ).toBe(false);
     });
 
     it("valida ApplyYahooRangeInputSchema y ApplyYahooRangeResponseSchema", () => {

@@ -16,6 +16,10 @@ import {
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+const MAX_META_SYMBOL_LENGTH = 32;
+const MAX_META_SHORT_NAME_LENGTH = 120;
+const MAX_META_EXCHANGE_NAME_LENGTH = 40;
+const MAX_META_CURRENCY_LENGTH = 12;
 
 export interface YahooChartQuoteLike {
   readonly date: Date;
@@ -89,12 +93,16 @@ function formatUtcIsoDate(date: unknown): string | null {
 
 function normalizeOptionalString(
   value: string | null | undefined,
+  maxLength: number,
 ): string | null {
   if (typeof value !== "string") {
     return null;
   }
   const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  if (trimmed.length === 0) {
+    return null;
+  }
+  return trimmed.length > maxLength ? trimmed.slice(0, maxLength) : trimmed;
 }
 
 function extractNumericStatus(error: unknown): number | null {
@@ -265,15 +273,33 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
 
       const rawMeta = response?.meta ?? null;
       const resolvedSymbol =
-        normalizeOptionalString(rawMeta?.symbol)?.toUpperCase() ?? symbol;
+        normalizeOptionalString(
+          rawMeta?.symbol,
+          MAX_META_SYMBOL_LENGTH,
+        )?.toUpperCase() ?? symbol;
       const shortName =
-        normalizeOptionalString(rawMeta?.shortName) ??
-        normalizeOptionalString(rawMeta?.longName);
+        normalizeOptionalString(
+          rawMeta?.shortName,
+          MAX_META_SHORT_NAME_LENGTH,
+        ) ??
+        normalizeOptionalString(
+          rawMeta?.longName,
+          MAX_META_SHORT_NAME_LENGTH,
+        );
       const exchangeName =
-        normalizeOptionalString(rawMeta?.exchangeName) ??
-        normalizeOptionalString(rawMeta?.fullExchangeName);
+        normalizeOptionalString(
+          rawMeta?.exchangeName,
+          MAX_META_EXCHANGE_NAME_LENGTH,
+        ) ??
+        normalizeOptionalString(
+          rawMeta?.fullExchangeName,
+          MAX_META_EXCHANGE_NAME_LENGTH,
+        );
       const currency =
-        normalizeOptionalString(rawMeta?.currency)?.toUpperCase() ?? null;
+        normalizeOptionalString(
+          rawMeta?.currency,
+          MAX_META_CURRENCY_LENGTH,
+        )?.toUpperCase() ?? null;
 
       const quotes: MarketDailyQuote[] = [];
       for (const rawQuote of response?.quotes ?? []) {

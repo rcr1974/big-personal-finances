@@ -110,22 +110,22 @@ function normalizeOptionalCurrency(raw: string | null): string | null {
     return null;
   }
   const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed.toUpperCase() : null;
+  return trimmed.length > 0 ? trimmed.slice(0, 12).toUpperCase() : null;
 }
 
 function buildSymbolMetaDto(meta: MarketSymbolMeta): YahooSymbolMetaDto {
   const currency = normalizeOptionalCurrency(meta.currency);
   const isNonEurCurrency = currency !== null && currency !== "EUR";
+  const trimmedShortName =
+    meta.shortName !== null ? meta.shortName.trim() : "";
+  const trimmedExchangeName =
+    meta.exchangeName !== null ? meta.exchangeName.trim() : "";
   return {
-    symbol: meta.symbol.trim().toUpperCase(),
+    symbol: meta.symbol.trim().slice(0, 32).toUpperCase(),
     shortName:
-      meta.shortName !== null && meta.shortName.trim().length > 0
-        ? meta.shortName.trim()
-        : null,
+      trimmedShortName.length > 0 ? trimmedShortName.slice(0, 120) : null,
     exchangeName:
-      meta.exchangeName !== null && meta.exchangeName.trim().length > 0
-        ? meta.exchangeName.trim()
-        : null,
+      trimmedExchangeName.length > 0 ? trimmedExchangeName.slice(0, 40) : null,
     currency,
     isNonEurCurrency,
   };
