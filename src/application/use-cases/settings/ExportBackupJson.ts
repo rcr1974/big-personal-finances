@@ -23,8 +23,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV4Schema,
-  type BackupFileV4Dto,
+  BackupFileV5Schema,
+  type BackupFileV5Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -73,7 +73,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV4Dto> {
+  async execute(userId: string): Promise<BackupFileV5Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -124,8 +124,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV4Schema.parse({
-        schemaVersion: 4,
+      return BackupFileV5Schema.parse({
+        schemaVersion: 5,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {

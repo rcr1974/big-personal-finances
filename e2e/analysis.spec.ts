@@ -305,7 +305,7 @@ test.describe("Escenario E2E 3 — Análisis histórico, CSV Investing.com, Deta
         instrumentMonthlyReturns: unknown[];
       };
     };
-    expect(parsedBackup.schemaVersion).toBe(4);
+    expect(parsedBackup.schemaVersion).toBe(5);
     expect(parsedBackup.data.analysisInstruments.length).toBeGreaterThanOrEqual(
       2,
     );

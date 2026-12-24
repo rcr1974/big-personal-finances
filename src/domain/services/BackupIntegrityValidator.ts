@@ -18,6 +18,7 @@ import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
+import { YAHOO_TICKER_REGEX } from "@/shared/contracts/common.contract";
 import { PatrimonialBucketSchema } from "@/shared/contracts/enums.contract";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
@@ -94,14 +95,41 @@ function validateNonBlankText(
   }
 }
 
+function validateYahooTickerField(
+  errors: string[],
+  context: string,
+  raw: string | null,
+): void {
+  if (raw === null) {
+    return;
+  }
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > 24 ||
+    trimmed !== raw ||
+    !YAHOO_TICKER_REGEX.test(trimmed.toUpperCase())
+  ) {
+    errors.push(
+      `${context}: el ticker de Yahoo Finance ("${raw}") no tiene un formato válido.`,
+    );
+  }
+}
+
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
     const errors: string[] = [];
 
     const version: number = backup.schemaVersion;
-    if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
+    if (
+      version !== 1 &&
+      version !== 2 &&
+      version !== 3 &&
+      version !== 4 &&
+      version !== 5
+    ) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3 o 4.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4 o 5.`,
       );
     }
 
@@ -397,7 +425,8 @@ export class BackupIntegrityValidator {
     if (
       backup.schemaVersion === 2 ||
       backup.schemaVersion === 3 ||
-      backup.schemaVersion === 4
+      backup.schemaVersion === 4 ||
+      backup.schemaVersion === 5
     ) {
       const {
         analysisInstruments,
@@ -587,7 +616,11 @@ export class BackupIntegrityValidator {
       }
     }
 
-    if (backup.schemaVersion === 3 || backup.schemaVersion === 4) {
+    if (
+      backup.schemaVersion === 3 ||
+      backup.schemaVersion === 4 ||
+      backup.schemaVersion === 5
+    ) {
       const {
         watchlistInstruments,
         watchlistLinks,
@@ -955,7 +988,7 @@ export class BackupIntegrityValidator {
       }
     }
 
-    if (backup.schemaVersion === 4) {
+    if (backup.schemaVersion === 4 || backup.schemaVersion === 5) {
       const { accounts, vehicles, bucketTargets } = backup.data;
 
       // 15. Clasificación de cubo patrimonial y nivel KID (0..7 | null) en cuentas y vehículos
@@ -1062,6 +1095,31 @@ export class BackupIntegrityValidator {
             `bucketTargets: la suma de targetBps (${String(sumTargetBps)}) debe ser exactamente ${BUCKET_TOTAL_TARGET_BPS} (100,00%).`,
           );
         }
+      }
+    }
+
+    if (backup.schemaVersion === 5) {
+      // 17. Validación estricta de yahooTicker en vehículos, Análisis y Watchlist
+      for (const vehicle of backup.data.vehicles) {
+        validateYahooTickerField(
+          errors,
+          `Vehículo "${vehicle.id}" (yahooTicker)`,
+          vehicle.yahooTicker,
+        );
+      }
+      for (const instrument of backup.data.analysisInstruments) {
+        validateYahooTickerField(
+          errors,
+          `Instrumento "${instrument.id}" (yahooTicker)`,
+          instrument.yahooTicker,
+        );
+      }
+      for (const instrument of backup.data.watchlistInstruments) {
+        validateYahooTickerField(
+          errors,
+          `Watchlist "${instrument.id}" (yahooTicker)`,
+          instrument.yahooTicker,
+        );
       }
     }
 

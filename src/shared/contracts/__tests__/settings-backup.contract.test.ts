@@ -4,6 +4,7 @@ import {
   BackupFileV2Schema,
   BackupFileV3Schema,
   BackupFileV4Schema,
+  BackupFileV5Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
@@ -371,6 +372,35 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {
         },
       };
 
+      const validV5Payload = {
+        ...validV4Payload,
+        schemaVersion: 5 as const,
+        data: {
+          ...validV4Payload.data,
+          vehicles: validV4Payload.data.vehicles.map((veh) => ({
+            ...veh,
+            yahooTicker: "VWCE.DE",
+          })),
+          analysisInstruments: validV4Payload.data.analysisInstruments.map(
+            (inst) => ({
+              ...inst,
+              yahooTicker: inst.isBenchmark ? null : "VWCE.DE",
+            }),
+          ),
+          instrumentMonthlyReturns:
+            validV4Payload.data.instrumentMonthlyReturns.map((row) => ({
+              ...row,
+              source: "yahoo_finance" as const,
+            })),
+          watchlistInstruments: validV4Payload.data.watchlistInstruments.map(
+            (inst) => ({
+              ...inst,
+              yahooTicker: inst.isBenchmark ? null : "0P00000RQC.F",
+            }),
+          ),
+        },
+      };
+
       expect(BackupFileSchema.safeParse(validV1Payload).success).toBe(true);
       expect(BackupFileSchema.safeParse(validV2Payload).success).toBe(true);
       expect(BackupFileV2Schema.safeParse(validV2Payload).success).toBe(true);
@@ -378,6 +408,30 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {
       expect(BackupFileV3Schema.safeParse(validV3Payload).success).toBe(true);
       expect(BackupFileSchema.safeParse(validV4Payload).success).toBe(true);
       expect(BackupFileV4Schema.safeParse(validV4Payload).success).toBe(true);
+      expect(BackupFileSchema.safeParse(validV5Payload).success).toBe(true);
+      expect(BackupFileV5Schema.safeParse(validV5Payload).success).toBe(true);
+
+      // v5 sin yahooTicker es inválido
+      expect(
+        BackupFileSchema.safeParse({ ...validV4Payload, schemaVersion: 5 })
+          .success,
+      ).toBe(false);
+
+      // v5 con yahooTicker malicioso (anti-SSRF) es inválido
+      expect(
+        BackupFileV5Schema.safeParse({
+          ...validV5Payload,
+          data: {
+            ...validV5Payload.data,
+            vehicles: [
+              {
+                ...validV5Payload.data.vehicles[0],
+                yahooTicker: "../evil",
+              },
+            ],
+          },
+        }).success,
+      ).toBe(false);
 
       // v2 sin tablas de análisis es inválido
       expect(
@@ -444,9 +498,9 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {
         }).success,
       ).toBe(false);
 
-      // schemaVersion 5 no soportada
+      // schemaVersion 6 no soportada
       expect(
-        BackupFileSchema.safeParse({ ...validV4Payload, schemaVersion: 5 })
+        BackupFileSchema.safeParse({ ...validV5Payload, schemaVersion: 6 })
           .success,
       ).toBe(false);
     });

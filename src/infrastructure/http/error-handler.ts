@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import {
   ConflictError,
   DomainError,
+  ExternalMarketDataError,
   HistoryExistsError,
   NotFoundError,
   ValidationError,
@@ -22,6 +23,9 @@ function mapDomainErrorToHttpStatus(err: DomainError): ContentfulStatusCode {
   }
   if (err instanceof NotFoundError) {
     return 404;
+  }
+  if (err instanceof ExternalMarketDataError) {
+    return err.httpStatus;
   }
   if (
     err instanceof ZeroBalanceRequiredError ||

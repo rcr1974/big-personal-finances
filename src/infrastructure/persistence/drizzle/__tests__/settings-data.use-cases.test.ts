@@ -31,7 +31,7 @@ import { DrizzleWatchlistTagRepository } from "@/infrastructure/persistence/driz
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 import {
   BackupFileSchema,
-  BackupFileV4Schema,
+  BackupFileV5Schema,
 } from "@/shared/contracts/backup.contract";
 
 const USER_A = "user-s30-data-a";
@@ -392,16 +392,16 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v4, ResetAppData y Rollbac
     }
   });
 
-  it("ExportBackupJson genera JSON válido schemaVersion=4 con las 16 tablas sin userId y actualiza lastBackupAt", async () => {
+  it("ExportBackupJson genera JSON válido schemaVersion=5 con las 16 tablas y yahooTicker sin userId y actualiza lastBackupAt", async () => {
     await container.useCases.settings.loadDemoData.execute(USER_A);
     await seedCustomUserData(container, USER_B);
 
     clock.setIso("2026-11-18T15:30:00.000Z");
     const backup = await container.useCases.backup.exportJson.execute(USER_A);
 
-    const parsed = BackupFileV4Schema.parse(backup);
-    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(4);
-    expect(parsed.schemaVersion).toBe(4);
+    const parsed = BackupFileV5Schema.parse(backup);
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(5);
+    expect(parsed.schemaVersion).toBe(5);
     expect(parsed.exportedAt).toBe("2026-11-18T15:30:00.000Z");
     expect(parsed.appVersion).toBe("1.0.0");
 
@@ -413,13 +413,22 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v4, ResetAppData y Rollbac
     expect(parsed.data.vehicles.every((v) => v.kidRiskLevel !== null)).toBe(
       true,
     );
+    expect(
+      parsed.data.vehicles.some((v) => v.yahooTicker === "0P00000RQC.F"),
+    ).toBe(true);
     expect(parsed.data.valuations).toHaveLength(24);
     expect(parsed.data.transactions).toHaveLength(8);
     expect(parsed.data.goals).toHaveLength(3);
     expect(parsed.data.analysisInstruments).toHaveLength(4);
+    expect(
+      parsed.data.analysisInstruments.some((i) => i.yahooTicker === "IWDA.AS"),
+    ).toBe(true);
     expect(parsed.data.instrumentAnnualReturns).toHaveLength(41);
     expect(parsed.data.instrumentMonthlyReturns).toHaveLength(33);
     expect(parsed.data.watchlistInstruments).toHaveLength(5);
+    expect(
+      parsed.data.watchlistInstruments.some((i) => i.yahooTicker === "^GSPC"),
+    ).toBe(true);
     expect(parsed.data.watchlistLinks).toHaveLength(7);
     expect(parsed.data.watchlistTags).toHaveLength(9);
     expect(parsed.data.watchlistAnnualReturns).toHaveLength(49);
@@ -440,7 +449,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v4, ResetAppData y Rollbac
     const freshUser = "user-fresh-export";
     const freshBackup =
       await container.useCases.backup.exportJson.execute(freshUser);
-    expect(freshBackup.schemaVersion).toBe(4);
+    expect(freshBackup.schemaVersion).toBe(5);
     expect(freshBackup.data.accounts).toEqual([]);
     expect(freshBackup.data.analysisInstruments).toEqual([]);
     expect(freshBackup.data.instrumentAnnualReturns).toEqual([]);

@@ -285,7 +285,7 @@ test.describe("Escenario E2E 5 — Cubos Patrimoniales, Nivel KID, Rebalanceo y 
       };
     };
 
-    expect(parsedBackup.schemaVersion).toBe(4);
+    expect(parsedBackup.schemaVersion).toBe(5);
     expect(parsedBackup.data.bucketTargets).toHaveLength(4);
     expect(
       parsedBackup.data.accounts.find((a) => a.name === "Cuenta Ahorro Pendiente"),

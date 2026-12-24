@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 4)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 5)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
  * cerrados completos + mes en curso abierto) cubriendo las 16 tablas, todos
- * los enums persistidos/calculados y los casos borde de dominio.
+ * los enums persistidos/calculados (incluido yahooTicker y source=yahoo_finance)
+ * y los casos borde de dominio.
  *
  * Uso:
  *   node scripts/generate-test-backup-5y.mjs
@@ -527,6 +528,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.vanguardGlobal,
       name: "Vanguard Global Stock Index",
       isinOrTicker: "IE00B03HD191",
+      yahooTicker: "0P00000RQC.F",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 1_500_000,
@@ -544,6 +546,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.pension,
       name: "Plan Pensiones Indexado Global",
       isinOrTicker: "N5394",
+      yahooTicker: null,
       type: "pension_plan",
       institution: "Indexa Capital",
       initialValueCents: 600_000,
@@ -561,6 +564,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.monetary,
       name: "Fondo Monetario Euro Corto Plazo",
       isinOrTicker: "FR0000989626",
+      yahooTicker: null,
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 400_000,
@@ -578,6 +582,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.techArchived,
       name: "Fondo Tecnológico Temático (Liquidado)",
       isinOrTicker: "LU0099574567",
+      yahooTicker: null,
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 350_000,
@@ -595,6 +600,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.etfWorld,
       name: "iShares Core MSCI World ETF",
       isinOrTicker: "IE00B4L5Y983",
+      yahooTicker: "IWDA.AS",
       type: "etf",
       institution: "DEGIRO",
       initialValueCents: 0,
@@ -612,6 +618,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.inditex,
       name: "Inditex S.A.",
       isinOrTicker: "ITX.MC",
+      yahooTicker: "ITX.MC",
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
@@ -629,6 +636,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.vanguardBond,
       name: "Vanguard Global Bond EUR Hedged",
       isinOrTicker: "IE00B18GC888",
+      yahooTicker: "0P00000W30.F",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 0,
@@ -646,6 +654,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.biotechArchived,
       name: "Acción BioTech Especulativa (Liquidada)",
       isinOrTicker: "MRNA",
+      yahooTicker: "MRNA",
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
@@ -663,6 +672,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.goldEtf,
       name: "ETF Oro Físico (ETC)",
       isinOrTicker: "IE00B4ND3602",
+      yahooTicker: "SGLD.MI",
       type: "etf",
       institution: "DEGIRO",
       initialValueCents: 0,
@@ -680,6 +690,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.iberdrola,
       name: "Iberdrola S.A.",
       isinOrTicker: "IBE.MC",
+      yahooTicker: "IBE.MC",
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
@@ -697,6 +708,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: vehIds.emergingNew,
       name: "Fondo Renta Variable Emergentes",
       isinOrTicker: "IE0031786696",
+      yahooTicker: null,
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 250_000,
@@ -1912,6 +1924,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.msciWorld,
       name: "MSCI World (EUR, Acumulación)",
       isinOrTicker: "NDDUWI · Índice neto EUR",
+      yahooTicker: null,
       type: "index",
       linkedVehicleId: null,
       benchmarkKey: MSCI_WORLD_BENCHMARK_KEY,
@@ -1924,6 +1937,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.eurostoxx,
       name: "EuroStoxx 50 NR (EUR)",
       isinOrTicker: "SX5T",
+      yahooTicker: "^STOXX50E",
       type: "index",
       linkedVehicleId: null,
       benchmarkKey: null,
@@ -1936,6 +1950,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.vanguardGlobal,
       name: "Vanguard Global Stock Index",
       isinOrTicker: "IE00B03HD191",
+      yahooTicker: "0P00000RQC.F",
       type: "fund",
       linkedVehicleId: vehIds.vanguardGlobal,
       benchmarkKey: null,
@@ -1948,6 +1963,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.etfWorld,
       name: "iShares Core MSCI World ETF",
       isinOrTicker: "IWDA / IE00B4L5Y983",
+      yahooTicker: "IWDA.AS",
       type: "etf",
       linkedVehicleId: vehIds.etfWorld,
       benchmarkKey: null,
@@ -1960,6 +1976,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.pension,
       name: "Plan Pensiones Indexado Global",
       isinOrTicker: "N5394",
+      yahooTicker: null,
       type: "pension_plan",
       linkedVehicleId: vehIds.pension,
       benchmarkKey: null,
@@ -1972,6 +1989,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.inditex,
       name: "Inditex S.A.",
       isinOrTicker: "ITX.MC",
+      yahooTicker: "ITX.MC",
       type: "stock",
       linkedVehicleId: vehIds.inditex,
       benchmarkKey: null,
@@ -1984,6 +2002,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.wipeoutStock,
       name: "Acción BioTech Especulativa (Caso Borde -100%)",
       isinOrTicker: "MRNA",
+      yahooTicker: "MRNA",
       type: "stock",
       linkedVehicleId: vehIds.biotechArchived,
       benchmarkKey: null,
@@ -1996,6 +2015,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.emptyFund,
       name: "Fondo Emergentes Sin Histórico",
       isinOrTicker: "IE0031786696",
+      yahooTicker: null,
       type: "fund",
       linkedVehicleId: vehIds.emergingNew,
       benchmarkKey: null,
@@ -2008,6 +2028,7 @@ function buildSyntheticBackup(asOfDate, years) {
       id: aiIds.singleYearFund,
       name: "Fondo Monetario Corto Plazo (1 año)",
       isinOrTicker: "FR0000989626",
+      yahooTicker: null,
       type: "fund",
       linkedVehicleId: vehIds.monetary,
       benchmarkKey: null,
@@ -2144,7 +2165,13 @@ function buildSyntheticBackup(asOfDate, years) {
     { ym: "2026-10", price: "122.474", bps: 155 },
   ];
   for (const row of etfMonthlySeries) {
-    pushAiMonthly(aiIds.etfWorld, row.ym, row.price, row.bps, "csv");
+    pushAiMonthly(
+      aiIds.etfWorld,
+      row.ym,
+      row.price,
+      row.bps,
+      row.ym.startsWith("2026-") ? "yahoo_finance" : "csv",
+    );
   }
 
   pushAiMonthly(aiIds.inditex, "2025-10", "48.2000", null, "manual");
@@ -2173,6 +2200,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "MSCI World (EUR, Acumulación)",
       isin: null,
       ticker: "NDDUWI",
+      yahooTicker: null,
       morningstarId: null,
       type: "index",
       assetManager: "MSCI",
@@ -2193,6 +2221,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "S&P 500 (EUR, Acumulación)",
       isin: null,
       ticker: "SPXEUR",
+      yahooTicker: "^GSPC",
       morningstarId: null,
       type: "index",
       assetManager: "S&P Dow Jones Indices",
@@ -2213,6 +2242,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Vanguard Global Stock Index Fund EUR Acc",
       isin: "IE00B03HD191",
       ticker: "0P00000T7J",
+      yahooTicker: "0P00000RQC.F",
       morningstarId: "F0GBR04SKK",
       type: "fund",
       assetManager: "Vanguard",
@@ -2233,6 +2263,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "iShares Core MSCI World UCITS ETF",
       isin: "IE00B4L5Y983",
       ticker: "IWDA",
+      yahooTicker: "IWDA.AS",
       morningstarId: "0P0000M64Y",
       type: "etf",
       assetManager: "BlackRock (iShares)",
@@ -2252,6 +2283,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Vanguard FTSE All-World UCITS ETF",
       isin: "IE00BK5BQT80",
       ticker: "VWCE",
+      yahooTicker: "VWCE.DE",
       morningstarId: "0P0001I3S0",
       type: "etf",
       assetManager: "Vanguard",
@@ -2271,6 +2303,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Fidelity S&P 500 Index Fund P-ACC-EUR",
       isin: "IE00BYX5MX67",
       ticker: null,
+      yahooTicker: "0P0001CLDK.F",
       morningstarId: "F00001076P",
       type: "fund",
       assetManager: "Fidelity International",
@@ -2290,6 +2323,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Fundsmith Equity Fund T EUR Acc",
       isin: "LU0690375182",
       ticker: null,
+      yahooTicker: null,
       morningstarId: "F00000N5U0",
       type: "fund",
       assetManager: "Fundsmith",
@@ -2309,6 +2343,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Microsoft Corporation",
       isin: "US5949181045",
       ticker: "MSFT",
+      yahooTicker: "MSFT",
       morningstarId: null,
       type: "stock",
       assetManager: null,
@@ -2328,6 +2363,7 @@ function buildSyntheticBackup(asOfDate, years) {
       name: "Plan Pensiones MyInvestor Indexado Global",
       isin: null,
       ticker: "N5400",
+      yahooTicker: null,
       morningstarId: null,
       type: "pension_plan",
       assetManager: "MyInvestor",
@@ -2562,7 +2598,13 @@ function buildSyntheticBackup(asOfDate, years) {
   };
 
   for (const row of etfMonthlySeries) {
-    pushWlMonthly(wlIds.etfWorld, row.ym, row.price, row.bps, "csv");
+    pushWlMonthly(
+      wlIds.etfWorld,
+      row.ym,
+      row.price,
+      row.bps,
+      row.ym.startsWith("2026-") ? "yahoo_finance" : "csv",
+    );
   }
   for (const [ym, price, bps] of [
     ["2026-01", "412.50", null],
@@ -2574,7 +2616,7 @@ function buildSyntheticBackup(asOfDate, years) {
   }
 
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     exportedAt,
     appVersion: APP_VERSION,
     data: {

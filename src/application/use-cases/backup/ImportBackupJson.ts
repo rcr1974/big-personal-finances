@@ -189,7 +189,7 @@ export class ImportBackupJsonUseCase {
     };
 
     const accounts: Account[] =
-      backup.schemaVersion === 4
+      backup.schemaVersion === 4 || backup.schemaVersion === 5
         ? backup.data.accounts.map((item) => ({
             ...item,
             name: item.name.trim(),
@@ -207,27 +207,38 @@ export class ImportBackupJsonUseCase {
             userId,
           }));
     const vehicles: Vehicle[] =
-      backup.schemaVersion === 4
+      backup.schemaVersion === 5
         ? backup.data.vehicles.map((item) => ({
             ...item,
             name: item.name.trim(),
             institution: item.institution.trim(),
             isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-            yahooTicker: null,
+            yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
             bucketKey: item.bucketKey,
             kidRiskLevel: item.kidRiskLevel,
             userId,
           }))
-        : backup.data.vehicles.map((item) => ({
-            ...item,
-            name: item.name.trim(),
-            institution: item.institution.trim(),
-            isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-            yahooTicker: null,
-            bucketKey: null,
-            kidRiskLevel: null,
-            userId,
-          }));
+        : backup.schemaVersion === 4
+          ? backup.data.vehicles.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              institution: item.institution.trim(),
+              isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+              yahooTicker: null,
+              bucketKey: item.bucketKey,
+              kidRiskLevel: item.kidRiskLevel,
+              userId,
+            }))
+          : backup.data.vehicles.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              institution: item.institution.trim(),
+              isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+              yahooTicker: null,
+              bucketKey: null,
+              kidRiskLevel: null,
+              userId,
+            }));
     const monthlyFlows: MonthlyFlow[] = backup.data.monthlyFlows.map(
       (item) => ({
         ...item,
@@ -266,15 +277,26 @@ export class ImportBackupJsonUseCase {
       instrumentAnnualReturns = [...benchmarkSeed.annualReturns];
       instrumentMonthlyReturns = [];
     } else {
-      analysisInstruments = backup.data.analysisInstruments.map((item) => ({
-        ...item,
-        name: item.name.trim(),
-        isinOrTicker: normalizeOptionalTrimmed(item.isinOrTicker),
-        yahooTicker: null,
-        benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
-        notes: normalizeOptionalTrimmed(item.notes),
-        userId,
-      }));
+      analysisInstruments =
+        backup.schemaVersion === 5
+          ? backup.data.analysisInstruments.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              isinOrTicker: normalizeOptionalTrimmed(item.isinOrTicker),
+              yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
+              benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
+              notes: normalizeOptionalTrimmed(item.notes),
+              userId,
+            }))
+          : backup.data.analysisInstruments.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              isinOrTicker: normalizeOptionalTrimmed(item.isinOrTicker),
+              yahooTicker: null,
+              benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
+              notes: normalizeOptionalTrimmed(item.notes),
+              userId,
+            }));
       instrumentAnnualReturns = backup.data.instrumentAnnualReturns.map(
         (item) => ({
           ...item,
@@ -324,20 +346,35 @@ export class ImportBackupJsonUseCase {
       watchlistMonthlyReturns = [];
     } else {
       const mappedWlInstruments: WatchlistInstrument[] =
-        backup.data.watchlistInstruments.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          isin: normalizeOptionalUppercase(item.isin),
-          ticker: normalizeOptionalUppercase(item.ticker),
-          yahooTicker: null,
-          morningstarId: normalizeOptionalUppercase(item.morningstarId),
-          assetManager: normalizeOptionalTrimmed(item.assetManager),
-          benchmarkLabel: normalizeOptionalTrimmed(item.benchmarkLabel),
-          benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
-          description: normalizeOptionalTrimmed(item.description),
-          notes: normalizeOptionalTrimmed(item.notes),
-          userId,
-        }));
+        backup.schemaVersion === 5
+          ? backup.data.watchlistInstruments.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              isin: normalizeOptionalUppercase(item.isin),
+              ticker: normalizeOptionalUppercase(item.ticker),
+              yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
+              morningstarId: normalizeOptionalUppercase(item.morningstarId),
+              assetManager: normalizeOptionalTrimmed(item.assetManager),
+              benchmarkLabel: normalizeOptionalTrimmed(item.benchmarkLabel),
+              benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
+              description: normalizeOptionalTrimmed(item.description),
+              notes: normalizeOptionalTrimmed(item.notes),
+              userId,
+            }))
+          : backup.data.watchlistInstruments.map((item) => ({
+              ...item,
+              name: item.name.trim(),
+              isin: normalizeOptionalUppercase(item.isin),
+              ticker: normalizeOptionalUppercase(item.ticker),
+              yahooTicker: null,
+              morningstarId: normalizeOptionalUppercase(item.morningstarId),
+              assetManager: normalizeOptionalTrimmed(item.assetManager),
+              benchmarkLabel: normalizeOptionalTrimmed(item.benchmarkLabel),
+              benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
+              description: normalizeOptionalTrimmed(item.description),
+              notes: normalizeOptionalTrimmed(item.notes),
+              userId,
+            }));
 
       watchlistLinks = backup.data.watchlistLinks.map((item) => ({
         ...item,
@@ -388,7 +425,7 @@ export class ImportBackupJsonUseCase {
     }
 
     const bucketTargets: BucketTarget[] =
-      backup.schemaVersion === 4
+      backup.schemaVersion === 4 || backup.schemaVersion === 5
         ? sortBucketTargetsCanonical(
             backup.data.bucketTargets.map((item) => ({
               ...item,

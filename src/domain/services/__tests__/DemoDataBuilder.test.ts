@@ -7,7 +7,7 @@ import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV4Schema,
+  BackupFileV5Schema,
 } from "@/shared/contracts/backup.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -306,9 +306,32 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(demoBuckets.kpis.rebalanceRequiredCount).toBeGreaterThan(0);
     expect(demoBuckets.kpis.rebalanceRequiredCount).toBeLessThan(4);
 
-    // Integridad referencial y cumplimiento total con BackupFileV4Schema + BackupIntegrityValidator
-    const asBackupV4 = BackupFileV4Schema.parse({
-      schemaVersion: 4,
+    // Tickers Yahoo Finance realistas en DemoDataBuilder (Spec 17 — S42)
+    expect(first.vehicles.find((v) => v.type === "fund")?.yahooTicker).toBe(
+      "0P00000RQC.F",
+    );
+    expect(first.vehicles.find((v) => v.type === "etf")?.yahooTicker).toBe(
+      "IWDA.AS",
+    );
+    expect(first.vehicles.find((v) => v.type === "stock")?.yahooTicker).toBe(
+      "ITX.MC",
+    );
+    expect(
+      first.vehicles.find((v) => v.type === "pension_plan")?.yahooTicker,
+    ).toBeNull();
+    expect(
+      first.analysisInstruments.find((i) => i.type === "fund")?.yahooTicker,
+    ).toBe("0P00000RQC.F");
+    expect(
+      first.analysisInstruments.find((i) => i.type === "etf")?.yahooTicker,
+    ).toBe("IWDA.AS");
+    expect(wlSp500?.yahooTicker).toBe("^GSPC");
+    expect(portfolioMatchingIsin?.yahooTicker).toBe("0P00000RQC.F");
+    expect(wlMonthlyInstrument?.yahooTicker).toBe("VUAA.DE");
+
+    // Integridad referencial y cumplimiento total con BackupFileV5Schema + BackupIntegrityValidator
+    const asBackupV5 = BackupFileV5Schema.parse({
+      schemaVersion: 5,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -355,8 +378,8 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
         ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV4).schemaVersion).toBe(4);
-    expect(BackupIntegrityValidator.validate(asBackupV4)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV5).schemaVersion).toBe(5);
+    expect(BackupIntegrityValidator.validate(asBackupV5)).toEqual([]);
   });
 
   it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {

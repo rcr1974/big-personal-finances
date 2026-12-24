@@ -53,6 +53,14 @@ import {
   type UpsertMonthlyReturnsRepositories,
 } from "@/application/use-cases/instruments";
 import {
+  ApplyYahooHistoricalRangeUseCase,
+  ApplyYahooMonthlyBatchUseCase,
+  PreviewYahooHistoricalRangeUseCase,
+  PreviewYahooMonthlyBatchUseCase,
+  type ApplyYahooMonthlyBatchRepositories,
+  type ApplyYahooRangeRepositories,
+} from "@/application/use-cases/market-data";
+import {
   CloseEmptyMonthUseCase,
   ExecuteMonthlyCloseUseCase,
   GetMonthlyCloseDraftUseCase,
@@ -119,6 +127,7 @@ import {
   type UpsertWatchlistMonthlyReturnsRepositories,
 } from "@/application/use-cases/watchlist";
 import type { Clock } from "@/domain/ports/Clock";
+import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type {
   AccountRepository,
   AnalysisInstrumentRepository,
@@ -140,6 +149,8 @@ import type {
 import type { TransactionalRepositories } from "@/domain/ports/UnitOfWork";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
 import { APP_VERSION } from "@/infrastructure/http/routes/health.routes";
+import { FakeMarketDataProvider } from "@/infrastructure/market-data/FakeMarketDataProvider";
+import { YahooFinanceMarketDataProvider } from "@/infrastructure/market-data/YahooFinanceMarketDataProvider";
 import {
   createDatabase,
   runMigrations,
@@ -168,6 +179,7 @@ export interface CreateContainerOptions {
   readonly databaseUrl?: string;
   readonly clock?: Clock;
   readonly migrate?: boolean;
+  readonly marketDataProvider?: MarketDataProvider;
 }
 
 export interface AccountsUseCases {
@@ -284,6 +296,13 @@ export interface BucketsUseCases {
   readonly bulkAssign: BulkAssignBucketsUseCase;
 }
 
+export interface MarketDataUseCases {
+  readonly previewYahooRange: PreviewYahooHistoricalRangeUseCase;
+  readonly applyYahooRange: ApplyYahooHistoricalRangeUseCase;
+  readonly previewYahooMonthlyBatch: PreviewYahooMonthlyBatchUseCase;
+  readonly applyYahooMonthlyBatch: ApplyYahooMonthlyBatchUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
@@ -318,6 +337,7 @@ export interface AppUseCases {
   readonly instruments: InstrumentsUseCases;
   readonly watchlist: WatchlistUseCases;
   readonly buckets: BucketsUseCases;
+  readonly marketData: MarketDataUseCases;
 }
 
 export interface AppContainer {
@@ -334,6 +354,11 @@ export async function createContainer(
 ): Promise<AppContainer> {
   const databaseUrl = options.databaseUrl ?? "file:data/finanzas.db";
   const clock = options.clock ?? new SystemClock();
+  const marketDataProvider: MarketDataProvider =
+    options.marketDataProvider ??
+    (process.env.CIERRE_FAKE_MARKET_DATA === "true"
+      ? new FakeMarketDataProvider()
+      : new YahooFinanceMarketDataProvider());
   const connection = await createDatabase(databaseUrl);
 
   if (options.migrate ?? true) {
@@ -472,6 +497,17 @@ export async function createContainer(
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+  }));
+
+  const marketDataUnitOfWork = new DrizzleUnitOfWork<
+    ApplyYahooRangeRepositories & ApplyYahooMonthlyBatchRepositories
+  >(connection.db, (tx) => ({
+    analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
+    instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
+    watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
   }));
 
   const ensureDefaultBenchmarkUseCase = new EnsureDefaultBenchmarkUseCase(
@@ -795,6 +831,34 @@ export async function createContainer(
       ),
       updateTargets: new UpdateBucketTargetsUseCase(bucketsUnitOfWork, clock),
       bulkAssign: new BulkAssignBucketsUseCase(bucketsUnitOfWork, clock),
+    },
+    marketData: {
+      previewYahooRange: new PreviewYahooHistoricalRangeUseCase(
+        analysisInstrumentRepository,
+        instrumentAnnualReturnRepository,
+        instrumentMonthlyReturnRepository,
+        watchlistInstrumentRepository,
+        watchlistAnnualReturnRepository,
+        watchlistMonthlyReturnRepository,
+        marketDataProvider,
+        clock,
+      ),
+      applyYahooRange: new ApplyYahooHistoricalRangeUseCase(
+        marketDataUnitOfWork,
+        clock,
+      ),
+      previewYahooMonthlyBatch: new PreviewYahooMonthlyBatchUseCase(
+        analysisInstrumentRepository,
+        instrumentMonthlyReturnRepository,
+        watchlistInstrumentRepository,
+        watchlistMonthlyReturnRepository,
+        marketDataProvider,
+        clock,
+      ),
+      applyYahooMonthlyBatch: new ApplyYahooMonthlyBatchUseCase(
+        marketDataUnitOfWork,
+        clock,
+      ),
     },
   };
 

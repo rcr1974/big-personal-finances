@@ -33,6 +33,7 @@ import type {
   BackupFileV2Dto,
   BackupFileV3Dto,
   BackupFileV4Dto,
+  BackupFileV5Dto,
 } from "@/shared/contracts/backup.contract";
 
 const USER_A = "user-s36-backup-a";
@@ -373,6 +374,67 @@ function buildPortableBackupV4(
       monthlyFlows: demo.monthlyFlows.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
+      vehicles: demo.vehicles.map(
+        ({ userId: _userId, yahooTicker: _yt, ...rest }) => rest,
+      ),
+      valuations: demo.valuations.map(({ userId: _userId, ...rest }) => rest),
+      transactions: demo.transactions.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      goals: demo.goals.map(({ userId: _userId, ...rest }) => ({
+        ...rest,
+        scopeIds: [...rest.scopeIds],
+      })),
+      analysisInstruments: demo.analysisInstruments.map(
+        ({ userId: _userId, yahooTicker: _yt, ...rest }) => rest,
+      ),
+      instrumentAnnualReturns: demo.instrumentAnnualReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      instrumentMonthlyReturns: demo.instrumentMonthlyReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistInstruments: demo.watchlistInstruments.map(
+        ({ userId: _userId, yahooTicker: _yt, ...rest }) => rest,
+      ),
+      watchlistLinks: demo.watchlistLinks.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistTags: demo.watchlistTags.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistAnnualReturns: demo.watchlistAnnualReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistMonthlyReturns: demo.watchlistMonthlyReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      bucketTargets: demo.bucketTargets.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+    },
+  };
+}
+
+function buildPortableBackupV5(
+  clock: FakeClock,
+  seedKey: string,
+): BackupFileV5Dto {
+  const demo = DemoDataBuilder.build(seedKey, clock);
+  return {
+    schemaVersion: 5,
+    exportedAt: clock.nowIso(),
+    appVersion: "1.0.0",
+    data: {
+      settings: {
+        currency: "EUR",
+        anomalyThresholdPct: 30,
+        anomalyAlertsEnabled: true,
+      },
+      accounts: demo.accounts.map(({ userId: _userId, ...rest }) => rest),
+      monthlyFlows: demo.monthlyFlows.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
       vehicles: demo.vehicles.map(({ userId: _userId, ...rest }) => rest),
       valuations: demo.valuations.map(({ userId: _userId, ...rest }) => rest),
       transactions: demo.transactions.map(
@@ -570,6 +632,36 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4
       errors: [],
     });
 
+    const previewV5 = await container.useCases.backup.previewImport.execute(
+      USER_A,
+      buildPortableBackupV5(clock, "incoming-preview-v5"),
+    );
+
+    expect(previewV5).toEqual({
+      isValid: true,
+      schemaVersion: 5,
+      exportedAt: "2026-11-15T10:00:00.000Z",
+      incomingCounts: {
+        accounts: 3,
+        monthlyFlows: 18,
+        vehicles: 4,
+        valuations: 24,
+        transactions: 8,
+        goals: 3,
+        analysisInstruments: 4,
+        instrumentAnnualReturns: 41,
+        instrumentMonthlyReturns: 33,
+        watchlistInstruments: 5,
+        watchlistLinks: 7,
+        watchlistTags: 9,
+        watchlistAnnualReturns: 49,
+        watchlistMonthlyReturns: 33,
+        bucketTargets: 4,
+      },
+      currentCounts: expectedCurrentCounts,
+      errors: [],
+    });
+
     // Cero escrituras en SQLite
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(2);
     expect(
@@ -580,17 +672,17 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4
     );
   });
 
-  it("PreviewBackupImport rechaza schemaVersion=5, payloads corruptos, FKs rotas e infracciones OWASP en v3/v4 sin tocar BD", async () => {
+  it("PreviewBackupImport rechaza schemaVersion=6, payloads corruptos, FKs rotas e infracciones OWASP en v3/v4/v5 sin tocar BD", async () => {
     await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "invalid-preview-v4");
 
-    // 1. schemaVersion: 5
+    // 1. schemaVersion: 6
     const badVersion = await container.useCases.backup.previewImport.execute(
       USER_A,
-      { ...validV4, schemaVersion: 5 },
+      { ...validV4, schemaVersion: 6 },
     );
     expect(badVersion.isValid).toBe(false);
-    expect(badVersion.schemaVersion).toBe(5);
+    expect(badVersion.schemaVersion).toBe(6);
     expect(badVersion.incomingCounts).toBeNull();
     expect(badVersion.currentCounts.watchlistInstruments).toBe(1);
     expect(badVersion.currentCounts.bucketTargets).toBe(4);
@@ -940,11 +1032,14 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4
     clock.setIso("2026-11-18T12:00:00.000Z");
     const exportedBackup =
       await container.useCases.backup.exportJson.execute(USER_A);
-    expect(exportedBackup.schemaVersion).toBe(4);
+    expect(exportedBackup.schemaVersion).toBe(5);
     expect(exportedBackup.data.bucketTargets).toHaveLength(4);
+    expect(
+      exportedBackup.data.vehicles.some((v) => v.yahooTicker === "0P00000RQC.F"),
+    ).toBe(true);
 
     // Invertir watchlistInstruments para probar que ImportBackupJson ordena topológicamente la auto-FK benchmarkInstrumentId
-    const reversedWatchlistBackup: BackupFileV4Dto = {
+    const reversedWatchlistBackup: BackupFileV5Dto = {
       ...exportedBackup,
       data: {
         ...exportedBackup.data,
@@ -1128,7 +1223,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4
     }
   });
 
-  it("ImportBackupJson lanza ValidationError con details.errors ante v5 o FK rota en v4 sin alterar los datos existentes", async () => {
+  it("ImportBackupJson lanza ValidationError con details.errors ante v6 o FK rota en v4 sin alterar los datos existentes", async () => {
     const seeded = await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "broken-import-v4");
     const firstWlAnnual = validV4.data.watchlistAnnualReturns[0];
@@ -1137,11 +1232,11 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 5)
+    // 1. Fallo de esquema (schemaVersion: 6)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
         ...validV4,
-        schemaVersion: 5,
+        schemaVersion: 6,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);

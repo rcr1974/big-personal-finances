@@ -4,7 +4,7 @@ import { parseRawJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import { createBackupBodyLimitMiddleware } from "@/infrastructure/http/middleware/security";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
-  BackupFileV4Schema,
+  BackupFileV5Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
@@ -16,7 +16,7 @@ export function createBackupRoutes(useCases: BackupUseCases): Hono<AppEnv> {
   router.get("/export", async (c) => {
     const userId = c.get("userId");
     const backup = await useCases.exportJson.execute(userId);
-    return c.json(BackupFileV4Schema.parse(backup), 200);
+    return c.json(BackupFileV5Schema.parse(backup), 200);
   });
 
   router.post("/preview", backupBodyLimit, async (c) => {

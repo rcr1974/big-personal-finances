@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "exportedAt": "2026-12-24T12:00:00.000Z",
   "appVersion": "1.0.0",
   "data": {
@@ -4087,6 +4087,7 @@
         "id": "e004784b-40d9-4654-84ed-56a3470d976e",
         "name": "Vanguard Global Stock Index",
         "isinOrTicker": "IE00B03HD191",
+        "yahooTicker": "0P00000RQC.F",
         "type": "fund",
         "institution": "MyInvestor",
         "initialValueCents": 1500000,
@@ -4104,6 +4105,7 @@
         "id": "d3ed56f0-adfb-45f7-823e-b44070977f99",
         "name": "Plan Pensiones Indexado Global",
         "isinOrTicker": "N5394",
+        "yahooTicker": null,
         "type": "pension_plan",
         "institution": "Indexa Capital",
         "initialValueCents": 600000,
@@ -4121,6 +4123,7 @@
         "id": "825ea34e-e156-404d-8c05-034ef05bf66b",
         "name": "Fondo Monetario Euro Corto Plazo",
         "isinOrTicker": "FR0000989626",
+        "yahooTicker": null,
         "type": "fund",
         "institution": "MyInvestor",
         "initialValueCents": 400000,
@@ -4138,6 +4141,7 @@
         "id": "8b325993-8ed8-40c4-934d-cd2793513e36",
         "name": "Fondo Tecnológico Temático (Liquidado)",
         "isinOrTicker": "LU0099574567",
+        "yahooTicker": null,
         "type": "fund",
         "institution": "MyInvestor",
         "initialValueCents": 350000,
@@ -4155,6 +4159,7 @@
         "id": "3bbb590c-78b8-4203-a45e-5820365795f5",
         "name": "iShares Core MSCI World ETF",
         "isinOrTicker": "IE00B4L5Y983",
+        "yahooTicker": "IWDA.AS",
         "type": "etf",
         "institution": "DEGIRO",
         "initialValueCents": 0,
@@ -4172,6 +4177,7 @@
         "id": "8c97796f-31c2-4ec0-814c-f4af0aa29cf2",
         "name": "Inditex S.A.",
         "isinOrTicker": "ITX.MC",
+        "yahooTicker": "ITX.MC",
         "type": "stock",
         "institution": "DEGIRO",
         "initialValueCents": 0,
@@ -4189,6 +4195,7 @@
         "id": "b5441815-a885-4eb6-a08b-885d8579b8ac",
         "name": "Vanguard Global Bond EUR Hedged",
         "isinOrTicker": "IE00B18GC888",
+        "yahooTicker": "0P00000W30.F",
         "type": "fund",
         "institution": "MyInvestor",
         "initialValueCents": 0,
@@ -4206,6 +4213,7 @@
         "id": "08433314-ac23-43eb-ad0e-574086ed00dd",
         "name": "Acción BioTech Especulativa (Liquidada)",
         "isinOrTicker": "MRNA",
+        "yahooTicker": "MRNA",
         "type": "stock",
         "institution": "DEGIRO",
         "initialValueCents": 0,
@@ -4223,6 +4231,7 @@
         "id": "ebb07ca7-dacb-49c8-8b9d-ac1b98b8df2a",
         "name": "ETF Oro Físico (ETC)",
         "isinOrTicker": "IE00B4ND3602",
+        "yahooTicker": "SGLD.MI",
         "type": "etf",
         "institution": "DEGIRO",
         "initialValueCents": 0,
@@ -4240,6 +4249,7 @@
         "id": "024fc73e-73c9-43b5-ad26-ba66f40239db",
         "name": "Iberdrola S.A.",
         "isinOrTicker": "IBE.MC",
+        "yahooTicker": "IBE.MC",
         "type": "stock",
         "institution": "DEGIRO",
         "initialValueCents": 0,
@@ -4257,6 +4267,7 @@
         "id": "2851fadc-986c-4723-ab13-22409b1c38a5",
         "name": "Fondo Renta Variable Emergentes",
         "isinOrTicker": "IE0031786696",
+        "yahooTicker": null,
         "type": "fund",
         "institution": "MyInvestor",
         "initialValueCents": 250000,
@@ -13255,6 +13266,7 @@
         "id": "57970065-79ae-4c16-b8e7-bc15df7cd85c",
         "name": "MSCI World (EUR, Acumulación)",
         "isinOrTicker": "NDDUWI · Índice neto EUR",
+        "yahooTicker": null,
         "type": "index",
         "linkedVehicleId": null,
         "benchmarkKey": "msci_world_eur",
@@ -13267,6 +13279,7 @@
         "id": "41030ea5-d4c5-41e6-b2a1-843950fbe39c",
         "name": "EuroStoxx 50 NR (EUR)",
         "isinOrTicker": "SX5T",
+        "yahooTicker": "^STOXX50E",
         "type": "index",
         "linkedVehicleId": null,
         "benchmarkKey": null,
@@ -13279,6 +13292,7 @@
         "id": "aa439fef-400e-4d30-9a4a-f3cfd61618f2",
         "name": "Vanguard Global Stock Index",
         "isinOrTicker": "IE00B03HD191",
+        "yahooTicker": "0P00000RQC.F",
         "type": "fund",
         "linkedVehicleId": "e004784b-40d9-4654-84ed-56a3470d976e",
         "benchmarkKey": null,
@@ -13291,6 +13305,7 @@
         "id": "c44d6bf1-b48e-4c52-bf18-c5b9779f1968",
         "name": "iShares Core MSCI World ETF",
         "isinOrTicker": "IWDA / IE00B4L5Y983",
+        "yahooTicker": "IWDA.AS",
         "type": "etf",
         "linkedVehicleId": "3bbb590c-78b8-4203-a45e-5820365795f5",
         "benchmarkKey": null,
@@ -13303,6 +13318,7 @@
         "id": "30d86c7c-5a43-48eb-af52-24d4b9c85745",
         "name": "Plan Pensiones Indexado Global",
         "isinOrTicker": "N5394",
+        "yahooTicker": null,
         "type": "pension_plan",
         "linkedVehicleId": "d3ed56f0-adfb-45f7-823e-b44070977f99",
         "benchmarkKey": null,
@@ -13315,6 +13331,7 @@
         "id": "392710be-6b55-4d65-a857-7f8ede0f7e1b",
         "name": "Inditex S.A.",
         "isinOrTicker": "ITX.MC",
+        "yahooTicker": "ITX.MC",
         "type": "stock",
         "linkedVehicleId": "8c97796f-31c2-4ec0-814c-f4af0aa29cf2",
         "benchmarkKey": null,
@@ -13327,6 +13344,7 @@
         "id": "52f8ae1d-e2a2-438e-af23-9ef16b4bf634",
         "name": "Acción BioTech Especulativa (Caso Borde -100%)",
         "isinOrTicker": "MRNA",
+        "yahooTicker": "MRNA",
         "type": "stock",
         "linkedVehicleId": "08433314-ac23-43eb-ad0e-574086ed00dd",
         "benchmarkKey": null,
@@ -13339,6 +13357,7 @@
         "id": "3fb3bed0-9fa1-478f-9a98-b3445056ab59",
         "name": "Fondo Emergentes Sin Histórico",
         "isinOrTicker": "IE0031786696",
+        "yahooTicker": null,
         "type": "fund",
         "linkedVehicleId": "2851fadc-986c-4723-ab13-22409b1c38a5",
         "benchmarkKey": null,
@@ -13351,6 +13370,7 @@
         "id": "c99f057f-3d57-42a0-a846-0ebba2839e62",
         "name": "Fondo Monetario Corto Plazo (1 año)",
         "isinOrTicker": "FR0000989626",
+        "yahooTicker": null,
         "type": "fund",
         "linkedVehicleId": "825ea34e-e156-404d-8c05-034ef05bf66b",
         "benchmarkKey": null,
@@ -14102,7 +14122,7 @@
         "yearMonth": "2026-01",
         "closePrice": "111.898",
         "returnBps": 220,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14111,7 +14131,7 @@
         "yearMonth": "2026-02",
         "closePrice": "110.611",
         "returnBps": -115,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14120,7 +14140,7 @@
         "yearMonth": "2026-03",
         "closePrice": "113.763",
         "returnBps": 285,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14129,7 +14149,7 @@
         "yearMonth": "2026-04",
         "closePrice": "115.356",
         "returnBps": 140,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14138,7 +14158,7 @@
         "yearMonth": "2026-05",
         "closePrice": "117.375",
         "returnBps": 175,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14147,7 +14167,7 @@
         "yearMonth": "2026-06",
         "closePrice": "116.612",
         "returnBps": -65,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14156,7 +14176,7 @@
         "yearMonth": "2026-07",
         "closePrice": "119.352",
         "returnBps": 235,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14165,7 +14185,7 @@
         "yearMonth": "2026-09",
         "closePrice": "120.605",
         "returnBps": 105,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14174,7 +14194,7 @@
         "yearMonth": "2026-10",
         "closePrice": "122.474",
         "returnBps": 155,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -14220,6 +14240,7 @@
         "name": "MSCI World (EUR, Acumulación)",
         "isin": null,
         "ticker": "NDDUWI",
+        "yahooTicker": null,
         "morningstarId": null,
         "type": "index",
         "assetManager": "MSCI",
@@ -14239,6 +14260,7 @@
         "name": "S&P 500 (EUR, Acumulación)",
         "isin": null,
         "ticker": "SPXEUR",
+        "yahooTicker": "^GSPC",
         "morningstarId": null,
         "type": "index",
         "assetManager": "S&P Dow Jones Indices",
@@ -14258,6 +14280,7 @@
         "name": "Vanguard Global Stock Index Fund EUR Acc",
         "isin": "IE00B03HD191",
         "ticker": "0P00000T7J",
+        "yahooTicker": "0P00000RQC.F",
         "morningstarId": "F0GBR04SKK",
         "type": "fund",
         "assetManager": "Vanguard",
@@ -14277,6 +14300,7 @@
         "name": "iShares Core MSCI World UCITS ETF",
         "isin": "IE00B4L5Y983",
         "ticker": "IWDA",
+        "yahooTicker": "IWDA.AS",
         "morningstarId": "0P0000M64Y",
         "type": "etf",
         "assetManager": "BlackRock (iShares)",
@@ -14296,6 +14320,7 @@
         "name": "Vanguard FTSE All-World UCITS ETF",
         "isin": "IE00BK5BQT80",
         "ticker": "VWCE",
+        "yahooTicker": "VWCE.DE",
         "morningstarId": "0P0001I3S0",
         "type": "etf",
         "assetManager": "Vanguard",
@@ -14315,6 +14340,7 @@
         "name": "Fidelity S&P 500 Index Fund P-ACC-EUR",
         "isin": "IE00BYX5MX67",
         "ticker": null,
+        "yahooTicker": "0P0001CLDK.F",
         "morningstarId": "F00001076P",
         "type": "fund",
         "assetManager": "Fidelity International",
@@ -14334,6 +14360,7 @@
         "name": "Fundsmith Equity Fund T EUR Acc",
         "isin": "LU0690375182",
         "ticker": null,
+        "yahooTicker": null,
         "morningstarId": "F00000N5U0",
         "type": "fund",
         "assetManager": "Fundsmith",
@@ -14353,6 +14380,7 @@
         "name": "Microsoft Corporation",
         "isin": "US5949181045",
         "ticker": "MSFT",
+        "yahooTicker": "MSFT",
         "morningstarId": null,
         "type": "stock",
         "assetManager": null,
@@ -14372,6 +14400,7 @@
         "name": "Plan Pensiones MyInvestor Indexado Global",
         "isin": null,
         "ticker": "N5400",
+        "yahooTicker": null,
         "morningstarId": null,
         "type": "pension_plan",
         "assetManager": "MyInvestor",
@@ -15396,7 +15425,7 @@
         "yearMonth": "2026-01",
         "closePrice": "111.898",
         "returnBps": 220,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15405,7 +15434,7 @@
         "yearMonth": "2026-02",
         "closePrice": "110.611",
         "returnBps": -115,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15414,7 +15443,7 @@
         "yearMonth": "2026-03",
         "closePrice": "113.763",
         "returnBps": 285,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15423,7 +15452,7 @@
         "yearMonth": "2026-04",
         "closePrice": "115.356",
         "returnBps": 140,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15432,7 +15461,7 @@
         "yearMonth": "2026-05",
         "closePrice": "117.375",
         "returnBps": 175,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15441,7 +15470,7 @@
         "yearMonth": "2026-06",
         "closePrice": "116.612",
         "returnBps": -65,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15450,7 +15479,7 @@
         "yearMonth": "2026-07",
         "closePrice": "119.352",
         "returnBps": 235,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15459,7 +15488,7 @@
         "yearMonth": "2026-09",
         "closePrice": "120.605",
         "returnBps": 105,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {
@@ -15468,7 +15497,7 @@
         "yearMonth": "2026-10",
         "closePrice": "122.474",
         "returnBps": 155,
-        "source": "csv",
+        "source": "yahoo_finance",
         "updatedAt": "2026-12-24T12:00:00.000Z"
       },
       {

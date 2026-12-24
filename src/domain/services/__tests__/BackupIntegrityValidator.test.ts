@@ -9,6 +9,7 @@ import type {
   BackupFileV2Dto,
   BackupFileV3Dto,
   BackupFileV4Dto,
+  BackupFileV5Dto,
 } from "@/shared/contracts/backup.contract";
 
 const FIXED_ISO = "2026-11-15T10:00:00.000Z";
@@ -378,8 +379,32 @@ function buildValidDemoBackupV4(): BackupFileV4Dto {
   };
 }
 
-describe("BackupIntegrityValidator (v1, v2, v3 y v4)", () => {
-  it("acepta backups completos y vacíos válidos en schemaVersion 1, 2, 3 y 4", () => {
+function buildValidDemoBackupV5(): BackupFileV5Dto {
+  const v4 = buildValidDemoBackupV4();
+  return {
+    schemaVersion: 5,
+    exportedAt: FIXED_ISO,
+    appVersion: "1.0.0",
+    data: {
+      ...v4.data,
+      vehicles: v4.data.vehicles.map((veh) => ({
+        ...veh,
+        yahooTicker: veh.type === "fund" ? "0P00000RQC.F" : "IWDA.AS",
+      })),
+      analysisInstruments: v4.data.analysisInstruments.map((inst) => ({
+        ...inst,
+        yahooTicker: inst.isBenchmark ? null : "0P00000RQC.F",
+      })),
+      watchlistInstruments: v4.data.watchlistInstruments.map((inst) => ({
+        ...inst,
+        yahooTicker: inst.isBenchmark ? null : "VWCE.DE",
+      })),
+    },
+  };
+}
+
+describe("BackupIntegrityValidator (v1, v2, v3, v4 y v5)", () => {
+  it("acepta backups completos y vacíos válidos en schemaVersion 1, 2, 3, 4 y 5", () => {
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV1())).toEqual(
       [],
     );
@@ -390,6 +415,9 @@ describe("BackupIntegrityValidator (v1, v2, v3 y v4)", () => {
       [],
     );
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV4())).toEqual(
+      [],
+    );
+    expect(BackupIntegrityValidator.validate(buildValidDemoBackupV5())).toEqual(
       [],
     );
 
@@ -453,18 +481,51 @@ describe("BackupIntegrityValidator (v1, v2, v3 y v4)", () => {
       },
     };
     expect(BackupIntegrityValidator.validate(emptyV4)).toEqual([]);
+
+    const emptyV5: BackupFileV5Dto = {
+      schemaVersion: 5,
+      exportedAt: FIXED_ISO,
+      appVersion: "1.0.0",
+      data: {
+        ...emptyV4.data,
+        vehicles: [],
+        analysisInstruments: [],
+        watchlistInstruments: [],
+      },
+    };
+    expect(BackupIntegrityValidator.validate(emptyV5)).toEqual([]);
   });
 
-  it("detecta schemaVersion distinta de 1, 2, 3 y 4 en runtime", () => {
-    const backup = buildValidDemoBackupV4();
+  it("detecta schemaVersion distinta de 1, 2, 3, 4 y 5 en runtime y valida yahooTicker en v5", () => {
+    const backup = buildValidDemoBackupV5();
     const invalidVersionBackup = {
       ...backup,
-      schemaVersion: 5,
+      schemaVersion: 6,
     } as unknown as BackupFileDto;
 
     const errors = BackupIntegrityValidator.validate(invalidVersionBackup);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.some((e) => e.includes("schemaVersion"))).toBe(true);
+
+    const firstVeh = backup.data.vehicles[0];
+    const firstAi = backup.data.analysisInstruments[0];
+    const firstWl = backup.data.watchlistInstruments[0];
+    if (!firstVeh || !firstAi || !firstWl) {
+      return;
+    }
+
+    const badTickersErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        vehicles: [{ ...firstVeh, yahooTicker: "https://evil.com" }],
+        analysisInstruments: [{ ...firstAi, yahooTicker: "bad ticker" }],
+        watchlistInstruments: [{ ...firstWl, yahooTicker: "../etc" }],
+      },
+    });
+    expect(badTickersErrors.filter((e) => e.includes("yahooTicker"))).toHaveLength(
+      3,
+    );
   });
 
   it("detecta IDs duplicados en accounts, vehicles, monthlyFlows, valuations, transactions y goals", () => {

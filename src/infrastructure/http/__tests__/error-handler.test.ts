@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ConflictError,
+  ExternalMarketDataError,
   HistoryExistsError,
   NotFoundError,
   ValidationError,
@@ -109,6 +110,63 @@ describe("errorHandler — mapeo DomainError a HTTP", () => {
       code: "CONFLICT",
       message: "Ya existe un registro duplicado.",
     });
+  });
+
+  it("mapea ExternalMarketDataError a HTTP 404, 429, 502 y 504 cumpliendo ApiErrorSchema sin filtrar stack", async () => {
+    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+    const cases = [
+      {
+        path: "/api/_test/market-404",
+        code: "MARKET_DATA_NOT_FOUND" as const,
+        message: "No se ha encontrado el ticker indicado en Yahoo Finance.",
+        status: 404 as const,
+      },
+      {
+        path: "/api/_test/market-429",
+        code: "MARKET_DATA_RATE_LIMITED" as const,
+        message:
+          "Yahoo Finance ha limitado temporalmente las consultas. Espera unos minutos antes de reintentar.",
+        status: 429 as const,
+      },
+      {
+        path: "/api/_test/market-502",
+        code: "MARKET_DATA_UNAVAILABLE" as const,
+        message:
+          "No se ha podido obtener la serie histórica desde Yahoo Finance en este momento.",
+        status: 502 as const,
+      },
+      {
+        path: "/api/_test/market-504",
+        code: "MARKET_DATA_TIMEOUT" as const,
+        message:
+          "Yahoo Finance no respondió a tiempo. Inténtalo de nuevo en unos segundos.",
+        status: 504 as const,
+      },
+    ];
+
+    for (const item of cases) {
+      app.get(item.path, () => {
+        throw new ExternalMarketDataError(item.code, item.message, item.status, {
+          symbol: "VWCE.DE",
+        });
+      });
+    }
+
+    for (const item of cases) {
+      const response = await app.request(item.path, {
+        headers: authHeaders(),
+      });
+      expect(response.status).toBe(item.status);
+      const rawText = await response.text();
+      expect(rawText).not.toContain("error-handler.test.ts");
+      expect(rawText).not.toContain("stack");
+      const body = ApiErrorSchema.parse(JSON.parse(rawText));
+      expect(body).toEqual({
+        code: item.code,
+        message: item.message,
+        details: { symbol: "VWCE.DE" },
+      });
+    }
   });
 
   it("mapea errores no controlados a HTTP 500 INTERNAL_ERROR sin exponer detalles internos ni stack", async () => {

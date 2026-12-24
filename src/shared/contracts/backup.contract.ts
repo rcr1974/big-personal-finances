@@ -3,7 +3,12 @@ import {
   BucketBpsSchema,
   KidRiskLevelSchema,
 } from "./buckets.contract";
-import { CentsSchema, IsoDateSchema, YearMonthSchema } from "./common.contract";
+import {
+  CentsSchema,
+  IsoDateSchema,
+  YahooTickerSchema,
+  YearMonthSchema,
+} from "./common.contract";
 import {
   AccountTypeSchema,
   GoalScopeSchema,
@@ -206,6 +211,20 @@ export const BackupVehicleV4Schema = BackupVehicleSchema.extend({
   kidRiskLevel: KidRiskLevelSchema.nullable(),
 });
 
+export const BackupVehicleV5Schema = BackupVehicleV4Schema.extend({
+  yahooTicker: YahooTickerSchema.nullable(),
+});
+
+export const BackupAnalysisInstrumentV5Schema =
+  BackupAnalysisInstrumentSchema.extend({
+    yahooTicker: YahooTickerSchema.nullable(),
+  });
+
+export const BackupWatchlistInstrumentV5Schema =
+  BackupWatchlistInstrumentSchema.extend({
+    yahooTicker: YahooTickerSchema.nullable(),
+  });
+
 export const BackupBucketTargetSchema = z.object({
   id: z.string().uuid(),
   bucketKey: PatrimonialBucketSchema,
@@ -292,11 +311,38 @@ export const BackupFileV4Schema = z.object({
 
 export type BackupFileV4Dto = z.infer<typeof BackupFileV4Schema>;
 
+export const BackupFileV5Schema = z.object({
+  schemaVersion: z.literal(5),
+  exportedAt: z.string().datetime(),
+  appVersion: z.string().min(1),
+  data: z.object({
+    settings: BackupSettingsSchema,
+    accounts: z.array(BackupAccountV4Schema),
+    monthlyFlows: z.array(BackupMonthlyFlowSchema),
+    vehicles: z.array(BackupVehicleV5Schema),
+    valuations: z.array(BackupValuationSchema),
+    transactions: z.array(BackupTransactionSchema),
+    goals: z.array(BackupGoalSchema),
+    analysisInstruments: z.array(BackupAnalysisInstrumentV5Schema),
+    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
+    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
+    watchlistInstruments: z.array(BackupWatchlistInstrumentV5Schema),
+    watchlistLinks: z.array(BackupWatchlistLinkSchema),
+    watchlistTags: z.array(BackupWatchlistTagSchema),
+    watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
+    watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
+    bucketTargets: z.array(BackupBucketTargetSchema),
+  }),
+});
+
+export type BackupFileV5Dto = z.infer<typeof BackupFileV5Schema>;
+
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
   BackupFileV2Schema,
   BackupFileV3Schema,
   BackupFileV4Schema,
+  BackupFileV5Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

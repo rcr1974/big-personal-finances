@@ -22,6 +22,7 @@ import { createDashboardRoutes } from "@/infrastructure/http/routes/dashboard.ro
 import { createGoalsRoutes } from "@/infrastructure/http/routes/goals.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
 import { createInstrumentsRoutes } from "@/infrastructure/http/routes/instruments.routes";
+import { createMarketDataRoutes } from "@/infrastructure/http/routes/market-data.routes";
 import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-close.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
@@ -125,6 +126,10 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/buckets",
       createBucketsRoutes(options.container.useCases.buckets),
+    );
+    app.route(
+      "/api/market-data",
+      createMarketDataRoutes(options.container.useCases.marketData),
     );
   }
 
