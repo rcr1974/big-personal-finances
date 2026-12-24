@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -731,5 +732,81 @@ describe("YahooMarketDataDialog", () => {
         ],
       }),
     );
+  });
+
+  it("usa cabeceras sticky opacas sin transparencia y permite redimensionar el modal arrastrando bordes/esquinas", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === "/api/instruments") {
+          return createJsonResponse({ instruments: ANALYSIS_INSTRUMENTS });
+        }
+        if (url.pathname === "/api/watchlist") {
+          return createJsonResponse({ instruments: WATCHLIST_INSTRUMENTS });
+        }
+        return createJsonResponse(
+          { code: "NOT_FOUND", message: "No encontrado" },
+          404,
+        );
+      }),
+    );
+
+    renderDialog({ defaultTab: "monthly_batch" });
+
+    const table = await screen.findByRole("table", {
+      name: /Vista previa de actualización mensual en lote/i,
+    });
+    const thead = table.querySelector("thead");
+    expect(thead).not.toBeNull();
+    expect(thead?.className).toContain("bg-surface-subtle");
+    expect(thead?.className).not.toContain("bg-surface-subtle/40");
+    expect(table.parentElement?.className).toContain("overflow-auto");
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.style.width).toBe("");
+    expect(dialog.style.height).toBe("");
+
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
+      x: 100,
+      y: 50,
+      top: 50,
+      left: 100,
+      right: 996,
+      bottom: 650,
+      width: 896,
+      height: 600,
+      toJSON: () => ({}),
+    });
+
+    const seHandle = screen.getByLabelText(
+      /Redimensionar ventana desde esquina inferior derecha/i,
+    );
+    fireEvent(
+      seHandle,
+      new MouseEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 996,
+        clientY: 650,
+      }),
+    );
+    fireEvent(
+      window,
+      new MouseEvent("pointermove", {
+        bubbles: true,
+        clientX: 1036,
+        clientY: 680,
+      }),
+    );
+    fireEvent(window, new MouseEvent("pointerup", { bubbles: true }));
+
+    expect(dialog.style.width).toBe("976px");
+    expect(dialog.style.height).toBe("660px");
+
+    // Doble clic en el tirador restaura el tamaño por defecto
+    fireEvent.doubleClick(seHandle);
+    expect(dialog.style.width).toBe("");
+    expect(dialog.style.height).toBe("");
   });
 });

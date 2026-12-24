@@ -79,7 +79,7 @@ export function DataTableCard({
         </div>
       )}
 
-      <div className="w-full overflow-x-auto">{children}</div>
+      <div className="relative w-full overflow-x-auto">{children}</div>
 
       {footer !== undefined && (
         <div className="border-t border-border bg-surface-subtle/30 px-6 py-3.5">

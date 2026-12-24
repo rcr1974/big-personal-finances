@@ -69,5 +69,9 @@ describe("DataTableCard", () => {
     expect(screen.getByText("2 activas")).toBeInTheDocument();
     expect(screen.getByText("Cuenta Nómina")).toBeInTheDocument();
     expect(screen.getByText("Total: 1.000,00 €")).toBeInTheDocument();
+
+    const scrollWrapper = screen.getByRole("table").parentElement;
+    expect(scrollWrapper?.className).toContain("relative");
+    expect(scrollWrapper?.className).toContain("overflow-x-auto");
   });
 });

@@ -1,5 +1,12 @@
 import { AlertTriangle, CloudDownload, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   MarketDataGranularity,
   MarketDataScope,
@@ -68,6 +75,16 @@ import { cn } from "@/ui/lib/utils";
 
 export type YahooMarketDataTab = "range" | "monthly_batch";
 type BatchScopeFilter = "all" | MarketDataScope;
+type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+interface ModalSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+const STICKY_TABLE_HEADER_CLASS =
+  "bg-surface-subtle [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_var(--color-border)]";
+const COMPACT_MODAL_TABLE_CLASS = "[&_th]:px-3.5 [&_td]:px-3.5";
 
 interface CatalogEntry {
   readonly key: string;
@@ -233,6 +250,9 @@ export function YahooMarketDataDialog({
 
   const wasOpenRef = useRef(false);
   const rangeInitializedRef = useRef(false);
+  const dialogContentRef = useRef<HTMLDivElement | null>(null);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const [modalSize, setModalSize] = useState<ModalSize | null>(null);
 
   const currentYm = useMemo(() => getCurrentYearMonthLocal(), []);
   const currentYear = useMemo(
@@ -356,6 +376,7 @@ export function YahooMarketDataDialog({
     }
 
     rangeInitializedRef.current = false;
+    setModalSize(null);
     setActiveTab(defaultTab);
     setRangeScope(defaultScope);
     setRangeInstrumentId("");
@@ -382,6 +403,85 @@ export function YahooMarketDataDialog({
     setSelectedBatchKeys(new Set());
     setSaveBatchTickers(true);
   }, [open, defaultScope, defaultTab, currentYm, currentYear]);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+    };
+  }, []);
+
+  function handleStartResize(
+    direction: ResizeDirection,
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const element = dialogContentRef.current;
+    if (element === null) {
+      return;
+    }
+
+    resizeCleanupRef.current?.();
+
+    const rect = element.getBoundingClientRect();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startWidth = rect.width;
+    const startHeight = rect.height;
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (
+        !Number.isFinite(moveEvent.clientX) ||
+        !Number.isFinite(moveEvent.clientY)
+      ) {
+        return;
+      }
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const maxWidth = Math.max(320, window.innerWidth - 32);
+      const maxHeight = Math.max(320, window.innerHeight - 32);
+      const minWidth = Math.min(560, maxWidth);
+      const minHeight = Math.min(420, maxHeight);
+
+      let nextWidth = startWidth;
+      let nextHeight = startHeight;
+
+      // El diálogo permanece centrado (-translate-x-1/2 -translate-y-1/2),
+      // por lo que expandir un borde dx desplaza ambos lados y requiere 2*dx para seguir el cursor 1:1.
+      if (direction.includes("e")) {
+        nextWidth = startWidth + dx * 2;
+      } else if (direction.includes("w")) {
+        nextWidth = startWidth - dx * 2;
+      }
+
+      if (direction.includes("s")) {
+        nextHeight = startHeight + dy * 2;
+      } else if (direction.includes("n")) {
+        nextHeight = startHeight - dy * 2;
+      }
+
+      setModalSize({
+        width: Math.round(Math.min(maxWidth, Math.max(minWidth, nextWidth))),
+        height: Math.round(
+          Math.min(maxHeight, Math.max(minHeight, nextHeight)),
+        ),
+      });
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+      resizeCleanupRef.current = null;
+    };
+
+    resizeCleanupRef.current = cleanup;
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", cleanup);
+    window.addEventListener("pointercancel", cleanup);
+  }
 
   // Inicializar instrumento y ticker de Pestaña 1 cuando llegan los datos del catálogo
   useEffect(() => {
@@ -936,7 +1036,20 @@ export function YahooMarketDataDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        ref={dialogContentRef}
+        style={
+          modalSize !== null
+            ? {
+                width: `${modalSize.width}px`,
+                height: `${modalSize.height}px`,
+                maxWidth: "calc(100vw - 2rem)",
+                maxHeight: "calc(100vh - 2rem)",
+              }
+            : undefined
+        }
+        className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0"
+      >
         {/* Cabecera fija con selector de pestañas segmentadas */}
         <DialogHeader className="space-y-3 border-b border-border px-6 py-5">
           <div className="space-y-1">
@@ -987,7 +1100,12 @@ export function YahooMarketDataDialog({
         </DialogHeader>
 
         {/* Cuerpo scrollable */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-6 py-5",
+            modalSize !== null ? "flex flex-col gap-4" : "space-y-4",
+          )}
+        >
           {catalogError !== null && (
             <InlineBanner
               variant="error"
@@ -1005,7 +1123,7 @@ export function YahooMarketDataDialog({
           {activeTab === "range" ? (
             <>
               {/* Tarjeta de filtros de rango */}
-              <div className="space-y-4 rounded-card border border-border bg-surface-subtle/40 p-4">
+              <div className="shrink-0 space-y-4 rounded-card border border-border bg-surface-subtle/40 p-4">
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
                   <div className="space-y-1.5 md:col-span-3">
                     <label
@@ -1307,7 +1425,7 @@ export function YahooMarketDataDialog({
               ) : rangePreview !== null ? (
                 <>
                   {/* Metadatos Yahoo */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink-primary">
                         {rangePreview.meta.symbol}
@@ -1341,7 +1459,7 @@ export function YahooMarketDataDialog({
                   {rangePreview.warnings.length > 0 && (
                     <div
                       role="status"
-                      className="flex items-start gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink"
+                      className="flex shrink-0 items-start gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink"
                     >
                       <AlertTriangle
                         aria-hidden="true"
@@ -1356,7 +1474,7 @@ export function YahooMarketDataDialog({
                   )}
 
                   {/* Contadores y accesos rápidos */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="positive" className="tabular-nums">
                         {rangePreview.newCount}{" "}
@@ -1418,9 +1536,19 @@ export function YahooMarketDataDialog({
                       description="Comprueba el ticker y el rango de fechas solicitado."
                     />
                   ) : (
-                    <div className="max-h-72 overflow-y-auto rounded-card border border-border bg-surface">
-                      <DataTable aria-label="Vista previa histórica de Yahoo Finance">
-                        <DataTableHeader className="sticky top-0 z-10">
+                    <div
+                      className={cn(
+                        "overflow-auto rounded-card border border-border bg-surface",
+                        modalSize !== null
+                          ? "min-h-[200px] flex-1"
+                          : "max-h-72",
+                      )}
+                    >
+                      <DataTable
+                        aria-label="Vista previa histórica de Yahoo Finance"
+                        className={COMPACT_MODAL_TABLE_CLASS}
+                      >
+                        <DataTableHeader className={STICKY_TABLE_HEADER_CLASS}>
                           <DataTableRow hoverable={false}>
                             <DataTableHead className="w-10">
                               <span className="sr-only">Seleccionar</span>
@@ -1544,7 +1672,7 @@ export function YahooMarketDataDialog({
           ) : (
             <>
               {/* Pestaña 2 — Barra superior de lote mensual */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface-subtle/40 p-3.5">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface-subtle/40 p-3.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <MonthNavigator
                     value={batchMonth}
@@ -1630,7 +1758,7 @@ export function YahooMarketDataDialog({
               {visibleBatchNonEurCount > 0 && (
                 <div
                   role="status"
-                  className="flex items-start gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink"
+                  className="flex shrink-0 items-start gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink"
                 >
                   <AlertTriangle
                     aria-hidden="true"
@@ -1654,7 +1782,7 @@ export function YahooMarketDataDialog({
               )}
 
               {/* Cabecera de tabla y acciones rápidas */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-ink-secondary">
                   {formatYearMonthLong(batchMonth)} · Último día hábil con
                   registro por instrumento
@@ -1703,9 +1831,17 @@ export function YahooMarketDataDialog({
                   description="Añade instrumentos en Análisis o Watchlist para poder consultarlos en lote."
                 />
               ) : (
-                <div className="max-h-80 overflow-y-auto rounded-card border border-border bg-surface">
-                  <DataTable aria-label="Vista previa de actualización mensual en lote">
-                    <DataTableHeader className="sticky top-0 z-10">
+                <div
+                  className={cn(
+                    "overflow-auto rounded-card border border-border bg-surface",
+                    modalSize !== null ? "min-h-[200px] flex-1" : "max-h-80",
+                  )}
+                >
+                  <DataTable
+                    aria-label="Vista previa de actualización mensual en lote"
+                    className={COMPACT_MODAL_TABLE_CLASS}
+                  >
+                    <DataTableHeader className={STICKY_TABLE_HEADER_CLASS}>
                       <DataTableRow hoverable={false}>
                         <DataTableHead className="w-10">
                           <span className="sr-only">Seleccionar</span>
@@ -1974,6 +2110,70 @@ export function YahooMarketDataDialog({
             </>
           )}
         </DialogFooter>
+
+        {/* Tiradores de redimensionado (bordes y esquinas) */}
+        <div
+          aria-label="Redimensionar ventana desde borde superior"
+          onPointerDown={(event) => handleStartResize("n", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute inset-x-3 top-0 z-30 h-1.5 cursor-ns-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde borde inferior"
+          onPointerDown={(event) => handleStartResize("s", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute inset-x-3 bottom-0 z-30 h-1.5 cursor-ns-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde borde izquierdo"
+          onPointerDown={(event) => handleStartResize("w", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute inset-y-3 left-0 z-30 w-1.5 cursor-ew-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde borde derecho"
+          onPointerDown={(event) => handleStartResize("e", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute inset-y-3 right-0 z-30 w-1.5 cursor-ew-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde esquina superior izquierda"
+          onPointerDown={(event) => handleStartResize("nw", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute left-0 top-0 z-30 h-3 w-3 cursor-nwse-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde esquina superior derecha"
+          onPointerDown={(event) => handleStartResize("ne", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute right-0 top-0 z-30 h-3 w-3 cursor-nesw-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde esquina inferior izquierda"
+          onPointerDown={(event) => handleStartResize("sw", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute bottom-0 left-0 z-30 h-3 w-3 cursor-nesw-resize touch-none"
+        />
+        <div
+          aria-label="Redimensionar ventana desde esquina inferior derecha"
+          title="Arrastra para redimensionar (doble clic para restaurar tamaño)"
+          onPointerDown={(event) => handleStartResize("se", event)}
+          onDoubleClick={() => setModalSize(null)}
+          className="absolute bottom-0 right-0 z-30 flex h-4 w-4 cursor-nwse-resize touch-none items-end justify-end p-0.5 text-ink-muted/60 transition-colors hover:text-ink-primary"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 12 12"
+            className="h-2.5 w-2.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          >
+            <path d="M10 3L3 10" />
+            <path d="M10 7L7 10" />
+          </svg>
+        </div>
       </DialogContent>
     </Dialog>
   );

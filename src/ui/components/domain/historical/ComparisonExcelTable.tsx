@@ -210,7 +210,7 @@ export function ComparisonExcelTable<
             <DataTableHead align="right" className="bg-surface-subtle/70 px-3">
               % Años +
             </DataTableHead>
-            <DataTableHead align="right" className="w-[84px] px-3">
+            <DataTableHead align="right" className="relative w-[84px] px-3">
               <span className="sr-only">Acciones</span>
             </DataTableHead>
           </tr>
