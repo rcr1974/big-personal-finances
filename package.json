@@ -17,6 +17,8 @@
     "postinstall": "playwright install chromium",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/infrastructure/persistence/drizzle/migrate.ts",
+    "sample-data:generate": "node scripts/generate-test-backup-5y.mjs",
+    "sample-data:validate": "tsx scripts/validate-test-backup-5y.ts",
     "build:web": "vite build",
     "build:server": "tsup src/infrastructure/http/entry.ts --format esm --platform node --target node22 --out-dir dist/server --clean",
     "build": "pnpm run build:web && pnpm run build:server",

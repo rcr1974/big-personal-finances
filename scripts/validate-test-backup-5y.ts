@@ -19,6 +19,16 @@ function assert(condition: boolean, message: string): void {
   }
 }
 
+function getArgValue(flag: string): string | null {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && process.argv[idx + 1] && !process.argv[idx + 1].startsWith("--")) {
+    return process.argv[idx + 1].trim();
+  }
+  const prefix = `${flag}=`;
+  const inline = process.argv.find((arg) => arg.startsWith(prefix));
+  return inline ? inline.slice(prefix.length).trim() : null;
+}
+
 function assertNoBadNumbers(value: unknown, pathLabel: string): void {
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
@@ -63,7 +73,11 @@ class FixedClock implements Clock {
 
 async function main(): Promise<void> {
   const rootDir = process.cwd();
-  const dataPath = path.join(rootDir, "data", "synthetic-5y.backup.json");
+  const customFile = getArgValue("--file");
+  const dataPath =
+    customFile !== null
+      ? path.resolve(rootDir, customFile)
+      : path.join(rootDir, "data", "synthetic-5y.backup.json");
   const docsPath = path.join(
     rootDir,
     "docs",
@@ -71,27 +85,32 @@ async function main(): Promise<void> {
     "synthetic-5y.backup.json",
   );
 
-  // 1. Existencia, igualdad byte-a-byte y tamaño < 10 MB
+  // 1. Existencia, tamaño < 10 MB e igualdad con docs/sample-data cuando es el archivo por defecto
   assert(fs.existsSync(dataPath), `Falta ${dataPath}`);
-  assert(fs.existsSync(docsPath), `Falta ${docsPath}`);
-
   const dataBuf = fs.readFileSync(dataPath);
-  const docsBuf = fs.readFileSync(docsPath);
   const dataHash = crypto.createHash("sha256").update(dataBuf).digest("hex");
-  const docsHash = crypto.createHash("sha256").update(docsBuf).digest("hex");
 
-  assert(
-    dataHash === docsHash,
-    `Las copias en data/ y docs/sample-data/ difieren (${dataHash} vs ${docsHash})`,
-  );
   assert(
     dataBuf.byteLength < MAX_BACKUP_BYTES,
     `El fichero supera 10 MB (${dataBuf.byteLength} bytes)`,
   );
 
-  console.log(
-    `[OK] Ficheros idénticos (${(dataBuf.byteLength / 1024).toFixed(1)} KB, sha256=${dataHash.slice(0, 12)}...)`,
-  );
+  if (customFile === null) {
+    assert(fs.existsSync(docsPath), `Falta ${docsPath}`);
+    const docsBuf = fs.readFileSync(docsPath);
+    const docsHash = crypto.createHash("sha256").update(docsBuf).digest("hex");
+    assert(
+      dataHash === docsHash,
+      `Las copias en data/ y docs/sample-data/ difieren (${dataHash} vs ${docsHash})`,
+    );
+    console.log(
+      `[OK] Ficheros idénticos (${(dataBuf.byteLength / 1024).toFixed(1)} KB, sha256=${dataHash.slice(0, 12)}...)`,
+    );
+  } else {
+    console.log(
+      `[OK] Fichero "${path.relative(rootDir, dataPath)}" (${(dataBuf.byteLength / 1024).toFixed(1)} KB, sha256=${dataHash.slice(0, 12)}...)`,
+    );
+  }
 
   // 2. Validación Zod real + BackupIntegrityValidator
   const rawPayload: unknown = JSON.parse(dataBuf.toString("utf8"));
@@ -113,6 +132,18 @@ async function main(): Promise<void> {
   console.log(
     "[OK] Validación Zod (BackupFileV4Schema + BackupFileSchema) e integridad de dominio sin errores",
   );
+
+  // Calcular ventana esperada dinámicamente desde el propio JSON
+  const asOfYm = YearMonth.fromIsoDate(parsedV4.data.exportedAt.slice(0, 10));
+  const prevAsOfYm = asOfYm.previous();
+  const goldLastValYm = prevAsOfYm.previous();
+  const firstMonthStr = parsedV4.data.data.accounts.reduce(
+    (min, acc) => (acc.startMonth < min ? acc.startMonth : min),
+    "9999-12",
+  );
+  const firstYm = YearMonth.parse(firstMonthStr);
+  const expectedMonthsCount = firstYm.rangeTo(asOfYm).length;
+  const expectedCalendarYears = asOfYm.year - firstYm.year + 1;
 
   // 3. Importación real en SQLite :memory: con todas las migraciones Drizzle
   const clock = new FixedClock(parsedV4.data.exportedAt);
@@ -234,8 +265,8 @@ async function main(): Promise<void> {
       "Dashboard debe marcar hasEstimatedValues=true por mes abierto y valoración estimada",
     );
     assert(
-      dashAll.netWorthHistory.length === 72,
-      `Esperados 72 meses en netWorthHistory(all), recibidos ${dashAll.netWorthHistory.length}`,
+      dashAll.netWorthHistory.length === expectedMonthsCount,
+      `Esperados ${expectedMonthsCount} meses en netWorthHistory(all), recibidos ${dashAll.netWorthHistory.length}`,
     );
     assert(dash1y.netWorthHistory.length === 12, "Esperados 12 meses en 1y");
     assert(dash6m.netWorthHistory.length === 6, "Esperados 6 meses en 6m");
@@ -246,7 +277,7 @@ async function main(): Promise<void> {
       assert(assetTypeKeys.has(k), `Falta tipo de activo "${k}" en distribución`);
     }
     console.log(
-      `[OK] Dashboard (72 meses): Patrimonio=${(dashAll.kpis.netWorthCents / 100).toFixed(2)} € | Liquidez=${(dashAll.kpis.liquidityCents / 100).toFixed(2)} € | Cartera=${(dashAll.kpis.portfolioCents / 100).toFixed(2)} €`,
+      `[OK] Dashboard (${expectedMonthsCount} meses: ${firstMonthStr}..${asOfYm.toString()}): Patrimonio=${(dashAll.kpis.netWorthCents / 100).toFixed(2)} € | Liquidez=${(dashAll.kpis.liquidityCents / 100).toFixed(2)} € | Cartera=${(dashAll.kpis.portfolioCents / 100).toFixed(2)} €`,
     );
 
     // 7. Cuentas y flujos mensuales
@@ -282,25 +313,25 @@ async function main(): Promise<void> {
       "Debe existir al menos una cuenta activa con saldo 0,00 €",
     );
 
-    const flowsNov = await container.useCases.monthlyFlows.getByMonth.execute(
+    const flowsPrev = await container.useCases.monthlyFlows.getByMonth.execute(
       TEST_USER_ID,
-      "2026-11",
+      prevAsOfYm.toString(),
     );
-    const flowsDec = await container.useCases.monthlyFlows.getByMonth.execute(
+    const flowsCurr = await container.useCases.monthlyFlows.getByMonth.execute(
       TEST_USER_ID,
-      "2026-12",
+      asOfYm.toString(),
     );
     const flowsHistory = await container.useCases.monthlyFlows.getHistory.execute(
       TEST_USER_ID,
       "all",
     );
-    assertNoBadNumbers(flowsNov, "flows.2026-11");
-    assertNoBadNumbers(flowsDec, "flows.2026-12");
+    assertNoBadNumbers(flowsPrev, `flows.${prevAsOfYm.toString()}`);
+    assertNoBadNumbers(flowsCurr, `flows.${asOfYm.toString()}`);
     assertNoBadNumbers(flowsHistory, "flows.history");
-    assert(flowsNov.isMonthClosed === true, "2026-11 debe estar cerrado");
-    assert(flowsDec.isMonthClosed === false, "2026-12 debe estar abierto");
+    assert(flowsPrev.isMonthClosed === true, `${prevAsOfYm.toString()} debe estar cerrado`);
+    assert(flowsCurr.isMonthClosed === false, `${asOfYm.toString()} debe estar abierto`);
     console.log(
-      `[OK] Cuentas (${allAccounts.accounts.length}) y Flujos: Zero-Balance Gate OK, saldo negativo OK, saldo 0 € OK, 2026-11 cerrado y 2026-12 abierto`,
+      `[OK] Cuentas (${allAccounts.accounts.length}) y Flujos: Zero-Balance Gate OK, saldo negativo OK, saldo 0 € OK, ${prevAsOfYm.toString()} cerrado y ${asOfYm.toString()} abierto`,
     );
 
     // 8. Cartera y vehículos
@@ -330,7 +361,9 @@ async function main(): Promise<void> {
       "Debe existir liquidación total con plusvalía y gainLossRatio=null",
     );
     assert(
-      archivedPositions.some((p) => p.gainLossCents < 0 && p.gainLossRatio !== null && p.gainLossRatio < 0),
+      archivedPositions.some(
+        (p) => p.gainLossCents < 0 && p.gainLossRatio !== null && p.gainLossRatio < 0,
+      ),
       "Debe existir liquidación total con pérdidas",
     );
     assert(
@@ -344,9 +377,9 @@ async function main(): Promise<void> {
         (p) =>
           p.vehicle.archivedAt === null &&
           p.isEstimated &&
-          p.lastValuationMonth === "2026-10",
+          p.lastValuationMonth === goldLastValYm.toString(),
       ),
-      "Debe existir vehículo con valoración desactualizada (2026-10)",
+      `Debe existir vehículo con valoración desactualizada (${goldLastValYm.toString()})`,
     );
     assert(
       portfolio.positions.some(
@@ -373,17 +406,13 @@ async function main(): Promise<void> {
     // 9. Transacciones
     const txList = await container.useCases.transactions.list.execute(
       TEST_USER_ID,
-      { limit: 1000 },
+      { limit: 2000 },
     );
     assertNoBadNumbers(txList, "transactions.list");
     const txTypes = new Set(txList.transactions.map((t) => t.type));
     for (const t of ["transfer", "buy", "sell", "switch"]) {
       assert(txTypes.has(t), `Falta TransactionType "${t}"`);
     }
-    assert(
-      txList.transactions.some((t) => t.date.endsWith("-02-29")),
-      "Debe existir una transacción en día bisiesto (29 feb)",
-    );
     assert(
       txList.transactions.some((t) => t.amountCents === 1),
       "Debe existir una micro-transacción de 1 céntimo",
@@ -392,14 +421,26 @@ async function main(): Promise<void> {
       txList.transactions.some((t) => t.notes === null),
       "Debe existir transacción con notes=null",
     );
-    console.log(`[OK] Transacciones (${txList.totalCount}): 4 tipos, bisiesto, liquidaciones totales/parciales y micro-céntimo OK`);
+    const hasLeapYearInWindow = expectedCalendarYears >= 5;
+    if (hasLeapYearInWindow) {
+      assert(
+        txList.transactions.some((t) => t.date.endsWith("-02-29")),
+        "Debe existir una transacción en día bisiesto (29 feb) en horizontes >= 4 años",
+      );
+    }
+    console.log(
+      `[OK] Transacciones (${txList.totalCount}): 4 tipos, liquidaciones totales/parciales y micro-céntimo OK`,
+    );
 
-    // 10. Objetivos anuales (2022–2027) -> los 6 GoalStatus
-    const seenGoalStatuses2026 = new Set<string>();
+    // 10. Objetivos anuales -> los 6 GoalStatus en el año actual + año futuro
+    const goalYears = Array.from(
+      new Set(parsedV4.data.data.goals.map((g) => g.year)),
+    ).sort((a, b) => a - b);
+    const seenGoalStatusesCurrent = new Set<string>();
     const seenGoalTypes = new Set<string>();
     const seenGoalScopes = new Set<string>();
 
-    for (const year of [2022, 2023, 2024, 2025, 2026, 2027]) {
+    for (const year of goalYears) {
       const res = await container.useCases.goals.getAnnual.execute(
         TEST_USER_ID,
         { year },
@@ -408,10 +449,10 @@ async function main(): Promise<void> {
       for (const g of res.goals) {
         seenGoalTypes.add(g.type);
         seenGoalScopes.add(g.scope);
-        if (year === 2026) {
-          seenGoalStatuses2026.add(g.status);
+        if (year === asOfYm.year) {
+          seenGoalStatusesCurrent.add(g.status);
         }
-        if (year === 2027) {
+        if (year > asOfYm.year) {
           assert(
             g.projectedYearEndCents === null,
             "Objetivos de año futuro deben tener projectedYearEndCents=null",
@@ -434,12 +475,12 @@ async function main(): Promise<void> {
       "exceeded",
     ]) {
       assert(
-        seenGoalStatuses2026.has(st),
-        `Falta GoalStatus "${st}" en 2026 (vistos: ${[...seenGoalStatuses2026].join(", ")})`,
+        seenGoalStatusesCurrent.has(st),
+        `Falta GoalStatus "${st}" en ${asOfYm.year} (vistos: ${[...seenGoalStatusesCurrent].join(", ")})`,
       );
     }
     console.log(
-      `[OK] Objetivos (2022–2027): los 6 estados en 2026 (${[...seenGoalStatuses2026].join(", ")}) y año futuro 2027 OK`,
+      `[OK] Objetivos (${goalYears[0]}–${goalYears[goalYears.length - 1]}): los 6 estados en ${asOfYm.year} y año futuro ${asOfYm.year + 1} OK`,
     );
 
     // 11. Cubos patrimoniales
@@ -467,25 +508,27 @@ async function main(): Promise<void> {
       `Esperada cobertura KID parcial, recibida ${buckets.kpis.kidCoverageBps}`,
     );
     assert(
-      buckets.annualPerformance.length === 6,
-      `Esperadas 6 filas Modified Dietz (2026..2021), recibidas ${buckets.annualPerformance.length}`,
+      buckets.annualPerformance.length === expectedCalendarYears,
+      `Esperadas ${expectedCalendarYears} filas Modified Dietz, recibidas ${buckets.annualPerformance.length}`,
     );
-    const row2022 = buckets.annualPerformance.find((r) => r.year === 2022);
-    assert(
-      row2022 !== undefined && row2022.total.gainLossCents < 0,
-      "2022 debe mostrar ganancia negativa en tabla Modified Dietz",
-    );
-    const row2026 = buckets.annualPerformance.find((r) => r.year === 2026);
-    assert(
-      row2026 !== undefined && row2026.isYtd && row2026.total.hasEstimatedValues,
-      "2026 YTD debe marcar hasEstimatedValues=true",
-    );
-    for (const y of [2021, 2022, 2023, 2024, 2025]) {
-      const r = buckets.annualPerformance.find((item) => item.year === y);
+    if (expectedCalendarYears >= 3) {
       assert(
-        r !== undefined && !r.total.hasEstimatedValues,
-        `El año cerrado ${y} no debe tener hasEstimatedValues=true`,
+        buckets.annualPerformance.some((r) => !r.isYtd && r.total.gainLossCents < 0),
+        "Debe existir al menos un año cerrado con retorno negativo en Modified Dietz",
       );
+    }
+    const rowYtd = buckets.annualPerformance.find((r) => r.year === asOfYm.year);
+    assert(
+      rowYtd !== undefined && rowYtd.isYtd && rowYtd.total.hasEstimatedValues,
+      `${asOfYm.year} YTD debe marcar hasEstimatedValues=true`,
+    );
+    for (const r of buckets.annualPerformance) {
+      if (!r.isYtd) {
+        assert(
+          !r.total.hasEstimatedValues,
+          `El año cerrado ${r.year} no debe tener hasEstimatedValues=true`,
+        );
+      }
     }
     const activeKids = new Set(
       buckets.allAssignableAssets
@@ -496,7 +539,7 @@ async function main(): Promise<void> {
       assert(activeKids.has(k), `Falta nivel KID activo ${k}`);
     }
     console.log(
-      `[OK] Cubos Patrimoniales: 4 cubos (${buckets.buckets.map((b) => `${b.bucketKey}:${b.status}`).join(", ")}), KID 0..7 + null, 6 años Modified Dietz OK`,
+      `[OK] Cubos Patrimoniales: 4 cubos (${buckets.buckets.map((b) => `${b.bucketKey}:${b.status}`).join(", ")}), KID 0..7 + null, ${expectedCalendarYears} años Modified Dietz OK`,
     );
 
     // 12. Módulo Análisis
@@ -613,17 +656,17 @@ async function main(): Promise<void> {
       `[OK] Watchlist (${wlAll.rows.length} instrumentos): inPortfolio (ISIN + directo), not_in_portfolio, 5 link providers y etiquetas es-ES OK`,
     );
 
-    // 14. PreviewMonthlyClose + AnomalyDetector en 2026-12
+    // 14. PreviewMonthlyClose + AnomalyDetector en el mes actual abierto
     const draft = await container.useCases.monthlyClose.getDraft.execute(
       TEST_USER_ID,
-      "2026-12",
+      asOfYm.toString(),
     );
     assertNoBadNumbers(draft, "monthlyClose.draft");
 
     const previewCurrent = await container.useCases.monthlyClose.preview.execute(
       TEST_USER_ID,
       {
-        yearMonth: "2026-12",
+        yearMonth: asOfYm.toString(),
         flows: draft.accountFlows.map((a) => ({
           accountId: a.accountId,
           incomeCents: a.incomeCents,
@@ -657,14 +700,13 @@ async function main(): Promise<void> {
       "Efectivo Bróker DEGIRO (<25%) NO debe disparar anomalía",
     );
 
-    // Simulación adicional con pico +30% en Inditex para verificar VEHICLE_VALUATION_ANOMALY
     const inditexDraft = draft.vehicleValuations.find(
       (v) => v.vehicleName === "Inditex S.A.",
     );
-    assert(inditexDraft !== undefined, "Inditex debe aparecer en draft 2026-12");
+    assert(inditexDraft !== undefined, "Inditex debe aparecer en el borrador del mes actual");
     const previewVehicleSpike =
       await container.useCases.monthlyClose.preview.execute(TEST_USER_ID, {
-        yearMonth: "2026-12",
+        yearMonth: asOfYm.toString(),
         flows: [],
         valuations: [
           {

@@ -66,6 +66,7 @@ Contrasta los cambios reales de `src/shared/contracts/`, `src/infrastructure/per
 - `docs/design/design.md` (tokens, gráficas, mapa de componentes compartidos en `src/ui/components/`)
 - `docs/architecture.md` (solo si existe una nueva decisión arquitectónica que justifique un ADR)
 - `README.md` (solo si cambian comandos o alcance del MVP)
+- `scripts/generate-test-backup-5y.mjs`, `scripts/validate-test-backup-5y.ts` y `docs/sample-data/synthetic-5y.backup.json` (solo si cambian `schema.ts`, `backup.contract.ts`, enums persistidos o calculadoras de dominio; verificar con `pnpm run sample-data:validate`)
 
 Identifica únicamente líneas o tablas desfasadas. Si todo coincide al 100%, indícalo explícitamente como **"Sin cambios necesarios en `docs/`"**.
 

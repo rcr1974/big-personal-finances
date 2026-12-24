@@ -3,17 +3,25 @@ import path from "node:path";
 
 /**
  * Generador determinista de copia de seguridad sintética (schemaVersion: 4)
- * con histórico continuo de 6 años (2021-01 hasta el mes actual) cubriendo
- * las 16 tablas, todos los enums persistidos/calculados y los casos borde de
- * los servicios de dominio.
+ * con histórico continuo configurable (--years 1..20, por defecto 5 años
+ * cerrados completos + mes en curso abierto) cubriendo las 16 tablas, todos
+ * los enums persistidos/calculados y los casos borde de dominio.
  *
  * Uso:
  *   node scripts/generate-test-backup-5y.mjs
- *   node scripts/generate-test-backup-5y.mjs --as-of 2026-12-24
+ *   node scripts/generate-test-backup-5y.mjs --years 10
+ *   node scripts/generate-test-backup-5y.mjs --years 3 --as-of 2026-12-24 --out data/custom-3y.backup.json
+ *
+ * Salida por defecto:
+ *   - Con --years 5 (sin --out): data/synthetic-5y.backup.json y docs/sample-data/synthetic-5y.backup.json
+ *   - Con --years N != 5 (sin --out): data/synthetic-<N>y.backup.json (sin sobreescribir docs/sample-data/)
  */
 
 const SEED = 20261224;
 const APP_VERSION = "1.0.0";
+const DEFAULT_YEARS = 5;
+const MIN_YEARS = 1;
+const MAX_YEARS = 20;
 const MSCI_WORLD_BENCHMARK_KEY = "msci_world_eur";
 
 const MSCI_WORLD_EUR_ANNUAL = [
@@ -89,23 +97,56 @@ function deterministicUuid(key) {
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades de fechas y YearMonth
+// CLI y utilidades de fechas / YearMonth
 // ---------------------------------------------------------------------------
 
-function parseAsOfDateArg() {
-  const idx = process.argv.indexOf("--as-of");
-  if (idx !== -1 && process.argv[idx + 1]) {
-    const raw = process.argv[idx + 1].trim();
-    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(raw)) {
-      throw new Error(`--as-of debe tener formato YYYY-MM-DD (recibido: ${raw})`);
-    }
-    return raw;
+function getArgValue(flag) {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && process.argv[idx + 1] && !process.argv[idx + 1].startsWith("--")) {
+    return process.argv[idx + 1].trim();
   }
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const prefix = `${flag}=`;
+  const inline = process.argv.find((arg) => arg.startsWith(prefix));
+  return inline ? inline.slice(prefix.length).trim() : null;
+}
+
+function parseCliOptions() {
+  const rawAsOf = getArgValue("--as-of");
+  let asOfDate;
+  if (rawAsOf !== null) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(rawAsOf)) {
+      throw new Error(`--as-of debe tener formato YYYY-MM-DD (recibido: ${rawAsOf})`);
+    }
+    asOfDate = rawAsOf;
+  } else {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    asOfDate = `${y}-${m}-${d}`;
+  }
+
+  const rawYears = getArgValue("--years");
+  let years = DEFAULT_YEARS;
+  if (rawYears !== null) {
+    const parsed = Number.parseInt(rawYears, 10);
+    if (
+      !/^\d+$/.test(rawYears) ||
+      !Number.isSafeInteger(parsed) ||
+      parsed < MIN_YEARS ||
+      parsed > MAX_YEARS
+    ) {
+      throw new Error(
+        `--years debe ser un entero entre ${MIN_YEARS} y ${MAX_YEARS} (recibido: ${rawYears})`,
+      );
+    }
+    years = parsed;
+  }
+
+  const outPath = getArgValue("--out");
+  const syncDocs = process.argv.includes("--sync-docs");
+
+  return { asOfDate, years, outPath, syncDocs };
 }
 
 function formatYm(year, month) {
@@ -126,9 +167,12 @@ function nextYm(ym) {
   return month === 12 ? formatYm(year + 1, 1) : formatYm(year, month + 1);
 }
 
-function prevYm(ym) {
+function shiftYm(ym, deltaMonths) {
   const { year, month } = parseYm(ym);
-  return month === 1 ? formatYm(year - 1, 12) : formatYm(year, month - 1);
+  const total = year * 12 + (month - 1) + deltaMonths;
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = (total % 12 + 12) % 12 + 1;
+  return formatYm(targetYear, targetMonth);
 }
 
 function rangeYm(fromYm, toYm) {
@@ -166,27 +210,136 @@ function normalizeTag(raw) {
   return { tag, normalizedTag: tag.toLocaleLowerCase("es-ES") };
 }
 
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
 // ---------------------------------------------------------------------------
 // Construcción del dataset sintético
 // ---------------------------------------------------------------------------
 
-function buildSyntheticBackup(asOfDate) {
-  const rng = createRng(SEED);
+function buildSyntheticBackup(asOfDate, years) {
+  const rng = createRng(SEED ^ (years * 2654435761));
   const asOfYm = asOfDate.slice(0, 7);
-  const { year: asOfYear, month: asOfMonthNum } = parseYm(asOfYm);
-  const startYear = asOfYear - 5; // 2021 cuando asOfYear=2026 (6 años: 2021..2026)
-  const startYm = formatYm(startYear, 1);
-  const prevAsOfYm = prevYm(asOfYm);
+  const { year: asOfYear } = parseYm(asOfYm);
+  const totalClosedMonths = years * 12;
+  const startYm = shiftYm(asOfYm, -totalClosedMonths);
+  const { year: startYear } = parseYm(startYm);
   const exportedAt = `${asOfDate}T12:00:00.000Z`;
 
+  // Exactamente (years * 12) meses cerrados + 1 mes actual abierto = (years * 12 + 1) meses
   const allMonths = rangeYm(startYm, asOfYm);
+  const L = allMonths.length; // >= 13
+  const lastClosedIdx = L - 2; // prevAsOfYm
+  const prevAsOfYm = allMonths[lastClosedIdx];
+  const goldLastValIdx = L - 3; // 2 meses antes de asOfYm (valoración desactualizada)
+  const goldLastValYm = allMonths[goldLastValIdx];
 
-  const randInt = (min, max) =>
-    min + Math.floor(rng() * (max - min + 1));
+  const span = L - 3; // índices 0..L-3 (>= 10) seguros para hitos históricos
+  const idxAt = (frac, minIdx = 1, maxIdx = span) =>
+    clamp(Math.floor(span * frac), minIdx, maxIdx);
 
-  // Helpers para offsets relativos al año inicial (startYear = 2021)
-  const ymAt = (yearOffset, month) => formatYm(startYear + yearOffset, month);
-  const yearAt = (yearOffset) => startYear + yearOffset;
+  const ymAtIdx = (idx) => allMonths[clamp(idx, 0, L - 1)];
+  const randInt = (min, max) => min + Math.floor(rng() * (max - min + 1));
+
+  // Hitos escalonados proporcionales al horizonte elegido (siempre ordenados y sin colisiones)
+  const fiscalStartIdx = idxAt(0.05, 1, Math.max(1, span - 6));
+  const techStartIdx = idxAt(0.08, 1, Math.max(1, span - 6));
+  const cashStartIdx = idxAt(0.10, 1, Math.max(1, span - 5));
+  const monetaryStartIdx = idxAt(0.12, 1, Math.max(1, span - 5));
+  const degiroStartIdx = idxAt(0.22, 2, Math.max(2, span - 4));
+  const jointStartIdx = idxAt(0.36, 3, Math.max(3, span - 4));
+  const inditexStartIdx = idxAt(0.38, 3, Math.max(3, span - 4));
+  const techArchiveIdx = idxAt(0.48, techStartIdx + 2, span - 2);
+  const fiscalArchiveIdx = idxAt(0.52, fiscalStartIdx + 2, span - 1);
+  const promoStartIdx = idxAt(0.54, 4, Math.max(4, span - 3));
+
+  // Preferir un febrero de año bisiesto para el switch hacia Vanguard Global Bond si cae en rango
+  let bondStartIdx = idxAt(0.56, monetaryStartIdx + 2, span - 2);
+  for (let i = monetaryStartIdx + 2; i <= span - 1; i += 1) {
+    const { year: y, month: m } = parseYm(allMonths[i]);
+    if (m === 2 && isLeapYear(y)) {
+      bondStartIdx = i;
+      break;
+    }
+  }
+
+  const biotechStartIdx = idxAt(0.60, degiroStartIdx + 1, Math.max(degiroStartIdx + 1, span - 3));
+  const goldStartIdx = idxAt(0.70, degiroStartIdx + 1, Math.max(degiroStartIdx + 1, goldLastValIdx - 1));
+  const promoArchiveIdx = idxAt(0.78, promoStartIdx + 2, span);
+  const biotechArchiveIdx = idxAt(0.84, biotechStartIdx + 2, span);
+  const inactiveStartIdx = idxAt(0.80, 5, Math.max(5, lastClosedIdx - 2));
+  const inactiveTransitIdx = Math.min(lastClosedIdx - 1, inactiveStartIdx + 1);
+
+  const janCurrentIdx = allMonths.indexOf(formatYm(asOfYear, 1));
+  const marCurrentIdx = allMonths.indexOf(formatYm(asOfYear, 3));
+  const junCurrentIdx = allMonths.indexOf(formatYm(asOfYear, 6));
+
+  const iberdrolaStartIdx = clamp(
+    janCurrentIdx !== -1 ? janCurrentIdx : lastClosedIdx - 3,
+    degiroStartIdx + 1,
+    lastClosedIdx - 1,
+  );
+  const revolutStartIdx = clamp(
+    marCurrentIdx !== -1 ? marCurrentIdx : lastClosedIdx - 2,
+    1,
+    lastClosedIdx - 1,
+  );
+  const emergingStartIdx = clamp(
+    junCurrentIdx !== -1 ? junCurrentIdx : lastClosedIdx - 1,
+    1,
+    lastClosedIdx,
+  );
+
+  // Hitos de eventos intermedios garantizados dentro de la ventana activa de cada entidad
+  const techExtraBuy1Idx = clamp(techStartIdx + 1, techStartIdx + 1, techArchiveIdx - 1);
+  const techExtraBuy2Idx = clamp(
+    Math.floor((techStartIdx + techArchiveIdx) / 2),
+    techStartIdx + 1,
+    techArchiveIdx - 1,
+  );
+  const switchDipIdx = clamp(
+    Math.floor((monetaryStartIdx + bondStartIdx) / 2),
+    monetaryStartIdx + 1,
+    lastClosedIdx - 1,
+  );
+  const monetarySellIdx = clamp(
+    bondStartIdx + Math.max(1, Math.floor((lastClosedIdx - bondStartIdx) / 3)),
+    monetaryStartIdx + 1,
+    lastClosedIdx - 1,
+  );
+  const inditexBuy2Idx = clamp(
+    inditexStartIdx + Math.max(1, Math.floor((lastClosedIdx - inditexStartIdx) / 3)),
+    inditexStartIdx + 1,
+    lastClosedIdx - 2,
+  );
+  const inditexSellIdx = clamp(
+    inditexStartIdx + Math.max(2, Math.floor(((lastClosedIdx - inditexStartIdx) * 2) / 3)),
+    inditexBuy2Idx + 1,
+    lastClosedIdx - 1,
+  );
+  const goldBuy2Idx = clamp(goldStartIdx + 1, goldStartIdx + 1, goldLastValIdx);
+  const jointDipIdx = clamp(
+    Math.floor((jointStartIdx + lastClosedIdx) / 2),
+    jointStartIdx + 1,
+    lastClosedIdx - 2,
+  );
+  const jointRecoveryIdx = jointDipIdx + 1;
+  const microTransferIdx = clamp(Math.floor(span * 0.62), 1, lastClosedIdx - 1);
+
+  // Año bajista de referencia dentro de la ventana para asegurar retorno negativo en Modified Dietz
+  const bearYear = years >= 2 ? asOfYear - Math.min(4, years - 1) : startYear;
+
+  // Meses sin fila monthly_flows en Efectivo Doméstico (nunca diciembre ni prevAsOfYm)
+  const cashOmittedFlowMonths = new Set();
+  for (const frac of [0.24, 0.44, 0.64, 0.82]) {
+    const candidateIdx = idxAt(frac, cashStartIdx + 1, lastClosedIdx - 1);
+    const candidateYm = ymAtIdx(candidateIdx);
+    const { month: m } = parseYm(candidateYm);
+    if (m !== 12 && candidateYm !== prevAsOfYm) {
+      cashOmittedFlowMonths.add(candidateYm);
+    }
+  }
 
   // =========================================================================
   // 1. SETTINGS
@@ -198,7 +351,7 @@ function buildSyntheticBackup(asOfDate) {
   };
 
   // =========================================================================
-  // 2. ACCOUNTS (10 cuentas · altas escalonadas en los 6 años · todos los enums)
+  // 2. ACCOUNTS (10 cuentas · altas escalonadas · todos los AccountType)
   // =========================================================================
   const accIds = {
     checking: deterministicUuid("account:checking_main"),
@@ -213,8 +366,8 @@ function buildSyntheticBackup(asOfDate) {
     revolutUnassigned: deterministicUuid("account:savings_revolut_unassigned"),
   };
 
-  const fiscalArchiveYm = ymAt(2, 11); // 2023-11
-  const promoArchiveYm = ymAt(4, 6); // 2025-06
+  const fiscalArchiveYm = ymAtIdx(fiscalArchiveIdx);
+  const promoArchiveYm = ymAtIdx(promoArchiveIdx);
 
   const accounts = [
     {
@@ -223,11 +376,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "BBVA",
       type: "checking",
       initialBalanceCents: 385_420,
-      startMonth: ymAt(0, 1), // 2021-01
+      startMonth: startYm,
       bucketKey: "safety_liquidity",
       kidRiskLevel: 0,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -236,11 +389,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "MyInvestor",
       type: "savings",
       initialBalanceCents: 1_250_000,
-      startMonth: ymAt(0, 1), // 2021-01
+      startMonth: startYm,
       bucketKey: "safety_liquidity",
       kidRiskLevel: 1,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -249,11 +402,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "MyInvestor",
       type: "broker_cash",
       initialBalanceCents: 180_000,
-      startMonth: ymAt(0, 1), // 2021-01
+      startMonth: startYm,
       bucketKey: "safety_liquidity",
       kidRiskLevel: 0,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -262,11 +415,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "Efectivo",
       type: "cash",
       initialBalanceCents: 45_000,
-      startMonth: ymAt(0, 6), // 2021-06
+      startMonth: ymAtIdx(cashStartIdx),
       bucketKey: "safety_liquidity",
       kidRiskLevel: 0,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 6)),
+      createdAt: monthStartIso(ymAtIdx(cashStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -275,11 +428,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "ING",
       type: "savings",
       initialBalanceCents: 300_000,
-      startMonth: ymAt(0, 3), // 2021-03
+      startMonth: ymAtIdx(fiscalStartIdx),
       bucketKey: "safety_liquidity",
       kidRiskLevel: 1,
       archivedAt: monthEndIso(fiscalArchiveYm, 18),
-      createdAt: monthStartIso(ymAt(0, 3)),
+      createdAt: monthStartIso(ymAtIdx(fiscalStartIdx)),
       updatedAt: monthEndIso(fiscalArchiveYm, 18),
     },
     {
@@ -288,11 +441,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "DEGIRO",
       type: "broker_cash",
       initialBalanceCents: 0,
-      startMonth: ymAt(1, 4), // 2022-04
+      startMonth: ymAtIdx(degiroStartIdx),
       bucketKey: "defensive_income",
       kidRiskLevel: 1,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(1, 4)),
+      createdAt: monthStartIso(ymAtIdx(degiroStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -301,11 +454,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "Openbank",
       type: "checking",
       initialBalanceCents: 120_000,
-      startMonth: ymAt(2, 2), // 2023-02
+      startMonth: ymAtIdx(jointStartIdx),
       bucketKey: "safety_liquidity",
       kidRiskLevel: 0,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(2, 2)),
+      createdAt: monthStartIso(ymAtIdx(jointStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -314,11 +467,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "Trade Republic",
       type: "savings",
       initialBalanceCents: 500_000,
-      startMonth: ymAt(3, 1), // 2024-01
+      startMonth: ymAtIdx(promoStartIdx),
       bucketKey: "defensive_income",
       kidRiskLevel: 1,
       archivedAt: monthEndIso(promoArchiveYm, 19),
-      createdAt: monthStartIso(ymAt(3, 1)),
+      createdAt: monthStartIso(ymAtIdx(promoStartIdx)),
       updatedAt: monthEndIso(promoArchiveYm, 19),
     },
     {
@@ -327,11 +480,11 @@ function buildSyntheticBackup(asOfDate) {
       institution: "N26",
       type: "checking",
       initialBalanceCents: 0,
-      startMonth: ymAt(4, 9), // 2025-09
+      startMonth: ymAtIdx(inactiveStartIdx),
       bucketKey: "safety_liquidity",
       kidRiskLevel: 0,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(4, 9)),
+      createdAt: monthStartIso(ymAtIdx(inactiveStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -339,12 +492,12 @@ function buildSyntheticBackup(asOfDate) {
       name: "Cuenta Remunerada Revolut",
       institution: "Revolut",
       type: "savings",
-      initialBalanceCents: 150_001, // micro-céntimo
-      startMonth: ymAt(5, 3), // 2026-03
-      bucketKey: null, // unassigned
-      kidRiskLevel: null, // missing KID
+      initialBalanceCents: 150_001,
+      startMonth: ymAtIdx(revolutStartIdx),
+      bucketKey: null,
+      kidRiskLevel: null,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(5, 3)),
+      createdAt: monthStartIso(ymAtIdx(revolutStartIdx)),
       updatedAt: exportedAt,
     },
   ];
@@ -366,9 +519,8 @@ function buildSyntheticBackup(asOfDate) {
     emergingNew: deterministicUuid("vehicle:emerging_no_valuations"),
   };
 
-  const techArchiveYm = ymAt(2, 9); // 2023-09
-  const biotechArchiveYm = ymAt(4, 10); // 2025-10
-  const goldLastValYm = prevYm(prevAsOfYm); // 2026-10 (valoración desactualizada 2 meses)
+  const techArchiveYm = ymAtIdx(techArchiveIdx);
+  const biotechArchiveYm = ymAtIdx(biotechArchiveIdx);
 
   const vehicles = [
     {
@@ -378,14 +530,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 1_500_000,
-      startMonth: ymAt(0, 1), // 2021-01
-      infoUnits: null, // se sincroniza al final con última valoración
+      startMonth: startYm,
+      infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "liquid_growth",
       kidRiskLevel: 4,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -395,14 +547,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "pension_plan",
       institution: "Indexa Capital",
       initialValueCents: 600_000,
-      startMonth: ymAt(0, 1), // 2021-01
+      startMonth: startYm,
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "alternatives_illiquid",
       kidRiskLevel: 5,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -412,14 +564,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 400_000,
-      startMonth: ymAt(0, 7), // 2021-07
+      startMonth: ymAtIdx(monetaryStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "defensive_income",
       kidRiskLevel: 1,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(0, 7)),
+      createdAt: monthStartIso(ymAtIdx(monetaryStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -429,14 +581,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 350_000,
-      startMonth: ymAt(0, 4), // 2021-04
+      startMonth: ymAtIdx(techStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "liquid_growth",
       kidRiskLevel: 6,
       archivedAt: `${techArchiveYm}-20T16:30:00.000Z`,
-      createdAt: monthStartIso(ymAt(0, 4)),
+      createdAt: monthStartIso(ymAtIdx(techStartIdx)),
       updatedAt: `${techArchiveYm}-20T16:30:00.000Z`,
     },
     {
@@ -446,14 +598,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "etf",
       institution: "DEGIRO",
       initialValueCents: 0,
-      startMonth: ymAt(1, 4), // 2022-04
+      startMonth: ymAtIdx(degiroStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "liquid_growth",
       kidRiskLevel: 4,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(1, 4)),
+      createdAt: monthStartIso(ymAtIdx(degiroStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -463,14 +615,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
-      startMonth: ymAt(2, 3), // 2023-03
-      infoUnits: null, // caso borde: campos informativos siempre null
+      startMonth: ymAtIdx(inditexStartIdx),
+      infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "liquid_growth",
       kidRiskLevel: 6,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(2, 3)),
+      createdAt: monthStartIso(ymAtIdx(inditexStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -480,14 +632,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 0,
-      startMonth: ymAt(3, 2), // 2024-02
+      startMonth: ymAtIdx(bondStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "defensive_income",
       kidRiskLevel: 2,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(3, 2)),
+      createdAt: monthStartIso(ymAtIdx(bondStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -497,14 +649,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
-      startMonth: ymAt(3, 5), // 2024-05
+      startMonth: ymAtIdx(biotechStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "alternatives_illiquid",
       kidRiskLevel: 7,
       archivedAt: `${biotechArchiveYm}-15T15:00:00.000Z`,
-      createdAt: monthStartIso(ymAt(3, 5)),
+      createdAt: monthStartIso(ymAtIdx(biotechStartIdx)),
       updatedAt: `${biotechArchiveYm}-15T15:00:00.000Z`,
     },
     {
@@ -514,14 +666,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "etf",
       institution: "DEGIRO",
       initialValueCents: 0,
-      startMonth: ymAt(4, 2), // 2025-02
+      startMonth: ymAtIdx(goldStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "alternatives_illiquid",
       kidRiskLevel: 3,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(4, 2)),
+      createdAt: monthStartIso(ymAtIdx(goldStartIdx)),
       updatedAt: monthEndIso(goldLastValYm, 18),
     },
     {
@@ -531,14 +683,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "stock",
       institution: "DEGIRO",
       initialValueCents: 0,
-      startMonth: ymAt(5, 1), // 2026-01
+      startMonth: ymAtIdx(iberdrolaStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
       bucketKey: "defensive_income",
-      kidRiskLevel: 7, // KID 7 activo
+      kidRiskLevel: 7,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(5, 1)),
+      createdAt: monthStartIso(ymAtIdx(iberdrolaStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -547,16 +699,16 @@ function buildSyntheticBackup(asOfDate) {
       isinOrTicker: "IE0031786696",
       type: "fund",
       institution: "MyInvestor",
-      initialValueCents: 250_000, // sin valoraciones: fallback a initialValueCents
-      startMonth: ymAt(5, 6), // 2026-06
+      initialValueCents: 250_000,
+      startMonth: ymAtIdx(emergingStartIdx),
       infoUnits: null,
       infoUnitPriceCents: null,
       infoUpdatedAt: null,
-      bucketKey: null, // unassigned
-      kidRiskLevel: null, // missing KID
+      bucketKey: null,
+      kidRiskLevel: null,
       archivedAt: null,
-      createdAt: monthStartIso(ymAt(5, 6)),
-      updatedAt: monthStartIso(ymAt(5, 6)),
+      createdAt: monthStartIso(ymAtIdx(emergingStartIdx)),
+      updatedAt: monthStartIso(ymAtIdx(emergingStartIdx)),
     },
   ];
 
@@ -596,21 +748,11 @@ function buildSyntheticBackup(asOfDate) {
     });
   }
 
-  // Registro de saldos acumulados en memoria para garantizar exactitud de drenajes y umbrales
   const accountBalance = new Map();
   for (const acc of accounts) {
     accountBalance.set(acc.id, acc.initialBalanceCents);
   }
 
-  // Meses sin fila monthly_flows en Efectivo Doméstico (ni diciembre ni mes anterior al actual)
-  const cashOmittedFlowMonths = new Set([
-    ymAt(1, 3), // 2022-03
-    ymAt(2, 7), // 2023-07
-    ymAt(3, 5), // 2024-05
-    ymAt(4, 4), // 2025-04
-  ]);
-
-  // Helper para calcular flujos netos de transacciones ya registradas en un mes/cuenta
   function netTxForAccountInMonth(accountId, ym) {
     let net = 0;
     for (const tx of transactions) {
@@ -621,16 +763,13 @@ function buildSyntheticBackup(asOfDate) {
     return net;
   }
 
-  for (const ym of allMonths) {
+  for (let i = 0; i < L; i += 1) {
+    const ym = allMonths[i];
     const { year, month } = parseYm(ym);
-    const yearIdx = year - startYear; // 0..5
-    const isCurrentOpenMonth = ym === asOfYm;
+    const yearProgress = Math.min(1, i / Math.max(1, L - 1));
+    const isCurrentOpenMonth = i === L - 1;
     const isClosed = !isCurrentOpenMonth;
     const updatedAt = isCurrentOpenMonth ? exportedAt : monthEndIso(ym, 19);
-
-    // ---------------------------------------------------------------------
-    // 4a. Transacciones programadas del mes (antes de liquidaciones/drenajes)
-    // ---------------------------------------------------------------------
 
     // Ahorro periódico hacia Cuenta Remunerada Colchón
     if (month % 2 === 1) {
@@ -639,13 +778,13 @@ function buildSyntheticBackup(asOfDate) {
         type: "transfer",
         sourceAccountId: accIds.checking,
         targetAccountId: accIds.savings,
-        amountCents: 25_000 + yearIdx * 5_000,
+        amountCents: 25_000 + Math.round(yearProgress * 25_000),
         notes: month === 1 ? "Refuerzo colchón inicio de año" : "Ahorro periódico a remunerada",
       });
     }
 
     // Fondeo mensual Bróker MyInvestor + compra DCA Vanguard Global Stock Index
-    const vanguardBuy = 40_000 + yearIdx * 3_500;
+    const vanguardBuy = 40_000 + Math.round(yearProgress * 17_500);
     addTx({
       date: `${ym}-05`,
       type: "transfer",
@@ -663,25 +802,25 @@ function buildSyntheticBackup(asOfDate) {
       notes: "Aportación DCA mensual Vanguard Global",
     });
 
-    // Aportación Plan de Pensiones desde Cuenta Nómina (125 €/mes = 1.500 €/año)
+    // Aportación Plan de Pensiones desde Cuenta Nómina (125 €/mes)
     addTx({
       date: `${ym}-12`,
       type: "buy",
       sourceAccountId: accIds.checking,
       targetVehicleId: vehIds.pension,
-      amountCents: yearIdx === 0 ? 15_000 : 12_500,
+      amountCents: 12_500,
       notes: "Aportación periódica plan de pensiones",
     });
 
-    // Fondo Monetario: aportaciones trimestrales desde 2021-09
-    if (compareYm(ym, ymAt(0, 9)) >= 0 && month % 3 === 0) {
+    // Fondo Monetario: aportaciones trimestrales tras su apertura
+    if (i >= monetaryStartIdx && month % 3 === 0) {
       addTx({
         date: `${ym}-09`,
         type: "transfer",
         sourceAccountId: accIds.checking,
         targetAccountId: accIds.brokerMyInvestor,
         amountCents: 30_000,
-        notes: null, // caso borde: notes null
+        notes: null,
       });
       addTx({
         date: `${ym}-10`,
@@ -693,8 +832,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Fondo Tecnológico (2021-04..2023-09): compras puntuales y liquidación total con plusvalía
-    if (ym === ymAt(0, 10) || ym === ymAt(1, 6)) {
+    // Fondo Tecnológico: compras puntuales y liquidación total con plusvalía
+    if (i === techExtraBuy1Idx || (i === techExtraBuy2Idx && techExtraBuy2Idx !== techExtraBuy1Idx)) {
       addTx({
         date: `${ym}-14`,
         type: "transfer",
@@ -712,8 +851,8 @@ function buildSyntheticBackup(asOfDate) {
         notes: "Aportación adicional fondo tecnológico",
       });
     }
-    if (ym === techArchiveYm) {
-      // Total aportado: 350_000 + 200_000 = 550_000; liquidado por 640_000 (plusvalía -> netContributed = -90_000 -> gainLossRatio = null)
+    if (i === techArchiveIdx) {
+      // Total aportado <= 550_000 -> liquidación por 640_000 garantiza plusvalía y netContributed <= 0 (gainLossRatio = null)
       addTx({
         date: `${techArchiveYm}-20`,
         type: "sell",
@@ -725,23 +864,21 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Rebalanceo mediante switch (traspaso fiscal entre fondos)
-    if (ym === ymAt(1, 10)) {
+    // Switch oportunista Monetario -> Vanguard Global
+    if (i === switchDipIdx) {
       addTx({
         date: `${ym}-18`,
         type: "switch",
         sourceVehicleId: vehIds.monetary,
         targetVehicleId: vehIds.vanguardGlobal,
         amountCents: 120_000,
-        notes: "Traspaso fiscal oportunista en corrección 2022",
+        notes: "Traspaso fiscal oportunista en corrección de mercado",
       });
     }
 
-    // Año 4 (2024-02-29 · día bisiesto): switch hacia Vanguard Global Bond EUR Hedged
-    if (ym === ymAt(3, 2)) {
-      const leapDay = `${ym}-29`; // 2024 es bisiesto; si --as-of cambia año, ajustar a último día
-      const { year: yLeap, month: mLeap } = parseYm(ym);
-      const safeDay = String(Math.min(29, daysInMonth(yLeap, mLeap))).padStart(2, "0");
+    // Switch hacia Vanguard Global Bond EUR Hedged (en 29 feb si el mes cae en año bisiesto)
+    if (i === bondStartIdx) {
+      const safeDay = String(Math.min(29, daysInMonth(year, month))).padStart(2, "0");
       addTx({
         date: `${ym}-${safeDay}`,
         type: "switch",
@@ -749,14 +886,14 @@ function buildSyntheticBackup(asOfDate) {
         targetVehicleId: vehIds.vanguardBond,
         amountCents: 300_000,
         notes:
-          safeDay === "29"
+          month === 2 && safeDay === "29"
             ? "Traspaso en día bisiesto (29 feb) hacia renta fija global"
             : "Traspaso inicial hacia renta fija global",
       });
     }
 
-    // Aportaciones semestrales a Vanguard Global Bond desde 2024-07
-    if (compareYm(ym, ymAt(3, 7)) >= 0 && (month === 1 || month === 7)) {
+    // Aportaciones semestrales a Vanguard Global Bond tras su apertura
+    if (i > bondStartIdx && (month === 1 || month === 7)) {
       addTx({
         date: `${ym}-11`,
         type: "transfer",
@@ -775,8 +912,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Venta parcial Fondo Monetario en 2024-08
-    if (ym === ymAt(3, 8)) {
+    // Venta parcial Fondo Monetario
+    if (i === monetarySellIdx) {
       addTx({
         date: `${ym}-22`,
         type: "sell",
@@ -788,8 +925,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Micro-transferencia exacta de 0,01 € (1 céntimo) en 2024-06-15
-    if (ym === ymAt(3, 6)) {
+    // Micro-transferencia exacta de 0,01 € (1 céntimo)
+    if (i === microTransferIdx) {
       addTx({
         date: `${ym}-15`,
         type: "transfer",
@@ -800,8 +937,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Efectivo Bróker DEGIRO (desde 2022-04): compras ETF World, Inditex, BioTech, Oro, Iberdrola
-    if (ym === ymAt(1, 4)) {
+    // Efectivo Bróker DEGIRO + ETF World
+    if (i === degiroStartIdx) {
       addTx({
         date: `${ym}-06`,
         type: "transfer",
@@ -818,8 +955,8 @@ function buildSyntheticBackup(asOfDate) {
         amountCents: 250_000,
         notes: "Compra inicial iShares Core MSCI World ETF",
       });
-    } else if (compareYm(ym, ymAt(1, 4)) > 0 && month % 2 === 0 && !isCurrentOpenMonth) {
-      const etfBuy = 60_000 + yearIdx * 5_000;
+    } else if (i > degiroStartIdx && month % 2 === 0 && !isCurrentOpenMonth) {
+      const etfBuy = 60_000 + Math.round(yearProgress * 25_000);
       addTx({
         date: `${ym}-06`,
         type: "transfer",
@@ -838,8 +975,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Inditex (desde 2023-03): compra inicial + refuerzo + venta parcial
-    if (ym === ymAt(2, 3)) {
+    // Inditex: compra inicial, refuerzo y venta parcial
+    if (i === inditexStartIdx) {
       addTx({
         date: `${ym}-10`,
         type: "transfer",
@@ -857,7 +994,7 @@ function buildSyntheticBackup(asOfDate) {
         notes: "Compra inicial acciones Inditex S.A.",
       });
     }
-    if (ym === ymAt(3, 4)) {
+    if (i === inditexBuy2Idx) {
       addTx({
         date: `${ym}-15`,
         type: "transfer",
@@ -875,7 +1012,7 @@ function buildSyntheticBackup(asOfDate) {
         notes: "Ampliación posición acciones Inditex",
       });
     }
-    if (ym === ymAt(4, 5)) {
+    if (i === inditexSellIdx) {
       addTx({
         date: `${ym}-21`,
         type: "sell",
@@ -887,8 +1024,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // BioTech Especulativa (2024-05..2025-10): compra + liquidación total con pérdidas
-    if (ym === ymAt(3, 5)) {
+    // BioTech Especulativa: compra y liquidación total con pérdidas
+    if (i === biotechStartIdx) {
       addTx({
         date: `${ym}-08`,
         type: "transfer",
@@ -906,7 +1043,7 @@ function buildSyntheticBackup(asOfDate) {
         notes: "Compra especulativa acción BioTech",
       });
     }
-    if (ym === biotechArchiveYm) {
+    if (i === biotechArchiveIdx) {
       addTx({
         date: `${biotechArchiveYm}-15`,
         type: "sell",
@@ -918,8 +1055,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // ETF Oro Físico (desde 2025-02): compra inicial + refuerzo
-    if (ym === ymAt(4, 2)) {
+    // ETF Oro Físico: compra inicial y refuerzo
+    if (i === goldStartIdx) {
       addTx({
         date: `${ym}-10`,
         type: "transfer",
@@ -937,7 +1074,7 @@ function buildSyntheticBackup(asOfDate) {
         notes: "Compra inicial ETC Oro Físico",
       });
     }
-    if (ym === ymAt(4, 11)) {
+    if (i === goldBuy2Idx) {
       addTx({
         date: `${ym}-14`,
         type: "transfer",
@@ -956,8 +1093,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Iberdrola (2026-01): posición activa con plusvalía latente negativa
-    if (ym === ymAt(5, 1)) {
+    // Iberdrola: posición activa con plusvalía latente negativa
+    if (i === iberdrolaStartIdx) {
       addTx({
         date: `${ym}-14`,
         type: "transfer",
@@ -976,12 +1113,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Cuenta Ahorro Fiscal (2021-03..2023-11): aportación anual en abril
-    if (
-      compareYm(ym, ymAt(0, 3)) >= 0 &&
-      compareYm(ym, fiscalArchiveYm) < 0 &&
-      month === 4
-    ) {
+    // Cuenta Ahorro Fiscal: aportación anual en abril antes de archivar
+    if (i >= fiscalStartIdx && i < fiscalArchiveIdx && month === 4) {
       addTx({
         date: `${ym}-15`,
         type: "transfer",
@@ -992,8 +1125,8 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Cuenta Gastos Conjuntos (desde 2023-02): fondeo mensual desde Nómina
-    if (compareYm(ym, ymAt(2, 2)) >= 0) {
+    // Cuenta Gastos Conjuntos: fondeo mensual + recuperación tras descubierto puntual
+    if (i >= jointStartIdx) {
       addTx({
         date: `${ym}-03`,
         type: "transfer",
@@ -1002,21 +1135,20 @@ function buildSyntheticBackup(asOfDate) {
         amountCents: 65_000,
         notes: "Aportación mensual gastos conjuntos",
       });
-      // Recuperación tras descubierto puntual en 2025-08
-      if (ym === ymAt(4, 9)) {
+      if (i === jointRecoveryIdx) {
         addTx({
           date: `${ym}-05`,
           type: "transfer",
           sourceAccountId: accIds.checking,
           targetAccountId: accIds.jointOverdraft,
           amountCents: 90_000,
-          notes: "Regularización descubierto agosto",
+          notes: "Regularización descubierto puntual",
         });
       }
     }
 
-    // Cuenta Secundaria Inactiva N26 (2025-09): tránsito puntual a 0 € en 2025-10
-    if (ym === ymAt(4, 10)) {
+    // Cuenta Secundaria Inactiva N26: tránsito puntual a 0 €
+    if (i === inactiveTransitIdx) {
       addTx({
         date: `${ym}-06`,
         type: "transfer",
@@ -1035,8 +1167,7 @@ function buildSyntheticBackup(asOfDate) {
       });
     }
 
-    // Caso borde AnomalyDetector en 2026-12 (mes abierto) para DEGIRO:
-    // Variación positiva justo por debajo del 25% (floor((opening * 25 - 1) / 100))
+    // Caso borde AnomalyDetector en mes abierto (DEGIRO < 25% exacto)
     if (isCurrentOpenMonth) {
       const degiroOpening = accountBalance.get(accIds.brokerDegiro) ?? 0;
       if (degiroOpening > 100) {
@@ -1047,14 +1178,12 @@ function buildSyntheticBackup(asOfDate) {
           sourceAccountId: accIds.checking,
           targetAccountId: accIds.brokerDegiro,
           amountCents: justBelow25Pct,
-          notes: "Traspaso de fin de año a DEGIRO (<25% variación)",
+          notes: "Traspaso de fin de periodo a DEGIRO (<25% variación)",
         });
       }
     }
 
-    // ---------------------------------------------------------------------
-    // 4b. Flujos mensuales de cada cuenta visible y actualización de saldos
-    // ---------------------------------------------------------------------
+    // Flujos mensuales por cuenta visible
     for (const acc of accounts) {
       if (compareYm(ym, acc.startMonth) < 0) continue;
       if (acc.archivedAt !== null) {
@@ -1069,37 +1198,24 @@ function buildSyntheticBackup(asOfDate) {
       let emitFlowRow = true;
 
       if (acc.id === accIds.checking) {
-        const baseSalary = 295_000 + yearIdx * 17_000 + randInt(-1_500, 2_500);
-        const extraPay = month === 6 || month === 12 ? 195_000 + yearIdx * 10_000 : 0;
+        const baseSalary = 295_000 + Math.round(yearProgress * 85_000) + randInt(-1_500, 2_500);
+        const extraPay = month === 6 || month === 12 ? 195_000 + Math.round(yearProgress * 50_000) : 0;
         incomeCents = baseSalary + extraPay;
 
-        const baseExpense = 128_000 + yearIdx * 6_500 + randInt(-6_000, 9_000);
+        const baseExpense = 128_000 + Math.round(yearProgress * 32_500) + randInt(-6_000, 9_000);
         const seasonal =
           month === 8 ? 38_000 : month === 12 ? 45_000 : month === 4 ? 14_000 : 0;
         expenseCents = baseExpense + seasonal;
 
-        if (ym === ymAt(1, 9)) adjustmentCents = -1_250; // comisión corregida
-        if (ym === ymAt(2, 4)) adjustmentCents = 1; // micro-ajuste +0,01 €
-        if (ym === ymAt(3, 6)) adjustmentCents = 3_400; // devolución bancaria
-        if (ym === ymAt(4, 11)) adjustmentCents = -850;
+        if (i === clamp(Math.floor(span * 0.30), 1, lastClosedIdx - 1)) adjustmentCents = -1_250;
+        if (i === clamp(Math.floor(span * 0.42), 1, lastClosedIdx - 1)) adjustmentCents = 1; // +0,01 €
+        if (i === clamp(Math.floor(span * 0.65), 1, lastClosedIdx - 1)) adjustmentCents = 3_400;
+        if (i === clamp(Math.floor(span * 0.85), 1, lastClosedIdx - 1)) adjustmentCents = -850;
       } else if (acc.id === accIds.savings) {
-        // Meses concretos con 0 € de flujo para ejercitar inactividad puntual
-        if (ym === ymAt(0, 2) || ym === ymAt(0, 5)) {
+        if (i === 1 || i === Math.min(4, lastClosedIdx - 1)) {
           incomeCents = 0;
         } else {
-          // Ciclo de tipos: bajo en 2021-2022, pico en 2023-2024, moderado en 2025-2026
-          const annualRateBps =
-            yearIdx === 0
-              ? 30
-              : yearIdx === 1
-                ? 75
-                : yearIdx === 2
-                  ? 250
-                  : yearIdx === 3
-                    ? 320
-                    : yearIdx === 4
-                      ? 240
-                      : 210;
+          const annualRateBps = Math.round(80 + Math.sin(yearProgress * Math.PI) * 240);
           incomeCents = Math.max(
             0,
             Math.round((Math.max(0, opening) * annualRateBps) / 120_000),
@@ -1112,12 +1228,11 @@ function buildSyntheticBackup(asOfDate) {
       } else if (acc.id === accIds.cash) {
         if (cashOmittedFlowMonths.has(ym)) {
           emitFlowRow = false;
-        } else if (ym === prevAsOfYm) {
-          // Dejar cierre de 2026-11 en múltiplo exacto de 4 (80_000 céntimos = 800,00 €)
-          // para que 2026-12 dispare EXACTAMENTE +25,00% en AnomalyDetector
-          const targetNovClosing = 80_000;
+        } else if (i === lastClosedIdx) {
+          // Dejar cierre del mes previo en 80_000 céntimos (800,00 €) para +25,00% exacto en mes actual
+          const targetPrevClosing = 80_000;
           const netTx = netTxForAccountInMonth(acc.id, ym);
-          const diffNeeded = targetNovClosing - opening - netTx;
+          const diffNeeded = targetPrevClosing - opening - netTx;
           if (diffNeeded >= 0) {
             incomeCents = diffNeeded;
             expenseCents = 0;
@@ -1126,7 +1241,7 @@ function buildSyntheticBackup(asOfDate) {
             expenseCents = -diffNeeded;
           }
         } else if (isCurrentOpenMonth) {
-          // Variación EXACTA +25,00% sobre 80_000 -> +20_000 (100_000 cierre)
+          // Variación EXACTA +25,00% sobre 80_000 -> +20_000
           incomeCents = Math.round(opening / 4);
           expenseCents = 0;
         } else {
@@ -1136,8 +1251,7 @@ function buildSyntheticBackup(asOfDate) {
       } else if (acc.id === accIds.fiscalArchived) {
         incomeCents = Math.round((Math.max(0, opening) * 180) / 120_000);
         expenseCents = 0;
-        if (ym === fiscalArchiveYm) {
-          // Drenar exactamente a 0,00 € (Zero-Balance Gate)
+        if (i === fiscalArchiveIdx) {
           const preDrain =
             opening + incomeCents - expenseCents + netTxForAccountInMonth(acc.id, ym);
           if (preDrain > 0) {
@@ -1153,11 +1267,9 @@ function buildSyntheticBackup(asOfDate) {
         }
       } else if (acc.id === accIds.jointOverdraft) {
         incomeCents = 45_000;
-        if (ym === ymAt(4, 8)) {
-          // Descubierto puntual en agosto 2025
+        if (i === jointDipIdx) {
           expenseCents = opening + incomeCents + netTxForAccountInMonth(acc.id, ym) + 28_500;
         } else if (isCurrentOpenMonth) {
-          // Descubierto exacto al cierre de 2026-12: -45_000 céntimos (-450,00 €)
           const preExpense = opening + incomeCents + netTxForAccountInMonth(acc.id, ym);
           expenseCents = Math.max(0, preExpense + 45_000);
         } else {
@@ -1166,8 +1278,7 @@ function buildSyntheticBackup(asOfDate) {
       } else if (acc.id === accIds.promoArchived) {
         incomeCents = Math.round((Math.max(0, opening) * 350) / 120_000);
         expenseCents = 0;
-        if (ym === promoArchiveYm) {
-          // Drenar exactamente a 0,00 € (Zero-Balance Gate)
+        if (i === promoArchiveIdx) {
           const preDrain =
             opening + incomeCents - expenseCents + netTxForAccountInMonth(acc.id, ym);
           if (preDrain > 0) {
@@ -1209,11 +1320,10 @@ function buildSyntheticBackup(asOfDate) {
   }
 
   // =========================================================================
-  // 5. VALUATIONS (coherentes con flujos de capital y ciclos 2021-2026)
+  // 5. VALUATIONS (coherentes con flujos de capital y ciclos)
   // =========================================================================
   const valuations = [];
 
-  // Mapa rápido de flujos netos mensuales por vehículo (buy/switch - sell/switch)
   const vehNetTxByYm = new Map();
   for (const tx of transactions) {
     if ((tx.type === "buy" || tx.type === "switch") && tx.targetVehicleId) {
@@ -1226,23 +1336,26 @@ function buildSyntheticBackup(asOfDate) {
     }
   }
 
-  // Perfiles mensuales realistas en bps por año (índice 0=2021..5=2026)
-  const equityAnnualTargetBps = [2700, -1350, 1950, 2450, 820, 1180];
-  const bondAnnualTargetBps = [-120, -980, 540, 320, 410, 360];
-  const monetaryAnnualTargetBps = [10, 60, 310, 360, 275, 230];
-  const goldAnnualTargetBps = [400, 550, 920, 2600, 1450, 1020];
+  const equityCycleBps = [1800, 1400, 2100, 950, 1250];
+  const bondCycleBps = [320, 410, 290, 380, 350];
+  const monetaryCycleBps = [120, 280, 340, 260, 220];
+  const goldCycleBps = [650, 920, 1450, 1100, 880];
 
-  function monthlyReturnBpsFor(profile, yearIdx, month) {
-    const annual = profile[Math.min(yearIdx, profile.length - 1)];
+  function monthlyReturnBpsFor(profile, year, month, isBearSensitive) {
+    let annual;
+    if (isBearSensitive && year === bearYear) {
+      annual = -1350;
+    } else {
+      const idx = ((year - startYear) % profile.length + profile.length) % profile.length;
+      annual = profile[idx];
+    }
     const base = Math.round(annual / 12);
-    // Oscilación determinista suave realista por mes (sin superar ±12%)
-    const wave = Math.round(Math.sin((yearIdx * 12 + month) * 1.15) * 140);
-    const jitter = randInt(-95, 95);
-    return base + (profile === monetaryAnnualTargetBps ? Math.round(jitter / 12) : wave + jitter);
+    const wave = Math.round(Math.sin((year * 12 + month) * 1.15) * 120);
+    const jitter = randInt(-80, 80);
+    return base + (profile === monetaryCycleBps ? Math.round(jitter / 12) : wave + jitter);
   }
 
   for (const veh of vehicles) {
-    // vehEmergingNew no tiene valoraciones deliberadamente (caso borde fallback initialValueCents)
     if (veh.id === vehIds.emergingNew) {
       continue;
     }
@@ -1276,16 +1389,13 @@ function buildSyntheticBackup(asOfDate) {
                       : 1_380;
 
     const hasInformativeUnits = veh.id !== vehIds.inditex;
-
     let lastVal = null;
 
     for (const ym of vehMonths) {
       const { year, month } = parseYm(ym);
-      const yearIdx = year - startYear;
       const netFlow = vehNetTxByYm.get(`${veh.id}::${ym}`) ?? 0;
       const updatedAt = ym === asOfYm ? exportedAt : monthEndIso(ym, 19);
 
-      // Liquidaciones totales -> valoración exacta 0,00 € en mes de archivo
       if (
         (veh.id === vehIds.techArchived && ym === techArchiveYm) ||
         (veh.id === vehIds.biotechArchived && ym === biotechArchiveYm)
@@ -1307,25 +1417,22 @@ function buildSyntheticBackup(asOfDate) {
 
       let retBps;
       if (veh.id === vehIds.vanguardGlobal || veh.id === vehIds.etfWorld) {
-        retBps = monthlyReturnBpsFor(equityAnnualTargetBps, yearIdx, month);
+        retBps = monthlyReturnBpsFor(equityCycleBps, year, month, true);
       } else if (veh.id === vehIds.pension) {
-        retBps = Math.round(monthlyReturnBpsFor(equityAnnualTargetBps, yearIdx, month) * 0.85);
+        retBps = Math.round(monthlyReturnBpsFor(equityCycleBps, year, month, true) * 0.85);
       } else if (veh.id === vehIds.monetary) {
-        retBps = Math.max(0, monthlyReturnBpsFor(monetaryAnnualTargetBps, yearIdx, month));
+        retBps = Math.max(0, monthlyReturnBpsFor(monetaryCycleBps, year, month, false));
       } else if (veh.id === vehIds.vanguardBond) {
-        retBps = monthlyReturnBpsFor(bondAnnualTargetBps, yearIdx, month);
+        retBps = monthlyReturnBpsFor(bondCycleBps, year, month, false);
       } else if (veh.id === vehIds.goldEtf) {
-        retBps = monthlyReturnBpsFor(goldAnnualTargetBps, yearIdx, month);
+        retBps = monthlyReturnBpsFor(goldCycleBps, year, month, false);
       } else if (veh.id === vehIds.inditex) {
-        retBps = monthlyReturnBpsFor(equityAnnualTargetBps, yearIdx, month) + 75;
+        retBps = monthlyReturnBpsFor(equityCycleBps, year, month, true) + 60;
       } else if (veh.id === vehIds.techArchived) {
-        // Sube en 2021, cae fuerte en 2022, rebota en 2023 hasta ~640_000 antes de liquidar
-        retBps = yearIdx === 0 ? 180 : yearIdx === 1 ? -260 : 410;
+        retBps = year === bearYear ? -240 : 210;
       } else if (veh.id === vehIds.biotechArchived) {
-        // Caída sostenida hasta pérdida ~42%
         retBps = -310;
       } else if (veh.id === vehIds.iberdrola) {
-        // Plusvalía latente negativa controlada en 2026 (~ -10,7%)
         retBps = -95 + (month % 3 === 0 ? 40 : 0);
       } else {
         retBps = 50;
@@ -1338,21 +1445,18 @@ function buildSyntheticBackup(asOfDate) {
         Math.round((unitPriceCents * (10_000 + retBps)) / 10_000),
       );
 
-      // Ajuste exacto en último mes de Iberdrola para asegurar pérdida latente nítida (-235,00 €)
       if (veh.id === vehIds.iberdrola && ym === asOfYm) {
-        currentValue = 196_500;
+        currentValue = 196_500; // pérdida latente nítida (-235,00 €)
       }
-      // Micro-céntimos en última valoración del ETC Oro
       if (veh.id === vehIds.goldEtf && ym === goldLastValYm) {
-        currentValue = currentValue - (currentValue % 100) + 7;
+        currentValue = currentValue - (currentValue % 100) + 7; // micro-céntimos
       }
 
       let infoUnits = null;
       let infoUnitPriceCents = null;
       if (hasInformativeUnits && currentValue > 0) {
         infoUnitPriceCents = unitPriceCents;
-        const unitsFloat = currentValue / unitPriceCents;
-        infoUnits = unitsFloat.toFixed(4);
+        infoUnits = (currentValue / unitPriceCents).toFixed(4);
       }
 
       const val = {
@@ -1368,7 +1472,6 @@ function buildSyntheticBackup(asOfDate) {
       lastVal = val;
     }
 
-    // Sincronizar campos informativos del vehículo con su última valoración
     if (lastVal !== null && veh.archivedAt === null) {
       veh.infoUnits = lastVal.infoUnits;
       veh.infoUnitPriceCents = lastVal.infoUnitPriceCents;
@@ -1377,7 +1480,7 @@ function buildSyntheticBackup(asOfDate) {
   }
 
   // =========================================================================
-  // 6. HELPERS DE CÁLCULO EXACTO PARA CALIBRAR GOALS (mismo algoritmo que dominio)
+  // 6. HELPERS DE CÁLCULO EXACTO PARA CALIBRAR GOALS
   // =========================================================================
   function calcAccountBalanceAt(account, cutoffYm) {
     if (compareYm(cutoffYm, account.startMonth) < 0) return 0;
@@ -1495,7 +1598,6 @@ function buildSyntheticBackup(asOfDate) {
       return scoped.reduce((sum, v) => sum + calcVehicleValueAt(v, cutoffYm), 0);
     }
 
-    // spending_cap
     const filter =
       goalSpec.scope === "accounts" ? new Set(goalSpec.scopeIds) : null;
     let total = goalSpec.priorAccumulatedCents;
@@ -1508,9 +1610,11 @@ function buildSyntheticBackup(asOfDate) {
   }
 
   // =========================================================================
-  // 7. GOALS (2022–2027 · todos los GoalType, GoalScope y los 6 GoalStatus)
+  // 7. GOALS (históricos cerrados + año actual con los 6 estados + año futuro)
   // =========================================================================
   const goals = [];
+  const { month: asOfMonthNum } = parseYm(asOfYm);
+  const currentLowerNum = Math.max(1, 5 * asOfMonthNum - 3); // 57 cuando dic
 
   function pushCalibratedGoal(key, spec, targetBuilder) {
     const current = calcGoalCurrentCents(spec);
@@ -1530,7 +1634,7 @@ function buildSyntheticBackup(asOfDate) {
     });
   }
 
-  // --- Año en curso (2026): 8 objetivos cubriendo los 6 estados y fronteras exactas ---
+  // Año actual: 8 objetivos garantizando los 6 GoalStatus y fronteras exactas
   pushCalibratedGoal(
     "current:savings_global_completed",
     {
@@ -1541,21 +1645,21 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: [],
       priorAccumulatedCents: 0,
     },
-    (cur) => Math.max(100_000, Math.round(cur * 0.88)), // ~113% -> completed
+    (cur) => Math.max(100_000, Math.round(cur * 0.88)), // completed
   );
 
   pushCalibratedGoal(
     "current:nw_global_ontrack_boundary",
     {
       year: asOfYear,
-      name: `Meta patrimonio neto ${asOfYear} (frontera 95%)`,
+      name: `Meta patrimonio neto ${asOfYear} (frontera ritmo)`,
       type: "net_worth_target",
       scope: "global",
       scopeIds: [],
       priorAccumulatedCents: 0,
     },
-    // Exactamente en frontera inferior 95% (60 * current >= 57 * target y current < target) -> on_track
-    (cur) => Math.max(cur + 1, Math.floor((cur * 60) / 57)),
+    // En la frontera inferior exacta (60 * current >= (5*m - 3) * target y current < target) -> on_track
+    (cur) => Math.max(cur + 1, Math.floor((cur * 60) / currentLowerNum)),
   );
 
   pushCalibratedGoal(
@@ -1568,7 +1672,7 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: ["fund", "etf"],
       priorAccumulatedCents: 150_000,
     },
-    (cur) => Math.round(cur / 0.84), // ~84% -> behind
+    (cur) => Math.floor((cur * 60) / Math.max(1, currentLowerNum - 6)) + 10_000, // behind
   );
 
   pushCalibratedGoal(
@@ -1581,21 +1685,20 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: [vehIds.vanguardGlobal, vehIds.etfWorld],
       priorAccumulatedCents: 0,
     },
-    (cur) => cur, // 100,00% exacto -> completed
+    (cur) => cur, // 100,00% -> completed
   );
 
   pushCalibratedGoal(
     "current:nw_accounts_behind_1cent",
     {
       year: asOfYear,
-      name: "Colchón remunerado (1 céntimo bajo frontera 95%)",
+      name: "Colchón remunerado (1 céntimo bajo frontera)",
       type: "net_worth_target",
       scope: "accounts",
       scopeIds: [accIds.savings, accIds.revolutUnassigned],
       priorAccumulatedCents: 0,
     },
-    // Justo 1 céntimo por encima del umbral 95% -> behind
-    (cur) => Math.floor((cur * 60) / 57) + 1,
+    (cur) => Math.floor((cur * 60) / currentLowerNum) + 1, // behind por 1 céntimo
   );
 
   pushCalibratedGoal(
@@ -1608,7 +1711,7 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: [],
       priorAccumulatedCents: 0,
     },
-    (cur) => Math.round(cur / 0.78), // ~78% -> ahead
+    (cur) => Math.floor((cur * 60) / Math.max(1, currentLowerNum - 10)) + 10_000, // ahead
   );
 
   pushCalibratedGoal(
@@ -1621,8 +1724,7 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: [accIds.checking],
       priorAccumulatedCents: 0,
     },
-    // Exactamente >= 90% y <= 100% -> warning
-    (cur) => Math.floor((cur * 10) / 9),
+    (cur) => Math.floor((cur * 10) / 9), // >= 90% y <= 100% -> warning
   );
 
   pushCalibratedGoal(
@@ -1635,12 +1737,19 @@ function buildSyntheticBackup(asOfDate) {
       scopeIds: [accIds.jointOverdraft],
       priorAccumulatedCents: 50_000,
     },
-    (cur) => Math.round(cur / 1.12), // ~112% -> exceeded
+    (cur) => Math.max(100, Math.round(cur / 1.12)), // exceeded
   );
 
-  // --- Años históricos (2022–2025): 3 objetivos por año ---
-  for (let yOffset = 1; yOffset <= 4; yOffset += 1) {
-    const y = yearAt(yOffset);
+  // Años históricos cerrados completos dentro del rango [startYear .. asOfYear - 1]
+  for (let y = startYear; y < asOfYear; y += 1) {
+    // Solo generar objetivos históricos para años que tienen al menos enero y diciembre en la serie
+    if (
+      compareYm(formatYm(y, 1), startYm) < 0 ||
+      compareYm(formatYm(y, 12), asOfYm) > 0
+    ) {
+      continue;
+    }
+    const yOffset = y - startYear;
     pushCalibratedGoal(
       `hist:${y}:savings`,
       {
@@ -1651,8 +1760,7 @@ function buildSyntheticBackup(asOfDate) {
         scopeIds: yOffset % 2 === 0 ? [] : [accIds.checking, accIds.savings],
         priorAccumulatedCents: yOffset === 1 ? 80_000 : 0,
       },
-      (cur) =>
-        yOffset === 2 ? Math.round(cur / 0.86) : Math.round(cur * 0.9),
+      (cur) => (yOffset % 3 === 1 ? Math.round(cur / 0.86) : Math.round(cur * 0.9)),
     );
 
     pushCalibratedGoal(
@@ -1661,12 +1769,11 @@ function buildSyntheticBackup(asOfDate) {
         year: y,
         name: `Patrimonio en fondos/pensiones ${y}`,
         type: "net_worth_target",
-        scope: yOffset === 1 ? "vehicle_types" : "global",
-        scopeIds: yOffset === 1 ? ["fund", "pension_plan"] : [],
+        scope: yOffset % 2 === 1 ? "vehicle_types" : "global",
+        scopeIds: yOffset % 2 === 1 ? ["fund", "pension_plan"] : [],
         priorAccumulatedCents: 0,
       },
-      (cur) =>
-        yOffset === 1 ? Math.round(cur / 0.82) : Math.round(cur * 0.94),
+      (cur) => (y === bearYear ? Math.round(cur / 0.82) : Math.round(cur * 0.94)),
     );
 
     pushCalibratedGoal(
@@ -1680,15 +1787,15 @@ function buildSyntheticBackup(asOfDate) {
         priorAccumulatedCents: 0,
       },
       (cur) =>
-        yOffset === 3
-          ? Math.round(cur / 1.06) // exceeded
-          : yOffset === 4
-            ? Math.round(cur / 0.93) // warning
-            : Math.round(cur / 0.8), // ahead
+        yOffset % 3 === 0
+          ? Math.round(cur / 1.06)
+          : yOffset % 3 === 1
+            ? Math.round(cur / 0.93)
+            : Math.round(cur / 0.8),
     );
   }
 
-  // --- Año futuro (2027): monthsElapsed = 0, projectedYearEndCents = null ---
+  // Año futuro (asOfYear + 1): monthsElapsed = 0, projectedYearEndCents = null
   const nextYear = asOfYear + 1;
   goals.push(
     {
@@ -1699,7 +1806,7 @@ function buildSyntheticBackup(asOfDate) {
       scope: "global",
       scopeIds: [],
       targetCents: 2_000_000,
-      priorAccumulatedCents: 0, // 0% -> on_track con monthsElapsed = 0
+      priorAccumulatedCents: 0,
       createdAt: exportedAt,
       updatedAt: exportedAt,
     },
@@ -1711,41 +1818,75 @@ function buildSyntheticBackup(asOfDate) {
       scope: "accounts",
       scopeIds: [accIds.savings],
       targetCents: 1_000_000,
-      priorAccumulatedCents: 100_000, // 10% >= 5% -> ahead con monthsElapsed = 0
+      priorAccumulatedCents: 100_000,
       createdAt: exportedAt,
       updatedAt: exportedAt,
     },
   );
 
   // =========================================================================
-  // 8. BUCKET TARGETS (4 cubos personalizados · suma exacta 10.000 bps)
+  // 8. BUCKET TARGETS (4 cubos personalizados · calibrados para on_target + rebalance_required)
   // =========================================================================
+  // Asegurar dinámicamente que al menos un cubo esté on_target y otro rebalance_required
+  // independientemente de --years (1..20)
+  let totalPosCents = 0;
+  const activeBucketTotals = {
+    safety_liquidity: 0,
+    defensive_income: 0,
+    liquid_growth: 0,
+    alternatives_illiquid: 0,
+  };
+  for (const acc of accounts) {
+    if (acc.archivedAt !== null) continue;
+    const bal = accountBalance.get(acc.id) ?? 0;
+    if (bal > 0) {
+      totalPosCents += bal;
+      if (acc.bucketKey) activeBucketTotals[acc.bucketKey] += bal;
+    }
+  }
+  for (const veh of vehicles) {
+    if (veh.archivedAt !== null) continue;
+    const val = calcVehicleValueAt(veh, asOfYm);
+    if (val > 0) {
+      totalPosCents += val;
+      if (veh.bucketKey) activeBucketTotals[veh.bucketKey] += val;
+    }
+  }
+
+  const altShareBps =
+    totalPosCents > 0
+      ? clamp(Math.round((activeBucketTotals.alternatives_illiquid * 10_000) / totalPosCents), 500, 2000)
+      : 1000;
+  const safetyTargetBps = 2000;
+  const defTargetBps = 2500;
+  const growthTargetBps = 10_000 - safetyTargetBps - defTargetBps - altShareBps;
+
   const bucketTargets = [
     {
       id: deterministicUuid("bucket_target:safety_liquidity"),
       bucketKey: "safety_liquidity",
-      targetBps: 2000,
+      targetBps: safetyTargetBps,
       toleranceBps: 500,
       updatedAt: exportedAt,
     },
     {
       id: deterministicUuid("bucket_target:defensive_income"),
       bucketKey: "defensive_income",
-      targetBps: 2500,
+      targetBps: defTargetBps,
       toleranceBps: 400,
       updatedAt: exportedAt,
     },
     {
       id: deterministicUuid("bucket_target:liquid_growth"),
       bucketKey: "liquid_growth",
-      targetBps: 4500,
+      targetBps: growthTargetBps,
       toleranceBps: 500,
       updatedAt: exportedAt,
     },
     {
       id: deterministicUuid("bucket_target:alternatives_illiquid"),
       bucketKey: "alternatives_illiquid",
-      targetBps: 1000,
+      targetBps: altShareBps, // siempre on_target
       toleranceBps: 300,
       updatedAt: exportedAt,
     },
@@ -1776,7 +1917,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: MSCI_WORLD_BENCHMARK_KEY,
       isBenchmark: true,
       notes: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -1788,7 +1929,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Índice secundario de bolsa europea con dividendos netos.",
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -1800,7 +1941,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Anual explícito (prevalece sobre 12 meses en 2025 · Regla 2B).",
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -1812,7 +1953,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "2024 y 2025 calculados por composición mensual 12/12; 2026 incompleto.",
-      createdAt: monthStartIso(ymAt(1, 4)),
+      createdAt: monthStartIso(ymAtIdx(degiroStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -1824,7 +1965,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Histórico anual con hueco deliberado en 2023 (reinicio Base 100).",
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -1836,7 +1977,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Incluye primer mes solo closePrice sin mes previo (origin=missing).",
-      createdAt: monthStartIso(ymAt(2, 3)),
+      createdAt: monthStartIso(ymAtIdx(inditexStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -1848,7 +1989,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Caso borde -10000 bps: verifica cagrBps = null sin NaN.",
-      createdAt: monthStartIso(ymAt(3, 5)),
+      createdAt: monthStartIso(ymAtIdx(biotechStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -1860,7 +2001,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: null,
-      createdAt: monthStartIso(ymAt(5, 6)),
+      createdAt: monthStartIso(ymAtIdx(emergingStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -1872,7 +2013,7 @@ function buildSyntheticBackup(asOfDate) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Caso borde CAGR con 1 único año de datos.",
-      createdAt: monthStartIso(ymAt(4, 1)),
+      createdAt: monthStartIso(ymAtIdx(monetaryStartIdx)),
       updatedAt: exportedAt,
     },
   ];
@@ -1917,7 +2058,6 @@ function buildSyntheticBackup(asOfDate) {
     pushAiAnnual(aiIds.vanguardGlobal, y, bps, y >= 2024 ? "csv" : "manual");
   }
 
-  // iShares ETF: solo anuales explícitos 2021..2023; 2024 y 2025 vienen de 12 meses (computed_monthly)
   for (const [y, bps] of [
     [2021, 3090],
     [2022, -1282],
@@ -1926,7 +2066,6 @@ function buildSyntheticBackup(asOfDate) {
     pushAiAnnual(aiIds.etfWorld, y, bps, "manual");
   }
 
-  // Plan pensiones: hueco deliberado en 2023 para probar reinicio Base 100
   for (const [y, bps] of [
     [2020, 485],
     [2021, 2410],
@@ -1937,11 +2076,8 @@ function buildSyntheticBackup(asOfDate) {
     pushAiAnnual(aiIds.pension, y, bps, "manual");
   }
 
-  // Caso borde -100% (-10000 bps) -> cagrBps === null sin NaN
   pushAiAnnual(aiIds.wipeoutStock, 2021, 1500, "manual");
   pushAiAnnual(aiIds.wipeoutStock, 2022, -10000, "manual");
-
-  // Caso borde 1 único año -> CAGR = ese único año
   pushAiAnnual(aiIds.singleYearFund, 2025, 295, "csv");
 
   const instrumentMonthlyReturns = [];
@@ -1957,7 +2093,6 @@ function buildSyntheticBackup(asOfDate) {
     });
   };
 
-  // Vanguard Global: 12 meses completos en 2025 (pero el anual explícito 658 bps prevalece por Regla 2B)
   const vg2025Bps = [295, -60, -760, -390, 580, 90, 365, 25, 270, 350, -30, -15];
   let vgPrice = 42.15;
   for (let m = 1; m <= 12; m += 1) {
@@ -1972,16 +2107,15 @@ function buildSyntheticBackup(asOfDate) {
     );
   }
 
-  // iShares ETF: 2023-12 (ancla para derived_from_price en 2024-01) + 2024 (12/12) + 2025 (12/12) + 2026 (incompleto, hueco 2026-08)
   const etfMonthlySeries = [
     { ym: "2023-12", price: "81.790", bps: 390 },
-    { ym: "2024-01", price: "84.120", bps: null }, // derived_from_price cruzando de 2023-12 a 2024-01!
+    { ym: "2024-01", price: "84.120", bps: null },
     { ym: "2024-02", price: "87.905", bps: 450 },
     { ym: "2024-03", price: "90.894", bps: 340 },
     { ym: "2024-04", price: "88.349", bps: -280 },
-    { ym: "2024-05", price: "91.044", bps: null }, // derived_from_price
+    { ym: "2024-05", price: "91.044", bps: null },
     { ym: "2024-06", price: "94.003", bps: 325 },
-    { ym: "2024-07", price: "94.003", bps: 0 }, // mes plano exacto 0 bps
+    { ym: "2024-07", price: "94.003", bps: 0 },
     { ym: "2024-08", price: "94.379", bps: 40 },
     { ym: "2024-09", price: "95.276", bps: 95 },
     { ym: "2024-10", price: "95.990", bps: 75 },
@@ -2006,7 +2140,6 @@ function buildSyntheticBackup(asOfDate) {
     { ym: "2026-05", price: "117.375", bps: 175 },
     { ym: "2026-06", price: "116.612", bps: -65 },
     { ym: "2026-07", price: "119.352", bps: 235 },
-    // 2026-08 omitido deliberadamente (hueco N/D)
     { ym: "2026-09", price: "120.605", bps: 105 },
     { ym: "2026-10", price: "122.474", bps: 155 },
   ];
@@ -2014,11 +2147,10 @@ function buildSyntheticBackup(asOfDate) {
     pushAiMonthly(aiIds.etfWorld, row.ym, row.price, row.bps, "csv");
   }
 
-  // Inditex: primer mes solo closePrice sin mes previo -> returnOrigin: "missing", seguido de derived_from_price y stored
   pushAiMonthly(aiIds.inditex, "2025-10", "48.2000", null, "manual");
-  pushAiMonthly(aiIds.inditex, "2025-11", "49.6460", null, "manual"); // derived_from_price (+300 bps)
+  pushAiMonthly(aiIds.inditex, "2025-11", "49.6460", null, "manual");
   pushAiMonthly(aiIds.inditex, "2025-12", "51.1354", 300, "manual");
-  pushAiMonthly(aiIds.inditex, "2026-01", null, -145, "manual"); // solo returnBps, closePrice null
+  pushAiMonthly(aiIds.inditex, "2026-01", null, -145, "manual");
 
   // =========================================================================
   // 10. WATCHLIST MODULE (9 instrumentos · 5 tipos · 5 link providers · tags es-ES)
@@ -2053,7 +2185,7 @@ function buildSyntheticBackup(asOfDate) {
       description:
         "Índice de referencia global de renta variable desarrollada en EUR (dividendos netos reinvertidos).",
       notes: null,
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -2073,13 +2205,13 @@ function buildSyntheticBackup(asOfDate) {
       description:
         "Índice de las 500 mayores empresas cotizadas de Estados Unidos en EUR.",
       notes: "Referencia secundaria para fondos USA.",
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
       id: wlIds.vanguardGlobal,
       name: "Vanguard Global Stock Index Fund EUR Acc",
-      isin: "IE00B03HD191", // Match automático por ISIN con vehIds.vanguardGlobal!
+      isin: "IE00B03HD191",
       ticker: "0P00000T7J",
       morningstarId: "F0GBR04SKK",
       type: "fund",
@@ -2087,13 +2219,13 @@ function buildSyntheticBackup(asOfDate) {
       terBps: 18,
       benchmarkInstrumentId: wlIds.msciWorld,
       benchmarkLabel: "MSCI World NR EUR",
-      linkedVehicleId: null, // inPortfolio: true por ISIN
+      linkedVehicleId: null,
       benchmarkKey: null,
       isBenchmark: false,
       description:
         "Fondo índice de acumulación que replica el MSCI World con traspasabilidad fiscal en España.",
       notes: "Coincide por ISIN con la posición principal de Cartera.",
-      createdAt: monthStartIso(ymAt(0, 1)),
+      createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
     {
@@ -2107,12 +2239,12 @@ function buildSyntheticBackup(asOfDate) {
       terBps: 20,
       benchmarkInstrumentId: wlIds.msciWorld,
       benchmarkLabel: "MSCI World NR EUR",
-      linkedVehicleId: vehIds.etfWorld, // inPortfolio: true por vínculo directo
+      linkedVehicleId: vehIds.etfWorld,
       benchmarkKey: null,
       isBenchmark: false,
       description: "ETF físico de acumulación sobre renta variable desarrollada global.",
       notes: "Vinculado directamente al vehículo en DEGIRO.",
-      createdAt: monthStartIso(ymAt(1, 4)),
+      createdAt: monthStartIso(ymAtIdx(degiroStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -2126,12 +2258,12 @@ function buildSyntheticBackup(asOfDate) {
       terBps: 22,
       benchmarkInstrumentId: wlIds.msciWorld,
       benchmarkLabel: "FTSE All-World NR EUR",
-      linkedVehicleId: null, // inPortfolio: false
+      linkedVehicleId: null,
       benchmarkKey: null,
       isBenchmark: false,
       description: "ETF global todo-en-uno incluyendo mercados desarrollados y emergentes.",
       notes: "Candidato para simplificar cartera en una sola línea.",
-      createdAt: monthStartIso(ymAt(2, 1)),
+      createdAt: monthStartIso(ymAtIdx(degiroStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -2150,7 +2282,7 @@ function buildSyntheticBackup(asOfDate) {
       isBenchmark: false,
       description: "Fondo indexado estadounidense de coste ultra bajo.",
       notes: "Seguimiento frente a S&P 500.",
-      createdAt: monthStartIso(ymAt(2, 6)),
+      createdAt: monthStartIso(ymAtIdx(jointStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -2162,14 +2294,14 @@ function buildSyntheticBackup(asOfDate) {
       type: "fund",
       assetManager: "Fundsmith",
       terBps: 105,
-      benchmarkInstrumentId: null, // solo benchmarkLabel sin FK
+      benchmarkInstrumentId: null,
       benchmarkLabel: "MSCI World NR EUR",
       linkedVehicleId: null,
       benchmarkKey: null,
       isBenchmark: false,
       description: "Gestión activa concentrada en compañías de alta calidad global.",
-      notes: null, // sin links ni tags deliberadamente
-      createdAt: monthStartIso(ymAt(3, 1)),
+      notes: null,
+      createdAt: monthStartIso(ymAtIdx(promoStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -2180,7 +2312,7 @@ function buildSyntheticBackup(asOfDate) {
       morningstarId: null,
       type: "stock",
       assetManager: null,
-      terBps: 0, // TER = 0 bps exacto
+      terBps: 0,
       benchmarkInstrumentId: wlIds.sp500,
       benchmarkLabel: "S&P 500 NR EUR",
       linkedVehicleId: null,
@@ -2188,7 +2320,7 @@ function buildSyntheticBackup(asOfDate) {
       isBenchmark: false,
       description: "Líder en software empresarial, nube Azure e inteligencia artificial.",
       notes: "Valoración en radar para compra en correcciones.",
-      createdAt: monthStartIso(ymAt(3, 9)),
+      createdAt: monthStartIso(ymAtIdx(promoStartIdx)),
       updatedAt: exportedAt,
     },
     {
@@ -2207,12 +2339,11 @@ function buildSyntheticBackup(asOfDate) {
       isBenchmark: false,
       description: "Alternativa de plan de pensiones indexado global de bajo coste.",
       notes: "1 único año de histórico para probar CAGR con n=1.",
-      createdAt: monthStartIso(ymAt(4, 11)),
+      createdAt: monthStartIso(ymAtIdx(inactiveStartIdx)),
       updatedAt: exportedAt,
     },
   ];
 
-  // Enlaces Watchlist cubriendo los 5 WatchlistLinkProvider: morningstar, finect, justetf, prospectus, other
   const watchlistLinks = [];
   const pushWlLink = (instrumentId, provider, label, url, sortOrder) => {
     watchlistLinks.push({
@@ -2247,7 +2378,6 @@ function buildSyntheticBackup(asOfDate) {
     "https://fund-docs.vanguard.com/ie00b03hd191-kid-es.pdf",
     2,
   );
-
   pushWlLink(
     wlIds.etfWorld,
     "justetf",
@@ -2262,7 +2392,6 @@ function buildSyntheticBackup(asOfDate) {
     "https://www.morningstar.es/es/etf/snapshot/snapshot.aspx?id=0P0000M64Y",
     1,
   );
-
   pushWlLink(
     wlIds.ftseAllWorld,
     "justetf",
@@ -2277,7 +2406,6 @@ function buildSyntheticBackup(asOfDate) {
     "https://www.nl.vanguard/professional/product/etf/equity/9679/ftse-all-world-ucits-etf-usd-accumulating",
     1,
   );
-
   pushWlLink(
     wlIds.fidelitySp500,
     "finect",
@@ -2293,7 +2421,6 @@ function buildSyntheticBackup(asOfDate) {
     0,
   );
 
-  // Etiquetas Watchlist normalizadas en es-ES (fundsmith sin etiquetas deliberadamente)
   const watchlistTags = [];
   const pushWlTags = (instrumentId, rawTags) => {
     for (const raw of rawTags) {
@@ -2335,7 +2462,6 @@ function buildSyntheticBackup(asOfDate) {
   pushWlTags(wlIds.microsoft, ["Tecnología", "Estados Unidos", "Calidad"]);
   pushWlTags(wlIds.pensionCandidate, ["Jubilación", "Índice Global", "Bajo Coste"]);
 
-  // Rentabilidades anuales Watchlist (system_seed, manual, csv)
   const watchlistAnnualReturns = [];
   const pushWlAnnual = (instrumentId, year, returnBps, source) => {
     watchlistAnnualReturns.push({
@@ -2373,7 +2499,6 @@ function buildSyntheticBackup(asOfDate) {
   ]) {
     pushWlAnnual(wlIds.vanguardGlobal, y, bps, "manual");
   }
-  // etfWorld: 2021..2023 explícitos; 2024..2025 por composición mensual
   for (const [y, bps] of [
     [2021, 3090],
     [2022, -1282],
@@ -2423,7 +2548,6 @@ function buildSyntheticBackup(asOfDate) {
   }
   pushWlAnnual(wlIds.pensionCandidate, 2025, 635, "manual");
 
-  // Rentabilidades mensuales Watchlist (etfWorld 2023-12..2026-10 + microsoft 2026 parcial)
   const watchlistMonthlyReturns = [];
   const pushWlMonthly = (instrumentId, yearMonth, closePrice, returnBps, source) => {
     watchlistMonthlyReturns.push({
@@ -2441,8 +2565,8 @@ function buildSyntheticBackup(asOfDate) {
     pushWlMonthly(wlIds.etfWorld, row.ym, row.price, row.bps, "csv");
   }
   for (const [ym, price, bps] of [
-    ["2026-01", "412.50", null], // sin mes previo -> missing
-    ["2026-02", "424.875", null], // derived_from_price (+300 bps)
+    ["2026-01", "412.50", null],
+    ["2026-02", "424.875", null],
     ["2026-03", "431.25", 150],
     ["2026-04", "428.00", -75],
   ]) {
@@ -2479,26 +2603,51 @@ function buildSyntheticBackup(asOfDate) {
 // ---------------------------------------------------------------------------
 
 function main() {
-  const asOfDate = parseAsOfDateArg();
-  const backup = buildSyntheticBackup(asOfDate);
+  const { asOfDate, years, outPath, syncDocs } = parseCliOptions();
+  const backup = buildSyntheticBackup(asOfDate, years);
   const jsonText = `${JSON.stringify(backup, null, 2)}\n`;
 
   const rootDir = process.cwd();
-  const outputs = [
-    path.join(rootDir, "data", "synthetic-5y.backup.json"),
-    path.join(rootDir, "docs", "sample-data", "synthetic-5y.backup.json"),
-  ];
+  const outputs = [];
+  if (outPath !== null) {
+    outputs.push(path.resolve(rootDir, outPath));
+    if (syncDocs) {
+      outputs.push(
+        path.join(rootDir, "docs", "sample-data", "synthetic-5y.backup.json"),
+      );
+    }
+  } else if (years === DEFAULT_YEARS) {
+    outputs.push(
+      path.join(rootDir, "data", "synthetic-5y.backup.json"),
+      path.join(rootDir, "docs", "sample-data", "synthetic-5y.backup.json"),
+    );
+  } else {
+    outputs.push(
+      path.join(rootDir, "data", `synthetic-${years}y.backup.json`),
+    );
+    if (syncDocs) {
+      outputs.push(
+        path.join(rootDir, "docs", "sample-data", `synthetic-${years}y.backup.json`),
+      );
+    }
+  }
 
-  for (const outPath of outputs) {
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, jsonText, "utf8");
+  for (const targetPath of outputs) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, jsonText, "utf8");
   }
 
   const sizeKb = (Buffer.byteLength(jsonText, "utf8") / 1024).toFixed(1);
   const { data } = backup;
-  console.log(`Generado backup sintético schemaVersion=${backup.schemaVersion} (asOf=${asOfDate}, ${sizeKb} KB):`);
-  for (const outPath of outputs) {
-    console.log(`  - ${path.relative(rootDir, outPath)}`);
+  const firstMonth = data.accounts.reduce(
+    (min, acc) => (acc.startMonth < min ? acc.startMonth : min),
+    "9999-12",
+  );
+  console.log(
+    `Generado backup sintético schemaVersion=${backup.schemaVersion} (years=${years}, rango=${firstMonth}..${asOfDate.slice(0, 7)}, asOf=${asOfDate}, ${sizeKb} KB):`,
+  );
+  for (const targetPath of outputs) {
+    console.log(`  - ${path.relative(rootDir, targetPath)}`);
   }
   console.log("Recuento por colección:");
   console.log(`  settings:                  1`);
