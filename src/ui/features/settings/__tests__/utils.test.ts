@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T10:15:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -41,11 +41,12 @@ const SAMPLE_BACKUP: BackupFileDto = {
     watchlistTags: [],
     watchlistAnnualReturns: [],
     watchlistMonthlyReturns: [],
+    bucketTargets: [],
   },
 };
 
 describe("settings/utils", () => {
-  it("BACKUP_COUNT_ITEMS incluye las 6 colecciones patrimoniales, las 3 de Análisis y las 5 de Watchlist", () => {
+  it("BACKUP_COUNT_ITEMS incluye las 6 colecciones patrimoniales, objetivos de cubos, las 3 de Análisis y las 5 de Watchlist", () => {
     expect(BACKUP_COUNT_ITEMS.map((item) => item.key)).toEqual([
       "accounts",
       "vehicles",
@@ -53,6 +54,7 @@ describe("settings/utils", () => {
       "valuations",
       "transactions",
       "goals",
+      "bucketTargets",
       "analysisInstruments",
       "instrumentAnnualReturns",
       "instrumentMonthlyReturns",

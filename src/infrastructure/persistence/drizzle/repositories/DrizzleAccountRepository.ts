@@ -69,6 +69,8 @@ export class DrizzleAccountRepository implements AccountRepository {
         type: account.type,
         initialBalanceCents: account.initialBalanceCents,
         startMonth: account.startMonth,
+        bucketKey: account.bucketKey,
+        kidRiskLevel: account.kidRiskLevel,
         archivedAt: account.archivedAt,
         updatedAt: account.updatedAt,
       })

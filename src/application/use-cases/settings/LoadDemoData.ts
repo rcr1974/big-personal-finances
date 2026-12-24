@@ -4,6 +4,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -72,6 +73,10 @@ export interface LoadDemoDataRepositories {
     WatchlistMonthlyReturnRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly bucketTargets: Pick<
+    BucketTargetRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 export class LoadDemoDataUseCase {
@@ -87,7 +92,8 @@ export class LoadDemoDataUseCase {
     const demo = DemoDataBuilder.build(userId, this.clock);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (14 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (15 tablas de datos)
+      await repos.bucketTargets.deleteAllByUser(userId);
       await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
       await repos.watchlistAnnualReturns.deleteAllByUser(userId);
       await repos.watchlistTags.deleteAllByUser(userId);
@@ -103,7 +109,7 @@ export class LoadDemoDataUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Orden estricto de inserción por FKs: padres -> hijos (15 tablas)
+      // Orden estricto de inserción por FKs: padres -> hijos (16 tablas)
       await repos.settings.upsert(userId, demo.settings);
       await repos.accounts.insertMany(userId, demo.accounts);
       await repos.vehicles.insertMany(userId, demo.vehicles);
@@ -137,6 +143,7 @@ export class LoadDemoDataUseCase {
         userId,
         demo.watchlistMonthlyReturns,
       );
+      await repos.bucketTargets.insertMany(userId, demo.bucketTargets);
     });
 
     return LoadDemoDataResponseSchema.parse({
@@ -156,6 +163,7 @@ export class LoadDemoDataUseCase {
         watchlistTags: demo.watchlistTags.length,
         watchlistAnnualReturns: demo.watchlistAnnualReturns.length,
         watchlistMonthlyReturns: demo.watchlistMonthlyReturns.length,
+        bucketTargets: demo.bucketTargets.length,
       },
     });
   }

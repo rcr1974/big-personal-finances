@@ -12,6 +12,12 @@ import {
   type AppSettings,
 } from "@/domain/entities/AppSettings";
 import {
+  createBucketTarget,
+  DEFAULT_BUCKET_TARGETS,
+  PATRIMONIAL_BUCKET_ORDER,
+  type BucketTarget,
+} from "@/domain/entities/BucketTarget";
+import {
   createCapitalTransaction,
   type CapitalTransaction,
 } from "@/domain/entities/CapitalTransaction";
@@ -69,6 +75,7 @@ export interface DemoDataSet {
   readonly watchlistTags: readonly WatchlistTag[];
   readonly watchlistAnnualReturns: readonly WatchlistAnnualReturn[];
   readonly watchlistMonthlyReturns: readonly WatchlistMonthlyReturn[];
+  readonly bucketTargets: readonly BucketTarget[];
 }
 
 function fnv1a32(input: string, seed: number): number {
@@ -140,6 +147,8 @@ export class DemoDataBuilder {
       type: "checking",
       initialBalanceCents: 450_000,
       startMonth,
+      bucketKey: "safety_liquidity",
+      kidRiskLevel: 0,
       nowIso,
     });
 
@@ -151,6 +160,8 @@ export class DemoDataBuilder {
       type: "savings",
       initialBalanceCents: 1_200_000,
       startMonth,
+      bucketKey: "defensive_income",
+      kidRiskLevel: 1,
       nowIso,
     });
 
@@ -162,6 +173,8 @@ export class DemoDataBuilder {
       type: "broker_cash",
       initialBalanceCents: 150_000,
       startMonth,
+      bucketKey: "safety_liquidity",
+      kidRiskLevel: 0,
       nowIso,
     });
 
@@ -182,6 +195,8 @@ export class DemoDataBuilder {
       startMonth,
       infoUnits: "420.5000",
       infoUnitPriceCents: 5_422,
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 4,
       nowIso,
     });
 
@@ -196,6 +211,8 @@ export class DemoDataBuilder {
       startMonth,
       infoUnits: "115.0000",
       infoUnitPriceCents: 10_087,
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 4,
       nowIso,
     });
 
@@ -210,6 +227,8 @@ export class DemoDataBuilder {
       startMonth,
       infoUnits: "70.0000",
       infoUnitPriceCents: 5_214,
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 6,
       nowIso,
     });
 
@@ -224,6 +243,8 @@ export class DemoDataBuilder {
       startMonth,
       infoUnits: "495.2500",
       infoUnitPriceCents: 1_555,
+      bucketKey: "alternatives_illiquid",
+      kidRiskLevel: 4,
       nowIso,
     });
 
@@ -1057,6 +1078,20 @@ export class DemoDataBuilder {
         }),
       );
 
+    const bucketTargets: readonly BucketTarget[] = PATRIMONIAL_BUCKET_ORDER.map(
+      (bucketKey) => {
+        const defaults = DEFAULT_BUCKET_TARGETS[bucketKey];
+        return createBucketTarget({
+          id: id(`bucket_target:${bucketKey}`),
+          userId,
+          bucketKey,
+          targetBps: defaults.targetBps,
+          toleranceBps: defaults.toleranceBps,
+          updatedAt: nowIso,
+        });
+      },
+    );
+
     return {
       settings,
       accounts,
@@ -1073,6 +1108,7 @@ export class DemoDataBuilder {
       watchlistTags,
       watchlistAnnualReturns,
       watchlistMonthlyReturns,
+      bucketTargets,
     };
   }
 }

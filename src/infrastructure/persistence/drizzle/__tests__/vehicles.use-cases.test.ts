@@ -382,4 +382,47 @@ describe("Casos de uso de Vehículos (SQLite :memory: con migraciones reales)", 
       container.useCases.vehicles.remove.execute(USER_B, txSource.id),
     ).rejects.toThrow(NotFoundError);
   });
+
+  it("CreateVehicle, UpdateVehicle, ListVehicles y PortfolioOverview propagan bucketKey y kidRiskLevel", async () => {
+    const created = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Vanguard Global Stock",
+      isinOrTicker: "IE00B03HD191",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 300_000,
+      startMonth: "2026-01",
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 4,
+    });
+
+    expect(created.bucketKey).toBe("liquid_growth");
+    expect(created.kidRiskLevel).toBe(4);
+
+    const overview = await container.useCases.portfolio.getOverview.execute(
+      USER_A,
+      { asOfMonth: "2026-03", range: "6m", includeArchived: false },
+    );
+    expect(overview.positions[0]?.vehicle.bucketKey).toBe("liquid_growth");
+    expect(overview.positions[0]?.vehicle.kidRiskLevel).toBe(4);
+
+    const updated = await container.useCases.vehicles.update.execute(
+      USER_A,
+      created.id,
+      { bucketKey: "alternatives_illiquid", kidRiskLevel: 6 },
+    );
+    expect(updated.bucketKey).toBe("alternatives_illiquid");
+    expect(updated.kidRiskLevel).toBe(6);
+
+    const cleared = await container.useCases.vehicles.update.execute(
+      USER_A,
+      created.id,
+      { bucketKey: null, kidRiskLevel: null },
+    );
+    expect(cleared.bucketKey).toBeNull();
+    expect(cleared.kidRiskLevel).toBeNull();
+
+    const listed = await container.useCases.vehicles.list.execute(USER_A);
+    expect(listed.vehicles[0]?.bucketKey).toBeNull();
+    expect(listed.vehicles[0]?.kidRiskLevel).toBeNull();
+  });
 });

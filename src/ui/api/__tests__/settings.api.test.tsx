@@ -37,7 +37,7 @@ const SAMPLE_SETTINGS: AppSettingsDto = {
 };
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T12:00:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -60,12 +60,13 @@ const SAMPLE_BACKUP: BackupFileDto = {
     watchlistTags: [],
     watchlistAnnualReturns: [],
     watchlistMonthlyReturns: [],
+    bucketTargets: [],
   },
 };
 
 const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: true,
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T12:00:00.000Z",
   incomingCounts: {
     accounts: 3,
@@ -82,6 +83,7 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 9,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
+    bucketTargets: 4,
   },
   currentCounts: {
     accounts: 1,
@@ -98,6 +100,7 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 0,
   },
   errors: [],
 };
@@ -119,6 +122,7 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     watchlistTags: 9,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
+    bucketTargets: 4,
   },
 };
 
@@ -139,6 +143,7 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     watchlistTags: 9,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
+    bucketTargets: 4,
   },
 };
 
@@ -246,7 +251,7 @@ describe("settings.api", () => {
 
     await act(async () => {
       const response = await result.current.mutateAsync();
-      expect(response.schemaVersion).toBe(3);
+      expect(response.schemaVersion).toBe(4);
     });
 
     expect(fetchMock).toHaveBeenCalledWith(

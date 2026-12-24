@@ -2,6 +2,7 @@ export type { Account } from "@/domain/entities/Account";
 export type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 export type { AnnualGoal } from "@/domain/entities/AnnualGoal";
 export type { AppSettings } from "@/domain/entities/AppSettings";
+export type { BucketTarget } from "@/domain/entities/BucketTarget";
 export type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 export type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 export type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";

@@ -13,13 +13,15 @@ import {
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
-  BackupFileV3Schema,
+  BackupFileV4Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
   type BackupFileV1Dto,
   type BackupFileV2Dto,
   type BackupFileV3Dto,
+  type BackupFileV4Dto,
 } from "@/shared/contracts/backup.contract";
+import { BucketsOverviewResponseSchema } from "@/shared/contracts/buckets.contract";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import { GetDashboardSnapshotResponseSchema } from "@/shared/contracts/dashboard.contract";
 import {
@@ -34,7 +36,7 @@ import {
 const ONE_MEGABYTE = 1024 * 1024;
 const TEN_MEGABYTES = 10 * 1024 * 1024;
 
-describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)", () => {
+describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3/v4 (S39)", () => {
   let container: AppContainer;
   let clock: FakeClock;
   let app: Hono<AppEnv>;
@@ -85,7 +87,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     }
   });
 
-  it("POST /api/backup/preview valida v3 y v1/v2 retrocompatibles, rechaza v4, URLs no-https y FKs rotas sin modificar BD, y devuelve 400 si el cuerpo no es JSON", async () => {
+  it("POST /api/backup/preview valida v4 y v1/v2/v3 retrocompatibles, rechaza v5, URLs no-https y FKs rotas sin modificar BD, y devuelve 400 si el cuerpo no es JSON", async () => {
     await app.request("/api/settings/demo-data", {
       method: "POST",
       headers: authHeaders(),
@@ -93,13 +95,51 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
-    const exportedV3 = BackupFileV3Schema.parse(await exportRes.json());
+    const exportedV4 = BackupFileV4Schema.parse(await exportRes.json());
 
-    // 1. Preview válido v3
+    // 1. Preview válido v4
+    const validV4Res = await app.request("/api/backup/preview", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(exportedV4),
+    });
+    expect(validV4Res.status).toBe(200);
+    const validV4Preview = PreviewBackupImportResponseSchema.parse(
+      await validV4Res.json(),
+    );
+    expect(validV4Preview.isValid).toBe(true);
+    expect(validV4Preview.schemaVersion).toBe(4);
+    expect(validV4Preview.incomingCounts).toEqual(validV4Preview.currentCounts);
+    expect(validV4Preview.incomingCounts?.analysisInstruments).toBe(4);
+    expect(validV4Preview.incomingCounts?.watchlistInstruments).toBe(5);
+    expect(validV4Preview.incomingCounts?.watchlistLinks).toBe(7);
+    expect(validV4Preview.incomingCounts?.watchlistTags).toBe(9);
+    expect(validV4Preview.incomingCounts?.watchlistAnnualReturns).toBe(49);
+    expect(validV4Preview.incomingCounts?.watchlistMonthlyReturns).toBe(33);
+    expect(validV4Preview.incomingCounts?.bucketTargets).toBe(4);
+    expect(validV4Preview.errors).toEqual([]);
+
+    // 2. Preview válido v3 retrocompatible
+    const { bucketTargets: _bt, ...rawV3Data } = exportedV4.data;
+    const v3Data = {
+      ...rawV3Data,
+      accounts: rawV3Data.accounts.map(
+        ({ bucketKey: _bk, kidRiskLevel: _kid, ...rest }) => rest,
+      ),
+      vehicles: rawV3Data.vehicles.map(
+        ({ bucketKey: _bk, kidRiskLevel: _kid, ...rest }) => rest,
+      ),
+    };
+    const backupV3: BackupFileV3Dto = {
+      schemaVersion: 3,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
+      data: v3Data,
+    };
     const validV3Res = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(exportedV3),
+      body: JSON.stringify(backupV3),
     });
     expect(validV3Res.status).toBe(200);
     const validV3Preview = PreviewBackupImportResponseSchema.parse(
@@ -107,16 +147,10 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     );
     expect(validV3Preview.isValid).toBe(true);
     expect(validV3Preview.schemaVersion).toBe(3);
-    expect(validV3Preview.incomingCounts).toEqual(validV3Preview.currentCounts);
-    expect(validV3Preview.incomingCounts?.analysisInstruments).toBe(4);
-    expect(validV3Preview.incomingCounts?.watchlistInstruments).toBe(5);
-    expect(validV3Preview.incomingCounts?.watchlistLinks).toBe(7);
-    expect(validV3Preview.incomingCounts?.watchlistTags).toBe(9);
-    expect(validV3Preview.incomingCounts?.watchlistAnnualReturns).toBe(49);
-    expect(validV3Preview.incomingCounts?.watchlistMonthlyReturns).toBe(33);
-    expect(validV3Preview.errors).toEqual([]);
+    expect(validV3Preview.incomingCounts?.bucketTargets).toBe(0);
+    expect(validV3Preview.currentCounts.bucketTargets).toBe(4);
 
-    // 2. Preview válido v2 retrocompatible
+    // 3. Preview válido v2 retrocompatible
     const {
       watchlistInstruments: _wi,
       watchlistLinks: _wl,
@@ -124,11 +158,11 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       watchlistAnnualReturns: _wa,
       watchlistMonthlyReturns: _wm,
       ...v2Data
-    } = exportedV3.data;
+    } = v3Data;
     const backupV2: BackupFileV2Dto = {
       schemaVersion: 2,
-      exportedAt: exportedV3.exportedAt,
-      appVersion: exportedV3.appVersion,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
       data: v2Data,
     };
     const validV2Res = await app.request("/api/backup/preview", {
@@ -146,7 +180,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     expect(validV2Preview.incomingCounts?.watchlistInstruments).toBe(0);
     expect(validV2Preview.currentCounts.watchlistInstruments).toBe(5);
 
-    // 3. Preview válido v1 retrocompatible
+    // 4. Preview válido v1 retrocompatible
     const {
       analysisInstruments: _ai,
       instrumentAnnualReturns: _ar,
@@ -155,8 +189,8 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     } = v2Data;
     const backupV1: BackupFileV1Dto = {
       schemaVersion: 1,
-      exportedAt: exportedV3.exportedAt,
-      appVersion: exportedV3.appVersion,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
       data: v1Data,
     };
     const validV1Res = await app.request("/api/backup/preview", {
@@ -172,25 +206,26 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     expect(validV1Preview.schemaVersion).toBe(1);
     expect(validV1Preview.incomingCounts?.analysisInstruments).toBe(0);
     expect(validV1Preview.incomingCounts?.watchlistInstruments).toBe(0);
+    expect(validV1Preview.incomingCounts?.bucketTargets).toBe(0);
     expect(validV1Preview.currentCounts.analysisInstruments).toBe(4);
 
-    // 4. Preview inválido por schemaVersion=4
+    // 5. Preview inválido por schemaVersion=5
     const invalidVersionRes = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ ...exportedV3, schemaVersion: 4 }),
+      body: JSON.stringify({ ...exportedV4, schemaVersion: 5 }),
     });
     expect(invalidVersionRes.status).toBe(200);
     const invalidVersion = PreviewBackupImportResponseSchema.parse(
       await invalidVersionRes.json(),
     );
     expect(invalidVersion.isValid).toBe(false);
-    expect(invalidVersion.schemaVersion).toBe(4);
+    expect(invalidVersion.schemaVersion).toBe(5);
     expect(invalidVersion.incomingCounts).toBeNull();
     expect(invalidVersion.errors.length).toBeGreaterThan(0);
 
-    // 5. Preview inválido por FK rota en analysisInstruments.linkedVehicleId
-    const linkedInstrument = exportedV3.data.analysisInstruments.find(
+    // 6. Preview inválido por FK rota en analysisInstruments.linkedVehicleId
+    const linkedInstrument = exportedV4.data.analysisInstruments.find(
       (i) => i.linkedVehicleId !== null,
     );
     expect(linkedInstrument).toBeDefined();
@@ -201,10 +236,10 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        ...exportedV3,
+        ...exportedV4,
         data: {
-          ...exportedV3.data,
-          analysisInstruments: exportedV3.data.analysisInstruments.map((i) =>
+          ...exportedV4.data,
+          analysisInstruments: exportedV4.data.analysisInstruments.map((i) =>
             i.id === linkedInstrument.id
               ? {
                   ...i,
@@ -222,7 +257,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     expect(brokenFk.isValid).toBe(false);
     expect(brokenFk.errors.length).toBeGreaterThan(0);
 
-    // 6. Cuerpo JSON sintácticamente inválido -> 400 VALIDATION_ERROR sin stack
+    // 7. Cuerpo JSON sintácticamente inválido -> 400 VALIDATION_ERROR sin stack
     const malformedRes = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -236,8 +271,8 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     );
   });
 
-  it("POST /api/backup/import ejecuta round-trip HTTP v3, soporta v1/v2 retrocompatibles y rechaza FK rota con 400 sin alterar datos existentes", async () => {
-    // 1. Cargar demo, capturar Dashboard, Análisis y Watchlist, exportar v3
+  it("POST /api/backup/import ejecuta round-trip HTTP v4, soporta v1/v2/v3 retrocompatibles y rechaza FK rota con 400 sin alterar datos existentes", async () => {
+    // 1. Cargar demo, capturar Dashboard, Cubos, Análisis y Watchlist, exportar v4
     await app.request("/api/settings/demo-data", {
       method: "POST",
       headers: authHeaders(),
@@ -245,6 +280,11 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     const dashboardBefore = GetDashboardSnapshotResponseSchema.parse(
       await (
         await app.request("/api/dashboard?range=6m", { headers: authHeaders() })
+      ).json(),
+    );
+    const bucketsBefore = BucketsOverviewResponseSchema.parse(
+      await (
+        await app.request("/api/buckets", { headers: authHeaders() })
       ).json(),
     );
     const comparisonBefore = InstrumentComparisonResponseSchema.parse(
@@ -262,7 +302,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       ).json(),
     );
 
-    const exportedV3 = BackupFileV3Schema.parse(
+    const exportedV4 = BackupFileV4Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),
@@ -301,14 +341,14 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       MSCI_WORLD_BENCHMARK_KEY,
     );
 
-    // 3. Importar v3 -> 200 y restauración exacta de Dashboard + Análisis + Watchlist
-    const importV3Res = await app.request("/api/backup/import", {
+    // 3. Importar v4 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist
+    const importV4Res = await app.request("/api/backup/import", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(exportedV3),
+      body: JSON.stringify(exportedV4),
     });
-    expect(importV3Res.status).toBe(200);
-    expect(ImportBackupResponseSchema.parse(await importV3Res.json())).toEqual({
+    expect(importV4Res.status).toBe(200);
+    expect(ImportBackupResponseSchema.parse(await importV4Res.json())).toEqual({
       imported: true,
       counts: {
         accounts: 3,
@@ -325,6 +365,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
         watchlistTags: 9,
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
+        bucketTargets: 4,
       },
     });
 
@@ -337,6 +378,13 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
         ).json(),
       ),
     ).toEqual(dashboardBefore);
+    expect(
+      BucketsOverviewResponseSchema.parse(
+        await (
+          await app.request("/api/buckets", { headers: authHeaders() })
+        ).json(),
+      ),
+    ).toEqual(bucketsBefore);
     expect(
       InstrumentComparisonResponseSchema.parse(
         await (
@@ -356,8 +404,8 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       ),
     ).toEqual(wlComparisonBefore);
 
-    // 4. Intentar importar v3 con FK rota -> 400 VALIDATION_ERROR y datos intactos
-    const firstFlow = exportedV3.data.monthlyFlows[0];
+    // 4. Intentar importar v4 con FK rota -> 400 VALIDATION_ERROR y datos intactos
+    const firstFlow = exportedV4.data.monthlyFlows[0];
     if (!firstFlow) {
       return;
     }
@@ -365,9 +413,9 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
-        ...exportedV3,
+        ...exportedV4,
         data: {
-          ...exportedV3.data,
+          ...exportedV4.data,
           monthlyFlows: [
             {
               ...firstFlow,
@@ -394,7 +442,38 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       ),
     ).toEqual(dashboardBefore);
 
-    // 5. Importar backup v2 retrocompatible -> 200, mantiene Análisis y deja solo MSCI World en Watchlist
+    // 5. Importar backup v3 retrocompatible -> 200, activos sin cubo/KID y defaults en /api/buckets
+    const { bucketTargets: _bt, ...rawV3Data } = exportedV4.data;
+    const v3Data = {
+      ...rawV3Data,
+      accounts: rawV3Data.accounts.map(
+        ({ bucketKey: _bk, kidRiskLevel: _kid, ...rest }) => rest,
+      ),
+      vehicles: rawV3Data.vehicles.map(
+        ({ bucketKey: _bk, kidRiskLevel: _kid, ...rest }) => rest,
+      ),
+    };
+    const backupV3: BackupFileV3Dto = {
+      schemaVersion: 3,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
+      data: v3Data,
+    };
+    const importV3Res = await app.request("/api/backup/import", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(backupV3),
+    });
+    expect(importV3Res.status).toBe(200);
+    const bucketsAfterV3 = BucketsOverviewResponseSchema.parse(
+      await (
+        await app.request("/api/buckets", { headers: authHeaders() })
+      ).json(),
+    );
+    expect(bucketsAfterV3.hasCustomTargets).toBe(false);
+    expect(bucketsAfterV3.unassigned.assetsCount).toBe(7);
+
+    // 6. Importar backup v2 retrocompatible -> 200, mantiene Análisis y deja solo MSCI World en Watchlist
     const {
       watchlistInstruments: _wi,
       watchlistLinks: _wl,
@@ -402,11 +481,11 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
       watchlistAnnualReturns: _wa,
       watchlistMonthlyReturns: _wm,
       ...v2Data
-    } = exportedV3.data;
+    } = v3Data;
     const backupV2: BackupFileV2Dto = {
       schemaVersion: 2,
-      exportedAt: exportedV3.exportedAt,
-      appVersion: exportedV3.appVersion,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
       data: v2Data,
     };
     const importV2Res = await app.request("/api/backup/import", {
@@ -426,7 +505,7 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     );
     expect(wlAfterV2.instruments[0]?.annualYearsCount).toBe(25);
 
-    // 6. Importar backup v1 retrocompatible -> 200 y deja solo MSCI World en Análisis y Watchlist
+    // 7. Importar backup v1 retrocompatible -> 200 y deja solo MSCI World en Análisis y Watchlist
     const {
       analysisInstruments: _ai,
       instrumentAnnualReturns: _ar,
@@ -435,8 +514,8 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
     } = v2Data;
     const backupV1: BackupFileV1Dto = {
       schemaVersion: 1,
-      exportedAt: exportedV3.exportedAt,
-      appVersion: exportedV3.appVersion,
+      exportedAt: exportedV4.exportedAt,
+      appVersion: exportedV4.appVersion,
       data: v1Data,
     };
     const importV1Res = await app.request("/api/backup/import", {
@@ -458,8 +537,8 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
   });
 
   it("aplica límite de 10 MB en POST /api/backup/preview y /import (acepta > 1 MB, rechaza > 10 MB con 413) manteniendo 1 MB en el resto de /api/*", async () => {
-    const emptyBackupV3: BackupFileV3Dto = {
-      schemaVersion: 3,
+    const emptyBackupV4: BackupFileV4Dto = {
+      schemaVersion: 4,
       exportedAt: "2026-11-15T10:00:00.000Z",
       appVersion: "1.0.0",
       data: {
@@ -482,11 +561,12 @@ describe("Rutas HTTP de Previsualización e Importación Backup v1/v2/v3 (S36)",
         watchlistTags: [],
         watchlistAnnualReturns: [],
         watchlistMonthlyReturns: [],
+        bucketTargets: [],
       },
     };
 
     const largeValidJson =
-      JSON.stringify(emptyBackupV3) + " ".repeat(ONE_MEGABYTE + 200_000);
+      JSON.stringify(emptyBackupV4) + " ".repeat(ONE_MEGABYTE + 200_000);
     expect(Buffer.byteLength(largeValidJson, "utf8")).toBeGreaterThan(
       ONE_MEGABYTE,
     );

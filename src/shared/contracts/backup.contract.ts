@@ -1,10 +1,15 @@
 import { z } from "zod";
+import {
+  BucketBpsSchema,
+  KidRiskLevelSchema,
+} from "./buckets.contract";
 import { CentsSchema, IsoDateSchema, YearMonthSchema } from "./common.contract";
 import {
   AccountTypeSchema,
   GoalScopeSchema,
   GoalTypeSchema,
   InstrumentTypeSchema,
+  PatrimonialBucketSchema,
   ReturnSourceSchema,
   TransactionTypeSchema,
   VehicleTypeSchema,
@@ -191,6 +196,24 @@ export const BackupWatchlistMonthlyReturnSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const BackupAccountV4Schema = BackupAccountSchema.extend({
+  bucketKey: PatrimonialBucketSchema.nullable(),
+  kidRiskLevel: KidRiskLevelSchema.nullable(),
+});
+
+export const BackupVehicleV4Schema = BackupVehicleSchema.extend({
+  bucketKey: PatrimonialBucketSchema.nullable(),
+  kidRiskLevel: KidRiskLevelSchema.nullable(),
+});
+
+export const BackupBucketTargetSchema = z.object({
+  id: z.string().uuid(),
+  bucketKey: PatrimonialBucketSchema,
+  targetBps: BucketBpsSchema,
+  toleranceBps: BucketBpsSchema,
+  updatedAt: z.string().datetime(),
+});
+
 const BackupCommonDataShape = {
   settings: BackupSettingsSchema,
   accounts: z.array(BackupAccountSchema),
@@ -249,10 +272,31 @@ export const BackupFileV3Schema = z.object({
 
 export type BackupFileV3Dto = z.infer<typeof BackupFileV3Schema>;
 
+export const BackupFileV4Schema = z.object({
+  schemaVersion: z.literal(4),
+  exportedAt: z.string().datetime(),
+  appVersion: z.string().min(1),
+  data: z.object({
+    settings: BackupSettingsSchema,
+    accounts: z.array(BackupAccountV4Schema),
+    monthlyFlows: z.array(BackupMonthlyFlowSchema),
+    vehicles: z.array(BackupVehicleV4Schema),
+    valuations: z.array(BackupValuationSchema),
+    transactions: z.array(BackupTransactionSchema),
+    goals: z.array(BackupGoalSchema),
+    ...BackupAnalysisDataShape,
+    ...BackupWatchlistDataShape,
+    bucketTargets: z.array(BackupBucketTargetSchema),
+  }),
+});
+
+export type BackupFileV4Dto = z.infer<typeof BackupFileV4Schema>;
+
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
   BackupFileV2Schema,
   BackupFileV3Schema,
+  BackupFileV4Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

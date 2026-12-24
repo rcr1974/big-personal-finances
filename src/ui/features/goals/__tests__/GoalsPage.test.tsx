@@ -135,6 +135,8 @@ const EMPTY_ACCOUNTS: ListAccountsResponseDto = {
       initialBalanceCents: 2000000,
       currentBalanceCents: 2000000,
       startMonth: "2026-01",
+      bucketKey: null,
+      kidRiskLevel: null,
       hasHistory: true,
       archivedAt: null,
       createdAt: "2026-01-01T10:00:00.000Z",

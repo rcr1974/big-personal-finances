@@ -3,6 +3,7 @@ import {
   formatBpsToInput,
   formatBpsToPercent,
   formatDecimalPrice,
+  formatKidHundredths,
   formatRatioToPercent,
   parseDecimalPriceInput,
   parsePercentInputToBps,
@@ -86,9 +87,31 @@ describe("formatBpsToInput", () => {
   it("formatea bps para precargar inputs editables sin símbolo %", () => {
     expect(formatBpsToInput(null)).toBe("");
     expect(formatBpsToInput(662)).toBe("+6,62");
+    expect(formatBpsToInput(1500, { showSign: false })).toBe("15,00");
+    expect(formatBpsToInput(500, { showSign: false })).toBe("5,00");
     expect(formatBpsToInput(-1278)).toBe("-12,78");
     expect(formatBpsToInput(0)).toBe("0,00");
     expect(formatBpsToInput(125000)).toBe("+1.250,00");
+  });
+});
+
+describe("formatKidHundredths", () => {
+  it("devuelve N/D cuando el valor es null", () => {
+    expect(formatKidHundredths(null)).toBe("N/D");
+    expect(formatKidHundredths(null, { decimals: 1, showScale: false })).toBe(
+      "N/D",
+    );
+  });
+
+  it("formatea centésimas de KID en es-ES con aritmética entera", () => {
+    expect(formatKidHundredths(382)).toBe("3,82 / 7");
+    expect(formatKidHundredths(0)).toBe("0,00 / 7");
+    expect(formatKidHundredths(700)).toBe("7,00 / 7");
+    expect(formatKidHundredths(70, { decimals: 1 })).toBe("0,7 / 7");
+    expect(formatKidHundredths(264, { decimals: 1 })).toBe("2,6 / 7");
+    expect(formatKidHundredths(265, { decimals: 1 })).toBe("2,7 / 7");
+    expect(formatKidHundredths(600, { decimals: 1 })).toBe("6,0 / 7");
+    expect(formatKidHundredths(382, { showScale: false })).toBe("3,82");
   });
 });
 

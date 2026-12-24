@@ -15,6 +15,8 @@ import { goalsKeys } from "@/ui/api/goals.api";
 import { apiFetch } from "@/ui/api/http-client";
 import { vehiclesKeys } from "@/ui/api/vehicles.api";
 
+const BUCKETS_QUERY_ROOT = ["buckets"] as const;
+
 export const portfolioKeys = {
   all: ["portfolio"] as const,
   overview: (query: PortfolioQuery) =>
@@ -113,6 +115,7 @@ export function useUpsertValuation() {
         queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
         queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
         queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
       ]);
     },
   });
@@ -140,6 +143,7 @@ export function useDeleteValuation() {
         queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
         queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
         queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
       ]);
     },
   });

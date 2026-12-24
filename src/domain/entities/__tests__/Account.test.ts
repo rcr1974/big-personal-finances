@@ -35,10 +35,69 @@ describe("Account entity — factorías y reglas puras de dominio", () => {
       type: "checking",
       initialBalanceCents: 50_000,
       startMonth: "2026-01",
+      bucketKey: null,
+      kidRiskLevel: null,
       archivedAt: null,
       createdAt: NOW,
       updatedAt: NOW,
     });
+  });
+
+  it("permite asignar, actualizar y limpiar bucketKey y kidRiskLevel validando rango 0..7", () => {
+    const account = createAccount({
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      userId: "user-1",
+      name: "Cuenta Remunerada",
+      institution: "MyInvestor",
+      type: "savings",
+      initialBalanceCents: 100_000,
+      startMonth: "2026-01",
+      bucketKey: "safety_liquidity",
+      kidRiskLevel: 0,
+      nowIso: NOW,
+    });
+
+    expect(account.bucketKey).toBe("safety_liquidity");
+    expect(account.kidRiskLevel).toBe(0);
+
+    const updated = updateAccount(
+      account,
+      { bucketKey: "defensive_income", kidRiskLevel: 2 },
+      LATER,
+    );
+    expect(updated.bucketKey).toBe("defensive_income");
+    expect(updated.kidRiskLevel).toBe(2);
+    expect(updated.updatedAt).toBe(LATER);
+
+    const cleared = updateAccount(
+      updated,
+      { bucketKey: null, kidRiskLevel: null },
+      "2026-03-20T10:00:00.000Z",
+    );
+    expect(cleared.bucketKey).toBeNull();
+    expect(cleared.kidRiskLevel).toBeNull();
+
+    expect(() =>
+      createAccount({
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        userId: "user-1",
+        name: "Cuenta",
+        institution: "Openbank",
+        type: "checking",
+        initialBalanceCents: 0,
+        startMonth: "2026-01",
+        kidRiskLevel: 8,
+        nowIso: NOW,
+      }),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      updateAccount(account, { kidRiskLevel: -1 }, LATER),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      updateAccount(account, { kidRiskLevel: 2.5 }, LATER),
+    ).toThrow(ValidationError);
   });
 
   it("lanza ValidationError ante nombre vacío, >80 chars, startMonth inválido o importe decimal", () => {

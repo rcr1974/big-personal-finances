@@ -331,4 +331,34 @@ describe("Rutas HTTP /api/accounts", () => {
     expect(deleteOk.status).toBe(204);
     expect(await deleteOk.text()).toBe("");
   });
+
+  it("POST y PATCH /api/accounts persisten y limpian bucketKey y kidRiskLevel", async () => {
+    const createRes = await app.request("/api/accounts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Cuenta Remunerada",
+        institution: "MyInvestor",
+        type: "savings",
+        initialBalanceCents: 100_000,
+        startMonth: "2026-01",
+        bucketKey: "safety_liquidity",
+        kidRiskLevel: 0,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = AccountDtoSchema.parse(await createRes.json());
+    expect(created.bucketKey).toBe("safety_liquidity");
+    expect(created.kidRiskLevel).toBe(0);
+
+    const patchRes = await app.request(`/api/accounts/${created.id}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ bucketKey: null, kidRiskLevel: 1 }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = AccountDtoSchema.parse(await patchRes.json());
+    expect(patched.bucketKey).toBeNull();
+    expect(patched.kidRiskLevel).toBe(1);
+  });
 });

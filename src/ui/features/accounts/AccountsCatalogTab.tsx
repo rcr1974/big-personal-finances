@@ -263,12 +263,21 @@ export function AccountsCatalogTab({
                     </span>
                   </DataTableCell>
                   <DataTableCell>
-                    <Badge
-                      variant="neutral"
-                      className={cn(isArchived && "opacity-60")}
+                    <div
+                      className={cn(
+                        "flex flex-wrap items-center gap-1.5",
+                        isArchived && "opacity-60",
+                      )}
                     >
-                      {ACCOUNT_TYPE_LABELS[account.type]}
-                    </Badge>
+                      <Badge variant="neutral">
+                        {ACCOUNT_TYPE_LABELS[account.type]}
+                      </Badge>
+                      {account.kidRiskLevel !== null && (
+                        <Badge variant="brand" className="tabular-nums">
+                          KID {account.kidRiskLevel}
+                        </Badge>
+                      )}
+                    </div>
                   </DataTableCell>
                   <DataTableCell>
                     <span

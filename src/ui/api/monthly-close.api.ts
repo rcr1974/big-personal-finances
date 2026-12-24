@@ -38,6 +38,8 @@ function buildDraftUrl(yearMonth?: string): string {
   return "/api/monthly-close/draft";
 }
 
+const BUCKETS_QUERY_ROOT = ["buckets"] as const;
+
 async function invalidateMonthlyCloseQueries(
   queryClient: QueryClient,
 ): Promise<void> {
@@ -48,6 +50,7 @@ async function invalidateMonthlyCloseQueries(
     queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
     queryClient.invalidateQueries({ queryKey: vehiclesKeys.all }),
     queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
   ]);
 }
 

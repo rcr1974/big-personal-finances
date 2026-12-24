@@ -45,6 +45,7 @@ function buildVehiclesListUrl(filters: ListVehiclesQuery): string {
 const PORTFOLIO_QUERY_ROOT = ["portfolio"] as const;
 const INSTRUMENTS_QUERY_ROOT = ["instruments"] as const;
 const WATCHLIST_QUERY_ROOT = ["watchlist"] as const;
+const BUCKETS_QUERY_ROOT = ["buckets"] as const;
 
 async function invalidateVehicleQueries(
   queryClient: QueryClient,
@@ -55,6 +56,7 @@ async function invalidateVehicleQueries(
     queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
     queryClient.invalidateQueries({ queryKey: INSTRUMENTS_QUERY_ROOT }),
     queryClient.invalidateQueries({ queryKey: WATCHLIST_QUERY_ROOT }),
+    queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
   ]);
 }
 

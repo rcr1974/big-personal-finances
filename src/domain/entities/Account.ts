@@ -1,4 +1,8 @@
 import {
+  normalizeOptionalBucketKey,
+  normalizeOptionalKidRiskLevel,
+} from "@/domain/entities/BucketTarget";
+import {
   ValidationError,
   ZeroBalanceRequiredError,
 } from "@/domain/errors/DomainError";
@@ -7,6 +11,7 @@ import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   AccountTypeSchema,
   type AccountType,
+  type PatrimonialBucket,
 } from "@/shared/contracts/enums.contract";
 
 const MAX_ACCOUNT_TEXT_LENGTH = 80;
@@ -19,6 +24,8 @@ export interface Account {
   readonly type: AccountType;
   readonly initialBalanceCents: number;
   readonly startMonth: string;
+  readonly bucketKey: PatrimonialBucket | null;
+  readonly kidRiskLevel: number | null;
   readonly archivedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -32,6 +39,8 @@ export interface CreateAccountParams {
   readonly type: AccountType;
   readonly initialBalanceCents: number;
   readonly startMonth: string;
+  readonly bucketKey?: PatrimonialBucket | null | undefined;
+  readonly kidRiskLevel?: number | null | undefined;
   readonly nowIso: string;
 }
 
@@ -41,6 +50,8 @@ export interface UpdateAccountChanges {
   readonly type?: AccountType | undefined;
   readonly initialBalanceCents?: number | undefined;
   readonly startMonth?: string | undefined;
+  readonly bucketKey?: PatrimonialBucket | null | undefined;
+  readonly kidRiskLevel?: number | null | undefined;
 }
 
 function normalizeRequiredText(
@@ -86,6 +97,8 @@ export function createAccount(params: CreateAccountParams): Account {
   const type = validateAccountType(params.type);
   const initialBalance = Money.fromCents(params.initialBalanceCents);
   const startMonth = YearMonth.parse(params.startMonth);
+  const bucketKey = normalizeOptionalBucketKey(params.bucketKey);
+  const kidRiskLevel = normalizeOptionalKidRiskLevel(params.kidRiskLevel);
 
   return {
     id: params.id,
@@ -95,6 +108,8 @@ export function createAccount(params: CreateAccountParams): Account {
     type,
     initialBalanceCents: initialBalance.cents,
     startMonth: startMonth.toString(),
+    bucketKey,
+    kidRiskLevel,
     archivedAt: null,
     createdAt: params.nowIso,
     updatedAt: params.nowIso,
@@ -111,7 +126,9 @@ export function updateAccount(
     changes.institution !== undefined ||
     changes.type !== undefined ||
     changes.initialBalanceCents !== undefined ||
-    changes.startMonth !== undefined;
+    changes.startMonth !== undefined ||
+    changes.bucketKey !== undefined ||
+    changes.kidRiskLevel !== undefined;
 
   if (!hasAnyChange) {
     throw new ValidationError(
@@ -148,6 +165,16 @@ export function updateAccount(
       ? YearMonth.parse(changes.startMonth).toString()
       : account.startMonth;
 
+  const bucketKey =
+    changes.bucketKey !== undefined
+      ? normalizeOptionalBucketKey(changes.bucketKey)
+      : account.bucketKey;
+
+  const kidRiskLevel =
+    changes.kidRiskLevel !== undefined
+      ? normalizeOptionalKidRiskLevel(changes.kidRiskLevel)
+      : account.kidRiskLevel;
+
   return {
     ...account,
     name,
@@ -155,6 +182,8 @@ export function updateAccount(
     type,
     initialBalanceCents,
     startMonth,
+    bucketKey,
+    kidRiskLevel,
     updatedAt: nowIso,
   };
 }

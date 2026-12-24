@@ -42,6 +42,8 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
       infoUnits: "10.25",
       infoUnitPriceCents: 5_000,
       infoUpdatedAt: NOW,
+      bucketKey: null,
+      kidRiskLevel: null,
       archivedAt: null,
       createdAt: NOW,
       updatedAt: NOW,
@@ -171,6 +173,62 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
     expect(cleared.infoUpdatedAt).toBeNull();
 
     expect(() => updateVehicle(base, {}, LATER)).toThrow(ValidationError);
+  });
+
+  it("gestiona bucketKey y kidRiskLevel (0..7) sin alterar infoUpdatedAt y rechaza valores inválidos", () => {
+    const vehicle = createVehicle({
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      userId: "user-1",
+      name: "Vanguard Global Stock",
+      isinOrTicker: "IE00B03HCZ61",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 100_000,
+      startMonth: "2026-01",
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 4,
+      nowIso: NOW,
+    });
+
+    expect(vehicle.bucketKey).toBe("liquid_growth");
+    expect(vehicle.kidRiskLevel).toBe(4);
+    expect(vehicle.infoUpdatedAt).toBeNull();
+
+    const updated = updateVehicle(
+      vehicle,
+      { bucketKey: "alternatives_illiquid", kidRiskLevel: 6 },
+      LATER,
+    );
+    expect(updated.bucketKey).toBe("alternatives_illiquid");
+    expect(updated.kidRiskLevel).toBe(6);
+    expect(updated.infoUpdatedAt).toBeNull();
+    expect(updated.updatedAt).toBe(LATER);
+
+    const cleared = updateVehicle(
+      updated,
+      { bucketKey: null, kidRiskLevel: null },
+      "2026-04-01T00:00:00.000Z",
+    );
+    expect(cleared.bucketKey).toBeNull();
+    expect(cleared.kidRiskLevel).toBeNull();
+
+    expect(() =>
+      createVehicle({
+        id: "550e8400-e29b-41d4-a716-446655440000",
+        userId: "user-1",
+        name: "Fondo",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 0,
+        startMonth: "2026-01",
+        kidRiskLevel: 8,
+        nowIso: NOW,
+      }),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      updateVehicle(vehicle, { kidRiskLevel: -1 }, LATER),
+    ).toThrow(ValidationError);
   });
 
   it("impone Zero-Balance Gate al archivar y soporta idempotencia en archivar/desarchivar", () => {

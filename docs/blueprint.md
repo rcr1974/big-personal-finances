@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`15`) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`16`) debe alinearse 1:1 con este glosario.
 
 ---
 
-## 1. Roadmap de las 16 Specs y Plan de Sesiones Híbridas (`S01`–`S37`)
+## 1. Roadmap de las 17 Specs y Plan de Sesiones Híbridas (`S01`–`S40`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14` y `15` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15` y `16` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -26,15 +26,16 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **13** | `13-instrument-monthly-and-csv.md` | `S29` (A1), `S30` (A2), `S31` (B) | **A1:** Series mensuales (`Último` / `% var.`), precedencia `2B`, parser CSV Investing.com con autodetección y detalle. **A2:** Backup `schemaVersion: 2`, Reset y Demo. **B:** `/analysis/:id` (matriz mensual, Gráfica 7), modal CSV con ayuda de formato y E2E. | `09-mensual-instrument-analysis.png`, `10-import-csv-instrument-analisis.png` |
 | **14** | `14-watchlist-core.md` | `S32` (A1), `S33` (A2), `S34` (B) | **A1:** 4 tablas Watchlist desacopladas (`watchlist_instruments`, `watchlist_links`, `watchlist_tags`, `watchlist_annual_returns`), semilla MSCI World, ficha enriquecida (ISIN, Morningstar ID, TER, URLs `https://`, tags) y acotación de `/analysis` a Cartera + índices. **A2:** Motor comparador anual Watchlist, filtros y carga batch. **B:** Promoción UI `domain/historical/`, ajuste `/analysis` y `/watchlist` (`WatchlistFormDrawer`). | `11-watchlist-overview.png`, `13-watchlist-form-drawer.png`, `08-instrument-analysis.png` |
 | **15** | `15-watchlist-monthly-and-sync.md` | `S35` (A1), `S36` (A2), `S37` (B) | **A1:** `watchlist_monthly_returns`, soporte `Adj Close` (Yahoo Finance) en parser CSV, CSV 2 fases y copia atómica `POST /api/watchlist/:id/copy-to-analysis`. **A2:** Backup `schemaVersion: 3` (15 tablas, retrocompatible `v1`/`v2`), Reset y Demo con Watchlist. **B:** Promoción mensual/CSV a `domain/historical/`, `/watchlist/:id`, modal copia a Análisis y E2E Playwright. | `12-watchlist-detail-and-copy.png`, `10-import-csv-instrument-analisis.png`, `09-mensual-instrument-analysis.png` |
+| **16** | `16-patrimonial-buckets.md` | `S38` (A1), `S39` (A2), `S40` (B) | **A1:** `bucket_key` + `kid_risk_level` (`0–7`) en `accounts`/`vehicles`, tabla `bucket_targets`, `UpdateBucketTargets` (`Σ = 100%`) y `BulkAssignBuckets`. **A2:** Motor `BucketsCalculator` (estado, rebalanceo, KID ponderado, tabla anual YTD + histórico Modified Dietz en `BigInt`), `GET /api/buckets`, Backup `schemaVersion: 4` (16 tablas, retrocompatible `v1`/`v2`/`v3`), Reset y Demo. **B:** `KidRiskSelector` Nivel 2a, `/buckets` (4 KPIs, tabla expandible, Gráfica 8, tabla anual, drawers objetivos/asignación), formularios Cuentas/Vehículos y E2E Playwright. | `14-patrimonial-buckets.png`, `15-bucket-targets-drawer.png`, `16-bucket-assign-and-kid-drawer.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 15 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 16 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
-- **Rentabilidades históricas y TER (Specs 12–15):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Prohibido `REAL` o `parseFloat` en dominio.
+- **Porcentajes exactos, rentabilidades, TER y cubos (Specs 12–16):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
   - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
@@ -45,7 +46,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 15 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 16 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -57,6 +58,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `type` | `type` | `TEXT` | `NOT NULL` (`AccountType`) |
 | `initial_balance_cents` | `initialBalanceCents` | `INTEGER` | `NOT NULL DEFAULT 0` |
 | `start_month` | `startMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`) |
+| `bucket_key` | `bucketKey` | `TEXT` | `NULL` (`PatrimonialBucket`, Spec 16) |
+| `kid_risk_level` | `kidRiskLevel` | `INTEGER` | `NULL` (`0`–`7`, Spec 16) |
 | `archived_at` | `archivedAt` | `TEXT` | `NULL` |
 | `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
@@ -90,6 +93,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `info_units` | `infoUnits` | `TEXT` | `NULL` (decimal exacto informativo) |
 | `info_unit_price_cents` | `infoUnitPriceCents` | `INTEGER` | `NULL` (informativo) |
 | `info_updated_at` | `infoUpdatedAt` | `TEXT` | `NULL` |
+| `bucket_key` | `bucketKey` | `TEXT` | `NULL` (`PatrimonialBucket`, Spec 16) |
+| `kid_risk_level` | `kidRiskLevel` | `INTEGER` | `NULL` (`0`–`7`, Spec 16) |
 | `archived_at` | `archivedAt` | `TEXT` | `NULL` |
 | `created_at` | `createdAt` | `TEXT` | `NOT NULL` |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
@@ -271,6 +276,18 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 - **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year_month)`.
 - **Invariante de dominio:** al menos `close_price` o `return_bps` debe ser no nulo.
 
+### 3.16 `bucket_targets` (Objetivos y bandas de tolerancia de los 4 cubos patrimoniales — Spec 16)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `bucket_key` | `bucketKey` | `TEXT` | `NOT NULL` (`PatrimonialBucket`) |
+| `target_bps` | `targetBps` | `INTEGER` | `NOT NULL` (`0`–`10000`, `Σ = 10000`) |
+| `tolerance_bps` | `toleranceBps` | `INTEGER` | `NOT NULL` (`0`–`10000`, default `500`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
+
+- **Índice único obligatorio:** `UNIQUE(user_id, bucket_key)`.
+
 ---
 
 ## 4. Enums Cerrados y Etiquetas UI (`es-ES`)
@@ -293,6 +310,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `CsvPreviewRowStatus` | `new`, `overwrite`, `skipped`, `ignored_empty`, `error` | Nuevo, Actualiza existente, Omitido, N/D ignorado, Error |
 | `WatchlistLinkProvider` | `morningstar`, `finect`, `justetf`, `prospectus`, `other` | Morningstar, Finect, JustETF, Folleto / KID, Otro |
 | `WatchlistPortfolioFilter` | `all`, `in_portfolio`, `not_in_portfolio` | Todos, En cartera, Solo seguimiento |
+| `PatrimonialBucket` | `safety_liquidity`, `defensive_income`, `liquid_growth`, `alternatives_illiquid` | Cubo 1: Seguridad y liquidez, Cubo 2: Renta defensiva y generación de renta, Cubo 3: Crecimiento líquido, Cubo 4: Alternativos e ilíquidos |
+| `BucketRebalanceStatus` | `on_target`, `rebalance_required` | En rango, Rebalancear |
 
 ---
 
@@ -349,11 +368,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 3` (15 tablas desde Spec 15; `v2` hasta Spec 14) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2` y `3`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Análisis (vinculado a Cartera) + Watchlist demo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 4` (16 tablas desde Spec 16; `v3` en Spec 15) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3` y `4`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`/`v4`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Cubos/KID + Análisis (vinculado a Cartera) + Watchlist demo (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico de las 16 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |
@@ -382,10 +401,13 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **15** | `POST /api/watchlist/:id/import-csv/preview` | `PreviewWatchlistCsvImport` | Autodetección CSV (incl. Investing.com y Yahoo Finance `Adj Close`) sin escribir en BD. |
 | **15** | `POST /api/watchlist/:id/import-csv/apply` | `ImportWatchlistCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
 | **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist). |
+| **16** | `GET /api/buckets` | `GetBucketsOverview` | Estado de los 4 cubos + `unassigned`, KPIs (patrimonio, alertas, KID medio ponderado, YTD), activos por cubo y tabla anual YTD + histórico (Gráfica 8). |
+| **16** | `PUT /api/buckets/targets` | `UpdateBucketTargets` | Reemplazo atómico (`UnitOfWork`) de los 4 objetivos y tolerancias absolutas (`Σ targetBps === 10000`). |
+| **16** | `PATCH /api/buckets/assignments` | `BulkAssignBuckets` | Asignación masiva atómica (`UnitOfWork`) de `bucketKey` y/o `kidRiskLevel` (`0–7`) sobre cuentas y vehículos. |
 
 ---
 
-## 6. Contratos de Series Históricas (7 Gráficas Recharts)
+## 6. Contratos de Series Históricas (8 Gráficas Recharts)
 
 Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` o `year` ascendente) sin rellenar ceros ni interpolar datos ausentes (`null` → `N/D`). El selector de rango (`6m` / `1y` / `all` en patrimonio; `5A` / `10A` / `Todo` / rango personalizado en análisis) se aplica sobre la serie disponible.
 
@@ -403,3 +425,5 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
    Todos los instrumentos seleccionados por defecto (deseleccionables, incluido MSCI World); modo `Rentabilidad anual (%)` (`returnBps`) por defecto con toggle a `Base 100 acumulada` (`base100ByYear`), siempre con `connectNulls={false}`.
 7. **Gráfica 7 — Detalle Mensual por Año (`Spec 13` en `/analysis/:id` y `Spec 15` en `/watchlist/:id`):**
    `selectedYearSeries: Array<{ month, yearMonth, closePrice, storedReturnBps, effectiveReturnBps, returnOrigin, source }>` — barras mensuales `% var.` con conmutador a serie de precio `Último` (`EmptyState` si el año carece de precios de cierre) y resumen anual (`summary`: `yearsWithData`, `positiveYearsCount`, `cagrBps`, `bestYear`, `worstYear`, `positiveYearsRatio`).
+8. **Gráfica 8 — Distribución Real vs. Objetivo por Cubo (`Spec 16`, en `GET /api/buckets`):**
+   `buckets: Array<{ bucketKey, shortLabel, actualBps, targetBps, toleranceBps, deviationBps, actualValueCents, targetValueCents }>` — barras agrupadas comparando asignación real frente a objetivo para los 4 cubos patrimoniales, con conmutador `Porcentaje (%) | Importe (€)` y tooltip con desviación y banda de tolerancia.

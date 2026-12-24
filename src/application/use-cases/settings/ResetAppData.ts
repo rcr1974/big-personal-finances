@@ -5,6 +5,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -58,6 +59,7 @@ export interface ResetAppDataRepositories {
     WatchlistMonthlyReturnRepository,
     "deleteAllByUser"
   >;
+  readonly bucketTargets: Pick<BucketTargetRepository, "deleteAllByUser">;
 }
 
 export class ResetAppDataUseCase {
@@ -84,7 +86,8 @@ export class ResetAppDataUseCase {
     });
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (14 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (15 tablas de datos)
+      await repos.bucketTargets.deleteAllByUser(userId);
       await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
       await repos.watchlistAnnualReturns.deleteAllByUser(userId);
       await repos.watchlistTags.deleteAllByUser(userId);

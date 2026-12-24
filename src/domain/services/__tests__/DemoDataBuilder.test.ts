@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Clock } from "@/domain/ports/Clock";
 import { BackupIntegrityValidator } from "@/domain/services/BackupIntegrityValidator";
+import { BucketsCalculator } from "@/domain/services/BucketsCalculator";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV3Schema,
+  BackupFileV4Schema,
 } from "@/shared/contracts/backup.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -271,9 +272,43 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(first.watchlistAnnualReturns).toHaveLength(49);
     expect(first.watchlistMonthlyReturns).toHaveLength(33);
 
-    // Integridad referencial y cumplimiento total con BackupFileV3Schema + BackupIntegrityValidator
-    const asBackupV3 = BackupFileV3Schema.parse({
-      schemaVersion: 3,
+    // Bloque Cubos Patrimoniales y KID (Spec 16 — S39)
+    expect(first.accounts.every((a) => a.bucketKey !== null)).toBe(true);
+    expect(first.accounts.every((a) => a.kidRiskLevel !== null)).toBe(true);
+    expect(first.vehicles.every((v) => v.bucketKey !== null)).toBe(true);
+    expect(first.vehicles.every((v) => v.kidRiskLevel !== null)).toBe(true);
+    expect(first.bucketTargets).toHaveLength(4);
+    expect(first.bucketTargets.map((t) => t.bucketKey)).toEqual([
+      "safety_liquidity",
+      "defensive_income",
+      "liquid_growth",
+      "alternatives_illiquid",
+    ]);
+    expect(first.bucketTargets.map((t) => t.targetBps)).toEqual([
+      1500, 3500, 4000, 1000,
+    ]);
+    expect(first.bucketTargets.every((t) => t.toleranceBps === 500)).toBe(true);
+
+    // El escenario demo produce cubos en rango y cubos con aviso de rebalanceo desde el primer instante
+    const demoBuckets = BucketsCalculator.calculateOverview({
+      accounts: first.accounts,
+      flows: first.monthlyFlows,
+      vehicles: first.vehicles,
+      valuations: first.valuations,
+      transactions: first.transactions,
+      bucketTargets: first.bucketTargets,
+      asOfMonth: clock.currentYearMonth(),
+    });
+    expect(demoBuckets.hasData).toBe(true);
+    expect(demoBuckets.hasCustomTargets).toBe(true);
+    expect(demoBuckets.unassigned.assetsCount).toBe(0);
+    expect(demoBuckets.kpis.missingKidAssetsCount).toBe(0);
+    expect(demoBuckets.kpis.rebalanceRequiredCount).toBeGreaterThan(0);
+    expect(demoBuckets.kpis.rebalanceRequiredCount).toBeLessThan(4);
+
+    // Integridad referencial y cumplimiento total con BackupFileV4Schema + BackupIntegrityValidator
+    const asBackupV4 = BackupFileV4Schema.parse({
+      schemaVersion: 4,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -315,10 +350,13 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
         watchlistMonthlyReturns: first.watchlistMonthlyReturns.map(
           ({ userId: _u, ...rest }) => rest,
         ),
+        bucketTargets: first.bucketTargets.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV3).schemaVersion).toBe(3);
-    expect(BackupIntegrityValidator.validate(asBackupV3)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV4).schemaVersion).toBe(4);
+    expect(BackupIntegrityValidator.validate(asBackupV4)).toEqual([]);
   });
 
   it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {
@@ -349,6 +387,7 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(userA.watchlistMonthlyReturns[0]?.id).not.toBe(
       userB.watchlistMonthlyReturns[0]?.id,
     );
+    expect(userA.bucketTargets[0]?.id).not.toBe(userB.bucketTargets[0]?.id);
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02
     expect(userA.accounts[0]?.startMonth).toBe("2025-09");

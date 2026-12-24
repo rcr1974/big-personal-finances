@@ -46,7 +46,7 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
 };
 
 const SAMPLE_BACKUP: BackupFileDto = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T12:30:00.000Z",
   appVersion: "1.0.0",
   data: {
@@ -69,12 +69,13 @@ const SAMPLE_BACKUP: BackupFileDto = {
     watchlistTags: [],
     watchlistAnnualReturns: [],
     watchlistMonthlyReturns: [],
+    bucketTargets: [],
   },
 };
 
 const VALID_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: true,
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T12:30:00.000Z",
   incomingCounts: {
     accounts: 3,
@@ -91,6 +92,7 @@ const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 11,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 34,
+    bucketTargets: 4,
   },
   currentCounts: {
     accounts: 1,
@@ -107,6 +109,7 @@ const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 0,
   },
   errors: [],
 };
@@ -130,6 +133,7 @@ const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 0,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -146,6 +150,7 @@ const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 4,
   },
   errors: [],
 };
@@ -169,6 +174,7 @@ const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 0,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -185,13 +191,55 @@ const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 4,
+  },
+  errors: [],
+};
+
+const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
+  isValid: true,
+  schemaVersion: 3,
+  exportedAt: "2026-11-25T10:00:00.000Z",
+  incomingCounts: {
+    accounts: 2,
+    monthlyFlows: 6,
+    vehicles: 2,
+    valuations: 6,
+    transactions: 3,
+    goals: 1,
+    analysisInstruments: 4,
+    instrumentAnnualReturns: 41,
+    instrumentMonthlyReturns: 33,
+    watchlistInstruments: 5,
+    watchlistLinks: 7,
+    watchlistTags: 9,
+    watchlistAnnualReturns: 49,
+    watchlistMonthlyReturns: 33,
+    bucketTargets: 0,
+  },
+  currentCounts: {
+    accounts: 1,
+    monthlyFlows: 2,
+    vehicles: 0,
+    valuations: 0,
+    transactions: 0,
+    goals: 1,
+    analysisInstruments: 1,
+    instrumentAnnualReturns: 25,
+    instrumentMonthlyReturns: 0,
+    watchlistInstruments: 1,
+    watchlistLinks: 0,
+    watchlistTags: 0,
+    watchlistAnnualReturns: 25,
+    watchlistMonthlyReturns: 0,
+    bucketTargets: 4,
   },
   errors: [],
 };
 
 const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
   isValid: false,
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: "2026-12-19T12:30:00.000Z",
   incomingCounts: null,
   currentCounts: {
@@ -209,6 +257,7 @@ const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistTags: 0,
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
+    bucketTargets: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -233,6 +282,7 @@ const IMPORT_RESPONSE: ImportBackupResponseDto = {
     watchlistTags: 11,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 34,
+    bucketTargets: 4,
   },
 };
 
@@ -253,6 +303,7 @@ const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     watchlistTags: 9,
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
+    bucketTargets: 4,
   },
 };
 
@@ -542,6 +593,7 @@ describe("SettingsPage", () => {
     });
     expect(within(table).getByText("Cuentas")).toBeInTheDocument();
     expect(within(table).getByText("Flujos mensuales")).toBeInTheDocument();
+    expect(within(table).getByText("Objetivos de cubos")).toBeInTheDocument();
     expect(within(table).getByText("Instrumentos de análisis")).toBeInTheDocument();
     expect(within(table).getByText("Rentabilidades anuales")).toBeInTheDocument();
     expect(within(table).getByText("Registros mensuales")).toBeInTheDocument();
@@ -911,6 +963,9 @@ describe("SettingsPage", () => {
       screen.getByText(/índice base MSCI World \(2001–2025\)/i),
     ).toBeInTheDocument();
     expect(
+      screen.getByText(/objetivos de cubos por defecto/i),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("button", { name: /Restaurar copia/i }),
     ).toBeEnabled();
   });
@@ -941,6 +996,38 @@ describe("SettingsPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/se limpiará la Watchlist previa/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Restaurar copia/i }),
+    ).toBeEnabled();
+  });
+
+  it("BackupCard muestra aviso de retrocompatibilidad cuando previsualiza una copia schemaVersion 3 y permite restaurar", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/backup/preview") {
+        return createJsonResponse(VALID_V3_PREVIEW);
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderSettingsPage();
+    await screen.findByText(/Copia de Seguridad Portable JSON/i);
+
+    const fileInput = screen.getByLabelText(/Seleccionar archivo JSON/i);
+    const v3File = new File(
+      [JSON.stringify({ schemaVersion: 3, data: {} })],
+      "backup-v3.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(fileInput, { target: { files: [v3File] } });
+
+    expect(
+      await screen.findByText(/Copia v3 \(retrocompatible\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/objetivos por defecto/i),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Restaurar copia/i }),

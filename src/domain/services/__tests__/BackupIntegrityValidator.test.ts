@@ -8,6 +8,7 @@ import type {
   BackupFileV1Dto,
   BackupFileV2Dto,
   BackupFileV3Dto,
+  BackupFileV4Dto,
 } from "@/shared/contracts/backup.contract";
 
 const FIXED_ISO = "2026-11-15T10:00:00.000Z";
@@ -322,8 +323,63 @@ function buildValidDemoBackupV3(): BackupFileV3Dto {
   };
 }
 
-describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
-  it("acepta backups completos y vacíos válidos en schemaVersion 1, 2 y 3", () => {
+function buildValidDemoBackupV4(): BackupFileV4Dto {
+  const v3 = buildValidDemoBackupV3();
+  return {
+    schemaVersion: 4,
+    exportedAt: FIXED_ISO,
+    appVersion: "1.0.0",
+    data: {
+      ...v3.data,
+      accounts: v3.data.accounts.map((acc, idx) => ({
+        ...acc,
+        bucketKey: idx === 1 ? "defensive_income" : "safety_liquidity",
+        kidRiskLevel: idx === 1 ? 1 : 0,
+      })),
+      vehicles: v3.data.vehicles.map((veh) => ({
+        ...veh,
+        bucketKey:
+          veh.type === "pension_plan"
+            ? "alternatives_illiquid"
+            : "liquid_growth",
+        kidRiskLevel: veh.type === "stock" ? 6 : 4,
+      })),
+      bucketTargets: [
+        {
+          id: "ffff1111-1111-4111-8111-111111111111",
+          bucketKey: "safety_liquidity",
+          targetBps: 1500,
+          toleranceBps: 500,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: "ffff2222-2222-4222-8222-222222222222",
+          bucketKey: "defensive_income",
+          targetBps: 3500,
+          toleranceBps: 500,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: "ffff3333-3333-4333-8333-333333333333",
+          bucketKey: "liquid_growth",
+          targetBps: 4000,
+          toleranceBps: 500,
+          updatedAt: FIXED_ISO,
+        },
+        {
+          id: "ffff4444-4444-4444-8444-444444444444",
+          bucketKey: "alternatives_illiquid",
+          targetBps: 1000,
+          toleranceBps: 500,
+          updatedAt: FIXED_ISO,
+        },
+      ],
+    },
+  };
+}
+
+describe("BackupIntegrityValidator (v1, v2, v3 y v4)", () => {
+  it("acepta backups completos y vacíos válidos en schemaVersion 1, 2, 3 y 4", () => {
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV1())).toEqual(
       [],
     );
@@ -331,6 +387,9 @@ describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
       [],
     );
     expect(BackupIntegrityValidator.validate(buildValidDemoBackupV3())).toEqual(
+      [],
+    );
+    expect(BackupIntegrityValidator.validate(buildValidDemoBackupV4())).toEqual(
       [],
     );
 
@@ -381,13 +440,26 @@ describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
       },
     };
     expect(BackupIntegrityValidator.validate(emptyV3)).toEqual([]);
+
+    const emptyV4: BackupFileV4Dto = {
+      schemaVersion: 4,
+      exportedAt: FIXED_ISO,
+      appVersion: "1.0.0",
+      data: {
+        ...emptyV3.data,
+        accounts: [],
+        vehicles: [],
+        bucketTargets: [],
+      },
+    };
+    expect(BackupIntegrityValidator.validate(emptyV4)).toEqual([]);
   });
 
-  it("detecta schemaVersion distinta de 1, 2 y 3 en runtime", () => {
-    const backup = buildValidDemoBackupV3();
+  it("detecta schemaVersion distinta de 1, 2, 3 y 4 en runtime", () => {
+    const backup = buildValidDemoBackupV4();
     const invalidVersionBackup = {
       ...backup,
-      schemaVersion: 4,
+      schemaVersion: 5,
     } as unknown as BackupFileDto;
 
     const errors = BackupIntegrityValidator.validate(invalidVersionBackup);
@@ -1361,5 +1433,81 @@ describe("BackupIntegrityValidator (v1, v2 y v3)", () => {
         },
       }).some((e) => e.includes(firstMonthly.yearMonth)),
     ).toBe(true);
+  });
+
+  it("en v4 valida bucketTargets (0 o 4 filas, unicidad ID/bucketKey, rangos 0..10000 y suma exacta 10000) y kidRiskLevel 0..7 en cuentas y vehículos", () => {
+    const backup = buildValidDemoBackupV4();
+    const firstAcc = backup.data.accounts[0];
+    const firstVeh = backup.data.vehicles[0];
+    const firstTarget = backup.data.bucketTargets[0];
+    if (!firstAcc || !firstVeh || !firstTarget) {
+      return;
+    }
+
+    // 1. bucketTargets vacío es válido (se aplican defaults en lectura)
+    expect(
+      BackupIntegrityValidator.validate({
+        ...backup,
+        data: { ...backup.data, bucketTargets: [] },
+      }),
+    ).toEqual([]);
+
+    // 2. bucketTargets con cantidad distinta de 0 o 4 (ej. 3 filas) -> error
+    const incompleteErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        bucketTargets: backup.data.bucketTargets.slice(0, 3),
+      },
+    });
+    expect(incompleteErrors.some((e) => e.includes("bucketTargets"))).toBe(
+      true,
+    );
+
+    // 3. bucketTargets con suma != 10000 -> error
+    const badSumErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        bucketTargets: backup.data.bucketTargets.map((t, idx) =>
+          idx === 0 ? { ...t, targetBps: 2000 } : t,
+        ),
+      },
+    });
+    expect(badSumErrors.some((e) => e.includes("10000"))).toBe(true);
+
+    // 4. bucketTargets con bucketKey duplicado e ID duplicado -> error
+    const dupBucketErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        bucketTargets: [
+          firstTarget,
+          { ...firstTarget, targetBps: 3500 },
+          backup.data.bucketTargets[2]!,
+          backup.data.bucketTargets[3]!,
+        ],
+      },
+    });
+    expect(dupBucketErrors.length).toBeGreaterThanOrEqual(2);
+
+    // 5. kidRiskLevel fuera de 0..7 o no entero en cuenta y vehículo -> error
+    const badKidErrors = BackupIntegrityValidator.validate({
+      ...backup,
+      data: {
+        ...backup.data,
+        accounts: [
+          { ...firstAcc, kidRiskLevel: 8 },
+          ...backup.data.accounts.slice(1),
+        ],
+        vehicles: [
+          { ...firstVeh, kidRiskLevel: -1 },
+          ...backup.data.vehicles.slice(1),
+        ],
+      },
+    });
+    expect(badKidErrors.filter((e) => e.includes("kidRiskLevel"))).toHaveLength(
+      2,
+    );
   });
 });

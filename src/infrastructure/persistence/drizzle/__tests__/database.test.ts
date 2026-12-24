@@ -9,6 +9,7 @@ import {
 import {
   accounts,
   analysisInstruments,
+  bucketTargets,
   instrumentAnnualReturns,
   instrumentMonthlyReturns,
   monthlyFlows,
@@ -27,6 +28,7 @@ const EXPECTED_TABLES = [
   "analysis_instruments",
   "annual_goals",
   "app_settings",
+  "bucket_targets",
   "capital_transactions",
   "instrument_annual_returns",
   "instrument_monthly_returns",
@@ -52,7 +54,7 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
     await connection.close();
   });
 
-  it("crea las 15 tablas exactas del blueprint (Specs 01 + 12 + 13 + 14 + 15) mediante migraciones reales y sin columnas REAL", async () => {
+  it("crea las 16 tablas exactas del blueprint (Specs 01 + 12 + 13 + 14 + 15 + 16) mediante migraciones reales y sin columnas REAL", async () => {
     const tablesResult = await connection.client.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name",
     );
@@ -646,5 +648,88 @@ describe("Persistencia SQLite, Migraciones Drizzle y UnitOfWork", () => {
         .from(watchlistMonthlyReturns)
         .where(eq(watchlistMonthlyReturns.instrumentId, "wl-fund-1")),
     ).toHaveLength(0);
+  });
+
+  it("crea bucket_key y kid_risk_level en accounts/vehicles y aplica UNIQUE(user_id, bucket_key) en bucket_targets (Spec 16)", async () => {
+    await connection.db.insert(accounts).values({
+      id: "acc-bucket-1",
+      userId: "local-user",
+      name: "Cuenta Liquidez",
+      institution: "MyInvestor",
+      type: "savings",
+      initialBalanceCents: 100_000,
+      startMonth: "2026-01",
+      bucketKey: "safety_liquidity",
+      kidRiskLevel: 0,
+      archivedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const accRows = await connection.db
+      .select()
+      .from(accounts)
+      .where(eq(accounts.id, "acc-bucket-1"));
+    expect(accRows[0]?.bucketKey).toBe("safety_liquidity");
+    expect(accRows[0]?.kidRiskLevel).toBe(0);
+
+    await connection.db.insert(vehicles).values({
+      id: "veh-bucket-1",
+      userId: "local-user",
+      name: "Fondo Indexado",
+      isinOrTicker: "IE00B03HD191",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 200_000,
+      startMonth: "2026-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+      infoUpdatedAt: null,
+      bucketKey: "liquid_growth",
+      kidRiskLevel: 4,
+      archivedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const vehRows = await connection.db
+      .select()
+      .from(vehicles)
+      .where(eq(vehicles.id, "veh-bucket-1"));
+    expect(vehRows[0]?.bucketKey).toBe("liquid_growth");
+    expect(vehRows[0]?.kidRiskLevel).toBe(4);
+
+    await connection.db.insert(bucketTargets).values({
+      id: "bt-1",
+      userId: "local-user",
+      bucketKey: "safety_liquidity",
+      targetBps: 1500,
+      toleranceBps: 500,
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    // Duplicar (user_id, bucket_key) debe fallar por índice único
+    await expect(
+      connection.db.insert(bucketTargets).values({
+        id: "bt-dup",
+        userId: "local-user",
+        bucketKey: "safety_liquidity",
+        targetBps: 2000,
+        toleranceBps: 500,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+
+    // Otro usuario puede tener el mismo bucket_key
+    await expect(
+      connection.db.insert(bucketTargets).values({
+        id: "bt-other-user",
+        userId: "other-user",
+        bucketKey: "safety_liquidity",
+        targetBps: 2000,
+        toleranceBps: 500,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    ).resolves.toBeDefined();
   });
 });

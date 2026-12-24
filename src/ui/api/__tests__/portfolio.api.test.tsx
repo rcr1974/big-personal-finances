@@ -41,6 +41,8 @@ const SAMPLE_VEHICLE: VehicleDto = {
   infoUnits: "312.5",
   infoUnitPriceCents: 14790,
   infoUpdatedAt: "2026-11-30T10:00:00.000Z",
+  bucketKey: null,
+  kidRiskLevel: null,
   hasHistory: true,
   archivedAt: null,
   createdAt: "2025-01-01T10:00:00.000Z",

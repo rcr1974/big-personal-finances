@@ -16,6 +16,7 @@ export const BACKUP_COUNT_ITEMS: readonly BackupCountRowMeta[] = [
   { key: "valuations", label: "Valoraciones" },
   { key: "transactions", label: "Movimientos de capital" },
   { key: "goals", label: "Objetivos anuales" },
+  { key: "bucketTargets", label: "Objetivos de cubos" },
   { key: "analysisInstruments", label: "Instrumentos de análisis" },
   { key: "instrumentAnnualReturns", label: "Rentabilidades anuales" },
   { key: "instrumentMonthlyReturns", label: "Registros mensuales" },

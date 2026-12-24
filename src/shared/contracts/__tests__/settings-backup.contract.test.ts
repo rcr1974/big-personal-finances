@@ -3,6 +3,7 @@ import {
   BackupFileSchema,
   BackupFileV2Schema,
   BackupFileV3Schema,
+  BackupFileV4Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
@@ -28,6 +29,7 @@ const ZERO_COUNTS = {
   watchlistTags: 0,
   watchlistAnnualReturns: 0,
   watchlistMonthlyReturns: 0,
+  bucketTargets: 0,
 };
 
 const SAMPLE_DEMO_COUNTS = {
@@ -45,9 +47,10 @@ const SAMPLE_DEMO_COUNTS = {
   watchlistTags: 9,
   watchlistAnnualReturns: 49,
   watchlistMonthlyReturns: 33,
+  bucketTargets: 4,
 };
 
-describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
+describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {
   describe("AppSettingsDtoSchema y UpdateSettingsInputSchema", () => {
     it("acepta preferencias válidas y rechaza umbral fuera del rango 5..100 o decimal", () => {
       const dto = AppSettingsDtoSchema.parse({
@@ -85,7 +88,7 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
       expect(UpdateSettingsInputSchema.safeParse({}).success).toBe(false);
     });
 
-    it("valida respuestas de LoadDemoData (14 contadores) y ResetAppData", () => {
+    it("valida respuestas de LoadDemoData (15 contadores) y ResetAppData", () => {
       const demo = LoadDemoDataResponseSchema.parse({
         loaded: true,
         counts: SAMPLE_DEMO_COUNTS,
@@ -93,16 +96,10 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
       expect(demo.loaded).toBe(true);
       expect(demo.counts.watchlistInstruments).toBe(5);
       expect(demo.counts.watchlistMonthlyReturns).toBe(33);
+      expect(demo.counts.bucketTargets).toBe(4);
 
-      // Falta bloque watchlist en counts -> inválido
-      const {
-        watchlistInstruments: _wi,
-        watchlistLinks: _wl,
-        watchlistTags: _wt,
-        watchlistAnnualReturns: _wa,
-        watchlistMonthlyReturns: _wm,
-        ...legacyCounts
-      } = SAMPLE_DEMO_COUNTS;
+      // Falta bucketTargets en counts -> inválido
+      const { bucketTargets: _bt, ...legacyCounts } = SAMPLE_DEMO_COUNTS;
       expect(
         LoadDemoDataResponseSchema.safeParse({
           loaded: true,
@@ -115,8 +112,8 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
     });
   });
 
-  describe("BackupFileSchema (unión discriminada v1 | v2 | v3)", () => {
-    it("acepta backups válidos v1, v2 y v3, rechaza v2/v3 incompletos, URLs no-https en Watchlist y rechaza schemaVersion 4", () => {
+  describe("BackupFileSchema (unión discriminada v1 | v2 | v3 | v4)", () => {
+    it("acepta backups válidos v1, v2, v3 y v4, rechaza v2/v3/v4 incompletos, KID inválido, URLs no-https y schemaVersion 5", () => {
       const validV1Payload = {
         schemaVersion: 1 as const,
         exportedAt: "2026-11-15T10:00:00.000Z",
@@ -326,11 +323,61 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
         },
       };
 
+      const validV4Payload = {
+        ...validV3Payload,
+        schemaVersion: 4 as const,
+        data: {
+          ...validV3Payload.data,
+          accounts: validV3Payload.data.accounts.map((acc) => ({
+            ...acc,
+            bucketKey: "safety_liquidity" as const,
+            kidRiskLevel: 0,
+          })),
+          vehicles: validV3Payload.data.vehicles.map((veh) => ({
+            ...veh,
+            bucketKey: "liquid_growth" as const,
+            kidRiskLevel: 4,
+          })),
+          bucketTargets: [
+            {
+              id: "ffffffff-ffff-4fff-8fff-fffffffffff1",
+              bucketKey: "safety_liquidity" as const,
+              targetBps: 1500,
+              toleranceBps: 500,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+            {
+              id: "ffffffff-ffff-4fff-8fff-fffffffffff2",
+              bucketKey: "defensive_income" as const,
+              targetBps: 3500,
+              toleranceBps: 500,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+            {
+              id: "ffffffff-ffff-4fff-8fff-fffffffffff3",
+              bucketKey: "liquid_growth" as const,
+              targetBps: 4000,
+              toleranceBps: 500,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+            {
+              id: "ffffffff-ffff-4fff-8fff-fffffffffff4",
+              bucketKey: "alternatives_illiquid" as const,
+              targetBps: 1000,
+              toleranceBps: 500,
+              updatedAt: "2026-11-15T10:00:00.000Z",
+            },
+          ],
+        },
+      };
+
       expect(BackupFileSchema.safeParse(validV1Payload).success).toBe(true);
       expect(BackupFileSchema.safeParse(validV2Payload).success).toBe(true);
       expect(BackupFileV2Schema.safeParse(validV2Payload).success).toBe(true);
       expect(BackupFileSchema.safeParse(validV3Payload).success).toBe(true);
       expect(BackupFileV3Schema.safeParse(validV3Payload).success).toBe(true);
+      expect(BackupFileSchema.safeParse(validV4Payload).success).toBe(true);
+      expect(BackupFileV4Schema.safeParse(validV4Payload).success).toBe(true);
 
       // v2 sin tablas de análisis es inválido
       expect(
@@ -342,6 +389,28 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
       expect(
         BackupFileSchema.safeParse({ ...validV2Payload, schemaVersion: 3 })
           .success,
+      ).toBe(false);
+
+      // v4 sin bucketTargets o sin bucketKey/kidRiskLevel es inválido
+      expect(
+        BackupFileSchema.safeParse({ ...validV3Payload, schemaVersion: 4 })
+          .success,
+      ).toBe(false);
+
+      // v4 con kidRiskLevel fuera de 0..7 es inválido
+      expect(
+        BackupFileV4Schema.safeParse({
+          ...validV4Payload,
+          data: {
+            ...validV4Payload.data,
+            vehicles: [
+              {
+                ...validV4Payload.data.vehicles[0],
+                kidRiskLevel: 8,
+              },
+            ],
+          },
+        }).success,
       ).toBe(false);
 
       // v3 con URL insegura (http:// o javascript:) en watchlistLinks es inválido
@@ -375,9 +444,9 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
         }).success,
       ).toBe(false);
 
-      // schemaVersion 4 no soportada
+      // schemaVersion 5 no soportada
       expect(
-        BackupFileSchema.safeParse({ ...validV3Payload, schemaVersion: 4 })
+        BackupFileSchema.safeParse({ ...validV4Payload, schemaVersion: 5 })
           .success,
       ).toBe(false);
     });
@@ -387,7 +456,7 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
     it("valida respuestas válidas e inválidas de PreviewBackupImport", () => {
       const validPreview = PreviewBackupImportResponseSchema.parse({
         isValid: true,
-        schemaVersion: 3,
+        schemaVersion: 4,
         exportedAt: "2026-11-15T10:00:00.000Z",
         incomingCounts: SAMPLE_DEMO_COUNTS,
         currentCounts: {
@@ -400,6 +469,7 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
           instrumentAnnualReturns: 25,
           watchlistInstruments: 1,
           watchlistAnnualReturns: 25,
+          bucketTargets: 4,
         },
         errors: [],
       });
@@ -407,7 +477,7 @@ describe("Contratos Zod de Ajustes y Backup (v1, v2 y v3 — S36)", () => {
 
       const invalidPreview = PreviewBackupImportResponseSchema.parse({
         isValid: false,
-        schemaVersion: 4,
+        schemaVersion: 5,
         exportedAt: null,
         incomingCounts: null,
         currentCounts: ZERO_COUNTS,

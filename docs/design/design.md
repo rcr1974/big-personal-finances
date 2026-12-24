@@ -113,6 +113,7 @@ Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `7
   - Moneda: `142.850,00 €`, `+2.450,00 €`, `-4,50 €` (`formatCentsToEur`).
   - Porcentajes: `+1,74%`, `-3,2%` (`formatRatioToPercent`), `+12,34%`, `-2,98%` o `N/D` (`formatBpsToPercent` en análisis histórico).
   - Precios decimales informativos: `217,572` o `N/D` (`formatDecimalPrice`).
+  - Nivel medio de riesgo KID: `3,82 / 7`, `0,7 / 7` o `N/D` (`formatKidHundredths`, aritmética entera en centésimas).
   - Fechas: `11 dic 2026`, `Noviembre 2026` (`formatYearMonthLong`), `Nov 26` (`formatYearMonthShort`).
 - **Cero recálculos financieros en React:** La UI únicamente formatea y presenta DTOs validados del servidor.
 
@@ -136,7 +137,7 @@ Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `7
 - **Estructura del Sidebar (`AppShell`):**
   1. Logotipo minimalista **Cierre**.
   2. Botón CTA a ancho completo: **"Cierre Mensual"** (`/monthly-close`, `bg-brand text-white hover:bg-brand-hover rounded-control`).
-  3. 7 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`), **Análisis** (`/analysis`, Spec 12) y **Watchlist** (`/watchlist`, Spec 14). Estado activo: `bg-brand-soft text-brand font-medium`.
+  3. 8 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`), **Cubos** (`/buckets`, Spec 16), **Análisis** (`/analysis`, Spec 12) y **Watchlist** (`/watchlist`, Spec 14). Estado activo: `bg-brand-soft text-brand font-medium`.
   4. Separador inferior + **Ajustes y Datos** (`/settings`).
   5. Pie de sidebar: `HealthIndicator` (punto verde/rojo + versión local) y botón **"Apagar aplicación"** (Spec 11).
 
@@ -161,6 +162,9 @@ Usar estas capturas como guía de composición, densidad visual y jerarquía en 
 | `11-watchlist-overview.png` | Watchlist de Instrumentos (`/watchlist`): filtros por tipo/etiqueta/cartera, badges y tabla *(referencia de layout; mantiene exactamente las Gráficas 5 y 6 y columnas resumen de Spec 12, sin Drawdown ni bandas de regímenes)* | `Spec 14` |
 | `12-watchlist-detail-and-copy.png` | Detalle de Instrumento en Watchlist (`/watchlist/:id`): ficha enriquecida, enlaces externos, matriz mensual y modal «Copiar histórico a Análisis» *(mantiene los 4 KPIs de Spec 13, sin Máximo Drawdown)* | `Spec 15` |
 | `13-watchlist-form-drawer.png` | Drawer Lateral de Alta/Edición en Watchlist (ISIN, Morningstar ID, TER, Benchmark, Descripción, Notas, Etiquetas y Enlaces `https://`) | `Spec 14` |
+| `14-patrimonial-buckets.png` | Cubos Patrimoniales (`/buckets`): 4 KPIs, tabla expandible de estado y rebalanceo, Gráfica 8 Real vs. Objetivo y tabla de rentabilidad anual YTD + histórico | `Spec 16` |
+| `15-bucket-targets-drawer.png` | Drawer Lateral «Editar objetivos y bandas»: suma en vivo (`100,00%`), barra segmentada y tolerancia absoluta por cubo *(en implementación usa `<DrawerShell>` a altura completa)* | `Spec 16` |
+| `16-bucket-assign-and-kid-drawer.png` | Drawer Lateral «Asignar cubos y nivel KID»: filtros (`Sin asignar`, cuentas, vehículos), buscador y selector segmentado `KidRiskSelector` (`0–7`) | `Spec 16` |
 
 ---
 
@@ -173,7 +177,7 @@ Usar estas capturas como guía de composición, densidad visual y jerarquía en 
 
 ---
 
-## 7. Estándar de Gráficas Recharts (7 Gráficas)
+## 7. Estándar de Gráficas Recharts (8 Gráficas)
 
 Todas las gráficas se envuelven en `<ChartCard>` con selector de rango (`6M | 1A | Todo` en patrimonio; `5A | 10A | Todo | Personalizado` en análisis) y usan `<ChartTooltip>` personalizado (`tabular-nums`). Reglas comunes:
 - `ResponsiveContainer` a `width="100%"` y altura fija (`h-72` por defecto).
@@ -190,6 +194,7 @@ Todas las gráficas se envuelven en `<ChartCard>` con selector de rango (`6M | 1
 | **5** | Comparativa Anual en Barras | `Spec 12` (`/analysis`), `Spec 14` (`/watchlist`) | `BarChart` | Hasta 5 instrumentos seleccionados (MSCI World por defecto, deseleccionable), paleta consistente por instrumento `--color-series-1..8`, `ReferenceLine y={0}`, `null` (`N/D`) sin barra. |
 | **6** | Evolución Anual en Líneas | `Spec 12` (`/analysis`), `Spec 14` (`/watchlist`) | `LineChart` | Todos los instrumentos seleccionados por defecto (incl. MSCI World, deseleccionables), toggle `% anual` / `Base 100`, `connectNulls={false}` ante `N/D`, MSCI World destacado con trazo `--color-series-1` discontinuo sutil o grosor `2.5px`. |
 | **7** | Evolución Mensual por Año | `Spec 13` (`/analysis/:id`), `Spec 15` (`/watchlist/:id`) | `BarChart` / `LineChart` | Selector de año; barras mensuales `% var.` (`--color-positive` / `--color-negative`, `ReferenceLine y={0}`, `N/D` explícito sin barra) y conmutador a línea de precio `Último` (`EmptyState` con CTA si el año no tiene precios de cierre). |
+| **8** | Distribución Real vs. Objetivo por Cubo | `Spec 16` (`/buckets`) | `BarChart` | Barras agrupadas por cada uno de los 4 cubos patrimoniales: `Real` (`--color-action`, radio superior `4px`) frente a `Objetivo` (`--color-border-strong`), con toggle segmentado `Porcentaje (%) | Importe (€)` y `ChartTooltip` mostrando valor real, objetivo, desviación en `pp` y banda de tolerancia. |
 
 ---
 
@@ -218,3 +223,4 @@ Auditar `src/ui/components/` antes de cada sesión Frontend; no crear componente
 | **13** | `S31` | Pantalla de detalle mensual (`InstrumentDetailPage` en `/analysis/:id`), `MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer` (doble pestaña Anual/Mensual) y `CsvImportDialog` (panel de ayuda de formato CSV + descarga de plantilla + `DataTable`) aislados en `src/ui/features/analysis/` | `src/ui/features/analysis/` |
 | **14** | `S34` | **Ampliación:** prop `contentClassName?: string` en `DrawerShell`; **Promoción:** `AnnualComparisonBarChart`, `AnnualComparisonLineChart`, `ComparisonExcelTable`, `AnnualCellPopover`, `AddYearBatchDrawer`, `AnnualReturnsEditorForm` y `historical-utils.ts` en `src/ui/components/domain/historical/`; pantalla `/watchlist` (`WatchlistPage`), `WatchlistFormDrawer` y `WatchlistAnnualReturnsDrawer` aislados en `src/ui/features/watchlist/` | `src/ui/components/`, `src/ui/components/domain/historical/` y `src/ui/features/watchlist/` |
 | **15** | `S37` | **Promoción:** `MonthlyYearChart`, `MonthlyMatrixTable`, `ManualReturnsDrawer` (sustituye y retira `WatchlistAnnualReturnsDrawer`) y `CsvImportDialog` promovidos a `src/ui/components/domain/historical/`; detalle `/watchlist/:id` (`WatchlistDetailPage`, `WatchlistDossierCard`) y modal `CopyToAnalysisDialog` aislados en `src/ui/features/watchlist/` | `src/ui/components/domain/historical/` y `src/ui/features/watchlist/` |
+| **16** | `S40` | **Nuevo Nivel 2a:** `KidRiskSelector` (selector segmentado `0–7` reutilizado en `/accounts`, `/portfolio` y `/buckets`); pantalla `/buckets` (`BucketsPage`, `BucketsStatusTable`, `BucketsComparisonChart`, `BucketsAnnualPerformanceTable`, `BucketTargetsDrawer`, `BulkAssignBucketsDrawer`) aislada en `src/ui/features/buckets/` | `src/ui/components/` y `src/ui/features/buckets/` |

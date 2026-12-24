@@ -10,6 +10,7 @@ import type {
   GoalScope,
   GoalType,
   InstrumentType,
+  PatrimonialBucket,
   ReturnSource,
   TransactionType,
   VehicleType,
@@ -24,6 +25,8 @@ export const accounts = sqliteTable("accounts", {
   type: text("type").$type<AccountType>().notNull(),
   initialBalanceCents: integer("initial_balance_cents").notNull().default(0),
   startMonth: text("start_month").notNull(),
+  bucketKey: text("bucket_key").$type<PatrimonialBucket>(),
+  kidRiskLevel: integer("kid_risk_level"),
   archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -67,6 +70,8 @@ export const vehicles = sqliteTable("vehicles", {
   infoUnits: text("info_units"),
   infoUnitPriceCents: integer("info_unit_price_cents"),
   infoUpdatedAt: text("info_updated_at"),
+  bucketKey: text("bucket_key").$type<PatrimonialBucket>(),
+  kidRiskLevel: integer("kid_risk_level"),
   archivedAt: text("archived_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -332,6 +337,24 @@ export const watchlistMonthlyReturns = sqliteTable(
   ],
 );
 
+export const bucketTargets = sqliteTable(
+  "bucket_targets",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    bucketKey: text("bucket_key").$type<PatrimonialBucket>().notNull(),
+    targetBps: integer("target_bps").notNull(),
+    toleranceBps: integer("tolerance_bps").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("bucket_targets_user_bucket_idx").on(
+      table.userId,
+      table.bucketKey,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -348,4 +371,5 @@ export const schema = {
   watchlistTags,
   watchlistAnnualReturns,
   watchlistMonthlyReturns,
+  bucketTargets,
 };

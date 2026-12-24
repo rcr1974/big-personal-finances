@@ -8,6 +8,7 @@ import type {
   AnalysisInstrument,
   AnnualGoal,
   AppSettings,
+  BucketTarget,
   CapitalTransaction,
   InstrumentAnnualReturn,
   InstrumentMonthlyReturn,
@@ -432,5 +433,13 @@ export interface WatchlistMonthlyReturnRepository {
     userId: string,
     items: readonly WatchlistMonthlyReturn[],
   ): Promise<void>;
+  countByUser(userId: string): Promise<number>;
+}
+
+export interface BucketTargetRepository {
+  findAll(userId: string): Promise<BucketTarget[]>;
+  upsertMany(userId: string, targets: readonly BucketTarget[]): Promise<void>;
+  deleteAllByUser(userId: string): Promise<void>;
+  insertMany(userId: string, items: readonly BucketTarget[]): Promise<void>;
   countByUser(userId: string): Promise<number>;
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -23,6 +23,8 @@ const SAMPLE_VEHICLE: VehicleDto = {
   infoUnits: "312.5",
   infoUnitPriceCents: 10272,
   infoUpdatedAt: "2026-03-01T10:00:00.000Z",
+  bucketKey: null,
+  kidRiskLevel: null,
   hasHistory: false,
   archivedAt: null,
   createdAt: "2026-01-01T10:00:00.000Z",
@@ -168,6 +170,8 @@ describe("VehicleDrawer", () => {
       startMonth: "2026-02",
       infoUnits: "10.5",
       infoUnitPriceCents: 12345,
+      bucketKey: null,
+      kidRiskLevel: null,
     });
   });
 
@@ -218,6 +222,47 @@ describe("VehicleDrawer", () => {
       startMonth: "2026-01",
       infoUnits: null,
       infoUnitPriceCents: null,
+      bucketKey: null,
+      kidRiskLevel: null,
     });
+  });
+
+  it("precarga y permite actualizar cubo patrimonial y nivel KID en vehículo", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        vehicle={{
+          ...SAMPLE_VEHICLE,
+          bucketKey: "liquid_growth",
+          kidRiskLevel: 5,
+        }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const kidGroup = screen.getByRole("group", {
+      name: "Nivel de riesgo KID (0 a 7)",
+    });
+    expect(
+      within(kidGroup).getByRole("button", { name: "5" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(kidGroup).getByRole("button", { name: "6" }));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bucketKey: "liquid_growth",
+        kidRiskLevel: 6,
+      }),
+    );
   });
 });

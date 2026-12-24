@@ -1,4 +1,8 @@
 import {
+  normalizeOptionalBucketKey,
+  normalizeOptionalKidRiskLevel,
+} from "@/domain/entities/BucketTarget";
+import {
   ValidationError,
   ZeroBalanceRequiredError,
 } from "@/domain/errors/DomainError";
@@ -6,6 +10,7 @@ import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   VehicleTypeSchema,
+  type PatrimonialBucket,
   type VehicleType,
 } from "@/shared/contracts/enums.contract";
 
@@ -26,6 +31,8 @@ export interface Vehicle {
   readonly infoUnits: string | null;
   readonly infoUnitPriceCents: number | null;
   readonly infoUpdatedAt: string | null;
+  readonly bucketKey: PatrimonialBucket | null;
+  readonly kidRiskLevel: number | null;
   readonly archivedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -42,6 +49,8 @@ export interface CreateVehicleParams {
   readonly startMonth: string;
   readonly infoUnits?: string | null | undefined;
   readonly infoUnitPriceCents?: number | null | undefined;
+  readonly bucketKey?: PatrimonialBucket | null | undefined;
+  readonly kidRiskLevel?: number | null | undefined;
   readonly nowIso: string;
 }
 
@@ -54,6 +63,8 @@ export interface UpdateVehicleChanges {
   readonly startMonth?: string | undefined;
   readonly infoUnits?: string | null | undefined;
   readonly infoUnitPriceCents?: number | null | undefined;
+  readonly bucketKey?: PatrimonialBucket | null | undefined;
+  readonly kidRiskLevel?: number | null | undefined;
 }
 
 function normalizeRequiredText(
@@ -163,6 +174,8 @@ export function createVehicle(params: CreateVehicleParams): Vehicle {
   const infoUnitPriceCents = normalizeInfoUnitPriceCents(
     params.infoUnitPriceCents,
   );
+  const bucketKey = normalizeOptionalBucketKey(params.bucketKey);
+  const kidRiskLevel = normalizeOptionalKidRiskLevel(params.kidRiskLevel);
   const hasInfo = infoUnits !== null || infoUnitPriceCents !== null;
 
   return {
@@ -177,6 +190,8 @@ export function createVehicle(params: CreateVehicleParams): Vehicle {
     infoUnits,
     infoUnitPriceCents,
     infoUpdatedAt: hasInfo ? params.nowIso : null,
+    bucketKey,
+    kidRiskLevel,
     archivedAt: null,
     createdAt: params.nowIso,
     updatedAt: params.nowIso,
@@ -196,7 +211,9 @@ export function updateVehicle(
     changes.initialValueCents !== undefined ||
     changes.startMonth !== undefined ||
     changes.infoUnits !== undefined ||
-    changes.infoUnitPriceCents !== undefined;
+    changes.infoUnitPriceCents !== undefined ||
+    changes.bucketKey !== undefined ||
+    changes.kidRiskLevel !== undefined;
 
   if (!hasAnyChange) {
     throw new ValidationError(
@@ -263,6 +280,16 @@ export function updateVehicle(
       infoUnits === null && infoUnitPriceCents === null ? null : nowIso;
   }
 
+  const bucketKey =
+    changes.bucketKey !== undefined
+      ? normalizeOptionalBucketKey(changes.bucketKey)
+      : vehicle.bucketKey;
+
+  const kidRiskLevel =
+    changes.kidRiskLevel !== undefined
+      ? normalizeOptionalKidRiskLevel(changes.kidRiskLevel)
+      : vehicle.kidRiskLevel;
+
   return {
     ...vehicle,
     name,
@@ -274,6 +301,8 @@ export function updateVehicle(
     infoUnits,
     infoUnitPriceCents,
     infoUpdatedAt,
+    bucketKey,
+    kidRiskLevel,
     updatedAt: nowIso,
   };
 }

@@ -6,6 +6,7 @@ import { Toaster } from "@/ui/components/ui/sonner";
 import { AccountsPage } from "@/ui/features/accounts/AccountsPage";
 import { AnalysisPage } from "@/ui/features/analysis/AnalysisPage";
 import { InstrumentDetailPage } from "@/ui/features/analysis/InstrumentDetailPage";
+import { BucketsPage } from "@/ui/features/buckets/BucketsPage";
 import { DashboardPage } from "@/ui/features/dashboard/DashboardPage";
 import { GoalsPage } from "@/ui/features/goals/GoalsPage";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
@@ -61,6 +62,7 @@ export function App() {
               <Route path="/portfolio/:id" element={<VehicleDetailPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/goals" element={<GoalsPage />} />
+              <Route path="/buckets" element={<BucketsPage />} />
               <Route path="/analysis" element={<AnalysisPage />} />
               <Route path="/analysis/:id" element={<InstrumentDetailPage />} />
               <Route path="/watchlist" element={<WatchlistPage />} />

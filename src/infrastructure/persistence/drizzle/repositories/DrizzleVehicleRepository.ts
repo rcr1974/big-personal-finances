@@ -109,6 +109,8 @@ export class DrizzleVehicleRepository implements VehicleRepository {
         infoUnits: vehicle.infoUnits,
         infoUnitPriceCents: vehicle.infoUnitPriceCents,
         infoUpdatedAt: vehicle.infoUpdatedAt,
+        bucketKey: vehicle.bucketKey,
+        kidRiskLevel: vehicle.kidRiskLevel,
         archivedAt: vehicle.archivedAt,
         updatedAt: vehicle.updatedAt,
       })

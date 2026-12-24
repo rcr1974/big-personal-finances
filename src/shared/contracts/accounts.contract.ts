@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { KidRiskLevelSchema } from "./buckets.contract";
 import { CentsSchema, YearMonthSchema } from "./common.contract";
-import { AccountTypeSchema } from "./enums.contract";
+import {
+  AccountTypeSchema,
+  PatrimonialBucketSchema,
+} from "./enums.contract";
 
 export const AccountDtoSchema = z.object({
   id: z.string().uuid(),
@@ -10,6 +14,8 @@ export const AccountDtoSchema = z.object({
   initialBalanceCents: CentsSchema,
   currentBalanceCents: CentsSchema,
   startMonth: YearMonthSchema,
+  bucketKey: PatrimonialBucketSchema.nullable(),
+  kidRiskLevel: KidRiskLevelSchema.nullable(),
   hasHistory: z.boolean(),
   archivedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
@@ -50,6 +56,8 @@ export const CreateAccountInputSchema = z.object({
   type: AccountTypeSchema,
   initialBalanceCents: CentsSchema,
   startMonth: YearMonthSchema,
+  bucketKey: PatrimonialBucketSchema.nullable().optional(),
+  kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
 });
 
 export type CreateAccountInput = z.infer<typeof CreateAccountInputSchema>;
@@ -71,6 +79,8 @@ export const UpdateAccountInputSchema = z
     type: AccountTypeSchema.optional(),
     initialBalanceCents: CentsSchema.optional(),
     startMonth: YearMonthSchema.optional(),
+    bucketKey: PatrimonialBucketSchema.nullable().optional(),
+    kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "Debe proporcionar al menos un campo para actualizar",

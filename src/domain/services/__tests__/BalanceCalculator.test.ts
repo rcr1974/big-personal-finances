@@ -26,6 +26,8 @@ function makeAccount(overrides: Partial<Account> = {}): Account {
     type: "checking",
     initialBalanceCents: 100_000,
     startMonth: "2026-09",
+    bucketKey: null,
+    kidRiskLevel: null,
     archivedAt: null,
     createdAt: "2026-09-01T00:00:00.000Z",
     updatedAt: "2026-09-01T00:00:00.000Z",

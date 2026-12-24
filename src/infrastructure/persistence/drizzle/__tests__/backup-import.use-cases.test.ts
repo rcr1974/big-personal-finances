@@ -15,6 +15,7 @@ import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/r
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
+import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
@@ -31,6 +32,7 @@ import type {
   BackupFileV1Dto,
   BackupFileV2Dto,
   BackupFileV3Dto,
+  BackupFileV4Dto,
 } from "@/shared/contracts/backup.contract";
 
 const USER_A = "user-s36-backup-a";
@@ -53,6 +55,8 @@ async function seedExistingUserData(
     type: "checking",
     initialBalanceCents: 300_000,
     startMonth: "2026-09",
+    bucketKey: "safety_liquidity",
+    kidRiskLevel: 0,
   });
   const acc2 = await container.useCases.accounts.create.execute(userId, {
     name: `Cuenta 2 ${userId}`,
@@ -180,6 +184,18 @@ async function seedExistingUserData(
     lastBackupAt: "2026-10-01T10:00:00.000Z",
     updatedAt: "2026-10-01T10:00:00.000Z",
   });
+  await container.useCases.buckets.updateTargets.execute(userId, {
+    targets: [
+      { bucketKey: "safety_liquidity", targetBps: 2000, toleranceBps: 400 },
+      { bucketKey: "defensive_income", targetBps: 3000, toleranceBps: 400 },
+      { bucketKey: "liquid_growth", targetBps: 4000, toleranceBps: 400 },
+      {
+        bucketKey: "alternatives_illiquid",
+        targetBps: 1000,
+        toleranceBps: 400,
+      },
+    ],
+  });
 
   return {
     accountIds: [acc1.id, acc2.id],
@@ -206,11 +222,17 @@ function buildPortableBackupV1(
         anomalyThresholdPct: 30,
         anomalyAlertsEnabled: true,
       },
-      accounts: demo.accounts.map(({ userId: _userId, ...rest }) => rest),
+      accounts: demo.accounts.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
       monthlyFlows: demo.monthlyFlows.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
-      vehicles: demo.vehicles.map(({ userId: _userId, ...rest }) => rest),
+      vehicles: demo.vehicles.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
       valuations: demo.valuations.map(({ userId: _userId, ...rest }) => rest),
       transactions: demo.transactions.map(
         ({ userId: _userId, ...rest }) => rest,
@@ -238,11 +260,17 @@ function buildPortableBackupV2(
         anomalyThresholdPct: 30,
         anomalyAlertsEnabled: true,
       },
-      accounts: demo.accounts.map(({ userId: _userId, ...rest }) => rest),
+      accounts: demo.accounts.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
       monthlyFlows: demo.monthlyFlows.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
-      vehicles: demo.vehicles.map(({ userId: _userId, ...rest }) => rest),
+      vehicles: demo.vehicles.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
       valuations: demo.valuations.map(({ userId: _userId, ...rest }) => rest),
       transactions: demo.transactions.map(
         ({ userId: _userId, ...rest }) => rest,
@@ -271,6 +299,68 @@ function buildPortableBackupV3(
   const demo = DemoDataBuilder.build(seedKey, clock);
   return {
     schemaVersion: 3,
+    exportedAt: clock.nowIso(),
+    appVersion: "1.0.0",
+    data: {
+      settings: {
+        currency: "EUR",
+        anomalyThresholdPct: 30,
+        anomalyAlertsEnabled: true,
+      },
+      accounts: demo.accounts.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
+      monthlyFlows: demo.monthlyFlows.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      vehicles: demo.vehicles.map(
+        ({ userId: _userId, bucketKey: _bk, kidRiskLevel: _kid, ...rest }) =>
+          rest,
+      ),
+      valuations: demo.valuations.map(({ userId: _userId, ...rest }) => rest),
+      transactions: demo.transactions.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      goals: demo.goals.map(({ userId: _userId, ...rest }) => ({
+        ...rest,
+        scopeIds: [...rest.scopeIds],
+      })),
+      analysisInstruments: demo.analysisInstruments.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      instrumentAnnualReturns: demo.instrumentAnnualReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      instrumentMonthlyReturns: demo.instrumentMonthlyReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistInstruments: demo.watchlistInstruments.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistLinks: demo.watchlistLinks.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistTags: demo.watchlistTags.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistAnnualReturns: demo.watchlistAnnualReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      watchlistMonthlyReturns: demo.watchlistMonthlyReturns.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+    },
+  };
+}
+
+function buildPortableBackupV4(
+  clock: FakeClock,
+  seedKey: string,
+): BackupFileV4Dto {
+  const demo = DemoDataBuilder.build(seedKey, clock);
+  return {
+    schemaVersion: 4,
     exportedAt: clock.nowIso(),
     appVersion: "1.0.0",
     data: {
@@ -316,11 +406,14 @@ function buildPortableBackupV3(
       watchlistMonthlyReturns: demo.watchlistMonthlyReturns.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
+      bucketTargets: demo.bucketTargets.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
     },
   };
 }
 
-describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) sobre SQLite :memory: (S36)", () => {
+describe("PreviewBackupImport e ImportBackupJson (v1/v2/v3 retrocompatibles y v4) sobre SQLite :memory: (S39)", () => {
   let container: AppContainer;
   let clock: FakeClock;
 
@@ -336,7 +429,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     await container.close();
   });
 
-  it("PreviewBackupImport valida v1, v2 y v3 devolviendo los 14 conteos entrantes vs actuales sin escribir en SQLite", async () => {
+  it("PreviewBackupImport valida v1, v2, v3 y v4 devolviendo los 15 conteos entrantes vs actuales sin escribir en SQLite", async () => {
     await seedExistingUserData(container, USER_A);
 
     const expectedCurrentCounts = {
@@ -354,6 +447,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
       watchlistTags: 1,
       watchlistAnnualReturns: 1,
       watchlistMonthlyReturns: 1,
+      bucketTargets: 4,
     };
 
     const previewV1 = await container.useCases.backup.previewImport.execute(
@@ -380,6 +474,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 0,
         watchlistAnnualReturns: 0,
         watchlistMonthlyReturns: 0,
+        bucketTargets: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -409,6 +504,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 0,
         watchlistAnnualReturns: 0,
         watchlistMonthlyReturns: 0,
+        bucketTargets: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -438,6 +534,37 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 9,
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
+        bucketTargets: 0,
+      },
+      currentCounts: expectedCurrentCounts,
+      errors: [],
+    });
+
+    const previewV4 = await container.useCases.backup.previewImport.execute(
+      USER_A,
+      buildPortableBackupV4(clock, "incoming-preview-v4"),
+    );
+
+    expect(previewV4).toEqual({
+      isValid: true,
+      schemaVersion: 4,
+      exportedAt: "2026-11-15T10:00:00.000Z",
+      incomingCounts: {
+        accounts: 3,
+        monthlyFlows: 18,
+        vehicles: 4,
+        valuations: 24,
+        transactions: 8,
+        goals: 3,
+        analysisInstruments: 4,
+        instrumentAnnualReturns: 41,
+        instrumentMonthlyReturns: 33,
+        watchlistInstruments: 5,
+        watchlistLinks: 7,
+        watchlistTags: 9,
+        watchlistAnnualReturns: 49,
+        watchlistMonthlyReturns: 33,
+        bucketTargets: 4,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -448,21 +575,25 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     expect(
       await container.repositories.watchlistInstruments.countByUser(USER_A),
     ).toBe(1);
+    expect(await container.repositories.bucketTargets.countByUser(USER_A)).toBe(
+      4,
+    );
   });
 
-  it("PreviewBackupImport rechaza schemaVersion=4, payloads corruptos, FKs rotas e infracciones OWASP en v3 sin tocar BD", async () => {
+  it("PreviewBackupImport rechaza schemaVersion=5, payloads corruptos, FKs rotas e infracciones OWASP en v3/v4 sin tocar BD", async () => {
     await seedExistingUserData(container, USER_A);
-    const validV3 = buildPortableBackupV3(clock, "invalid-preview-v3");
+    const validV4 = buildPortableBackupV4(clock, "invalid-preview-v4");
 
-    // 1. schemaVersion: 4
+    // 1. schemaVersion: 5
     const badVersion = await container.useCases.backup.previewImport.execute(
       USER_A,
-      { ...validV3, schemaVersion: 4 },
+      { ...validV4, schemaVersion: 5 },
     );
     expect(badVersion.isValid).toBe(false);
-    expect(badVersion.schemaVersion).toBe(4);
+    expect(badVersion.schemaVersion).toBe(5);
     expect(badVersion.incomingCounts).toBeNull();
     expect(badVersion.currentCounts.watchlistInstruments).toBe(1);
+    expect(badVersion.currentCounts.bucketTargets).toBe(4);
     expect(badVersion.errors.length).toBeGreaterThan(0);
 
     // 2. Payload corrupto
@@ -476,15 +607,15 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     expect(corrupt.incomingCounts).toBeNull();
 
     // 3. URL no-https en watchlistLinks (OWASP)
-    const firstLink = validV3.data.watchlistLinks[0];
+    const firstLink = validV4.data.watchlistLinks[0];
     if (!firstLink) {
       return;
     }
     const unsafeUrlPreview =
       await container.useCases.backup.previewImport.execute(USER_A, {
-        ...validV3,
+        ...validV4,
         data: {
-          ...validV3.data,
+          ...validV4.data,
           watchlistLinks: [{ ...firstLink, url: "http://inseguro.example.com" }],
         },
       });
@@ -492,10 +623,10 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     expect(unsafeUrlPreview.errors.length).toBeGreaterThan(0);
 
     // 4. benchmarkInstrumentId apuntando a no-índice
-    const wlFund = validV3.data.watchlistInstruments.find(
+    const wlFund = validV4.data.watchlistInstruments.find(
       (i) => i.type === "fund",
     );
-    const wlEtf = validV3.data.watchlistInstruments.find(
+    const wlEtf = validV4.data.watchlistInstruments.find(
       (i) => i.type === "etf",
     );
     if (!wlFund || !wlEtf) {
@@ -503,10 +634,10 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     }
     const badBenchmarkPreview =
       await container.useCases.backup.previewImport.execute(USER_A, {
-        ...validV3,
+        ...validV4,
         data: {
-          ...validV3.data,
-          watchlistInstruments: validV3.data.watchlistInstruments.map((i) =>
+          ...validV4.data,
+          watchlistInstruments: validV4.data.watchlistInstruments.map((i) =>
             i.id === wlEtf.id
               ? { ...i, benchmarkInstrumentId: wlFund.id }
               : i,
@@ -519,15 +650,15 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     ).toBe(true);
 
     // 5. Invariante mensual Watchlist roto (closePrice: null && returnBps: null)
-    const firstMonthly = validV3.data.watchlistMonthlyReturns[0];
+    const firstMonthly = validV4.data.watchlistMonthlyReturns[0];
     if (!firstMonthly) {
       return;
     }
     const brokenMonthlyInvariant =
       await container.useCases.backup.previewImport.execute(USER_A, {
-        ...validV3,
+        ...validV4,
         data: {
-          ...validV3.data,
+          ...validV4.data,
           watchlistMonthlyReturns: [
             { ...firstMonthly, closePrice: null, returnBps: null },
           ],
@@ -535,6 +666,22 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
       });
     expect(brokenMonthlyInvariant.isValid).toBe(false);
     expect(brokenMonthlyInvariant.errors.length).toBeGreaterThan(0);
+
+    // 6. bucketTargets suma != 10000 en v4
+    const badBucketTargetsPreview =
+      await container.useCases.backup.previewImport.execute(USER_A, {
+        ...validV4,
+        data: {
+          ...validV4.data,
+          bucketTargets: validV4.data.bucketTargets.map((t, idx) =>
+            idx === 0 ? { ...t, targetBps: 2000 } : t,
+          ),
+        },
+      });
+    expect(badBucketTargetsPreview.isValid).toBe(false);
+    expect(
+      badBucketTargetsPreview.errors.some((e) => e.includes("10000")),
+    ).toBe(true);
 
     // BD intacta
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(2);
@@ -572,12 +719,25 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 0,
         watchlistAnnualReturns: 0,
         watchlistMonthlyReturns: 0,
+        bucketTargets: 0,
       },
     });
 
-    // Patrimonio reemplazado
+    // Patrimonio reemplazado con bucketKey/kidRiskLevel a null y bucket_targets vacío
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(3);
     expect(await container.repositories.vehicles.countByUser(USER_A)).toBe(4);
+    expect(await container.repositories.bucketTargets.countByUser(USER_A)).toBe(
+      0,
+    );
+    const accountsAfterV1 = await container.repositories.accounts.findAll(
+      USER_A,
+      { includeArchived: true },
+    );
+    expect(
+      accountsAfterV1.every(
+        (a) => a.bucketKey === null && a.kidRiskLevel === null,
+      ),
+    ).toBe(true);
 
     // Análisis limpiado y re-sembrado únicamente con MSCI World (2001-2025)
     const instrumentsA =
@@ -654,10 +814,14 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 0,
         watchlistAnnualReturns: 0,
         watchlistMonthlyReturns: 0,
+        bucketTargets: 0,
       },
     });
 
-    // Análisis restaurado del v2
+    // Análisis restaurado del v2 y bucket_targets limpio
+    expect(await container.repositories.bucketTargets.countByUser(USER_A)).toBe(
+      0,
+    );
     expect(
       await container.repositories.analysisInstruments.countByUser(USER_A),
     ).toBe(4);
@@ -688,9 +852,52 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     expect(
       await container.repositories.watchlistInstruments.countByUser(USER_B),
     ).toBe(1);
+    expect(await container.repositories.bucketTargets.countByUser(USER_B)).toBe(
+      4,
+    );
   });
 
-  it("Round-trip completo v3 (incluyendo orden inverso de auto-FK benchmarkInstrumentId): LoadDemoData -> ExportBackupJson v3 -> ResetAppData -> ImportBackupJson produce Dashboard, Análisis y Watchlist idénticos", async () => {
+  it("ImportBackupJson retrocompatible v3 deja bucketKey/kidRiskLevel a null y limpia bucket_targets aislando USER_B", async () => {
+    await seedExistingUserData(container, USER_A);
+    await seedExistingUserData(container, USER_B);
+
+    const backupV3 = buildPortableBackupV3(clock, "import-v3-compat");
+    const result = await container.useCases.backup.importJson.execute(
+      USER_A,
+      backupV3,
+    );
+
+    expect(result.imported).toBe(true);
+    expect(result.counts.bucketTargets).toBe(0);
+    expect(await container.repositories.bucketTargets.countByUser(USER_A)).toBe(
+      0,
+    );
+    const accountsA = await container.repositories.accounts.findAll(USER_A, {
+      includeArchived: true,
+    });
+    const vehiclesA = await container.repositories.vehicles.findAll(USER_A, {
+      includeArchived: true,
+    });
+    expect(
+      accountsA.every((a) => a.bucketKey === null && a.kidRiskLevel === null),
+    ).toBe(true);
+    expect(
+      vehiclesA.every((v) => v.bucketKey === null && v.kidRiskLevel === null),
+    ).toBe(true);
+
+    // GetBucketsOverview aplica defaults deterministas
+    const overviewA =
+      await container.useCases.buckets.getOverview.execute(USER_A);
+    expect(overviewA.hasCustomTargets).toBe(false);
+    expect(overviewA.unassigned.assetsCount).toBe(7);
+
+    // USER_B mantiene sus bucketTargets
+    expect(await container.repositories.bucketTargets.countByUser(USER_B)).toBe(
+      4,
+    );
+  });
+
+  it("Round-trip completo v4 (incluyendo orden inverso de auto-FK benchmarkInstrumentId): LoadDemoData -> ExportBackupJson v4 -> ResetAppData -> ImportBackupJson produce Dashboard, Cubos, Análisis y Watchlist idénticos", async () => {
     await seedExistingUserData(container, USER_B);
     await container.useCases.settings.loadDemoData.execute(USER_A);
     await container.useCases.settings.update.execute(USER_A, {
@@ -702,6 +909,8 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
       await container.useCases.dashboard.getSnapshot.execute(USER_A, {
         range: "6m",
       });
+    const bucketsBefore =
+      await container.useCases.buckets.getOverview.execute(USER_A);
     const comparisonBefore =
       await container.useCases.instruments.getComparison.execute(USER_A, {});
     const wlComparisonBefore =
@@ -731,14 +940,17 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     clock.setIso("2026-11-18T12:00:00.000Z");
     const exportedBackup =
       await container.useCases.backup.exportJson.execute(USER_A);
-    expect(exportedBackup.schemaVersion).toBe(3);
+    expect(exportedBackup.schemaVersion).toBe(4);
+    expect(exportedBackup.data.bucketTargets).toHaveLength(4);
 
     // Invertir watchlistInstruments para probar que ImportBackupJson ordena topológicamente la auto-FK benchmarkInstrumentId
-    const reversedWatchlistBackup: BackupFileV3Dto = {
+    const reversedWatchlistBackup: BackupFileV4Dto = {
       ...exportedBackup,
       data: {
         ...exportedBackup.data,
-        watchlistInstruments: [...exportedBackup.data.watchlistInstruments].reverse(),
+        watchlistInstruments: [
+          ...exportedBackup.data.watchlistInstruments,
+        ].reverse(),
       },
     };
 
@@ -756,6 +968,9 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     expect(
       await container.repositories.watchlistInstruments.countByUser(USER_A),
     ).toBe(1);
+    expect(await container.repositories.bucketTargets.countByUser(USER_A)).toBe(
+      0,
+    );
 
     clock.setIso("2026-11-19T09:30:00.000Z");
     const importResult = await container.useCases.backup.importJson.execute(
@@ -780,15 +995,19 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         watchlistTags: 9,
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
+        bucketTargets: 4,
       },
     });
 
-    // Dashboard, Análisis y Watchlist idénticos tras roundtrip
+    // Dashboard, Cubos, Análisis y Watchlist idénticos tras roundtrip
     expect(
       await container.useCases.dashboard.getSnapshot.execute(USER_A, {
         range: "6m",
       }),
     ).toEqual(dashboardBefore);
+    expect(
+      await container.useCases.buckets.getOverview.execute(USER_A),
+    ).toEqual(bucketsBefore);
     expect(
       await container.useCases.instruments.getComparison.execute(USER_A, {}),
     ).toEqual(comparisonBefore);
@@ -909,20 +1128,20 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     }
   });
 
-  it("ImportBackupJson lanza ValidationError con details.errors ante v4 o FK rota en v3 sin alterar los datos existentes", async () => {
+  it("ImportBackupJson lanza ValidationError con details.errors ante v5 o FK rota en v4 sin alterar los datos existentes", async () => {
     const seeded = await seedExistingUserData(container, USER_A);
-    const validV3 = buildPortableBackupV3(clock, "broken-import-v3");
-    const firstWlAnnual = validV3.data.watchlistAnnualReturns[0];
+    const validV4 = buildPortableBackupV4(clock, "broken-import-v4");
+    const firstWlAnnual = validV4.data.watchlistAnnualReturns[0];
     expect(firstWlAnnual).toBeDefined();
     if (!firstWlAnnual) {
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 4)
+    // 1. Fallo de esquema (schemaVersion: 5)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
-        ...validV3,
-        schemaVersion: 4,
+        ...validV4,
+        schemaVersion: 5,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);
@@ -937,9 +1156,9 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     // 2. Fallo de integridad referencial Watchlist (FK instrumentId rota)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
-        ...validV3,
+        ...validV4,
         data: {
-          ...validV3.data,
+          ...validV4.data,
           watchlistAnnualReturns: [
             {
               ...firstWlAnnual,
@@ -973,12 +1192,12 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     ).toBe(`Watchlist Original ${USER_A}`);
   });
 
-  it("ROLLBACK REAL obligatorio en v3: si falla watchlistMonthlyReturns.insertMany dentro de UnitOfWork, SQLite revierte el 100% conservando intactos patrimonio, análisis y watchlist originales", async () => {
+  it("ROLLBACK REAL obligatorio en v4: si falla bucketTargets.insertMany dentro de UnitOfWork, SQLite revierte el 100% conservando intactos patrimonio, análisis, watchlist y cubos originales", async () => {
     const seededA = await seedExistingUserData(container, USER_A);
     const seededB = await seedExistingUserData(container, USER_B);
-    const incomingBackup = buildPortableBackupV3(
+    const incomingBackup = buildPortableBackupV4(
       clock,
-      "rollback-incoming-v3",
+      "rollback-incoming-v4",
     );
 
     const executedSteps: string[] = [];
@@ -1001,6 +1220,7 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
         const wlTagsRepo = new DrizzleWatchlistTagRepository(tx);
         const wlAnnualsRepo = new DrizzleWatchlistAnnualReturnRepository(tx);
         const wlMonthliesRepo = new DrizzleWatchlistMonthlyReturnRepository(tx);
+        const bucketTargetsRepo = new DrizzleBucketTargetRepository(tx);
 
         return {
           accounts: {
@@ -1144,9 +1364,19 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
               await wlMonthliesRepo.deleteAllByUser(u);
               executedSteps.push("delete:watchlistMonthlyReturns");
             },
+            insertMany: async (u, items) => {
+              await wlMonthliesRepo.insertMany(u, items);
+              executedSteps.push("insert:watchlistMonthlyReturns");
+            },
+          },
+          bucketTargets: {
+            deleteAllByUser: async (u) => {
+              await bucketTargetsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:bucketTargets");
+            },
             insertMany: async () => {
               throw new Error(
-                "Fallo controlado de inserción en watchlist_monthly_returns en backup v3",
+                "Fallo controlado de inserción en bucket_targets en backup v4",
               );
             },
           },
@@ -1159,11 +1389,12 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
     await expect(
       importUseCase.execute(USER_A, incomingBackup),
     ).rejects.toThrow(
-      "Fallo controlado de inserción en watchlist_monthly_returns en backup v3",
+      "Fallo controlado de inserción en bucket_targets en backup v4",
     );
 
-    // Confirmar orden estricto de FKs sobre las 15 tablas antes del fallo
+    // Confirmar orden estricto de FKs sobre las 16 tablas antes del fallo
     expect(executedSteps).toEqual([
+      "delete:bucketTargets",
       "delete:watchlistMonthlyReturns",
       "delete:watchlistAnnualReturns",
       "delete:watchlistTags",
@@ -1192,10 +1423,15 @@ describe("PreviewBackupImport e ImportBackupJson (v1/v2 retrocompatibles y v3) s
       "insert:watchlistLinks",
       "insert:watchlistTags",
       "insert:watchlistAnnualReturns",
+      "insert:watchlistMonthlyReturns",
     ]);
 
-    // Rollback real verificado en SQLite: patrimonio, análisis y watchlist originales de USER_A intactos
+    // Rollback real verificado en SQLite: patrimonio, análisis, watchlist y objetivos de cubos originales de USER_A intactos
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(2);
+    expect(
+      (await container.repositories.bucketTargets.findAll(USER_A))[0]
+        ?.targetBps,
+    ).toBe(2000);
     expect(
       (
         await container.repositories.accounts.findById(

@@ -166,6 +166,8 @@ describe("portfolio.contract (S12 — valoraciones)", () => {
         infoUnits: "11.5",
         infoUnitPriceCents: 10_000,
         infoUpdatedAt: "2026-11-30T10:00:00.000Z",
+        bucketKey: null,
+        kidRiskLevel: null,
         hasHistory: true,
         archivedAt: null,
         createdAt: "2026-09-01T10:00:00.000Z",

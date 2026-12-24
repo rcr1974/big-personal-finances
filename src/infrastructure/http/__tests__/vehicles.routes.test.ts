@@ -314,4 +314,34 @@ describe("Rutas HTTP /api/vehicles", () => {
     expect(deleteOk.status).toBe(204);
     expect(await deleteOk.text()).toBe("");
   });
+
+  it("POST y PATCH /api/vehicles persisten y limpian bucketKey y kidRiskLevel", async () => {
+    const createRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Vanguard Global Stock",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 200_000,
+        startMonth: "2026-01",
+        bucketKey: "liquid_growth",
+        kidRiskLevel: 4,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = VehicleDtoSchema.parse(await createRes.json());
+    expect(created.bucketKey).toBe("liquid_growth");
+    expect(created.kidRiskLevel).toBe(4);
+
+    const patchRes = await app.request(`/api/vehicles/${created.id}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ bucketKey: null, kidRiskLevel: null }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = VehicleDtoSchema.parse(await patchRes.json());
+    expect(patched.bucketKey).toBeNull();
+    expect(patched.kidRiskLevel).toBeNull();
+  });
 });

@@ -8,6 +8,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -22,8 +23,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV3Schema,
-  type BackupFileV3Dto,
+  BackupFileV4Schema,
+  type BackupFileV4Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -54,6 +55,7 @@ export interface ExportBackupRepositories {
     WatchlistMonthlyReturnRepository,
     "findAll"
   >;
+  readonly bucketTargets: Pick<BucketTargetRepository, "findAll">;
 }
 
 export class ExportBackupJsonUseCase {
@@ -71,7 +73,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV3Dto> {
+  async execute(userId: string): Promise<BackupFileV4Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -91,6 +93,7 @@ export class ExportBackupJsonUseCase {
         watchlistTags,
         watchlistAnnualReturns,
         watchlistMonthlyReturns,
+        bucketTargets,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -107,6 +110,7 @@ export class ExportBackupJsonUseCase {
         repos.watchlistTags.findAll(userId),
         repos.watchlistAnnualReturns.findAll(userId),
         repos.watchlistMonthlyReturns.findAll(userId),
+        repos.bucketTargets.findAll(userId),
       ]);
 
       const baseSettings =
@@ -120,8 +124,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV3Schema.parse({
-        schemaVersion: 3,
+      return BackupFileV4Schema.parse({
+        schemaVersion: 4,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -165,6 +169,9 @@ export class ExportBackupJsonUseCase {
             ({ userId: _userId, ...rest }) => rest,
           ),
           watchlistMonthlyReturns: watchlistMonthlyReturns.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          bucketTargets: bucketTargets.map(
             ({ userId: _userId, ...rest }) => rest,
           ),
         },

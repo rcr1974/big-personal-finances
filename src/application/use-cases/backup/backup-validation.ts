@@ -27,41 +27,77 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2 o 3).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3 o 4).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
 
 export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
-  const hasAnalysis = backup.schemaVersion === 2 || backup.schemaVersion === 3;
-  const hasWatchlist = backup.schemaVersion === 3;
-  return {
+  const baseCounts = {
     accounts: backup.data.accounts.length,
     monthlyFlows: backup.data.monthlyFlows.length,
     vehicles: backup.data.vehicles.length,
     valuations: backup.data.valuations.length,
     transactions: backup.data.transactions.length,
     goals: backup.data.goals.length,
-    analysisInstruments: hasAnalysis
-      ? backup.data.analysisInstruments.length
-      : 0,
-    instrumentAnnualReturns: hasAnalysis
-      ? backup.data.instrumentAnnualReturns.length
-      : 0,
-    instrumentMonthlyReturns: hasAnalysis
-      ? backup.data.instrumentMonthlyReturns.length
-      : 0,
-    watchlistInstruments: hasWatchlist
-      ? backup.data.watchlistInstruments.length
-      : 0,
-    watchlistLinks: hasWatchlist ? backup.data.watchlistLinks.length : 0,
-    watchlistTags: hasWatchlist ? backup.data.watchlistTags.length : 0,
-    watchlistAnnualReturns: hasWatchlist
-      ? backup.data.watchlistAnnualReturns.length
-      : 0,
-    watchlistMonthlyReturns: hasWatchlist
-      ? backup.data.watchlistMonthlyReturns.length
-      : 0,
+  };
+
+  if (backup.schemaVersion === 1) {
+    return {
+      ...baseCounts,
+      analysisInstruments: 0,
+      instrumentAnnualReturns: 0,
+      instrumentMonthlyReturns: 0,
+      watchlistInstruments: 0,
+      watchlistLinks: 0,
+      watchlistTags: 0,
+      watchlistAnnualReturns: 0,
+      watchlistMonthlyReturns: 0,
+      bucketTargets: 0,
+    };
+  }
+
+  const analysisCounts = {
+    analysisInstruments: backup.data.analysisInstruments.length,
+    instrumentAnnualReturns: backup.data.instrumentAnnualReturns.length,
+    instrumentMonthlyReturns: backup.data.instrumentMonthlyReturns.length,
+  };
+
+  if (backup.schemaVersion === 2) {
+    return {
+      ...baseCounts,
+      ...analysisCounts,
+      watchlistInstruments: 0,
+      watchlistLinks: 0,
+      watchlistTags: 0,
+      watchlistAnnualReturns: 0,
+      watchlistMonthlyReturns: 0,
+      bucketTargets: 0,
+    };
+  }
+
+  const watchlistCounts = {
+    watchlistInstruments: backup.data.watchlistInstruments.length,
+    watchlistLinks: backup.data.watchlistLinks.length,
+    watchlistTags: backup.data.watchlistTags.length,
+    watchlistAnnualReturns: backup.data.watchlistAnnualReturns.length,
+    watchlistMonthlyReturns: backup.data.watchlistMonthlyReturns.length,
+  };
+
+  if (backup.schemaVersion === 3) {
+    return {
+      ...baseCounts,
+      ...analysisCounts,
+      ...watchlistCounts,
+      bucketTargets: 0,
+    };
+  }
+
+  return {
+    ...baseCounts,
+    ...analysisCounts,
+    ...watchlistCounts,
+    bucketTargets: backup.data.bucketTargets.length,
   };
 }
 
