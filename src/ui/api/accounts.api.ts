@@ -22,12 +22,15 @@ export const accountsKeys = {
     ["accounts", { includeArchived }] as const,
 };
 
+const BUCKETS_QUERY_ROOT = ["buckets"] as const;
+
 async function invalidateAccountQueries(
   queryClient: QueryClient,
 ): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: accountsKeys.all }),
     queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
   ]);
 }
 

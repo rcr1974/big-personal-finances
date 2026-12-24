@@ -641,9 +641,16 @@ export function PortfolioPage() {
                               isArchived && "opacity-60",
                             )}
                           >
-                            <Badge variant="neutral">
-                              {VEHICLE_TYPE_LABELS[vehicle.type]}
-                            </Badge>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="neutral">
+                                {VEHICLE_TYPE_LABELS[vehicle.type]}
+                              </Badge>
+                              {vehicle.kidRiskLevel !== null && (
+                                <Badge variant="brand" className="tabular-nums">
+                                  KID {vehicle.kidRiskLevel}
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-xs text-ink-muted">
                               {vehicle.institution}
                             </p>

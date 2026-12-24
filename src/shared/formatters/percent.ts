@@ -229,14 +229,44 @@ export function parsePercentInputToBps(raw: string): number | null {
   return Object.is(result, -0) || result === 0 ? 0 : result;
 }
 
-export function formatBpsToInput(bps: number | null): string {
+export function formatBpsToInput(
+  bps: number | null,
+  options?: { showSign?: boolean },
+): string {
   if (bps === null) {
     return "";
   }
-  return formatBpsToPercent(bps, { showSign: true, decimals: 2 }).replace(
-    /%$/,
-    "",
-  );
+  return formatBpsToPercent(bps, {
+    showSign: options?.showSign ?? true,
+    decimals: 2,
+  }).replace(/%$/, "");
+}
+
+export function formatKidHundredths(
+  hundredths: number | null,
+  options?: { decimals?: 1 | 2; showScale?: boolean },
+): string {
+  if (hundredths === null) {
+    return "N/D";
+  }
+
+  const decimals = options?.decimals ?? 2;
+  const showScale = options?.showScale ?? true;
+  const clamped = Math.max(0, Math.min(700, Math.trunc(hundredths)));
+
+  let formatted: string;
+  if (decimals === 1) {
+    const tenths = Math.floor((clamped + 5) / 10);
+    const whole = Math.floor(tenths / 10);
+    const frac = String(tenths % 10);
+    formatted = `${whole},${frac}`;
+  } else {
+    const whole = Math.floor(clamped / 100);
+    const frac = String(clamped % 100).padStart(2, "0");
+    formatted = `${whole},${frac}`;
+  }
+
+  return showScale ? `${formatted} / 7` : formatted;
 }
 
 export function formatDecimalPrice(priceText: string | null): string {

@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   Flag,
   Landmark,
+  Layers,
   LayoutGrid,
   Menu,
   PieChart,
@@ -41,6 +42,7 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/portfolio", label: "Cartera", icon: PieChart },
   { to: "/transactions", label: "Transacciones", icon: ArrowLeftRight },
   { to: "/goals", label: "Objetivos", icon: Flag },
+  { to: "/buckets", label: "Cubos", icon: Layers },
   { to: "/analysis", label: "Análisis", icon: ChartNoAxesCombined },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
 ];

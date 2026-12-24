@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -122,6 +122,8 @@ describe("AccountDrawer", () => {
       type: "checking",
       initialBalanceCents: -123456,
       startMonth: "2026-03",
+      bucketKey: null,
+      kidRiskLevel: null,
     });
   });
 
@@ -160,6 +162,47 @@ describe("AccountDrawer", () => {
       type: "checking",
       initialBalanceCents: 443000,
       startMonth: "2026-01",
+      bucketKey: null,
+      kidRiskLevel: null,
     });
+  });
+
+  it("permite seleccionar y limpiar cubo patrimonial y nivel KID", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateAccountInput) => void>();
+
+    render(
+      <AccountDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        account={{
+          ...SAMPLE_ACCOUNT,
+          bucketKey: "safety_liquidity",
+          kidRiskLevel: 1,
+        }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const kidGroup = screen.getByRole("group", {
+      name: "Nivel de riesgo KID (0 a 7)",
+    });
+    expect(
+      within(kidGroup).getByRole("button", { name: "1" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(kidGroup).getByRole("button", { name: "0" }));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bucketKey: "safety_liquidity",
+        kidRiskLevel: 0,
+      }),
+    );
   });
 });

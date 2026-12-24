@@ -3,8 +3,13 @@ import { Calculator, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import { KidRiskLevelSchema } from "@/shared/contracts/buckets.contract";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
-import { VehicleTypeSchema } from "@/shared/contracts/enums.contract";
+import {
+  type PatrimonialBucket,
+  PatrimonialBucketSchema,
+  VehicleTypeSchema,
+} from "@/shared/contracts/enums.contract";
 import {
   type CreateVehicleInput,
   CreateVehicleInputSchema,
@@ -12,8 +17,10 @@ import {
   NonNegativeCentsSchema,
   type VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
+import { PATRIMONIAL_BUCKET_OPTIONS } from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { KidRiskSelector } from "@/ui/components/KidRiskSelector";
 import { MoneyInput } from "@/ui/components/MoneyInput";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
@@ -30,6 +37,8 @@ import {
   normalizeInfoUnitsInput,
   VEHICLE_TYPE_OPTIONS,
 } from "@/ui/features/portfolio/utils";
+
+const UNASSIGNED_BUCKET_VALUE = "__none__";
 
 const VehicleFormSchema = z.object({
   name: z
@@ -54,6 +63,8 @@ const VehicleFormSchema = z.object({
     .int("El importe debe ser un entero en céntimos")
     .min(0, "El importe no puede ser negativo"),
   startMonth: YearMonthSchema,
+  bucketKey: PatrimonialBucketSchema.nullable(),
+  kidRiskLevel: KidRiskLevelSchema.nullable(),
   infoUnitsInput: z.string().superRefine((raw, ctx) => {
     const normalized = normalizeInfoUnitsInput(raw);
     if (normalized === null) {
@@ -87,6 +98,8 @@ function getDefaultValues(
       institution: vehicle.institution,
       initialValueCents: vehicle.initialValueCents,
       startMonth: vehicle.startMonth,
+      bucketKey: vehicle.bucketKey,
+      kidRiskLevel: vehicle.kidRiskLevel,
       infoUnitsInput: vehicle.infoUnits ?? "",
       infoUnitPriceCents: vehicle.infoUnitPriceCents,
     };
@@ -99,6 +112,8 @@ function getDefaultValues(
     institution: "",
     initialValueCents: 0,
     startMonth: getCurrentYearMonth(),
+    bucketKey: null,
+    kidRiskLevel: null,
     infoUnitsInput: "",
     infoUnitPriceCents: null,
   };
@@ -179,6 +194,8 @@ export function VehicleDrawer({
       startMonth: values.startMonth,
       infoUnits: normalizeInfoUnitsInput(values.infoUnitsInput),
       infoUnitPriceCents: values.infoUnitPriceCents,
+      bucketKey: values.bucketKey,
+      kidRiskLevel: values.kidRiskLevel,
     });
 
     await onSubmit(payload);
@@ -422,6 +439,81 @@ export function VehicleDrawer({
                 Formato AAAA-MM (ej. 2026-01).
               </p>
             )}
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-card border border-border bg-surface-subtle/30 p-4">
+          <div className="space-y-0.5">
+            <p className="text-[13px] font-semibold text-ink-primary">
+              Clasificación patrimonial (opcional)
+            </p>
+            <p className="text-xs text-ink-muted">
+              Asocia este vehículo a un cubo y a su nivel de riesgo KID para el seguimiento en Cubos.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="vehicle-bucket"
+              className="block text-[13px] font-medium text-ink-primary"
+            >
+              Cubo patrimonial
+            </label>
+            <Controller
+              name="bucketKey"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? UNASSIGNED_BUCKET_VALUE}
+                  onValueChange={(val) => {
+                    field.onChange(
+                      val === UNASSIGNED_BUCKET_VALUE
+                        ? null
+                        : (val as PatrimonialBucket),
+                    );
+                  }}
+                >
+                  <SelectTrigger id="vehicle-bucket">
+                    <SelectValue placeholder="Sin asignar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={UNASSIGNED_BUCKET_VALUE}>
+                      Sin asignar
+                    </SelectItem>
+                    {PATRIMONIAL_BUCKET_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-[13px] font-medium text-ink-primary">
+              Nivel de riesgo KID (0–7)
+            </span>
+            <Controller
+              name="kidRiskLevel"
+              control={control}
+              render={({ field }) => (
+                <KidRiskSelector
+                  id="vehicle-kid-risk"
+                  value={field.value}
+                  onChange={field.onChange}
+                  showClearButton={true}
+                  disabled={isSubmitting}
+                  {...(errors.kidRiskLevel?.message !== undefined
+                    ? { error: errors.kidRiskLevel.message }
+                    : {})}
+                />
+              )}
+            />
+            <p className="text-xs text-ink-muted">
+              0 = liquidez sin riesgo de mercado; 1–7 escala PRIIPs.
+            </p>
           </div>
         </div>
 

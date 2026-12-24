@@ -113,6 +113,7 @@ Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `7
   - Moneda: `142.850,00 €`, `+2.450,00 €`, `-4,50 €` (`formatCentsToEur`).
   - Porcentajes: `+1,74%`, `-3,2%` (`formatRatioToPercent`), `+12,34%`, `-2,98%` o `N/D` (`formatBpsToPercent` en análisis histórico).
   - Precios decimales informativos: `217,572` o `N/D` (`formatDecimalPrice`).
+  - Nivel medio de riesgo KID: `3,82 / 7`, `0,7 / 7` o `N/D` (`formatKidHundredths`, aritmética entera en centésimas).
   - Fechas: `11 dic 2026`, `Noviembre 2026` (`formatYearMonthLong`), `Nov 26` (`formatYearMonthShort`).
 - **Cero recálculos financieros en React:** La UI únicamente formatea y presenta DTOs validados del servidor.
 

@@ -52,6 +52,8 @@ function buildTransactionsListUrl(filters: ListTransactionsQuery): string {
     : "/api/transactions";
 }
 
+const BUCKETS_QUERY_ROOT = ["buckets"] as const;
+
 async function invalidateCapitalQueries(
   queryClient: QueryClient,
 ): Promise<void> {
@@ -63,6 +65,7 @@ async function invalidateCapitalQueries(
     queryClient.invalidateQueries({ queryKey: monthlyFlowsKeys.all }),
     queryClient.invalidateQueries({ queryKey: monthlyCloseKeys.all }),
     queryClient.invalidateQueries({ queryKey: goalsKeys.all }),
+    queryClient.invalidateQueries({ queryKey: BUCKETS_QUERY_ROOT }),
   ]);
 }
 
