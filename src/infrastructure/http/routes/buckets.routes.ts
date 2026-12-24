@@ -3,6 +3,7 @@ import type { BucketsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
+  BucketsOverviewResponseSchema,
   BulkAssignBucketsInputSchema,
   BulkAssignBucketsResponseSchema,
   UpdateBucketTargetsInputSchema,
@@ -11,6 +12,12 @@ import {
 
 export function createBucketsRoutes(useCases: BucketsUseCases): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
+
+  router.get("/", async (c) => {
+    const userId = c.get("userId");
+    const result = await useCases.getOverview.execute(userId);
+    return c.json(BucketsOverviewResponseSchema.parse(result), 200);
+  });
 
   router.put("/targets", async (c) => {
     const userId = c.get("userId");

@@ -16,6 +16,7 @@ import {
 } from "@/application/use-cases/backup";
 import {
   BulkAssignBucketsUseCase,
+  GetBucketsOverviewUseCase,
   UpdateBucketTargetsUseCase,
   type BulkAssignBucketsRepositories,
   type UpdateBucketTargetsRepositories,
@@ -278,6 +279,7 @@ export interface WatchlistUseCases {
 }
 
 export interface BucketsUseCases {
+  readonly getOverview: GetBucketsOverviewUseCase;
   readonly updateTargets: UpdateBucketTargetsUseCase;
   readonly bulkAssign: BulkAssignBucketsUseCase;
 }
@@ -651,6 +653,7 @@ export async function createContainer(
         watchlistTags: watchlistTagRepository,
         watchlistAnnualReturns: watchlistAnnualReturnRepository,
         watchlistMonthlyReturns: watchlistMonthlyReturnRepository,
+        bucketTargets: bucketTargetRepository,
       }),
       importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },
@@ -781,6 +784,15 @@ export async function createContainer(
       ),
     },
     buckets: {
+      getOverview: new GetBucketsOverviewUseCase(
+        accountRepository,
+        monthlyFlowRepository,
+        vehicleRepository,
+        valuationRepository,
+        transactionRepository,
+        bucketTargetRepository,
+        clock,
+      ),
       updateTargets: new UpdateBucketTargetsUseCase(bucketsUnitOfWork, clock),
       bulkAssign: new BulkAssignBucketsUseCase(bucketsUnitOfWork, clock),
     },

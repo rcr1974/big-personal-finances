@@ -1,4 +1,12 @@
 import { validateAnnualGoalInvariants } from "@/domain/entities/AnnualGoal";
+import {
+  BUCKET_TOTAL_TARGET_BPS,
+  MAX_BUCKET_BPS,
+  MAX_KID_RISK_LEVEL,
+  MIN_BUCKET_BPS,
+  MIN_KID_RISK_LEVEL,
+  PATRIMONIAL_BUCKET_ORDER,
+} from "@/domain/entities/BucketTarget";
 import { validateTransactionParticipants } from "@/domain/entities/CapitalTransaction";
 import { MAX_WATCHLIST_LINKS } from "@/domain/entities/WatchlistLink";
 import {
@@ -10,6 +18,7 @@ import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
+import { PatrimonialBucketSchema } from "@/shared/contracts/enums.contract";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -90,9 +99,9 @@ export class BackupIntegrityValidator {
     const errors: string[] = [];
 
     const version: number = backup.schemaVersion;
-    if (version !== 1 && version !== 2 && version !== 3) {
+    if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2 o 3.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3 o 4.`,
       );
     }
 
@@ -385,7 +394,11 @@ export class BackupIntegrityValidator {
       }
     }
 
-    if (backup.schemaVersion === 2 || backup.schemaVersion === 3) {
+    if (
+      backup.schemaVersion === 2 ||
+      backup.schemaVersion === 3 ||
+      backup.schemaVersion === 4
+    ) {
       const {
         analysisInstruments,
         instrumentAnnualReturns,
@@ -574,7 +587,7 @@ export class BackupIntegrityValidator {
       }
     }
 
-    if (backup.schemaVersion === 3) {
+    if (backup.schemaVersion === 3 || backup.schemaVersion === 4) {
       const {
         watchlistInstruments,
         watchlistLinks,
@@ -937,6 +950,116 @@ export class BackupIntegrityValidator {
             errors,
             `Rentabilidad mensual Watchlist "${monthly.id}" (returnBps)`,
             monthly.returnBps,
+          );
+        }
+      }
+    }
+
+    if (backup.schemaVersion === 4) {
+      const { accounts, vehicles, bucketTargets } = backup.data;
+
+      // 15. Clasificación de cubo patrimonial y nivel KID (0..7 | null) en cuentas y vehículos
+      for (const account of accounts) {
+        if (
+          account.bucketKey !== null &&
+          !PatrimonialBucketSchema.safeParse(account.bucketKey).success
+        ) {
+          errors.push(
+            `Cuenta "${account.id}" (bucketKey): cubo patrimonial inválido ("${String(account.bucketKey)}").`,
+          );
+        }
+        if (
+          account.kidRiskLevel !== null &&
+          (!Number.isSafeInteger(account.kidRiskLevel) ||
+            account.kidRiskLevel < MIN_KID_RISK_LEVEL ||
+            account.kidRiskLevel > MAX_KID_RISK_LEVEL)
+        ) {
+          errors.push(
+            `Cuenta "${account.id}" (kidRiskLevel): el nivel KID (${String(account.kidRiskLevel)}) debe ser un entero entre ${MIN_KID_RISK_LEVEL} y ${MAX_KID_RISK_LEVEL}.`,
+          );
+        }
+      }
+
+      for (const vehicle of vehicles) {
+        if (
+          vehicle.bucketKey !== null &&
+          !PatrimonialBucketSchema.safeParse(vehicle.bucketKey).success
+        ) {
+          errors.push(
+            `Vehículo "${vehicle.id}" (bucketKey): cubo patrimonial inválido ("${String(vehicle.bucketKey)}").`,
+          );
+        }
+        if (
+          vehicle.kidRiskLevel !== null &&
+          (!Number.isSafeInteger(vehicle.kidRiskLevel) ||
+            vehicle.kidRiskLevel < MIN_KID_RISK_LEVEL ||
+            vehicle.kidRiskLevel > MAX_KID_RISK_LEVEL)
+        ) {
+          errors.push(
+            `Vehículo "${vehicle.id}" (kidRiskLevel): el nivel KID (${String(vehicle.kidRiskLevel)}) debe ser un entero entre ${MIN_KID_RISK_LEVEL} y ${MAX_KID_RISK_LEVEL}.`,
+          );
+        }
+      }
+
+      // 16. Objetivos de cubos (bucketTargets): 0 o 4 filas, unicidad de id y bucketKey, 0..10000 y suma exacta 10000
+      const targetIds = new Set<string>();
+      const seenBucketKeys = new Set<string>();
+      let sumTargetBps = 0;
+
+      for (const target of bucketTargets) {
+        if (targetIds.has(target.id)) {
+          errors.push(`Objetivo de cubo duplicado con id "${target.id}".`);
+        } else {
+          targetIds.add(target.id);
+        }
+
+        if (!PatrimonialBucketSchema.safeParse(target.bucketKey).success) {
+          errors.push(
+            `Objetivo de cubo "${target.id}" (bucketKey): cubo patrimonial inválido ("${String(target.bucketKey)}").`,
+          );
+        } else if (seenBucketKeys.has(target.bucketKey)) {
+          errors.push(
+            `Objetivo de cubo duplicado para el cubo "${target.bucketKey}".`,
+          );
+        } else {
+          seenBucketKeys.add(target.bucketKey);
+        }
+
+        if (
+          !Number.isSafeInteger(target.targetBps) ||
+          target.targetBps < MIN_BUCKET_BPS ||
+          target.targetBps > MAX_BUCKET_BPS
+        ) {
+          errors.push(
+            `Objetivo de cubo "${target.id}" (targetBps): debe ser un entero entre ${MIN_BUCKET_BPS} y ${MAX_BUCKET_BPS}.`,
+          );
+        } else {
+          sumTargetBps += target.targetBps;
+        }
+
+        if (
+          !Number.isSafeInteger(target.toleranceBps) ||
+          target.toleranceBps < MIN_BUCKET_BPS ||
+          target.toleranceBps > MAX_BUCKET_BPS
+        ) {
+          errors.push(
+            `Objetivo de cubo "${target.id}" (toleranceBps): debe ser un entero entre ${MIN_BUCKET_BPS} y ${MAX_BUCKET_BPS}.`,
+          );
+        }
+      }
+
+      if (bucketTargets.length > 0) {
+        if (
+          bucketTargets.length !== PATRIMONIAL_BUCKET_ORDER.length ||
+          seenBucketKeys.size !== PATRIMONIAL_BUCKET_ORDER.length
+        ) {
+          errors.push(
+            "bucketTargets debe estar vacío o incluir exactamente los 4 cubos patrimoniales sin duplicados.",
+          );
+        }
+        if (sumTargetBps !== BUCKET_TOTAL_TARGET_BPS) {
+          errors.push(
+            `bucketTargets: la suma de targetBps (${String(sumTargetBps)}) debe ser exactamente ${BUCKET_TOTAL_TARGET_BPS} (100,00%).`,
           );
         }
       }

@@ -16,6 +16,7 @@ import {
   ListAccountsResponseSchema,
 } from "@/shared/contracts/accounts.contract";
 import {
+  BucketsOverviewResponseSchema,
   BulkAssignBucketsResponseSchema,
   UpdateBucketTargetsResponseSchema,
 } from "@/shared/contracts/buckets.contract";
@@ -255,5 +256,72 @@ describe("Rutas HTTP /api/buckets (S38)", () => {
     );
     expect(vehiclesAfter.vehicles[0]?.bucketKey).toBe("liquid_growth");
     expect(vehiclesAfter.vehicles[0]?.kidRiskLevel).toBe(4);
+  });
+
+  it("GET /api/buckets exige sesión (401), devuelve estado vacío con defaults y refleja activos/objetivos reales (200)", async () => {
+    const unauthRes = await app.request("/api/buckets", {
+      method: "GET",
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(unauthRes.status).toBe(401);
+    expect(ApiErrorSchema.parse(await unauthRes.json()).code).toBe(
+      "UNAUTHORIZED",
+    );
+
+    const emptyRes = await app.request("/api/buckets", {
+      method: "GET",
+      headers: authHeaders(),
+    });
+    expect(emptyRes.status).toBe(200);
+    const emptyBody = BucketsOverviewResponseSchema.parse(
+      await emptyRes.json(),
+    );
+    expect(emptyBody.hasData).toBe(false);
+    expect(emptyBody.hasCustomTargets).toBe(false);
+    expect(emptyBody.buckets.map((b) => b.targetBps)).toEqual([
+      1500, 3500, 4000, 1000,
+    ]);
+
+    // Crear cuenta y vehículo con bucketKey y kidRiskLevel
+    await app.request("/api/accounts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Cuenta Liquidez",
+        institution: "MyInvestor",
+        type: "savings",
+        initialBalanceCents: 300_000,
+        startMonth: "2026-01",
+        bucketKey: "safety_liquidity",
+        kidRiskLevel: 0,
+      }),
+    });
+    await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "ETF Global",
+        type: "etf",
+        institution: "DEGIRO",
+        initialValueCents: 700_000,
+        startMonth: "2026-01",
+        bucketKey: "liquid_growth",
+        kidRiskLevel: 4,
+      }),
+    });
+
+    const populatedRes = await app.request("/api/buckets", {
+      method: "GET",
+      headers: authHeaders(),
+    });
+    expect(populatedRes.status).toBe(200);
+    const populated = BucketsOverviewResponseSchema.parse(
+      await populatedRes.json(),
+    );
+    expect(populated.hasData).toBe(true);
+    expect(populated.kpis.totalPositiveAssetsCents).toBe(1_000_000);
+    expect(populated.buckets[0]?.actualBps).toBe(3000);
+    expect(populated.buckets[2]?.actualBps).toBe(7000);
+    expect(populated.kpis.weightedKidHundredths).toBe(280);
   });
 });

@@ -4,6 +4,7 @@ import type {
   AnalysisInstrument,
   AnnualGoal,
   AppSettings,
+  BucketTarget,
   CapitalTransaction,
   InstrumentAnnualReturn,
   InstrumentMonthlyReturn,
@@ -17,6 +18,7 @@ import type {
   WatchlistTag,
 } from "@/domain/entities";
 import { DEFAULT_CURRENCY } from "@/domain/entities/AppSettings";
+import { sortBucketTargetsCanonical } from "@/domain/entities/BucketTarget";
 import { normalizeWatchlistTag } from "@/domain/entities/WatchlistTag";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -25,6 +27,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -94,6 +97,10 @@ export interface ImportBackupRepositories {
   >;
   readonly watchlistMonthlyReturns: Pick<
     WatchlistMonthlyReturnRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly bucketTargets: Pick<
+    BucketTargetRepository,
     "deleteAllByUser" | "insertMany"
   >;
 }
@@ -181,23 +188,44 @@ export class ImportBackupJsonUseCase {
       updatedAt: nowIso,
     };
 
-    const accounts: Account[] = backup.data.accounts.map((item) => ({
-      ...item,
-      name: item.name.trim(),
-      institution: item.institution.trim(),
-      bucketKey: null,
-      kidRiskLevel: null,
-      userId,
-    }));
-    const vehicles: Vehicle[] = backup.data.vehicles.map((item) => ({
-      ...item,
-      name: item.name.trim(),
-      institution: item.institution.trim(),
-      isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-      bucketKey: null,
-      kidRiskLevel: null,
-      userId,
-    }));
+    const accounts: Account[] =
+      backup.schemaVersion === 4
+        ? backup.data.accounts.map((item) => ({
+            ...item,
+            name: item.name.trim(),
+            institution: item.institution.trim(),
+            bucketKey: item.bucketKey,
+            kidRiskLevel: item.kidRiskLevel,
+            userId,
+          }))
+        : backup.data.accounts.map((item) => ({
+            ...item,
+            name: item.name.trim(),
+            institution: item.institution.trim(),
+            bucketKey: null,
+            kidRiskLevel: null,
+            userId,
+          }));
+    const vehicles: Vehicle[] =
+      backup.schemaVersion === 4
+        ? backup.data.vehicles.map((item) => ({
+            ...item,
+            name: item.name.trim(),
+            institution: item.institution.trim(),
+            isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+            bucketKey: item.bucketKey,
+            kidRiskLevel: item.kidRiskLevel,
+            userId,
+          }))
+        : backup.data.vehicles.map((item) => ({
+            ...item,
+            name: item.name.trim(),
+            institution: item.institution.trim(),
+            isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+            bucketKey: null,
+            kidRiskLevel: null,
+            userId,
+          }));
     const monthlyFlows: MonthlyFlow[] = backup.data.monthlyFlows.map(
       (item) => ({
         ...item,
@@ -355,8 +383,19 @@ export class ImportBackupJsonUseCase {
         orderWatchlistInstrumentsForInsert(mappedWlInstruments);
     }
 
+    const bucketTargets: BucketTarget[] =
+      backup.schemaVersion === 4
+        ? sortBucketTargetsCanonical(
+            backup.data.bucketTargets.map((item) => ({
+              ...item,
+              userId,
+            })),
+          )
+        : [];
+
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (14 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (15 tablas de datos)
+      await repos.bucketTargets.deleteAllByUser(userId);
       await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
       await repos.watchlistAnnualReturns.deleteAllByUser(userId);
       await repos.watchlistTags.deleteAllByUser(userId);
@@ -372,7 +411,7 @@ export class ImportBackupJsonUseCase {
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
 
-      // Orden estricto de inserción por FKs: padres -> hijos (15 tablas)
+      // Orden estricto de inserción por FKs: padres -> hijos (16 tablas)
       await repos.settings.upsert(userId, restoredSettings);
       await repos.accounts.insertMany(userId, accounts);
       await repos.vehicles.insertMany(userId, vehicles);
@@ -400,6 +439,7 @@ export class ImportBackupJsonUseCase {
         userId,
         watchlistMonthlyReturns,
       );
+      await repos.bucketTargets.insertMany(userId, bucketTargets);
     });
 
     return ImportBackupResponseSchema.parse({

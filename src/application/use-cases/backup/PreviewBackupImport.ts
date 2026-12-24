@@ -3,6 +3,7 @@ import type {
   AccountRepository,
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -53,6 +54,7 @@ export interface PreviewBackupRepositories {
     WatchlistMonthlyReturnRepository,
     "countByUser"
   >;
+  readonly bucketTargets: Pick<BucketTargetRepository, "countByUser">;
 }
 
 export class PreviewBackupImportUseCase {
@@ -81,6 +83,7 @@ export class PreviewBackupImportUseCase {
       watchlistTags,
       watchlistAnnualReturns,
       watchlistMonthlyReturns,
+      bucketTargets,
     ] = await Promise.all([
       this.repositories.accounts.countByUser(userId),
       this.repositories.monthlyFlows.countByUser(userId),
@@ -96,6 +99,7 @@ export class PreviewBackupImportUseCase {
       this.repositories.watchlistTags.countByUser(userId),
       this.repositories.watchlistAnnualReturns.countByUser(userId),
       this.repositories.watchlistMonthlyReturns.countByUser(userId),
+      this.repositories.bucketTargets.countByUser(userId),
     ]);
 
     const currentCounts = {
@@ -113,6 +117,7 @@ export class PreviewBackupImportUseCase {
       watchlistTags,
       watchlistAnnualReturns,
       watchlistMonthlyReturns,
+      bucketTargets,
     };
 
     const validation = validateBackupPayload(rawPayload);

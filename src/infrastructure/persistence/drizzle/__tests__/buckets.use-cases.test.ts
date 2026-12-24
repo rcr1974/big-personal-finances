@@ -312,4 +312,176 @@ describe("Casos de uso de Cubos Patrimoniales S38 (SQLite :memory: con migracion
       expect(vehBAfter?.kidRiskLevel).toBeNull();
     });
   });
+
+  describe("GetBucketsOverview (S39)", () => {
+    it("cuadra al céntimo con GetDashboardSnapshot, refleja objetivos custom, asignaciones y calcula YTD + histórico en SQLite real", async () => {
+      // Crear cuentas y vehículos con actividad en 2025 y 2026
+      const accSafety = await container.useCases.accounts.create.execute(
+        USER_A,
+        {
+          name: "Cuenta Remunerada",
+          institution: "MyInvestor",
+          type: "savings",
+          initialBalanceCents: 1_000_000,
+          startMonth: "2025-01",
+          bucketKey: "safety_liquidity",
+          kidRiskLevel: 0,
+        },
+      );
+      const accNegative = await container.useCases.accounts.create.execute(
+        USER_A,
+        {
+          name: "Cuenta Descubierto",
+          institution: "BBVA",
+          type: "checking",
+          initialBalanceCents: -25_000,
+          startMonth: "2025-01",
+          bucketKey: "safety_liquidity",
+          kidRiskLevel: 0,
+        },
+      );
+      const vehDef = await container.useCases.vehicles.create.execute(USER_A, {
+        name: "Fondo Renta Fija",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 1_000_000,
+        startMonth: "2025-01",
+        bucketKey: "defensive_income",
+        kidRiskLevel: 2,
+      });
+      const vehGrowth = await container.useCases.vehicles.create.execute(
+        USER_A,
+        {
+          name: "Vanguard Global Stock",
+          type: "fund",
+          institution: "MyInvestor",
+          initialValueCents: 0,
+          startMonth: "2026-02",
+          bucketKey: null,
+          kidRiskLevel: null,
+        },
+      );
+
+      // Flujo 2025-12 cerrado (+100_000 ahorro neto en accSafety)
+      await container.useCases.monthlyFlows.upsert.execute(
+        USER_A,
+        accSafety.id,
+        "2025-12",
+        {
+          incomeCents: 250_000,
+          expenseCents: 150_000,
+          adjustmentCents: 0,
+        },
+      );
+
+      // Valoraciones reales 2025-12 y 2026-04 + switch 2026-02 entre vehDef y vehGrowth
+      await container.useCases.valuations.upsert.execute(
+        USER_A,
+        vehDef.id,
+        "2025-12",
+        { totalValueCents: 1_050_000 },
+      );
+      await container.useCases.transactions.record.execute(USER_A, {
+        date: "2026-02-10",
+        type: "switch",
+        sourceVehicleId: vehDef.id,
+        targetVehicleId: vehGrowth.id,
+        amountCents: 400_000,
+      });
+      await container.useCases.valuations.upsert.execute(
+        USER_A,
+        vehDef.id,
+        "2026-04",
+        { totalValueCents: 670_000 },
+      );
+      await container.useCases.valuations.upsert.execute(
+        USER_A,
+        vehGrowth.id,
+        "2026-04",
+        { totalValueCents: 440_000 },
+      );
+
+      // 1. Antes de asignar vehGrowth ni guardar objetivos custom
+      const initialOverview =
+        await container.useCases.buckets.getOverview.execute(USER_A);
+      const dashboardSnapshot =
+        await container.useCases.dashboard.getSnapshot.execute(USER_A);
+
+      // Cuadre exacto al céntimo con el patrimonio positivo del Dashboard (excluyendo accNegative)
+      expect(initialOverview.kpis.totalPositiveAssetsCents).toBe(
+        dashboardSnapshot.distribution.totalPositiveAssetsCents,
+      );
+      expect(initialOverview.kpis.totalPositiveAssetsCents).toBe(2_210_000);
+      expect(initialOverview.hasData).toBe(true);
+      expect(initialOverview.hasCustomTargets).toBe(false);
+      expect(initialOverview.unassigned.assetsCount).toBe(1);
+      expect(initialOverview.unassigned.valueCents).toBe(440_000);
+      expect(initialOverview.kpis.missingKidAssetsCount).toBe(1);
+      expect(
+        initialOverview.allAssignableAssets.some((a) => a.id === accNegative.id),
+      ).toBe(true);
+
+      // 2. Asignar vehGrowth a liquid_growth (KID 5) y guardar objetivos custom
+      await container.useCases.buckets.bulkAssign.execute(USER_A, {
+        assignments: [
+          {
+            assetKind: "vehicle",
+            id: vehGrowth.id,
+            bucketKey: "liquid_growth",
+            kidRiskLevel: 5,
+          },
+        ],
+      });
+      await container.useCases.buckets.updateTargets.execute(USER_A, {
+        targets: [
+          { bucketKey: "safety_liquidity", targetBps: 5000, toleranceBps: 500 },
+          { bucketKey: "defensive_income", targetBps: 3000, toleranceBps: 500 },
+          { bucketKey: "liquid_growth", targetBps: 2000, toleranceBps: 500 },
+          {
+            bucketKey: "alternatives_illiquid",
+            targetBps: 0,
+            toleranceBps: 500,
+          },
+        ],
+      });
+
+      const updatedOverview =
+        await container.useCases.buckets.getOverview.execute(USER_A);
+      expect(updatedOverview.hasCustomTargets).toBe(true);
+      expect(updatedOverview.unassigned.assetsCount).toBe(0);
+      expect(updatedOverview.kpis.missingKidAssetsCount).toBe(0);
+      expect(updatedOverview.kpis.rebalanceRequiredCount).toBe(0);
+
+      // Verificar rendimiento anual YTD (2026) + histórico (2025)
+      expect(updatedOverview.annualPerformance.map((r) => r.year)).toEqual([
+        2026, 2025,
+      ]);
+      expect(updatedOverview.annualPerformance[0]?.isYtd).toBe(true);
+      expect(
+        updatedOverview.annualPerformance[0]?.byBucket.safety_liquidity
+          .gainLossCents,
+      ).toBe(0);
+      expect(
+        updatedOverview.annualPerformance[0]?.byBucket.defensive_income
+          .returnBps,
+      ).toBe(250);
+      expect(
+        updatedOverview.annualPerformance[0]?.byBucket.liquid_growth.returnBps,
+      ).toBe(1600);
+      expect(updatedOverview.annualPerformance[0]?.total.gainLossCents).toBe(
+        60_000,
+      );
+      expect(updatedOverview.annualPerformance[1]?.isYtd).toBe(false);
+      expect(
+        updatedOverview.annualPerformance[1]?.byBucket.defensive_income
+          .returnBps,
+      ).toBe(500);
+
+      // Aislamiento de USER_B (sin datos)
+      const userBOverview =
+        await container.useCases.buckets.getOverview.execute(USER_B);
+      expect(userBOverview.hasData).toBe(false);
+      expect(userBOverview.kpis.totalPositiveAssetsCents).toBe(0);
+    });
+  });
 });
