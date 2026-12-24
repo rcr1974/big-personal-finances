@@ -185,6 +185,10 @@ describe("WatchlistFormDrawer", () => {
     await user.click(tickerInput);
     await user.paste("fseq");
 
+    const yahooTickerInput = screen.getByLabelText(/Ticker Yahoo Finance/i);
+    await user.click(yahooTickerInput);
+    await user.paste("0p0000t79m.f");
+
     const morningstarIdInput = screen.getByLabelText(/ID de Morningstar/i);
     await user.click(morningstarIdInput);
     await user.paste("f00000lk2q");
@@ -277,6 +281,7 @@ describe("WatchlistFormDrawer", () => {
         name: "Fundsmith Equity T EUR",
         isin: "LU0690375182",
         ticker: "FSEQ",
+        yahooTicker: "0P0000T79M.F",
         morningstarId: "F00000LK2Q",
         type: "fund",
         assetManager: "Fundsmith",

@@ -87,7 +87,7 @@ const VEHICLES_RESPONSE: ListVehiclesResponseDto = {
       id: VEHICLE_FREE_ID,
       name: "Vanguard S&P 500 UCITS",
       isinOrTicker: "IE00BFMXXD54",
-      yahooTicker: null,
+      yahooTicker: "VUAA.DE",
       type: "etf",
       institution: "Interactive Brokers",
       initialValueCents: 500000,
@@ -160,13 +160,14 @@ describe("InstrumentFormDrawer", () => {
     });
     await user.click(freeOption);
 
-    // Pre-rellena nombre, ISIN y tipo automáticamente
+    // Pre-rellena nombre, ISIN, ticker Yahoo y tipo automáticamente
     expect(screen.getByLabelText(/Nombre del instrumento/i)).toHaveValue(
       "Vanguard S&P 500 UCITS",
     );
-    expect(screen.getByLabelText(/ISIN o Ticker/i)).toHaveValue(
-      "IE00BFMXXD54",
-    );
+    expect(screen.getByLabelText(/^ISIN/i)).toHaveValue("IE00BFMXXD54");
+    expect(
+      screen.getByLabelText(/Ticker Yahoo Finance/i),
+    ).toHaveValue("VUAA.DE");
 
     await user.type(screen.getByLabelText(/Notas/i), "Acumulación EUR");
 
@@ -178,6 +179,7 @@ describe("InstrumentFormDrawer", () => {
       expect(onSubmit).toHaveBeenCalledWith({
         name: "Vanguard S&P 500 UCITS",
         isinOrTicker: "IE00BFMXXD54",
+        yahooTicker: "VUAA.DE",
         type: "etf",
         linkedVehicleId: VEHICLE_FREE_ID,
         notes: "Acumulación EUR",
@@ -219,9 +221,10 @@ describe("InstrumentFormDrawer", () => {
     expect(screen.getByLabelText(/Nombre del instrumento/i)).toHaveValue(
       "Nombre Personalizado ETF",
     );
-    expect(screen.getByLabelText(/ISIN o Ticker/i)).toHaveValue(
-      "IE00BFMXXD54",
-    );
+    expect(screen.getByLabelText(/^ISIN/i)).toHaveValue("IE00BFMXXD54");
+    expect(
+      screen.getByLabelText(/Ticker Yahoo Finance/i),
+    ).toHaveValue("VUAA.DE");
 
     await user.click(
       screen.getByRole("button", { name: "Crear instrumento" }),
@@ -231,6 +234,7 @@ describe("InstrumentFormDrawer", () => {
         expect.objectContaining({
           name: "Nombre Personalizado ETF",
           isinOrTicker: "IE00BFMXXD54",
+          yahooTicker: "VUAA.DE",
           type: "etf",
           linkedVehicleId: VEHICLE_FREE_ID,
         }),
@@ -293,7 +297,8 @@ describe("InstrumentFormDrawer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
 
     await user.type(nameInput, "S&P 500 Net EUR");
-    await user.type(screen.getByLabelText(/ISIN o Ticker/i), "SPX");
+    await user.type(screen.getByLabelText(/^ISIN/i), "SPX");
+    await user.type(screen.getByLabelText(/Ticker Yahoo Finance/i), "^gspc");
     await user.type(screen.getByLabelText(/Notas/i), "Referencia EE. UU.");
 
     await user.click(
@@ -304,6 +309,7 @@ describe("InstrumentFormDrawer", () => {
       expect(onSubmit).toHaveBeenCalledWith({
         name: "S&P 500 Net EUR",
         isinOrTicker: "SPX",
+        yahooTicker: "^GSPC",
         type: "index",
         linkedVehicleId: null,
         notes: "Referencia EE. UU.",
@@ -345,6 +351,7 @@ describe("InstrumentFormDrawer", () => {
       expect(onSubmit).toHaveBeenCalledWith({
         name: "Fidelity MSCI World Actualizado",
         isinOrTicker: "IE00BYX5NX33",
+        yahooTicker: null,
         type: "fund",
         linkedVehicleId: VEHICLE_ID,
         notes: "Fondo global",

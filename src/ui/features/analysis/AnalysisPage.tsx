@@ -1,4 +1,11 @@
-import { ChartNoAxesCombined, Plus, Search, Upload, X } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  CloudDownload,
+  Plus,
+  Search,
+  Upload,
+  X,
+} from "lucide-react";
 import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -50,6 +57,7 @@ import {
   ManualReturnsDrawer,
   type ManualReturnsDrawerTab,
 } from "@/ui/components/domain/historical/ManualReturnsDrawer";
+import { YahooMarketDataDialog } from "@/ui/components/domain/historical/YahooMarketDataDialog";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 import { cn } from "@/ui/lib/utils";
 
@@ -94,6 +102,11 @@ export function AnalysisPage() {
 
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
   const [csvDefaultInstrumentId, setCsvDefaultInstrumentId] = useState<
+    string | null
+  >(null);
+
+  const [yahooDialogOpen, setYahooDialogOpen] = useState(false);
+  const [yahooDefaultInstrumentId, setYahooDefaultInstrumentId] = useState<
     string | null
   >(null);
 
@@ -420,6 +433,11 @@ export function AnalysisPage() {
     setCsvDialogOpen(true);
   }
 
+  function handleOpenYahooImport(targetInstrument?: AnalysisInstrumentDto) {
+    setYahooDefaultInstrumentId(targetInstrument?.id ?? null);
+    setYahooDialogOpen(true);
+  }
+
   async function handleSubmitBatchYear(input: UpsertAnnualReturnsByYearInput) {
     setBatchSubmitError(null);
     try {
@@ -506,6 +524,15 @@ export function AnalysisPage() {
           >
             <Upload className="h-4 w-4" />
             Importar CSV
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={allInstruments.length === 0}
+            onClick={() => handleOpenYahooImport()}
+          >
+            <CloudDownload className="h-4 w-4" />
+            Importar Yahoo
           </Button>
           <Button type="button" onClick={handleOpenCreateInstrument}>
             <Plus className="h-4 w-4" />
@@ -785,6 +812,7 @@ export function AnalysisPage() {
               setManualDrawerInstrument(instrument);
             }}
             onImportCsv={(instrument) => handleOpenCsvImport(instrument)}
+            onImportYahoo={(instrument) => handleOpenYahooImport(instrument)}
             onViewDetail={(instrument) => {
               void navigate(`/analysis/${instrument.id}`);
             }}
@@ -855,6 +883,16 @@ export function AnalysisPage() {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
           );
+        }}
+      />
+
+      <YahooMarketDataDialog
+        open={yahooDialogOpen}
+        onOpenChange={setYahooDialogOpen}
+        defaultScope="analysis"
+        defaultInstrumentId={yahooDefaultInstrumentId}
+        onImported={(message) => {
+          toast.success(message);
         }}
       />
 

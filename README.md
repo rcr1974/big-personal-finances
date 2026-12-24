@@ -1,6 +1,6 @@
 # Finanzas Personales — MVP v1.0 (Local-First)
 
-Aplicación web **local-first** de gestión patrimonial, flujo mensual, cartera de inversiones, objetivos anuales, cubos patrimoniales, análisis histórico de cartera y Watchlist de instrumentos financieros diseñada bajo **Spec-Driven Development (SDD)**, **Arquitectura Hexagonal** y **TDD estricto**. Todos los datos residen en una base de datos SQLite local (`data/finanzas.db`) con exportación/importación portable en JSON (`schemaVersion: 4` desde Spec 16, retrocompatible con `schemaVersion: 1`, `2` y `3`).
+Aplicación web **local-first** de gestión patrimonial, flujo mensual, cartera de inversiones, objetivos anuales, cubos patrimoniales, análisis histórico de cartera y Watchlist de instrumentos financieros diseñada bajo **Spec-Driven Development (SDD)**, **Arquitectura Hexagonal** y **TDD estricto**. Todos los datos residen en una base de datos SQLite local (`data/finanzas.db`) con exportación/importación portable en JSON (`schemaVersion: 5` desde Spec 17, retrocompatible con `schemaVersion: 1`, `2`, `3` y `4`).
 
 ---
 
@@ -21,11 +21,11 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 |---|---|
 | `AGENTS.md` | Guardrails obligatorios, árbol de carpetas, fronteras ESLint, TDD y `pnpm verify`. |
 | `docs/architecture.md` | Arquitectura hexagonal, flujo de datos, decisiones técnicas (ADRs) y estrategia de testing. |
-| `docs/blueprint.md` | Roadmap de las 17 Specs / 40 sesiones (`S01`–`S40`), glosario único de las 16 tablas, enums y mapa REST. |
+| `docs/blueprint.md` | Roadmap de las 18 Specs / 43 sesiones (`S01`–`S43`), glosario único de las 16 tablas, enums y mapa REST. |
 | `docs/design/design.md` | Sistema de diseño (*Minimalismo Suave*), tokens Tailwind v4, reglas Recharts y arquitectura UI de 3 niveles. |
-| `docs/design/screens/` | 16 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `16-bucket-assign-and-kid-drawer.png`). |
-| `docs/specs/00..16-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
-| `docs/sample-data/synthetic-5y.backup.json` | Copia de seguridad sintética de 5 años (`schemaVersion: 4`) lista para importar y probar toda la app. |
+| `docs/design/screens/` | 18 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `18-yahoo-monthly-batch.png`). |
+| `docs/specs/00..17-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
+| `docs/sample-data/synthetic-5y.backup.json` | Copia de seguridad sintética de 5 años (`schemaVersion: 5`) lista para importar y probar toda la app. |
 
 ---
 
@@ -38,15 +38,16 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 - **Cartera de inversiones** con valoraciones mensuales, *carry-forward*, traspasos neutros, ficha individual de vehículo y gráficas *Valor vs. Aportado*.
 - **Asistente de Cierre Mensual** en 4 pasos con detector de erratas configurable (±25%) y cierre rápido de meses sin actividad.
 - **Objetivos anuales** (`annual_savings`, `net_worth_target`, `spending_cap`) con barra de ritmo esperado.
-- **Dashboard patrimonial** consolidado, **backup JSON portable** (`schemaVersion: 4` desde Spec 16, retrocompatible `v1`/`v2`/`v3`) y arranque local en modo ventana (`scripts/start-app.ps1`).
+- **Dashboard patrimonial** consolidado, **backup JSON portable** (`schemaVersion: 5` desde Spec 17, retrocompatible `v1`/`v2`/`v3`/`v4`) y arranque local en modo ventana (`scripts/start-app.ps1`).
 - **Cubos patrimoniales y nivel de riesgo KID (`Spec 16`):** clasificación 1:1 de cuentas y vehículos en 4 cubos fijos (*Seguridad y liquidez*, *Renta defensiva y generación de renta*, *Crecimiento líquido*, *Alternativos e ilíquidos*) con indicador de riesgo **KID (`0–7`)**, objetivos y bandas de tolerancia absolutas configurables (`Σ = 100%`), detección de rebalanceo con ajuste sugerido en `€`, gráfica comparativa *Real vs. Objetivo* y tabla de rentabilidad anual (`YTD` + histórico) calculada por Modified Dietz en aritmética entera.
 - **Análisis histórico de Cartera (`Specs 12–14`):** seguimiento del *track record* histórico puro de los vehículos presentes en Cartera e índices de referencia (con **MSCI World EUR Acumulación** precargado `2001–2025`), comparador anual tipo Excel con edición inline, gráficas comparativas (barras y líneas), detalle mensual por año y carga manual o desde CSV con ayuda de formato (Investing.com ES y Yahoo Finance `Adj Close`), 100 % aislado del patrimonio personal.
 - **Watchlist de instrumentos (`Specs 14–15`):** catálogo desacoplado para seguimiento histórico de fondos, ETF, acciones, planes de pensiones e índices (estén o no en cartera) con ficha enriquecida (ISIN, ticker, ID Morningstar, gestora, TER, benchmark, descripción, notas, etiquetas personales y enlaces seguros `https://`), mismas gráficas/tablas comparativas que Análisis con filtros por categoría/etiqueta/cartera, importación CSV y copia atómica de históricos hacia Análisis cuando el vehículo forma parte de la Cartera.
+- **Carga histórica y mensual bajo demanda desde Yahoo Finance (`Spec 17`):** consulta explícita en 2 fases (*Consultar y previsualizar → Seleccionar e integrar*) mediante `yahoo-finance2` en el backend para importar históricos por rango (mensual o anual) y actualizaciones mensuales en lote entre Análisis y Watchlist, usando el último día hábil con cierre ajustado (`Adj Close`), detección explícita de conflictos contra BD, aviso no bloqueante ante divisas ≠ `EUR` y separación limpia entre **ISIN** (tablas) y **Ticker Yahoo Finance** (formularios y fichas de detalle), 100 % aislado del patrimonio personal.
 
 ### Fuera de alcance (Prohibido implementar por iniciativa propia)
 - Categorización granular de gastos ticket a ticket o presupuestos por subcategorías (supermercado, ocio, etc.).
 - Conexión bancaria automática (Open Banking / PSD2) o importación automática de extractos CSV/Excel bancarios (la carga CSV manual de series históricas de instrumentos de Spec 13 sí está soportada de forma offline).
-- Descarga automática de cotizaciones de mercado en tiempo real, APIs externas, scraping o cálculo fiscal (IRPF, FIFO, plusvalías).
+- Descarga automática en segundo plano / *polling* de cotizaciones en tiempo real, modificación automática de valoraciones patrimoniales, scraping HTML o cálculo fiscal (IRPF, FIFO, plusvalías). (La consulta puntual **bajo demanda** a Yahoo Finance de Spec 17 opera únicamente sobre históricos puros de Análisis y Watchlist).
 - Cálculo financiero personal avanzado de TIR / MWRR / TWRR / Sharpe o drawdown intranual a partir de datos anuales.
 - Multi-divisa (moneda única `EUR` e interfaz 100% en `es-ES`).
 - Autenticación remota, nube o empaquetado nativo Tauri/Electron (preparado arquitectónicamente vía `userId` y puertos `async`, pero fuera de esta versión).
@@ -91,5 +92,5 @@ Ejecuta `scripts/start-app.ps1` (o crea un acceso directo en el escritorio apunt
 ## 5. Datos Locales y Copias de Seguridad
 
 - La base de datos SQLite se guarda en `data/finanzas.db` (excluida de Git).
-- Realiza copias periódicas desde **Ajustes y Datos → Exportar copia JSON**. El archivo generado es autocontenido (`schemaVersion: 4` desde Spec 16, compatible con importación `schemaVersion: 1`, `2` y `3`) y puede restaurarse de forma atómica en cualquier momento.
+- Realiza copias periódicas desde **Ajustes y Datos → Exportar copia JSON**. El archivo generado es autocontenido (`schemaVersion: 5` desde Spec 17, compatible con importación `schemaVersion: 1`, `2`, `3` y `4`) y puede restaurarse de forma atómica en cualquier momento.
 - **Dataset de prueba listo para importar (5 años de histórico):** el repositorio incluye `docs/sample-data/synthetic-5y.backup.json` con 5 años cerrados completos + el mes en curso abierto cubriendo las 16 tablas, todos los enums y los principales casos borde. Puedes importarlo desde **Ajustes y Datos → Importar copia JSON**, o generar un horizonte distinto (`1..20` años) ejecutando `pnpm run sample-data:generate -- --years <N>` (admite también `--as-of YYYY-MM-DD` y `--out <ruta>`) y validarlo con `pnpm run sample-data:validate -- --file <ruta>`.

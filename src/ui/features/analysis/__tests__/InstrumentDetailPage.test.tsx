@@ -59,7 +59,7 @@ function createDetailResponse(selectedYear = 2026): InstrumentDetailResponseDto 
       id: INSTRUMENT_ID,
       name: "Vanguard S&P 500 UCITS ETF",
       isinOrTicker: "IE00B3XXRP09",
-      yahooTicker: null,
+      yahooTicker: "VUSA.DE",
       type: "etf",
       linkedVehicleId: VEHICLE_ID,
       linkedVehicleName: "Vanguard S&P 500 Cartera",
@@ -150,6 +150,9 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
           instruments: [createDetailResponse().instrument],
         });
       }
+      if (url.pathname === "/api/watchlist") {
+        return createJsonResponse({ instruments: [] });
+      }
       if (url.pathname === "/api/vehicles") {
         return createJsonResponse({
           vehicles: [],
@@ -182,6 +185,7 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
     expect(portfolioLink).toHaveAttribute("href", `/portfolio/${VEHICLE_ID}`);
 
     expect(screen.getByText(/IE00B3XXRP09 · EUR \(Acumulación\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Yahoo:\s*VUSA\.DE/i)).toBeInTheDocument();
 
     // 4 KPIs
     expect(screen.getByText("CAGR (años con datos)")).toBeInTheDocument();
@@ -217,6 +221,13 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
     await user.click(screen.getByRole("button", { name: /Importar CSV/i }));
     expect(
       await screen.findByText("Importar históricos desde CSV"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // Abrir modal Importar Yahoo
+    await user.click(screen.getByRole("button", { name: /Importar Yahoo/i }));
+    expect(
+      await screen.findByText("Importar datos desde Yahoo Finance"),
     ).toBeInTheDocument();
   });
 

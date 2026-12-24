@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowUpRight,
+  CloudDownload,
   FileSearch,
   MoreHorizontal,
   SlidersHorizontal,
@@ -49,6 +50,7 @@ import {
 } from "@/ui/components/domain/historical/ManualReturnsDrawer";
 import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
 import { MonthlyYearChart } from "@/ui/components/domain/historical/MonthlyYearChart";
+import { YahooMarketDataDialog } from "@/ui/components/domain/historical/YahooMarketDataDialog";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 
 function resolveKpiTone(bps: number | null | undefined): KpiCardTone {
@@ -81,6 +83,7 @@ export function InstrumentDetailPage() {
   );
 
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [yahooDialogOpen, setYahooDialogOpen] = useState(false);
 
   const [metadataDrawerOpen, setMetadataDrawerOpen] = useState(false);
   const [metadataSubmitError, setMetadataSubmitError] = useState<string | null>(
@@ -337,6 +340,12 @@ export function InstrumentDetailPage() {
                     EUR (Acumulación)
                   </span>
 
+                  {instrument.yahooTicker !== null && (
+                    <span className="rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink-secondary">
+                      Yahoo: {instrument.yahooTicker}
+                    </span>
+                  )}
+
                   {instrument.linkedVehicleId !== null && (
                     <Link
                       to={`/portfolio/${instrument.linkedVehicleId}`}
@@ -369,11 +378,20 @@ export function InstrumentDetailPage() {
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 disabled={instrument === null}
                 onClick={() => setCsvDialogOpen(true)}
               >
                 <Upload className="h-4 w-4" />
                 Importar CSV
+              </Button>
+              <Button
+                type="button"
+                disabled={instrument === null}
+                onClick={() => setYahooDialogOpen(true)}
+              >
+                <CloudDownload className="h-4 w-4" />
+                Importar Yahoo
               </Button>
 
               {instrument !== null && (
@@ -527,6 +545,16 @@ export function InstrumentDetailPage() {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
           );
+        }}
+      />
+
+      <YahooMarketDataDialog
+        open={yahooDialogOpen}
+        onOpenChange={setYahooDialogOpen}
+        defaultScope="analysis"
+        defaultInstrumentId={instrument?.id ?? null}
+        onImported={(message) => {
+          toast.success(message);
         }}
       />
 

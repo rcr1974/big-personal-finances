@@ -247,7 +247,7 @@ describe("ManualReturnsDrawer", () => {
     });
   });
 
-  it("soporta instrumentos de Watchlist mostrando ISIN, ticker y Morningstar ID en la descripción", () => {
+  it("soporta instrumentos de Watchlist priorizando el ISIN en la descripción", () => {
     render(
       <ManualReturnsDrawer
         open={true}
@@ -261,9 +261,7 @@ describe("ManualReturnsDrawer", () => {
     );
 
     expect(
-      screen.getByText(
-        "Fidelity MSCI World Index · IE00BYX5NX33 · FMWI · F00000X06T",
-      ),
+      screen.getByText("Fidelity MSCI World Index · IE00BYX5NX33"),
     ).toBeInTheDocument();
   });
 

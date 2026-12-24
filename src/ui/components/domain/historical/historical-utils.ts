@@ -23,6 +23,7 @@ export interface HistoricalInstrumentLike {
   readonly isinOrTicker?: string | null | undefined;
   readonly isin?: string | null | undefined;
   readonly ticker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly morningstarId?: string | null | undefined;
   readonly linkedVehicleName?: string | null | undefined;
   readonly inPortfolio?: boolean | undefined;
@@ -93,7 +94,7 @@ export function getInstrumentBadgeLabel(
 export function getInstrumentIdentifierText(
   instrument: Pick<
     HistoricalInstrumentLike,
-    "isinOrTicker" | "isin" | "ticker" | "morningstarId"
+    "isinOrTicker" | "isin" | "ticker" | "yahooTicker" | "morningstarId"
   >,
 ): string | null {
   if (
@@ -101,16 +102,23 @@ export function getInstrumentIdentifierText(
     instrument.isinOrTicker !== null &&
     instrument.isinOrTicker.trim().length > 0
   ) {
-    return instrument.isinOrTicker;
+    return instrument.isinOrTicker.trim();
   }
 
-  const parts = [instrument.isin, instrument.ticker, instrument.morningstarId]
-    .filter(
-      (part): part is string =>
-        part !== undefined && part !== null && part.trim().length > 0,
-    );
+  if (
+    instrument.isin !== undefined &&
+    instrument.isin !== null &&
+    instrument.isin.trim().length > 0
+  ) {
+    return instrument.isin.trim();
+  }
 
-  return parts.length > 0 ? parts.join(" · ") : null;
+  const fallback = [instrument.ticker, instrument.morningstarId].filter(
+    (part): part is string =>
+      part !== undefined && part !== null && part.trim().length > 0,
+  );
+
+  return fallback.length > 0 ? fallback.join(" · ") : null;
 }
 
 export function getReturnSourceLabel(source: ReturnSource | null): string {
@@ -227,7 +235,7 @@ export function normalizeSearchText(value: string): string {
 export function matchesInstrumentSearch(
   instrument: Pick<
     HistoricalInstrumentLike,
-    "name" | "isinOrTicker" | "isin" | "ticker" | "morningstarId"
+    "name" | "isinOrTicker" | "isin" | "ticker" | "yahooTicker" | "morningstarId"
   >,
   query: string,
 ): boolean {
@@ -241,6 +249,7 @@ export function matchesInstrumentSearch(
     instrument.isinOrTicker,
     instrument.isin,
     instrument.ticker,
+    instrument.yahooTicker,
     instrument.morningstarId,
   ];
 
@@ -296,6 +305,30 @@ export function formatMonthYearLabel(period: string): string {
   const monthIndex = Number.parseInt(match[2], 10) - 1;
   const label = MONTH_SHORT_LABELS[monthIndex];
   return label !== undefined ? `${label} ${match[1]}` : period;
+}
+
+export function formatIsoDateShortEs(isoDate: string | null): string {
+  if (isoDate === null) {
+    return "—";
+  }
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(
+    isoDate.trim(),
+  );
+  if (
+    match === null ||
+    match[1] === undefined ||
+    match[2] === undefined ||
+    match[3] === undefined
+  ) {
+    return isoDate;
+  }
+  const day = Number.parseInt(match[3], 10);
+  const monthIndex = Number.parseInt(match[2], 10) - 1;
+  const monthShort = MONTH_SHORT_LABELS[monthIndex];
+  if (monthShort === undefined) {
+    return isoDate;
+  }
+  return `${day} ${monthShort.toLowerCase()} ${match[1]}`;
 }
 
 export function formatFileSizeEs(bytes: number): string {

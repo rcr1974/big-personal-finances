@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { KidRiskLevelSchema } from "@/shared/contracts/buckets.contract";
-import { YearMonthSchema } from "@/shared/contracts/common.contract";
+import {
+  OptionalYahooTickerInputSchema,
+  YearMonthSchema,
+} from "@/shared/contracts/common.contract";
 import {
   type PatrimonialBucket,
   PatrimonialBucketSchema,
@@ -47,6 +50,17 @@ const VehicleFormSchema = z.object({
     .min(1, "El nombre es obligatorio")
     .max(100, "Máximo 100 caracteres"),
   isinOrTicker: z.string().trim().max(24, "Máximo 24 caracteres"),
+  yahooTicker: z.string().superRefine((raw, ctx) => {
+    const parsed = OptionalYahooTickerInputSchema.safeParse(raw);
+    if (!parsed.success) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          parsed.error.issues[0]?.message ??
+          "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F)",
+      });
+    }
+  }),
   type: VehicleTypeSchema,
   institution: z
     .string()
@@ -94,6 +108,7 @@ function getDefaultValues(
     return {
       name: vehicle.name,
       isinOrTicker: vehicle.isinOrTicker ?? "",
+      yahooTicker: vehicle.yahooTicker ?? "",
       type: vehicle.type,
       institution: vehicle.institution,
       initialValueCents: vehicle.initialValueCents,
@@ -108,6 +123,7 @@ function getDefaultValues(
   return {
     name: "",
     isinOrTicker: "",
+    yahooTicker: "",
     type: "fund",
     institution: "",
     initialValueCents: 0,
@@ -188,6 +204,7 @@ export function VehicleDrawer({
       name: values.name,
       isinOrTicker:
         values.isinOrTicker.length > 0 ? values.isinOrTicker : null,
+      yahooTicker: values.yahooTicker,
       type: values.type,
       institution: values.institution,
       initialValueCents: values.initialValueCents,
@@ -277,7 +294,7 @@ export function VehicleDrawer({
               htmlFor="vehicle-isin"
               className="block text-[13px] font-medium text-ink-primary"
             >
-              ISIN o Ticker (opcional)
+              ISIN (opcional)
             </label>
             <Input
               id="vehicle-isin"
@@ -305,6 +322,45 @@ export function VehicleDrawer({
             )}
           </div>
 
+          <div className="space-y-1.5">
+            <label
+              htmlFor="vehicle-yahoo-ticker"
+              className="block text-[13px] font-medium text-ink-primary"
+            >
+              Ticker Yahoo Finance (opcional)
+            </label>
+            <Input
+              id="vehicle-yahoo-ticker"
+              placeholder="Ej. VWCE.DE o 0P00000RQC.F"
+              maxLength={24}
+              className="font-mono uppercase"
+              aria-invalid={
+                errors.yahooTicker !== undefined ? "true" : undefined
+              }
+              aria-describedby={
+                errors.yahooTicker !== undefined
+                  ? "vehicle-yahoo-ticker-error"
+                  : undefined
+              }
+              {...register("yahooTicker")}
+            />
+            {errors.yahooTicker?.message !== undefined ? (
+              <p
+                id="vehicle-yahoo-ticker-error"
+                role="alert"
+                className="text-xs text-negative"
+              >
+                {errors.yahooTicker.message}
+              </p>
+            ) : (
+              <p className="text-xs text-ink-muted">
+                Solo usado para consultas bajo demanda en Análisis y Watchlist.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
               htmlFor="vehicle-type"
@@ -341,36 +397,38 @@ export function VehicleDrawer({
               </p>
             )}
           </div>
-        </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="vehicle-institution"
-            className="block text-[13px] font-medium text-ink-primary"
-          >
-            Entidad
-          </label>
-          <Input
-            id="vehicle-institution"
-            placeholder="Ej. MyInvestor, Interactive Brokers, Indexa Capital"
-            maxLength={80}
-            aria-invalid={errors.institution !== undefined ? "true" : undefined}
-            aria-describedby={
-              errors.institution !== undefined
-                ? "vehicle-institution-error"
-                : undefined
-            }
-            {...register("institution")}
-          />
-          {errors.institution?.message !== undefined && (
-            <p
-              id="vehicle-institution-error"
-              role="alert"
-              className="text-xs text-negative"
+          <div className="space-y-1.5">
+            <label
+              htmlFor="vehicle-institution"
+              className="block text-[13px] font-medium text-ink-primary"
             >
-              {errors.institution.message}
-            </p>
-          )}
+              Entidad
+            </label>
+            <Input
+              id="vehicle-institution"
+              placeholder="Ej. MyInvestor, Interactive Brokers, Indexa Capital"
+              maxLength={80}
+              aria-invalid={
+                errors.institution !== undefined ? "true" : undefined
+              }
+              aria-describedby={
+                errors.institution !== undefined
+                  ? "vehicle-institution-error"
+                  : undefined
+              }
+              {...register("institution")}
+            />
+            {errors.institution?.message !== undefined && (
+              <p
+                id="vehicle-institution-error"
+                role="alert"
+                className="text-xs text-negative"
+              >
+                {errors.institution.message}
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

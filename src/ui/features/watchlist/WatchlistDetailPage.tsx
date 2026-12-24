@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRightLeft,
+  CloudDownload,
   FileSearch,
   MoreHorizontal,
   Trash2,
@@ -39,6 +40,7 @@ import {
 } from "@/ui/components/domain/historical/ManualReturnsDrawer";
 import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
 import { MonthlyYearChart } from "@/ui/components/domain/historical/MonthlyYearChart";
+import { YahooMarketDataDialog } from "@/ui/components/domain/historical/YahooMarketDataDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -85,6 +87,7 @@ export function WatchlistDetailPage() {
   );
 
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [yahooDialogOpen, setYahooDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // Queries
@@ -411,11 +414,21 @@ export function WatchlistDetailPage() {
 
               <Button
                 type="button"
+                variant="secondary"
                 disabled={instrument === null}
                 onClick={() => setCsvDialogOpen(true)}
               >
                 <Upload className="h-4 w-4" />
                 Importar CSV
+              </Button>
+
+              <Button
+                type="button"
+                disabled={instrument === null}
+                onClick={() => setYahooDialogOpen(true)}
+              >
+                <CloudDownload className="h-4 w-4" />
+                Importar Yahoo
               </Button>
 
               {instrument !== null && !instrument.isBenchmark && (
@@ -582,6 +595,16 @@ export function WatchlistDetailPage() {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
           );
+        }}
+      />
+
+      <YahooMarketDataDialog
+        open={yahooDialogOpen}
+        onOpenChange={setYahooDialogOpen}
+        defaultScope="watchlist"
+        defaultInstrumentId={instrument?.id ?? null}
+        onImported={(message) => {
+          toast.success(message);
         }}
       />
 

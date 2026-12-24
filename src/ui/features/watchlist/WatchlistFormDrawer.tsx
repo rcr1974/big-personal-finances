@@ -3,6 +3,7 @@ import { ExternalLink, Plus, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
+import { OptionalYahooTickerInputSchema } from "@/shared/contracts/common.contract";
 import {
   InstrumentTypeSchema,
   type WatchlistLinkProvider,
@@ -83,6 +84,17 @@ const WatchlistFormSchema = z
     assetManager: z.string().trim().max(100, "Máximo 100 caracteres"),
     isin: z.string().trim().max(20, "Máximo 20 caracteres"),
     ticker: z.string().trim().max(24, "Máximo 24 caracteres"),
+    yahooTicker: z.string().superRefine((raw, ctx) => {
+      const parsed = OptionalYahooTickerInputSchema.safeParse(raw);
+      if (!parsed.success) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            parsed.error.issues[0]?.message ??
+            "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F)",
+        });
+      }
+    }),
     morningstarId: z.string().trim().max(32, "Máximo 32 caracteres"),
     terInput: z.string(),
     linkedVehicleId: z.string(),
@@ -129,6 +141,7 @@ function getDefaultValues(
       assetManager: instrument.assetManager ?? "",
       isin: instrument.isin ?? "",
       ticker: instrument.ticker ?? "",
+      yahooTicker: instrument.yahooTicker ?? "",
       morningstarId: instrument.morningstarId ?? "",
       terInput: formatTerBpsToInput(instrument.terBps),
       linkedVehicleId:
@@ -154,6 +167,7 @@ function getDefaultValues(
     assetManager: "",
     isin: "",
     ticker: "",
+    yahooTicker: "",
     morningstarId: "",
     terInput: "",
     linkedVehicleId: NO_SELECTION,
@@ -359,6 +373,7 @@ export function WatchlistFormDrawer({
       name: values.name,
       isin: values.isin.length > 0 ? values.isin : null,
       ticker: values.ticker.length > 0 ? values.ticker : null,
+      yahooTicker: values.yahooTicker,
       morningstarId:
         values.morningstarId.length > 0 ? values.morningstarId : null,
       type: values.type,
@@ -523,7 +538,7 @@ export function WatchlistFormDrawer({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label
                 htmlFor="watchlist-isin"
@@ -542,6 +557,39 @@ export function WatchlistFormDrawer({
               {errors.isin?.message !== undefined && (
                 <p role="alert" className="text-xs text-negative">
                   {errors.isin.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="watchlist-yahoo-ticker"
+                className="block text-[13px] font-medium text-ink-primary"
+              >
+                Ticker Yahoo Finance
+              </label>
+              <Input
+                id="watchlist-yahoo-ticker"
+                placeholder="Ej. VWCE.DE o 0P00000RQC.F"
+                maxLength={24}
+                className="font-mono uppercase"
+                aria-invalid={
+                  errors.yahooTicker !== undefined ? "true" : undefined
+                }
+                aria-describedby={
+                  errors.yahooTicker !== undefined
+                    ? "watchlist-yahoo-ticker-error"
+                    : undefined
+                }
+                {...register("yahooTicker")}
+              />
+              {errors.yahooTicker?.message !== undefined && (
+                <p
+                  id="watchlist-yahoo-ticker-error"
+                  role="alert"
+                  className="text-xs text-negative"
+                >
+                  {errors.yahooTicker.message}
                 </p>
               )}
             </div>

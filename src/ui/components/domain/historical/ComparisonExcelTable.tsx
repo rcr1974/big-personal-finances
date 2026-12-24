@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   CalendarRange,
+  CloudDownload,
   ExternalLink,
   MoreHorizontal,
   Pencil,
@@ -70,6 +71,7 @@ export interface ComparisonExcelTableProps<
   onEditAnnualReturns: (instrument: TInstrument) => void;
   onEditMonthlyReturns?: (instrument: TInstrument) => void;
   onImportCsv?: (instrument: TInstrument) => void;
+  onImportYahoo?: (instrument: TInstrument) => void;
   onViewDetail?: (instrument: TInstrument) => void;
   viewDetailLabel?: string;
   onCopyToAnalysis?: (instrument: TInstrument) => void;
@@ -118,6 +120,7 @@ export function ComparisonExcelTable<
   onEditAnnualReturns,
   onEditMonthlyReturns,
   onImportCsv,
+  onImportYahoo,
   onViewDetail,
   viewDetailLabel = "Ver detalle mensual",
   onCopyToAnalysis,
@@ -501,6 +504,14 @@ export function ComparisonExcelTable<
                           >
                             <Upload className="h-3.5 w-3.5" />
                             Importar CSV
+                          </DropdownMenuItem>
+                        )}
+                        {onImportYahoo !== undefined && (
+                          <DropdownMenuItem
+                            onSelect={() => onImportYahoo(instrument)}
+                          >
+                            <CloudDownload className="h-3.5 w-3.5" />
+                            Importar Yahoo
                           </DropdownMenuItem>
                         )}
                         {!instrument.isBenchmark && (

@@ -25,7 +25,7 @@ const SAMPLE_VEHICLE: VehicleDto = {
   id: VEHICLE_ID,
   name: "Fidelity MSCI World Index Fund",
   isinOrTicker: "IE00BYX5NX33",
-  yahooTicker: null,
+  yahooTicker: "0P000185P2.F",
   type: "fund",
   institution: "MyInvestor",
   initialValueCents: 3000000,
@@ -239,6 +239,7 @@ describe("VehicleDetailPage", () => {
       "/portfolio",
     );
     expect(screen.getByText("IE00BYX5NX33")).toBeInTheDocument();
+    expect(screen.getByText(/Yahoo:\s*0P000185P2\.F/i)).toBeInTheDocument();
     expect(screen.getByText("Histórico del vehículo")).toBeInTheDocument();
 
     // KPIs y valoraciones

@@ -1,4 +1,12 @@
-import { Bookmark, Plus, RotateCcw, Search, Upload, X } from "lucide-react";
+import {
+  Bookmark,
+  CloudDownload,
+  Plus,
+  RotateCcw,
+  Search,
+  Upload,
+  X,
+} from "lucide-react";
 import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -49,6 +57,7 @@ import {
   ManualReturnsDrawer,
   type ManualReturnsDrawerTab,
 } from "@/ui/components/domain/historical/ManualReturnsDrawer";
+import { YahooMarketDataDialog } from "@/ui/components/domain/historical/YahooMarketDataDialog";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -128,6 +137,11 @@ export function WatchlistPage() {
 
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
   const [csvDefaultInstrumentId, setCsvDefaultInstrumentId] = useState<
+    string | null
+  >(null);
+
+  const [yahooDialogOpen, setYahooDialogOpen] = useState(false);
+  const [yahooDefaultInstrumentId, setYahooDefaultInstrumentId] = useState<
     string | null
   >(null);
 
@@ -501,6 +515,11 @@ export function WatchlistPage() {
     setCsvDialogOpen(true);
   }
 
+  function handleOpenYahooImport(targetInstrument?: WatchlistInstrumentDto) {
+    setYahooDefaultInstrumentId(targetInstrument?.id ?? null);
+    setYahooDialogOpen(true);
+  }
+
   async function handleSubmitBatchYear(input: UpsertAnnualReturnsByYearInput) {
     setBatchSubmitError(null);
     try {
@@ -598,6 +617,15 @@ export function WatchlistPage() {
           >
             <Upload className="h-4 w-4" />
             Importar CSV
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={allInstruments.length === 0 && !hasActiveCatalogFilters}
+            onClick={() => handleOpenYahooImport()}
+          >
+            <CloudDownload className="h-4 w-4" />
+            Importar Yahoo
           </Button>
           <Button type="button" onClick={handleOpenCreateInstrument}>
             <Plus className="h-4 w-4" />
@@ -1018,6 +1046,7 @@ export function WatchlistPage() {
               setManualDrawerInstrument(instrument);
             }}
             onImportCsv={(instrument) => handleOpenCsvImport(instrument)}
+            onImportYahoo={(instrument) => handleOpenYahooImport(instrument)}
             onEditMetadata={handleOpenEditInstrument}
             editMetadataLabel="Editar ficha"
             onDeleteInstrument={(instrument) => {
@@ -1087,6 +1116,16 @@ export function WatchlistPage() {
           toast.success(
             `Importados ${result.importedCount} ${result.importedCount === 1 ? "registro" : "registros"} desde CSV.`,
           );
+        }}
+      />
+
+      <YahooMarketDataDialog
+        open={yahooDialogOpen}
+        onOpenChange={setYahooDialogOpen}
+        defaultScope="watchlist"
+        defaultInstrumentId={yahooDefaultInstrumentId}
+        onImported={(message) => {
+          toast.success(message);
         }}
       />
 

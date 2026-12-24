@@ -34,8 +34,8 @@ export function WatchlistDossierCard({
         aria-label="Cargando ficha del instrumento"
         className="space-y-5 rounded-card border border-border bg-surface p-6 shadow-card"
       >
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {Array.from({ length: 7 }, (_, index) => (
             <div key={`meta-sk-${index}`} className="space-y-1.5">
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-4 w-24" />
@@ -78,11 +78,20 @@ export function WatchlistDossierCard({
       className="space-y-5 rounded-card border border-border bg-surface p-6 shadow-card"
     >
       {/* Bloque 1: Metadatos clave */}
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         <div className="min-w-0">
           <dt className="text-[11px] font-medium text-ink-muted">ISIN</dt>
           <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
             {instrument.isin ?? "—"}
+          </dd>
+        </div>
+
+        <div className="min-w-0">
+          <dt className="text-[11px] font-medium text-ink-muted">
+            Ticker Yahoo
+          </dt>
+          <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
+            {instrument.yahooTicker ?? "—"}
           </dd>
         </div>
 

@@ -10,6 +10,7 @@ import {
   computePresetYearRange,
   formatBase100Value,
   formatFileSizeEs,
+  formatIsoDateShortEs,
   formatMonthYearLabel,
   getAnnualOriginSubtitle,
   getInstrumentBadgeLabel,
@@ -154,17 +155,34 @@ describe("historical-utils", () => {
       name: "Fidelity MSCI World Index",
       isin: "IE00BYX5NX33",
       ticker: "FMWI",
+      yahooTicker: "0P000185P2.F",
       morningstarId: "F00000X06T",
     };
 
     expect(matchesInstrumentSearch(watchlistInst, "fmwi")).toBe(true);
     expect(matchesInstrumentSearch(watchlistInst, "f00000x06t")).toBe(true);
     expect(matchesInstrumentSearch(watchlistInst, "IE00BYX5")).toBe(true);
+    expect(matchesInstrumentSearch(watchlistInst, "0p000185p2")).toBe(true);
     expect(matchesInstrumentSearch(watchlistInst, "otro")).toBe(false);
 
-    expect(getInstrumentIdentifierText(watchlistInst)).toBe(
-      "IE00BYX5NX33 · FMWI · F00000X06T",
-    );
+    // En tablas debe priorizarse solo el ISIN (nunca exponer yahooTicker)
+    expect(getInstrumentIdentifierText(watchlistInst)).toBe("IE00BYX5NX33");
+    expect(
+      getInstrumentIdentifierText({
+        isin: null,
+        ticker: "NDDUWI",
+        yahooTicker: "^GSPC",
+        morningstarId: null,
+      }),
+    ).toBe("NDDUWI");
+    expect(
+      getInstrumentIdentifierText({
+        isin: null,
+        ticker: null,
+        yahooTicker: "VWCE.DE",
+        morningstarId: null,
+      }),
+    ).toBeNull();
     expect(getInstrumentIdentifierText(analysisInst)).toBe("ES0148181003");
   });
 
@@ -193,7 +211,12 @@ describe("historical-utils", () => {
     expect(getReturnSourceLabel("manual")).toBe("Manual");
     expect(getReturnSourceLabel("system_seed")).toBe("Referencia del sistema");
     expect(getReturnSourceLabel("csv")).toBe("CSV");
+    expect(getReturnSourceLabel("yahoo_finance")).toBe("Yahoo Finance");
     expect(getReturnSourceLabel(null)).toBe("Sin dato");
+
+    expect(formatIsoDateShortEs("2026-01-23")).toBe("23 ene 2026");
+    expect(formatIsoDateShortEs("2025-12-30")).toBe("30 dic 2025");
+    expect(formatIsoDateShortEs(null)).toBe("—");
 
     expect(getReturnToneClass(100)).toBe("text-positive-text");
     expect(getReturnToneClass(-100)).toBe("text-negative");

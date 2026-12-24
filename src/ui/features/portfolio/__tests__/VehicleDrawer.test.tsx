@@ -147,8 +147,12 @@ describe("VehicleDrawer", () => {
       "  Fidelity MSCI World  ",
     );
     await user.type(
-      screen.getByLabelText("ISIN o Ticker (opcional)"),
+      screen.getByLabelText("ISIN (opcional)"),
       " ie00byx5nx33 ",
+    );
+    await user.type(
+      screen.getByLabelText("Ticker Yahoo Finance (opcional)"),
+      " 0p000185p2.f ",
     );
     await user.type(screen.getByLabelText("Entidad"), " MyInvestor ");
 
@@ -165,6 +169,7 @@ describe("VehicleDrawer", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Fidelity MSCI World",
       isinOrTicker: "IE00BYX5NX33",
+      yahooTicker: "0P000185P2.F",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 130000,
@@ -193,8 +198,11 @@ describe("VehicleDrawer", () => {
     expect(screen.getByLabelText("Nombre del vehículo")).toHaveValue(
       "Vanguard S&P 500 UCITS ETF",
     );
-    expect(screen.getByLabelText("ISIN o Ticker (opcional)")).toHaveValue(
+    expect(screen.getByLabelText("ISIN (opcional)")).toHaveValue(
       "IE00B3XXRP09",
+    );
+    expect(screen.getByLabelText("Ticker Yahoo Finance (opcional)")).toHaveValue(
+      "",
     );
     expect(screen.getByLabelText("Entidad")).toHaveValue("Interactive Brokers");
     expect(screen.getByLabelText("Valor inicial")).toHaveValue("26.400,00");
@@ -206,7 +214,7 @@ describe("VehicleDrawer", () => {
 
     await user.clear(screen.getByLabelText("Unidades / participaciones"));
     await user.clear(screen.getByLabelText("Precio unitario"));
-    await user.clear(screen.getByLabelText("ISIN o Ticker (opcional)"));
+    await user.clear(screen.getByLabelText("ISIN (opcional)"));
 
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
@@ -217,6 +225,7 @@ describe("VehicleDrawer", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Vanguard S&P 500 UCITS ETF",
       isinOrTicker: null,
+      yahooTicker: null,
       type: "etf",
       institution: "Interactive Brokers",
       initialValueCents: 2640000,
@@ -265,5 +274,34 @@ describe("VehicleDrawer", () => {
         kidRiskLevel: 6,
       }),
     );
+  });
+
+  it("valida formato estricto de Ticker Yahoo Finance y rechaza caracteres inseguros", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.type(
+      screen.getByLabelText("Nombre del vehículo"),
+      "Vanguard FTSE All-World",
+    );
+    await user.type(screen.getByLabelText("Entidad"), "Interactive Brokers");
+    const yahooInput = screen.getByLabelText("Ticker Yahoo Finance (opcional)");
+    await user.type(yahooInput, "https://bad/ticker");
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    expect(
+      await screen.findByText(/Formato de ticker Yahoo no válido/i),
+    ).toBeInTheDocument();
+    expect(yahooInput).toHaveAttribute("aria-invalid", "true");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

@@ -288,6 +288,11 @@ export function VehicleDetailPage() {
                       {vehicle.isinOrTicker}
                     </span>
                   )}
+                  {vehicle.yahooTicker !== null && (
+                    <span className="rounded-sm bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink-secondary">
+                      Yahoo: {vehicle.yahooTicker}
+                    </span>
+                  )}
                   <span>{vehicle.institution}</span>
                   <span className="text-ink-muted">
                     Inicio: {formatYearMonthShort(vehicle.startMonth)}

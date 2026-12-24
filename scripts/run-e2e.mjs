@@ -165,6 +165,7 @@ async function main() {
       PORT: String(E2E_PORT),
       SERVE_STATIC: "true",
       DATABASE_URL: "file:data/e2e-test.db",
+      CIERRE_FAKE_MARKET_DATA: "true",
     },
   });
 

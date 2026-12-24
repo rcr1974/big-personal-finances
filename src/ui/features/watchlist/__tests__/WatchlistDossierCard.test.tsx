@@ -12,7 +12,7 @@ const FULL_INSTRUMENT: WatchlistInstrumentDto = {
   name: "Fidelity MSCI World Index Fund",
   isin: "IE00BYX5NX33",
   ticker: "FMWI",
-  yahooTicker: null,
+  yahooTicker: "0P000185P2.F",
   morningstarId: "F00000X06T",
   type: "fund",
   assetManager: "Fidelity International",
@@ -60,6 +60,7 @@ describe("WatchlistDossierCard", () => {
 
     expect(screen.getByText("IE00BYX5NX33")).toBeInTheDocument();
     expect(screen.getByText("FMWI")).toBeInTheDocument();
+    expect(screen.getByText("0P000185P2.F")).toBeInTheDocument();
     expect(screen.getByText("F00000X06T")).toBeInTheDocument();
     expect(screen.getByText("Fidelity International")).toBeInTheDocument();
     expect(screen.getByText("0,12%")).toBeInTheDocument();
@@ -128,6 +129,7 @@ describe("WatchlistDossierCard", () => {
       ...FULL_INSTRUMENT,
       isin: null,
       ticker: null,
+      yahooTicker: null,
       morningstarId: null,
       assetManager: null,
       terBps: null,
@@ -143,7 +145,7 @@ describe("WatchlistDossierCard", () => {
     render(<WatchlistDossierCard instrument={minimal} />);
 
     expect(screen.getByText("MSCI ACWI Net EUR")).toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(6);
     expect(screen.getByText("Sin descripción registrada.")).toBeInTheDocument();
     expect(screen.getByText("Sin notas personales.")).toBeInTheDocument();
     expect(screen.getByText("Sin etiquetas.")).toBeInTheDocument();

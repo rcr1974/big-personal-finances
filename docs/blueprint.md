@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`16`) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`17`) debe alinearse 1:1 con este glosario.
 
 ---
 
-## 1. Roadmap de las 17 Specs y Plan de Sesiones Híbridas (`S01`–`S40`)
+## 1. Roadmap de las 18 Specs y Plan de Sesiones Híbridas (`S01`–`S43`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15` y `16` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16` y `17` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **14** | `14-watchlist-core.md` | `S32` (A1), `S33` (A2), `S34` (B) | **A1:** 4 tablas Watchlist desacopladas (`watchlist_instruments`, `watchlist_links`, `watchlist_tags`, `watchlist_annual_returns`), semilla MSCI World, ficha enriquecida (ISIN, Morningstar ID, TER, URLs `https://`, tags) y acotación de `/analysis` a Cartera + índices. **A2:** Motor comparador anual Watchlist, filtros y carga batch. **B:** Promoción UI `domain/historical/`, ajuste `/analysis` y `/watchlist` (`WatchlistFormDrawer`). | `11-watchlist-overview.png`, `13-watchlist-form-drawer.png`, `08-instrument-analysis.png` |
 | **15** | `15-watchlist-monthly-and-sync.md` | `S35` (A1), `S36` (A2), `S37` (B) | **A1:** `watchlist_monthly_returns`, soporte `Adj Close` (Yahoo Finance) en parser CSV, CSV 2 fases y copia atómica `POST /api/watchlist/:id/copy-to-analysis`. **A2:** Backup `schemaVersion: 3` (15 tablas, retrocompatible `v1`/`v2`), Reset y Demo con Watchlist. **B:** Promoción mensual/CSV a `domain/historical/`, `/watchlist/:id`, modal copia a Análisis y E2E Playwright. | `12-watchlist-detail-and-copy.png`, `10-import-csv-instrument-analisis.png`, `09-mensual-instrument-analysis.png` |
 | **16** | `16-patrimonial-buckets.md` | `S38` (A1), `S39` (A2), `S40` (B) | **A1:** `bucket_key` + `kid_risk_level` (`0–7`) en `accounts`/`vehicles`, tabla `bucket_targets`, `UpdateBucketTargets` (`Σ = 100%`) y `BulkAssignBuckets`. **A2:** Motor `BucketsCalculator` (estado, rebalanceo, KID ponderado, tabla anual YTD + histórico Modified Dietz en `BigInt`), `GET /api/buckets`, Backup `schemaVersion: 4` (16 tablas, retrocompatible `v1`/`v2`/`v3`), Reset y Demo. **B:** `KidRiskSelector` Nivel 2a, `/buckets` (4 KPIs, tabla expandible, Gráfica 8, tabla anual, drawers objetivos/asignación), formularios Cuentas/Vehículos y E2E Playwright. | `14-patrimonial-buckets.png`, `15-bucket-targets-drawer.png`, `16-bucket-assign-and-kid-drawer.png` |
+| **17** | `17-yahoo-finance-market-data.md` | `S41` (A1), `S42` (A2), `S43` (B) | **A1:** Columna `yahoo_ticker` en `vehicles`/`analysis_instruments`/`watchlist_instruments`, `ReturnSource += yahoo_finance`, puerto `MarketDataProvider`, `MarketHistoryAggregator` (último día hábil, `BigInt`, conflictos, control EUR) y adaptador `yahoo-finance2` v4.1.0 + `FakeMarketDataProvider`. **A2:** Casos de uso `Preview/Apply` rango y lote mensual, `/api/market-data/yahoo/*`, Backup `schemaVersion: 5` (retrocompatible `v1`–`v4`), Demo y `sample-data`. **B:** Separación ISIN (tablas) vs. Ticker Yahoo (formularios/detalles), modal `YahooMarketDataDialog` Nivel 2b, Doc-Sync y E2E Playwright. | `17-yahoo-range-import.png`, `18-yahoo-monthly-batch.png` |
 
 ---
 
@@ -86,6 +87,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `user_id` | `userId` | `TEXT` | `NOT NULL` |
 | `name` | `name` | `TEXT` | `NOT NULL` |
 | `isin_or_ticker` | `isinOrTicker` | `TEXT` | `NULL` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NULL` (formato estricto `YahooTickerSchema`, Spec 17) |
 | `type` | `type` | `TEXT` | `NOT NULL` (`VehicleType`) |
 | `institution` | `institution` | `TEXT` | `NOT NULL` |
 | `initial_value_cents` | `initialValueCents` | `INTEGER` | `NOT NULL DEFAULT 0` |
@@ -162,6 +164,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
 | `name` | `name` | `TEXT` | `NOT NULL` |
 | `isin_or_ticker` | `isinOrTicker` | `TEXT` | `NULL` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NULL` (formato estricto `YahooTickerSchema`, Spec 17) |
 | `type` | `type` | `TEXT` | `NOT NULL` (`InstrumentType`) |
 | `linked_vehicle_id` | `linkedVehicleId` | `TEXT` | `NULL`, `FK -> vehicles(id) ON DELETE SET NULL` |
 | `benchmark_key` | `benchmarkKey` | `TEXT` | `NULL` (ej. `"msci_world_eur"`) |
@@ -208,6 +211,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `name` | `name` | `TEXT` | `NOT NULL` |
 | `isin` | `isin` | `TEXT` | `NULL` (uppercase, máx. 20) |
 | `ticker` | `ticker` | `TEXT` | `NULL` (uppercase, máx. 24) |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NULL` (formato estricto `YahooTickerSchema`, Spec 17) |
 | `morningstar_id` | `morningstarId` | `TEXT` | `NULL` (uppercase, máx. 32) |
 | `type` | `type` | `TEXT` | `NOT NULL` (`InstrumentType`) |
 | `asset_manager` | `assetManager` | `TEXT` | `NULL` (gestora/emisor, máx. 100) |
@@ -301,7 +305,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `GoalScope` | `global`, `accounts`, `vehicles`, `vehicle_types` | Global, Cuentas concretas, Vehículos concretos, Tipos de vehículo |
 | `GoalStatus` | `completed`, `ahead`, `on_track`, `behind`, `warning`, `exceeded` | Completado, Adelantado, En ritmo, Atrasado, En alerta, Superado |
 | `InstrumentType` | `fund`, `etf`, `stock`, `pension_plan`, `index` | Fondo de inversión, ETF, Acción, Plan de pensiones, Índice de referencia |
-| `ReturnSource` | `manual`, `csv`, `system_seed` | Manual, CSV, Referencia del sistema |
+| `ReturnSource` | `manual`, `csv`, `system_seed`, `yahoo_finance` | Manual, CSV, Referencia del sistema, Yahoo Finance |
 | `AnnualReturnOrigin` | `explicit`, `computed_monthly`, `missing` | Anual explícito, Compuesto 12m, N/D |
 | `MonthlyReturnOrigin` | `stored`, `derived_from_price`, `missing` | Registrado, Derivado de precio, N/D |
 | `CsvGranularity` | `auto`, `annual`, `monthly` | Detección automática, Anual, Mensual |
@@ -312,6 +316,9 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `WatchlistPortfolioFilter` | `all`, `in_portfolio`, `not_in_portfolio` | Todos, En cartera, Solo seguimiento |
 | `PatrimonialBucket` | `safety_liquidity`, `defensive_income`, `liquid_growth`, `alternatives_illiquid` | Cubo 1: Seguridad y liquidez, Cubo 2: Renta defensiva y generación de renta, Cubo 3: Crecimiento líquido, Cubo 4: Alternativos e ilíquidos |
 | `BucketRebalanceStatus` | `on_target`, `rebalance_required` | En rango, Rebalancear |
+| `MarketDataScope` | `analysis`, `watchlist` | Análisis (Cartera), Watchlist |
+| `MarketDataGranularity` | `monthly`, `annual` | Mensual, Anual |
+| `MarketDataPreviewRowStatus` | `new`, `conflict`, `no_data`, `error` | Nuevo, Conflicto, Sin datos, Error |
 
 ---
 
@@ -322,10 +329,13 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 - `400` → `VALIDATION_ERROR` (fallo de Zod o `ValidationError` de dominio).
 - `401` → `UNAUTHORIZED` (cookie `cierre_session` ausente o inválida).
 - `403` → `FORBIDDEN` (`Host` inválido, `Origin` no permitido o ausencia de `X-Cierre-Client: web`).
-- `404` → `NOT_FOUND` (`NotFoundError` o ruta `/api/*` inexistente).
+- `404` → `NOT_FOUND` (`NotFoundError` o ruta `/api/*` inexistente) | `MARKET_DATA_NOT_FOUND` (ticker inexistente en Yahoo Finance).
 - `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `CONFLICT`.
 - `413` → `PAYLOAD_TOO_LARGE` (body superior al `bodyLimit` permitido).
+- `429` → `MARKET_DATA_RATE_LIMITED` (límite de peticiones de proveedor externo).
 - `500` → `INTERNAL_ERROR`.
+- `502` → `MARKET_DATA_UNAVAILABLE` (error de red o respuesta no válida de Yahoo Finance).
+- `504` → `MARKET_DATA_TIMEOUT` (tiempo de espera agotado al consultar Yahoo Finance).
 
 ### 5.2 Mapa completo de endpoints por Spec
 
@@ -368,9 +378,9 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 4` (16 tablas desde Spec 16; `v3` en Spec 15) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3` y `4`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`/`v4`). |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 5` (16 tablas con `yahooTicker` desde Spec 17; `v4` en Spec 16) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4` y `5`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`/`v4`/`v5`). |
 | **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Cubos/KID + Análisis (vinculado a Cartera) + Watchlist demo (`UnitOfWork`). |
 | **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico de las 16 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
@@ -404,6 +414,10 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **16** | `GET /api/buckets` | `GetBucketsOverview` | Estado de los 4 cubos + `unassigned`, KPIs (patrimonio, alertas, KID medio ponderado, YTD), activos por cubo y tabla anual YTD + histórico (Gráfica 8). |
 | **16** | `PUT /api/buckets/targets` | `UpdateBucketTargets` | Reemplazo atómico (`UnitOfWork`) de los 4 objetivos y tolerancias absolutas (`Σ targetBps === 10000`). |
 | **16** | `PATCH /api/buckets/assignments` | `BulkAssignBuckets` | Asignación masiva atómica (`UnitOfWork`) de `bucketKey` y/o `kidRiskLevel` (`0–7`) sobre cuentas y vehículos. |
+| **17** | `POST /api/market-data/yahoo/range/preview` | `PreviewYahooHistoricalRange` | Consulta bajo demanda a Yahoo Finance (`yahoo-finance2` v4.1.0) en rango mensual o anual, extrae último día hábil y detecta conflictos y divisa ≠ `EUR` sin escribir en BD. |
+| **17** | `POST /api/market-data/yahoo/range/apply` | `ApplyYahooHistoricalRange` | Integra atómicamente (`UnitOfWork`) solo las filas seleccionadas con `source = "yahoo_finance"`, opción `replaceAll` y guardado opcional de `yahooTicker`. |
+| **17** | `POST /api/market-data/yahoo/monthly-batch/preview` | `PreviewYahooMonthlyBatch` | Consulta en lote (`1..50` ítems entre Análisis y Watchlist) para un `YYYY-MM` con deduplicación por ticker y aislamiento de errores fila a fila. |
+| **17** | `POST /api/market-data/yahoo/monthly-batch/apply` | `ApplyYahooMonthlyBatch` | Persiste atómicamente (`UnitOfWork`) las filas seleccionadas en `instrument_monthly_returns` y `watchlist_monthly_returns` + tickers modificados. |
 
 ---
 

@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import { OptionalYahooTickerInputSchema } from "@/shared/contracts/common.contract";
 import {
   InstrumentTypeSchema,
   type VehicleType,
@@ -46,6 +47,17 @@ const InstrumentFormSchema = z
       .min(1, "El nombre es obligatorio")
       .max(120, "Máximo 120 caracteres"),
     isinOrTicker: z.string().trim().max(40, "Máximo 40 caracteres"),
+    yahooTicker: z.string().superRefine((raw, ctx) => {
+      const parsed = OptionalYahooTickerInputSchema.safeParse(raw);
+      if (!parsed.success) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            parsed.error.issues[0]?.message ??
+            "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F)",
+        });
+      }
+    }),
     type: InstrumentTypeSchema,
     linkedVehicleId: z.string(),
     notes: z.string().trim().max(500, "Máximo 500 caracteres"),
@@ -84,6 +96,7 @@ function getDefaultValues(
       mode,
       name: instrument.name,
       isinOrTicker: instrument.isinOrTicker ?? "",
+      yahooTicker: instrument.yahooTicker ?? "",
       type: instrument.type,
       linkedVehicleId: instrument.linkedVehicleId ?? NO_LINKED_VEHICLE,
       notes: instrument.notes ?? "",
@@ -94,6 +107,7 @@ function getDefaultValues(
     mode: "vehicle",
     name: "",
     isinOrTicker: "",
+    yahooTicker: "",
     type: "fund",
     linkedVehicleId: NO_LINKED_VEHICLE,
     notes: "",
@@ -129,6 +143,7 @@ export function InstrumentFormDrawer({
   const lastAutoFilledRef = useRef<{
     name: string;
     isinOrTicker: string;
+    yahooTicker: string;
   } | null>(null);
 
   const {
@@ -191,6 +206,7 @@ export function InstrumentFormDrawer({
     if (selectedVehicle !== undefined && !isEditing) {
       const currentName = getValues("name").trim();
       const currentIsin = getValues("isinOrTicker").trim();
+      const currentYahooTicker = getValues("yahooTicker").trim();
       const prevAuto = lastAutoFilledRef.current;
 
       if (currentName.length === 0 || currentName === prevAuto?.name) {
@@ -201,10 +217,19 @@ export function InstrumentFormDrawer({
           shouldValidate: false,
         });
       }
+      if (
+        currentYahooTicker.length === 0 ||
+        currentYahooTicker === prevAuto?.yahooTicker
+      ) {
+        setValue("yahooTicker", selectedVehicle.yahooTicker ?? "", {
+          shouldValidate: false,
+        });
+      }
       setValue("type", selectedVehicle.type, { shouldValidate: true });
       lastAutoFilledRef.current = {
         name: selectedVehicle.name,
         isinOrTicker: selectedVehicle.isinOrTicker ?? "",
+        yahooTicker: selectedVehicle.yahooTicker ?? "",
       };
     }
   }
@@ -222,6 +247,7 @@ export function InstrumentFormDrawer({
       name: values.name,
       isinOrTicker:
         values.isinOrTicker.length > 0 ? values.isinOrTicker : null,
+      yahooTicker: values.yahooTicker,
       type: isIndex ? "index" : values.type,
       linkedVehicleId: isIndex
         ? null
@@ -417,18 +443,13 @@ export function InstrumentFormDrawer({
           )}
         </div>
 
-        <div
-          className={cn(
-            "grid grid-cols-1 gap-4",
-            !isIndexMode && "sm:grid-cols-2",
-          )}
-        >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label
               htmlFor="analysis-instrument-isin"
               className="block text-[13px] font-medium text-ink-primary"
             >
-              ISIN o Ticker (opcional)
+              {isIndexMode ? "ISIN o código (opcional)" : "ISIN (opcional)"}
             </label>
             <Input
               id="analysis-instrument-isin"
@@ -456,45 +477,78 @@ export function InstrumentFormDrawer({
             )}
           </div>
 
-          {!isIndexMode && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="analysis-instrument-type"
-                className="block text-[13px] font-medium text-ink-primary"
+          <div className="space-y-1.5">
+            <label
+              htmlFor="analysis-instrument-yahoo-ticker"
+              className="block text-[13px] font-medium text-ink-primary"
+            >
+              Ticker Yahoo Finance (opcional)
+            </label>
+            <Input
+              id="analysis-instrument-yahoo-ticker"
+              placeholder={isIndexMode ? "Ej. ^GSPC" : "Ej. VWCE.DE"}
+              maxLength={24}
+              className="font-mono uppercase"
+              aria-invalid={
+                errors.yahooTicker !== undefined ? "true" : undefined
+              }
+              aria-describedby={
+                errors.yahooTicker !== undefined
+                  ? "analysis-instrument-yahoo-ticker-error"
+                  : undefined
+              }
+              {...register("yahooTicker")}
+            />
+            {errors.yahooTicker?.message !== undefined && (
+              <p
+                id="analysis-instrument-yahoo-ticker-error"
+                role="alert"
+                className="text-xs text-negative"
               >
-                Tipo de instrumento
-              </label>
-              <Controller
-                name="type"
-                control={control}
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger
-                      id="analysis-instrument-type"
-                      aria-invalid={
-                        errors.type !== undefined ? "true" : undefined
-                      }
-                    >
-                      <SelectValue placeholder="Selecciona un tipo" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {VEHICLE_INSTRUMENT_TYPE_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.type?.message !== undefined && (
-                <p role="alert" className="text-xs text-negative">
-                  {errors.type.message}
-                </p>
-              )}
-            </div>
-          )}
+                {errors.yahooTicker.message}
+              </p>
+            )}
+          </div>
         </div>
+
+        {!isIndexMode && (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="analysis-instrument-type"
+              className="block text-[13px] font-medium text-ink-primary"
+            >
+              Tipo de instrumento
+            </label>
+            <Controller
+              name="type"
+              control={control}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger
+                    id="analysis-instrument-type"
+                    aria-invalid={
+                      errors.type !== undefined ? "true" : undefined
+                    }
+                  >
+                    <SelectValue placeholder="Selecciona un tipo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {VEHICLE_INSTRUMENT_TYPE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.type?.message !== undefined && (
+              <p role="alert" className="text-xs text-negative">
+                {errors.type.message}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label

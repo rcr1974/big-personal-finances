@@ -140,7 +140,7 @@ test.describe("Escenario E2E 3 — Análisis histórico, CSV Investing.com, Deta
     await page
       .getByLabel("Nombre del instrumento")
       .fill("Vanguard S&P 500 UCITS ETF");
-    await page.getByLabel(/ISIN o Ticker/i).fill("IE00B3XXRP09");
+    await page.getByLabel(/^ISIN/i).fill("IE00B3XXRP09");
     await page.locator("#analysis-instrument-type").click();
     await page.getByRole("option", { name: "ETF", exact: true }).click();
     await page.locator("#analysis-instrument-vehicle").click();
