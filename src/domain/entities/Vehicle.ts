@@ -8,6 +8,7 @@ import {
 } from "@/domain/errors/DomainError";
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
+import { YAHOO_TICKER_REGEX } from "@/shared/contracts/common.contract";
 import {
   VehicleTypeSchema,
   type PatrimonialBucket,
@@ -17,6 +18,7 @@ import {
 const MAX_VEHICLE_NAME_LENGTH = 100;
 const MAX_VEHICLE_INSTITUTION_LENGTH = 80;
 const MAX_ISIN_OR_TICKER_LENGTH = 24;
+const MAX_YAHOO_TICKER_LENGTH = 24;
 const INFO_UNITS_REGEX = /^\d+(\.\d{1,8})?$/;
 
 export interface Vehicle {
@@ -24,6 +26,7 @@ export interface Vehicle {
   readonly userId: string;
   readonly name: string;
   readonly isinOrTicker: string | null;
+  readonly yahooTicker: string | null;
   readonly type: VehicleType;
   readonly institution: string;
   readonly initialValueCents: number;
@@ -43,6 +46,7 @@ export interface CreateVehicleParams {
   readonly userId: string;
   readonly name: string;
   readonly isinOrTicker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly type: VehicleType;
   readonly institution: string;
   readonly initialValueCents: number;
@@ -57,6 +61,7 @@ export interface CreateVehicleParams {
 export interface UpdateVehicleChanges {
   readonly name?: string | undefined;
   readonly isinOrTicker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly type?: VehicleType | undefined;
   readonly institution?: string | undefined;
   readonly initialValueCents?: number | undefined;
@@ -101,6 +106,30 @@ function normalizeIsinOrTicker(raw: string | null | undefined): string | null {
     );
   }
   return trimmed.toUpperCase();
+}
+
+function normalizeYahooTicker(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed.length > MAX_YAHOO_TICKER_LENGTH) {
+    throw new ValidationError(`Máximo ${MAX_YAHOO_TICKER_LENGTH} caracteres.`, {
+      field: "yahooTicker",
+      maxLength: MAX_YAHOO_TICKER_LENGTH,
+    });
+  }
+  const normalized = trimmed.toUpperCase();
+  if (!YAHOO_TICKER_REGEX.test(normalized)) {
+    throw new ValidationError(
+      "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F).",
+      { field: "yahooTicker", value: raw },
+    );
+  }
+  return normalized;
 }
 
 function validateVehicleType(type: VehicleType): VehicleType {
@@ -158,6 +187,7 @@ export function createVehicle(params: CreateVehicleParams): Vehicle {
     "El nombre es obligatorio.",
   );
   const isinOrTicker = normalizeIsinOrTicker(params.isinOrTicker);
+  const yahooTicker = normalizeYahooTicker(params.yahooTicker);
   const type = validateVehicleType(params.type);
   const institution = normalizeRequiredText(
     params.institution,
@@ -183,6 +213,7 @@ export function createVehicle(params: CreateVehicleParams): Vehicle {
     userId: params.userId,
     name,
     isinOrTicker,
+    yahooTicker,
     type,
     institution,
     initialValueCents: initialValue.cents,
@@ -206,6 +237,7 @@ export function updateVehicle(
   const hasAnyChange =
     changes.name !== undefined ||
     changes.isinOrTicker !== undefined ||
+    changes.yahooTicker !== undefined ||
     changes.type !== undefined ||
     changes.institution !== undefined ||
     changes.initialValueCents !== undefined ||
@@ -235,6 +267,11 @@ export function updateVehicle(
     changes.isinOrTicker !== undefined
       ? normalizeIsinOrTicker(changes.isinOrTicker)
       : vehicle.isinOrTicker;
+
+  const yahooTicker =
+    changes.yahooTicker !== undefined
+      ? normalizeYahooTicker(changes.yahooTicker)
+      : vehicle.yahooTicker;
 
   const type =
     changes.type !== undefined
@@ -294,6 +331,7 @@ export function updateVehicle(
     ...vehicle,
     name,
     isinOrTicker,
+    yahooTicker,
     type,
     institution,
     initialValueCents,

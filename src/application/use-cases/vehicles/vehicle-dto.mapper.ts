@@ -10,6 +10,7 @@ export function toVehicleDto(
     id: vehicle.id,
     name: vehicle.name,
     isinOrTicker: vehicle.isinOrTicker,
+    yahooTicker: vehicle.yahooTicker,
     type: vehicle.type,
     institution: vehicle.institution,
     initialValueCents: vehicle.initialValueCents,

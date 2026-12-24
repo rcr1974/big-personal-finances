@@ -129,6 +129,7 @@ export class DrizzleAnalysisInstrumentRepository
       .set({
         name: instrument.name,
         isinOrTicker: instrument.isinOrTicker,
+        yahooTicker: instrument.yahooTicker,
         type: instrument.type,
         linkedVehicleId: instrument.linkedVehicleId,
         notes: instrument.notes,

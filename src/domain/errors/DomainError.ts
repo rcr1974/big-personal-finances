@@ -56,3 +56,25 @@ export class ConflictError extends DomainError {
     super(code, message, details);
   }
 }
+
+export type ExternalMarketDataErrorCode =
+  | "MARKET_DATA_NOT_FOUND"
+  | "MARKET_DATA_RATE_LIMITED"
+  | "MARKET_DATA_TIMEOUT"
+  | "MARKET_DATA_UNAVAILABLE";
+
+export type ExternalMarketDataHttpStatus = 404 | 429 | 502 | 504;
+
+export class ExternalMarketDataError extends DomainError {
+  readonly httpStatus: ExternalMarketDataHttpStatus;
+
+  constructor(
+    code: ExternalMarketDataErrorCode,
+    message: string,
+    httpStatus: ExternalMarketDataHttpStatus,
+    details?: Record<string, unknown>,
+  ) {
+    super(code, message, details);
+    this.httpStatus = httpStatus;
+  }
+}

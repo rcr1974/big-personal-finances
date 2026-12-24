@@ -78,6 +78,7 @@ export const RETURN_SOURCE_LABELS: Readonly<Record<ReturnSource, string>> = {
   manual: "Manual",
   csv: "CSV",
   system_seed: "Referencia del sistema",
+  yahoo_finance: "Yahoo Finance",
 };
 
 export function getInstrumentBadgeLabel(

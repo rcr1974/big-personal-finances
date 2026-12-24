@@ -46,6 +46,7 @@ function makeRow(
       id,
       name,
       isinOrTicker: null,
+      yahooTicker: null,
       type: options?.isBenchmark ? "index" : "fund",
       linkedVehicleId: null,
       linkedVehicleName: null,

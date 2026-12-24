@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { YearMonthSchema } from "./common.contract";
+import {
+  OptionalYahooTickerInputSchema,
+  YearMonthSchema,
+} from "./common.contract";
 import {
   AnnualReturnOriginSchema,
   CsvConflictPolicySchema,
@@ -27,6 +30,7 @@ export const AnalysisInstrumentDtoSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(120),
   isinOrTicker: z.string().max(40).nullable(),
+  yahooTicker: z.string().max(24).nullable(),
   type: InstrumentTypeSchema,
   linkedVehicleId: z.string().uuid().nullable(),
   linkedVehicleName: z.string().nullable(),
@@ -64,6 +68,7 @@ export const CreateAnalysisInstrumentInputSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => (v === undefined || v === "" ? null : v)),
+  yahooTicker: OptionalYahooTickerInputSchema,
   type: InstrumentTypeSchema,
   linkedVehicleId: z
     .string()
@@ -99,6 +104,7 @@ export const UpdateAnalysisInstrumentInputSchema = z
       .nullable()
       .optional()
       .transform((v) => (v === "" ? null : v)),
+    yahooTicker: OptionalYahooTickerInputSchema,
     type: InstrumentTypeSchema.optional(),
     linkedVehicleId: z
       .string()

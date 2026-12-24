@@ -158,6 +158,7 @@ describe("portfolio.contract (S12 — valoraciones)", () => {
         id: "22222222-2222-4222-8222-222222222222",
         name: "Vanguard Global Stock",
         isinOrTicker: "IE00B03HCZ61",
+        yahooTicker: null,
         type: "fund" as const,
         institution: "MyInvestor",
         initialValueCents: 100_000,

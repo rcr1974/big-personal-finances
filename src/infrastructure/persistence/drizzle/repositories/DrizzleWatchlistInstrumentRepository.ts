@@ -111,6 +111,7 @@ export class DrizzleWatchlistInstrumentRepository
         name: instrument.name,
         isin: instrument.isin,
         ticker: instrument.ticker,
+        yahooTicker: instrument.yahooTicker,
         morningstarId: instrument.morningstarId,
         type: instrument.type,
         assetManager: instrument.assetManager,

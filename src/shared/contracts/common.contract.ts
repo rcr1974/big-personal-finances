@@ -59,3 +59,37 @@ export const IsoDateSchema = z
 export const CentsSchema = z
   .number()
   .int("El importe debe ser un entero en céntimos");
+
+export const YAHOO_TICKER_REGEX = /^[A-Z0-9^][A-Z0-9.\-=^]{0,23}$/;
+
+export const YahooTickerSchema = z
+  .string()
+  .trim()
+  .min(1, "El ticker de Yahoo Finance es obligatorio")
+  .max(24, "Máximo 24 caracteres")
+  .transform((value) => value.toUpperCase())
+  .refine(
+    (value) => YAHOO_TICKER_REGEX.test(value),
+    "Formato de ticker Yahoo no válido (usa letras, números y . - = ^, ej. VWCE.DE o 0P00000RQC.F)",
+  );
+
+export const OptionalYahooTickerInputSchema = z
+  .string()
+  .trim()
+  .max(24, "Máximo 24 caracteres")
+  .nullable()
+  .optional()
+  .transform((value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null || value === "") {
+      return null;
+    }
+    return value.toUpperCase();
+  })
+  .refine(
+    (value) =>
+      value === undefined || value === null || YAHOO_TICKER_REGEX.test(value),
+    "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F)",
+  );

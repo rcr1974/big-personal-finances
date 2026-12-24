@@ -285,6 +285,7 @@ describe("goals.api", () => {
       id: VEHICLE_ID,
       name: "MSCI World Renombrado",
       isinOrTicker: null,
+      yahooTicker: null,
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 1000000,

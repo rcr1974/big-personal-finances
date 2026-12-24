@@ -30,6 +30,7 @@ function makeInstrument(
 ): AnalysisInstrumentDto {
   return {
     isinOrTicker: null,
+    yahooTicker: null,
     type: "fund",
     linkedVehicleId: null,
     linkedVehicleName: null,

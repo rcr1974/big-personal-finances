@@ -49,6 +49,27 @@ describe("vehicles.contract — esquemas Zod", () => {
         infoUnitPriceCents: 12_000,
       });
 
+      const withYahoo = CreateVehicleInputSchema.parse({
+        name: "Vanguard FTSE All-World",
+        isinOrTicker: "IE00BK5BQT80",
+        yahooTicker: "  vwce.de  ",
+        type: "etf",
+        institution: "MyInvestor",
+        initialValueCents: 50_000,
+        startMonth: "2026-01",
+      });
+      expect(withYahoo.yahooTicker).toBe("VWCE.DE");
+      expect(
+        CreateVehicleInputSchema.safeParse({
+          name: "Bad Yahoo",
+          yahooTicker: "https://evil.com",
+          type: "etf",
+          institution: "MyInvestor",
+          initialValueCents: 0,
+          startMonth: "2026-01",
+        }).success,
+      ).toBe(false);
+
       const emptyIsin = CreateVehicleInputSchema.parse({
         name: "Fondo Indexado",
         isinOrTicker: "   ",
@@ -156,8 +177,18 @@ describe("vehicles.contract — esquemas Zod", () => {
 
       const clearedIsin = UpdateVehicleInputSchema.parse({
         isinOrTicker: "",
+        yahooTicker: "  0p00000rqc.f ",
       });
-      expect(clearedIsin).toEqual({ isinOrTicker: null });
+      expect(clearedIsin).toEqual({
+        isinOrTicker: null,
+        yahooTicker: "0P00000RQC.F",
+      });
+      expect(UpdateVehicleInputSchema.parse({ yahooTicker: "" })).toEqual({
+        yahooTicker: null,
+      });
+      expect(
+        UpdateVehicleInputSchema.safeParse({ yahooTicker: "VWCE/DE" }).success,
+      ).toBe(false);
 
       expect(UpdateVehicleInputSchema.safeParse({}).success).toBe(false);
       expect(
@@ -238,6 +269,7 @@ describe("vehicles.contract — esquemas Zod", () => {
         id: "550e8400-e29b-41d4-a716-446655440000",
         name: "Vanguard Global Stock",
         isinOrTicker: "IE00B03HCZ61",
+        yahooTicker: "0P00000RQC.F",
         type: "fund",
         institution: "MyInvestor",
         initialValueCents: 100_000,

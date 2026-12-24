@@ -104,6 +104,7 @@ export class CreateWatchlistInstrumentUseCase {
         name: parsed.name,
         isin: parsed.isin,
         ticker: parsed.ticker,
+        yahooTicker: parsed.yahooTicker ?? null,
         morningstarId: parsed.morningstarId,
         type: parsed.type,
         assetManager: parsed.assetManager,

@@ -849,4 +849,59 @@ describe("Casos de uso Watchlist mensual, CSV Yahoo/Investing y Copia Atómica a
       );
     expect(wlAfterRollback?.linkedVehicleId).toBe(vehicleA.id);
   });
+
+  it("CopyWatchlistToAnalysis propaga yahooTicker del vehículo o de Watchlist al crear analysis_instruments (Spec 17 — S41)", async () => {
+    const vehicleWithoutTicker =
+      await container.useCases.vehicles.create.execute(USER_A, {
+        name: "Fondo Sin Ticker",
+        isinOrTicker: "IE00B03HD191",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+      });
+    const vehicleWithTicker = await container.useCases.vehicles.create.execute(
+      USER_A,
+      {
+        name: "ETF Con Ticker",
+        isinOrTicker: "IE00BK5BQT80",
+        yahooTicker: "VWCE.DE",
+        type: "etf",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+      },
+    );
+
+    const wl = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Vanguard Global Stock",
+      isin: "IE00B03HD191",
+      yahooTicker: "0P00000RQC.F",
+      type: "fund",
+    });
+
+    // Vehículo sin yahooTicker -> hereda de Watchlist
+    const copy1 = await container.useCases.watchlist.copyToAnalysis.execute(
+      USER_A,
+      wl.id,
+      { targetVehicleId: vehicleWithoutTicker.id, linkVehicle: false },
+    );
+    const created1 = await container.repositories.analysisInstruments.findById(
+      USER_A,
+      copy1.analysisInstrumentId,
+    );
+    expect(created1?.yahooTicker).toBe("0P00000RQC.F");
+
+    // Vehículo con yahooTicker propio -> prioriza el del vehículo
+    const copy2 = await container.useCases.watchlist.copyToAnalysis.execute(
+      USER_A,
+      wl.id,
+      { targetVehicleId: vehicleWithTicker.id, linkVehicle: false },
+    );
+    const created2 = await container.repositories.analysisInstruments.findById(
+      USER_A,
+      copy2.analysisInstrumentId,
+    );
+    expect(created2?.yahooTicker).toBe("VWCE.DE");
+  });
 });

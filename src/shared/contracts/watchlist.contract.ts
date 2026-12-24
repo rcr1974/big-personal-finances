@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OptionalYahooTickerInputSchema } from "./common.contract";
 import {
   CsvConflictPolicySchema,
   InstrumentTypeSchema,
@@ -93,6 +94,7 @@ export const WatchlistInstrumentDtoSchema = z.object({
   name: z.string().min(1).max(120),
   isin: z.string().max(20).nullable(),
   ticker: z.string().max(24).nullable(),
+  yahooTicker: z.string().max(24).nullable(),
   morningstarId: z.string().max(32).nullable(),
   type: InstrumentTypeSchema,
   assetManager: z.string().max(100).nullable(),
@@ -154,6 +156,7 @@ export const CreateWatchlistInstrumentInputSchema = z.object({
     .transform((v) =>
       v === undefined || v === null || v === "" ? null : v.toUpperCase(),
     ),
+  yahooTicker: OptionalYahooTickerInputSchema,
   morningstarId: z
     .string()
     .trim()
@@ -247,6 +250,7 @@ export const UpdateWatchlistInstrumentInputSchema = z
       .transform((v) =>
         v === undefined ? undefined : v === null || v === "" ? null : v.toUpperCase(),
       ),
+    yahooTicker: OptionalYahooTickerInputSchema,
     morningstarId: z
       .string()
       .trim()

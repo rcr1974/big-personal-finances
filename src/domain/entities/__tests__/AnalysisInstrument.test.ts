@@ -16,6 +16,7 @@ describe("Entidad AnalysisInstrument", () => {
       userId: "user-1",
       name: "  Vanguard Global Stock Index  ",
       isinOrTicker: "  IE00B03HCZ61 · Acc EUR  ",
+      yahooTicker: "  0p00000rqc.f  ",
       type: "fund",
       linkedVehicleId: "22222222-2222-4222-8222-222222222222",
       notes: "  Fondo indexado global  ",
@@ -27,6 +28,7 @@ describe("Entidad AnalysisInstrument", () => {
       userId: "user-1",
       name: "Vanguard Global Stock Index",
       isinOrTicker: "IE00B03HCZ61 · Acc EUR",
+      yahooTicker: "0P00000RQC.F",
       type: "fund",
       linkedVehicleId: "22222222-2222-4222-8222-222222222222",
       benchmarkKey: null,
@@ -107,6 +109,22 @@ describe("Entidad AnalysisInstrument", () => {
     );
 
     expect(updated.notes).toBe("Referencia principal");
+    expect(updated.yahooTicker).toBeNull();
+
+    const updatedTicker = updateAnalysisInstrument(
+      updated,
+      { yahooTicker: "  ^gspc " },
+      LATER_ISO,
+    );
+    expect(updatedTicker.yahooTicker).toBe("^GSPC");
+
+    expect(() =>
+      updateAnalysisInstrument(
+        updatedTicker,
+        { yahooTicker: "BAD/TICKER" },
+        LATER_ISO,
+      ),
+    ).toThrow(ValidationError);
     expect(updated.linkedVehicleId).toBe(
       "33333333-3333-4333-8333-333333333333",
     );

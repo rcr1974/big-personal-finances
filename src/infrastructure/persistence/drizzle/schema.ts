@@ -63,6 +63,7 @@ export const vehicles = sqliteTable("vehicles", {
   userId: text("user_id").notNull().default("local-user"),
   name: text("name").notNull(),
   isinOrTicker: text("isin_or_ticker"),
+  yahooTicker: text("yahoo_ticker"),
   type: text("type").$type<VehicleType>().notNull(),
   institution: text("institution").notNull(),
   initialValueCents: integer("initial_value_cents").notNull().default(0),
@@ -152,6 +153,7 @@ export const analysisInstruments = sqliteTable(
     userId: text("user_id").notNull().default("local-user"),
     name: text("name").notNull(),
     isinOrTicker: text("isin_or_ticker"),
+    yahooTicker: text("yahoo_ticker"),
     type: text("type").$type<InstrumentType>().notNull(),
     linkedVehicleId: text("linked_vehicle_id").references(() => vehicles.id, {
       onDelete: "set null",
@@ -229,6 +231,7 @@ export const watchlistInstruments = sqliteTable(
     name: text("name").notNull(),
     isin: text("isin"),
     ticker: text("ticker"),
+    yahooTicker: text("yahoo_ticker"),
     morningstarId: text("morningstar_id"),
     type: text("type").$type<InstrumentType>().notNull(),
     assetManager: text("asset_manager"),

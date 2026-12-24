@@ -1219,4 +1219,32 @@ describe("Casos de uso CRUD Watchlist (Spec 14 — S32, SQLite :memory: con migr
       "Indexado",
     ]);
   });
+
+  it("CreateWatchlistInstrument, UpdateWatchlistInstrument y ListWatchlistInstruments propagan yahooTicker (Spec 17 — S41)", async () => {
+    const created = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "Vanguard Global Stock Index",
+      isin: "IE00B03HD191",
+      yahooTicker: "  0p00000rqc.f ",
+      type: "fund",
+    });
+    expect(created.yahooTicker).toBe("0P00000RQC.F");
+
+    const updated = await container.useCases.watchlist.update.execute(
+      USER_A,
+      created.id,
+      { yahooTicker: "vwce.de" },
+    );
+    expect(updated.yahooTicker).toBe("VWCE.DE");
+
+    const listed = await container.useCases.watchlist.list.execute(USER_A);
+    const found = listed.instruments.find((i) => i.id === created.id);
+    expect(found?.yahooTicker).toBe("VWCE.DE");
+
+    const cleared = await container.useCases.watchlist.update.execute(
+      USER_A,
+      created.id,
+      { yahooTicker: null },
+    );
+    expect(cleared.yahooTicker).toBeNull();
+  });
 });

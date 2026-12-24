@@ -29,6 +29,7 @@ export class CreateVehicleUseCase {
       userId,
       name: parsed.name,
       isinOrTicker: parsed.isinOrTicker,
+      yahooTicker: parsed.yahooTicker ?? null,
       type: parsed.type,
       institution: parsed.institution,
       initialValueCents: parsed.initialValueCents,

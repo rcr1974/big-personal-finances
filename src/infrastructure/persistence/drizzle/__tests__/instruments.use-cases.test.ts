@@ -1036,4 +1036,69 @@ describe("Casos de uso de Instrumentos de Análisis (SQLite :memory: con migraci
     });
     expect(comparisonCommon.rows[0]?.summary.positiveYearsRatio).toBe(1);
   });
+
+  it("CreateAnalysisInstrument y UpdateAnalysisInstrument persisten yahooTicker y lo heredan del vehículo vinculado si se omite (Spec 17 — S41)", async () => {
+    const vehicleWithTicker = await container.useCases.vehicles.create.execute(
+      USER_A,
+      {
+        name: "Vanguard FTSE All-World",
+        isinOrTicker: "IE00BK5BQT80",
+        yahooTicker: "vwce.de",
+        type: "etf",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+      },
+    );
+    const vehicleExplicitNull =
+      await container.useCases.vehicles.create.execute(USER_A, {
+        name: "iShares Core MSCI World",
+        isinOrTicker: "IE00B4L5Y983",
+        yahooTicker: "iwda.as",
+        type: "etf",
+        institution: "DEGIRO",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+      });
+
+    // Omitir yahooTicker -> hereda del vehículo vinculado
+    const inherited = await container.useCases.instruments.create.execute(
+      USER_A,
+      {
+        name: "Vanguard FTSE All-World",
+        isinOrTicker: "IE00BK5BQT80",
+        type: "etf",
+        linkedVehicleId: vehicleWithTicker.id,
+      },
+    );
+    expect(inherited.yahooTicker).toBe("VWCE.DE");
+
+    // Pasar yahooTicker: null explícito -> respeta null sin heredar
+    const explicitNull = await container.useCases.instruments.create.execute(
+      USER_A,
+      {
+        name: "iShares Core MSCI World",
+        isinOrTicker: "IE00B4L5Y983",
+        yahooTicker: null,
+        type: "etf",
+        linkedVehicleId: vehicleExplicitNull.id,
+      },
+    );
+    expect(explicitNull.yahooTicker).toBeNull();
+
+    // Update y limpieza
+    const updated = await container.useCases.instruments.update.execute(
+      USER_A,
+      explicitNull.id,
+      { yahooTicker: "  iwda.as " },
+    );
+    expect(updated.yahooTicker).toBe("IWDA.AS");
+
+    const cleared = await container.useCases.instruments.update.execute(
+      USER_A,
+      explicitNull.id,
+      { yahooTicker: null },
+    );
+    expect(cleared.yahooTicker).toBeNull();
+  });
 });

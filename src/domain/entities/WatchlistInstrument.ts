@@ -1,4 +1,5 @@
 import { ValidationError } from "@/domain/errors/DomainError";
+import { YAHOO_TICKER_REGEX } from "@/shared/contracts/common.contract";
 import {
   InstrumentTypeSchema,
   type InstrumentType,
@@ -7,6 +8,7 @@ import {
 const MAX_NAME_LENGTH = 120;
 const MAX_ISIN_LENGTH = 20;
 const MAX_TICKER_LENGTH = 24;
+const MAX_YAHOO_TICKER_LENGTH = 24;
 const MAX_MORNINGSTAR_ID_LENGTH = 32;
 const MAX_ASSET_MANAGER_LENGTH = 100;
 const MAX_BENCHMARK_LABEL_LENGTH = 120;
@@ -21,6 +23,7 @@ export interface WatchlistInstrument {
   readonly name: string;
   readonly isin: string | null;
   readonly ticker: string | null;
+  readonly yahooTicker: string | null;
   readonly morningstarId: string | null;
   readonly type: InstrumentType;
   readonly assetManager: string | null;
@@ -42,6 +45,7 @@ export interface CreateWatchlistInstrumentParams {
   readonly name: string;
   readonly isin?: string | null | undefined;
   readonly ticker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly morningstarId?: string | null | undefined;
   readonly type: InstrumentType;
   readonly assetManager?: string | null | undefined;
@@ -60,6 +64,7 @@ export interface UpdateWatchlistInstrumentChanges {
   readonly name?: string | undefined;
   readonly isin?: string | null | undefined;
   readonly ticker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly morningstarId?: string | null | undefined;
   readonly type?: InstrumentType | undefined;
   readonly assetManager?: string | null | undefined;
@@ -109,6 +114,30 @@ function normalizeOptionalText(
     });
   }
   return uppercase ? trimmed.toUpperCase() : trimmed;
+}
+
+function normalizeYahooTicker(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed.length > MAX_YAHOO_TICKER_LENGTH) {
+    throw new ValidationError(`Máximo ${MAX_YAHOO_TICKER_LENGTH} caracteres.`, {
+      field: "yahooTicker",
+      maxLength: MAX_YAHOO_TICKER_LENGTH,
+    });
+  }
+  const normalized = trimmed.toUpperCase();
+  if (!YAHOO_TICKER_REGEX.test(normalized)) {
+    throw new ValidationError(
+      "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F).",
+      { field: "yahooTicker", value: raw },
+    );
+  }
+  return normalized;
 }
 
 function validateInstrumentType(type: InstrumentType): InstrumentType {
@@ -170,6 +199,7 @@ export function createWatchlistInstrument(
     MAX_TICKER_LENGTH,
     true,
   );
+  const yahooTicker = normalizeYahooTicker(params.yahooTicker);
   const morningstarId = normalizeOptionalText(
     params.morningstarId,
     "morningstarId",
@@ -216,6 +246,7 @@ export function createWatchlistInstrument(
     name,
     isin,
     ticker,
+    yahooTicker,
     morningstarId,
     type,
     assetManager,
@@ -242,6 +273,7 @@ export function updateWatchlistInstrument(
     changes.name !== undefined ||
     changes.isin !== undefined ||
     changes.ticker !== undefined ||
+    changes.yahooTicker !== undefined ||
     changes.morningstarId !== undefined ||
     changes.type !== undefined ||
     changes.assetManager !== undefined ||
@@ -270,6 +302,11 @@ export function updateWatchlistInstrument(
     changes.ticker !== undefined
       ? normalizeOptionalText(changes.ticker, "ticker", MAX_TICKER_LENGTH, true)
       : instrument.ticker;
+
+  const yahooTicker =
+    changes.yahooTicker !== undefined
+      ? normalizeYahooTicker(changes.yahooTicker)
+      : instrument.yahooTicker;
 
   const morningstarId =
     changes.morningstarId !== undefined
@@ -338,6 +375,7 @@ export function updateWatchlistInstrument(
     name,
     isin,
     ticker,
+    yahooTicker,
     morningstarId,
     type,
     assetManager,

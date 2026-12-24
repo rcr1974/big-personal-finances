@@ -37,6 +37,7 @@ export class CreateAnalysisInstrumentUseCase {
   ): Promise<AnalysisInstrumentDto> {
     const parsed = CreateAnalysisInstrumentInputSchema.parse(input);
     let linkedVehicleName: string | null = null;
+    let linkedVehicleYahooTicker: string | null = null;
 
     if (parsed.type === "index") {
       if (parsed.linkedVehicleId !== null) {
@@ -79,13 +80,20 @@ export class CreateAnalysisInstrumentUseCase {
       }
 
       linkedVehicleName = vehicle.name;
+      linkedVehicleYahooTicker = vehicle.yahooTicker;
     }
+
+    const effectiveYahooTicker =
+      parsed.yahooTicker !== undefined
+        ? parsed.yahooTicker
+        : linkedVehicleYahooTicker;
 
     const instrument = createAnalysisInstrument({
       id: crypto.randomUUID(),
       userId,
       name: parsed.name,
       isinOrTicker: parsed.isinOrTicker,
+      yahooTicker: effectiveYahooTicker,
       type: parsed.type,
       linkedVehicleId: parsed.linkedVehicleId,
       benchmarkKey: null,

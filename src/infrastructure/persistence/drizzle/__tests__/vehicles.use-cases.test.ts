@@ -425,4 +425,40 @@ describe("Casos de uso de Vehículos (SQLite :memory: con migraciones reales)", 
     expect(listed.vehicles[0]?.bucketKey).toBeNull();
     expect(listed.vehicles[0]?.kidRiskLevel).toBeNull();
   });
+
+  it("CreateVehicle, UpdateVehicle, ListVehicles y PortfolioOverview propagan yahooTicker normalizado (Spec 17 — S41)", async () => {
+    const created = await container.useCases.vehicles.create.execute(USER_A, {
+      name: "Vanguard FTSE All-World",
+      isinOrTicker: "IE00BK5BQT80",
+      yahooTicker: "  vwce.de ",
+      type: "etf",
+      institution: "MyInvestor",
+      initialValueCents: 250_000,
+      startMonth: "2026-01",
+    });
+    expect(created.yahooTicker).toBe("VWCE.DE");
+
+    const overview = await container.useCases.portfolio.getOverview.execute(
+      USER_A,
+      { asOfMonth: "2026-03", range: "6m", includeArchived: false },
+    );
+    expect(overview.positions[0]?.vehicle.yahooTicker).toBe("VWCE.DE");
+
+    const updated = await container.useCases.vehicles.update.execute(
+      USER_A,
+      created.id,
+      { yahooTicker: "0p00000rqc.f" },
+    );
+    expect(updated.yahooTicker).toBe("0P00000RQC.F");
+
+    const cleared = await container.useCases.vehicles.update.execute(
+      USER_A,
+      created.id,
+      { yahooTicker: "" },
+    );
+    expect(cleared.yahooTicker).toBeNull();
+
+    const listed = await container.useCases.vehicles.list.execute(USER_A);
+    expect(listed.vehicles[0]?.yahooTicker).toBeNull();
+  });
 });

@@ -118,6 +118,7 @@ export class CopyWatchlistToAnalysisUseCase {
           name: vehicle.name,
           isinOrTicker:
             vehicle.isinOrTicker ?? watchlist.isin ?? watchlist.ticker,
+          yahooTicker: vehicle.yahooTicker ?? watchlist.yahooTicker,
           type: vehicle.type,
           linkedVehicleId: vehicle.id,
           isBenchmark: false,

@@ -58,8 +58,29 @@ export const InstrumentTypeSchema = z.enum([
 ]);
 export type InstrumentType = z.infer<typeof InstrumentTypeSchema>;
 
-export const ReturnSourceSchema = z.enum(["manual", "csv", "system_seed"]);
+export const ReturnSourceSchema = z.enum([
+  "manual",
+  "csv",
+  "system_seed",
+  "yahoo_finance",
+]);
 export type ReturnSource = z.infer<typeof ReturnSourceSchema>;
+
+export const MarketDataScopeSchema = z.enum(["analysis", "watchlist"]);
+export type MarketDataScope = z.infer<typeof MarketDataScopeSchema>;
+
+export const MarketDataGranularitySchema = z.enum(["monthly", "annual"]);
+export type MarketDataGranularity = z.infer<typeof MarketDataGranularitySchema>;
+
+export const MarketDataPreviewRowStatusSchema = z.enum([
+  "new",
+  "conflict",
+  "no_data",
+  "error",
+]);
+export type MarketDataPreviewRowStatus = z.infer<
+  typeof MarketDataPreviewRowStatusSchema
+>;
 
 export const AnnualReturnOriginSchema = z.enum([
   "explicit",

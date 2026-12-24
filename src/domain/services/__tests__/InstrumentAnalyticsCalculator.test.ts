@@ -23,6 +23,7 @@ function makeInstrumentDto(
 ): AnalysisInstrumentDto {
   return {
     isinOrTicker: null,
+    yahooTicker: null,
     type: "fund",
     linkedVehicleId: null,
     linkedVehicleName: null,
@@ -486,6 +487,7 @@ describe("InstrumentAnalyticsCalculator (dominio puro)", () => {
       return {
         isin: null,
         ticker: null,
+        yahooTicker: null,
         morningstarId: null,
         type: "fund",
         assetManager: null,

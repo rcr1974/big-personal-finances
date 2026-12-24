@@ -59,6 +59,7 @@ function createDetailResponse(selectedYear = 2026): InstrumentDetailResponseDto 
       id: INSTRUMENT_ID,
       name: "Vanguard S&P 500 UCITS ETF",
       isinOrTicker: "IE00B3XXRP09",
+      yahooTicker: null,
       type: "etf",
       linkedVehicleId: VEHICLE_ID,
       linkedVehicleName: "Vanguard S&P 500 Cartera",

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { KidRiskLevelSchema } from "./buckets.contract";
-import { CentsSchema, YearMonthSchema } from "./common.contract";
+import {
+  CentsSchema,
+  OptionalYahooTickerInputSchema,
+  YearMonthSchema,
+} from "./common.contract";
 import {
   PatrimonialBucketSchema,
   VehicleTypeSchema,
@@ -20,6 +24,7 @@ export const VehicleDtoSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1),
   isinOrTicker: z.string().nullable(),
+  yahooTicker: z.string().max(24).nullable(),
   type: VehicleTypeSchema,
   institution: z.string().min(1),
   initialValueCents: NonNegativeCentsSchema,
@@ -73,6 +78,7 @@ export const CreateVehicleInputSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => (v && v.length > 0 ? v.toUpperCase() : null)),
+  yahooTicker: OptionalYahooTickerInputSchema,
   type: VehicleTypeSchema,
   institution: z
     .string()
@@ -110,6 +116,7 @@ export const UpdateVehicleInputSchema = z
       .transform((v) =>
         v === undefined ? undefined : v && v.length > 0 ? v.toUpperCase() : null,
       ),
+    yahooTicker: OptionalYahooTickerInputSchema,
     type: VehicleTypeSchema.optional(),
     institution: z
       .string()

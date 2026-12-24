@@ -46,6 +46,7 @@ function makeVehicle(overrides: Partial<Vehicle> & { id: string }): Vehicle {
     userId: USER_ID,
     name: "Vanguard Global Stock",
     isinOrTicker: null,
+    yahooTicker: null,
     type: "fund",
     institution: "MyInvestor",
     initialValueCents: 0,

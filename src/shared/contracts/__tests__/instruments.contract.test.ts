@@ -45,6 +45,7 @@ describe("Contratos Zod de análisis de instrumentos (S26)", () => {
       "manual",
       "csv",
       "system_seed",
+      "yahoo_finance",
     ]);
     expect(AnnualReturnOriginSchema.options).toEqual([
       "explicit",
@@ -123,6 +124,7 @@ describe("Contratos Zod de análisis de instrumentos (S26)", () => {
       id: "11111111-1111-4111-8111-111111111111",
       name: "MSCI World (EUR, Acumulación)",
       isinOrTicker: "NDDUWI · Índice neto EUR",
+      yahooTicker: null,
       type: "index",
       linkedVehicleId: null,
       linkedVehicleName: null,
@@ -306,6 +308,7 @@ describe("Contratos Zod de rentabilidades anuales y comparador (S27)", () => {
         id: "11111111-1111-4111-8111-111111111111",
         name: "MSCI World (EUR, Acumulación)",
         isinOrTicker: "NDDUWI · Índice neto EUR",
+        yahooTicker: null,
         type: "index",
         linkedVehicleId: null,
         linkedVehicleName: null,

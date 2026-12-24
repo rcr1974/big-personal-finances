@@ -102,6 +102,7 @@ export class DrizzleVehicleRepository implements VehicleRepository {
       .set({
         name: vehicle.name,
         isinOrTicker: vehicle.isinOrTicker,
+        yahooTicker: vehicle.yahooTicker,
         type: vehicle.type,
         institution: vehicle.institution,
         initialValueCents: vehicle.initialValueCents,

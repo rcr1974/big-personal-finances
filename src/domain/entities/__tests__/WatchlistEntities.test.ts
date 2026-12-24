@@ -28,6 +28,7 @@ describe("Entidades de Dominio de Watchlist (Spec 14 — S32)", () => {
       name: "  Vanguard Global Stock Index  ",
       isin: "  ie00b03hd191  ",
       ticker: "  iwda ",
+      yahooTicker: "  iwda.as ",
       morningstarId: "  f00000xxxx ",
       type: "fund",
       assetManager: "  Vanguard  ",
@@ -46,6 +47,7 @@ describe("Entidades de Dominio de Watchlist (Spec 14 — S32)", () => {
       name: "Vanguard Global Stock Index",
       isin: "IE00B03HD191",
       ticker: "IWDA",
+      yahooTicker: "IWDA.AS",
       morningstarId: "F00000XXXX",
       type: "fund",
       assetManager: "Vanguard",
@@ -62,6 +64,24 @@ describe("Entidades de Dominio de Watchlist (Spec 14 — S32)", () => {
     });
 
     // Autorreferencia -> ValidationError
+    expect(() =>
+      createWatchlistInstrument({
+        id: "11111111-1111-4111-8111-111111111111",
+        userId: "user-1",
+        name: "Ticker inválido",
+        type: "etf",
+        yahooTicker: "VWCE?x=1",
+        nowIso: NOW_ISO,
+      }),
+    ).toThrow(ValidationError);
+
+    const updatedYahoo = updateWatchlistInstrument(
+      inst,
+      { yahooTicker: "  vwce.de " },
+      LATER_ISO,
+    );
+    expect(updatedYahoo.yahooTicker).toBe("VWCE.DE");
+
     expect(() =>
       createWatchlistInstrument({
         id: "11111111-1111-4111-8111-111111111111",

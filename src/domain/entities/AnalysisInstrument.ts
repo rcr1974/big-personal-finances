@@ -1,4 +1,5 @@
 import { ValidationError } from "@/domain/errors/DomainError";
+import { YAHOO_TICKER_REGEX } from "@/shared/contracts/common.contract";
 import {
   InstrumentTypeSchema,
   type InstrumentType,
@@ -6,6 +7,7 @@ import {
 
 const MAX_INSTRUMENT_NAME_LENGTH = 120;
 const MAX_ISIN_OR_TICKER_LENGTH = 40;
+const MAX_YAHOO_TICKER_LENGTH = 24;
 const MAX_BENCHMARK_KEY_LENGTH = 40;
 const MAX_NOTES_LENGTH = 500;
 
@@ -14,6 +16,7 @@ export interface AnalysisInstrument {
   readonly userId: string;
   readonly name: string;
   readonly isinOrTicker: string | null;
+  readonly yahooTicker: string | null;
   readonly type: InstrumentType;
   readonly linkedVehicleId: string | null;
   readonly benchmarkKey: string | null;
@@ -28,6 +31,7 @@ export interface CreateAnalysisInstrumentParams {
   readonly userId: string;
   readonly name: string;
   readonly isinOrTicker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly type: InstrumentType;
   readonly linkedVehicleId?: string | null | undefined;
   readonly benchmarkKey?: string | null | undefined;
@@ -39,6 +43,7 @@ export interface CreateAnalysisInstrumentParams {
 export interface UpdateAnalysisInstrumentChanges {
   readonly name?: string | undefined;
   readonly isinOrTicker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
   readonly type?: InstrumentType | undefined;
   readonly linkedVehicleId?: string | null | undefined;
   readonly notes?: string | null | undefined;
@@ -79,6 +84,30 @@ function normalizeOptionalText(
   return trimmed;
 }
 
+function normalizeYahooTicker(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (trimmed.length > MAX_YAHOO_TICKER_LENGTH) {
+    throw new ValidationError(`Máximo ${MAX_YAHOO_TICKER_LENGTH} caracteres.`, {
+      field: "yahooTicker",
+      maxLength: MAX_YAHOO_TICKER_LENGTH,
+    });
+  }
+  const normalized = trimmed.toUpperCase();
+  if (!YAHOO_TICKER_REGEX.test(normalized)) {
+    throw new ValidationError(
+      "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F).",
+      { field: "yahooTicker", value: raw },
+    );
+  }
+  return normalized;
+}
+
 function validateInstrumentType(type: InstrumentType): InstrumentType {
   const parsed = InstrumentTypeSchema.safeParse(type);
   if (!parsed.success) {
@@ -99,6 +128,7 @@ export function createAnalysisInstrument(
     "isinOrTicker",
     MAX_ISIN_OR_TICKER_LENGTH,
   );
+  const yahooTicker = normalizeYahooTicker(params.yahooTicker);
   const type = validateInstrumentType(params.type);
   const benchmarkKey = normalizeOptionalText(
     params.benchmarkKey,
@@ -114,6 +144,7 @@ export function createAnalysisInstrument(
     userId: params.userId,
     name,
     isinOrTicker,
+    yahooTicker,
     type,
     linkedVehicleId,
     benchmarkKey,
@@ -132,6 +163,7 @@ export function updateAnalysisInstrument(
   const hasAnyChange =
     changes.name !== undefined ||
     changes.isinOrTicker !== undefined ||
+    changes.yahooTicker !== undefined ||
     changes.type !== undefined ||
     changes.linkedVehicleId !== undefined ||
     changes.notes !== undefined;
@@ -152,6 +184,11 @@ export function updateAnalysisInstrument(
         )
       : instrument.isinOrTicker;
 
+  const yahooTicker =
+    changes.yahooTicker !== undefined
+      ? normalizeYahooTicker(changes.yahooTicker)
+      : instrument.yahooTicker;
+
   const type =
     changes.type !== undefined
       ? validateInstrumentType(changes.type)
@@ -171,6 +208,7 @@ export function updateAnalysisInstrument(
     ...instrument,
     name,
     isinOrTicker,
+    yahooTicker,
     type,
     linkedVehicleId,
     notes,

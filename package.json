@@ -49,6 +49,7 @@
     "recharts": "^3.11.3",
     "sonner": "^2.0.1",
     "tailwind-merge": "^3.0.2",
+    "yahoo-finance2": "^4.1.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {

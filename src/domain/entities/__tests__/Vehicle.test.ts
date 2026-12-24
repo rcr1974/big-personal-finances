@@ -21,6 +21,7 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
       userId: "user-1",
       name: "  Vanguard Global Stock  ",
       isinOrTicker: "  ie00b03hcz61  ",
+      yahooTicker: "  0p00000rqc.f  ",
       type: "fund",
       institution: "  MyInvestor  ",
       initialValueCents: 100_000,
@@ -35,6 +36,7 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
       userId: "user-1",
       name: "Vanguard Global Stock",
       isinOrTicker: "IE00B03HCZ61",
+      yahooTicker: "0P00000RQC.F",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 100_000,
@@ -64,7 +66,31 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
     });
 
     expect(withoutInfo.isinOrTicker).toBeNull();
+    expect(withoutInfo.yahooTicker).toBeNull();
     expect(withoutInfo.infoUpdatedAt).toBeNull();
+
+    expect(() =>
+      createVehicle({
+        id: "550e8400-e29b-41d4-a716-446655440002",
+        userId: "user-1",
+        name: "Bad Yahoo",
+        yahooTicker: "https://evil.com/vwce",
+        type: "etf",
+        institution: "MyInvestor",
+        initialValueCents: 0,
+        startMonth: "2026-01",
+        nowIso: NOW,
+      }),
+    ).toThrow(ValidationError);
+
+    const updatedYahoo = updateVehicle(
+      withInfo,
+      { yahooTicker: "  vwce.de " },
+      LATER,
+    );
+    expect(updatedYahoo.yahooTicker).toBe("VWCE.DE");
+    const clearedYahoo = updateVehicle(updatedYahoo, { yahooTicker: "" }, LATER);
+    expect(clearedYahoo.yahooTicker).toBeNull();
   });
 
   it("rechaza initialValueCents negativo, name vacío o >100 chars, startMonth inválido e infoUnits inválidas", () => {
@@ -181,6 +207,7 @@ describe("Vehicle entity — factorías y reglas puras de dominio", () => {
       userId: "user-1",
       name: "Vanguard Global Stock",
       isinOrTicker: "IE00B03HCZ61",
+      yahooTicker: "0P00000RQC.F",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 100_000,

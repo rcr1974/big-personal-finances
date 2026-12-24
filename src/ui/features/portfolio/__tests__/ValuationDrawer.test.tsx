@@ -13,6 +13,7 @@ const SAMPLE_VEHICLE: VehicleDto = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Vanguard S&P 500 UCITS ETF",
   isinOrTicker: "IE00B3XXRP09",
+  yahooTicker: null,
   type: "etf",
   institution: "Interactive Brokers",
   initialValueCents: 2640000,

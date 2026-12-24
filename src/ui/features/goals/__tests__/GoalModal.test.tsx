@@ -71,6 +71,7 @@ const VEHICLE_1: VehicleDto = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Fidelity MSCI World",
   isinOrTicker: "IE00BYX5NX33",
+  yahooTicker: null,
   type: "fund",
   institution: "MyInvestor",
   initialValueCents: 1000000,

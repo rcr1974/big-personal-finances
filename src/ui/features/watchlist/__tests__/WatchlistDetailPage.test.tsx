@@ -62,6 +62,7 @@ function createDetailResponse(
       name: "Fidelity MSCI World Index Fund",
       isin: "IE00BYX5NX33",
       ticker: "FMWI",
+      yahooTicker: null,
       morningstarId: "F00000X06T",
       type: "fund",
       assetManager: "Fidelity International",
