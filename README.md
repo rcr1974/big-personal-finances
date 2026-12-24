@@ -25,6 +25,7 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 | `docs/design/design.md` | Sistema de diseño (*Minimalismo Suave*), tokens Tailwind v4, reglas Recharts y arquitectura UI de 3 niveles. |
 | `docs/design/screens/` | 16 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `16-bucket-assign-and-kid-drawer.png`). |
 | `docs/specs/00..16-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
+| `docs/sample-data/synthetic-5y.backup.json` | Copia de seguridad sintética de 5 años (`schemaVersion: 4`) lista para importar y probar toda la app. |
 
 ---
 
@@ -71,6 +72,11 @@ pnpm run e2e:install  # Reinstala manualmente Chromium de Playwright si fuese ne
 pnpm db:generate   # Genera migraciones SQL desde schema.ts
 pnpm db:migrate    # Aplica migraciones sobre data/finanzas.db
 
+# Datos sintéticos de prueba (backup JSON completo)
+pnpm run sample-data:generate                  # Genera 5 años cerrados + mes abierto en data/ y docs/sample-data/
+pnpm run sample-data:generate -- --years 10    # Genera N años (1..20) en data/synthetic-<N>y.backup.json
+pnpm run sample-data:validate                  # Valida el JSON contra Zod, migraciones Drizzle y dominio en SQLite :memory:
+
 # Verificación continua y producción
 pnpm verify        # guardrails + lint + typecheck + test:run + build + test:e2e
 pnpm build         # Compila dist/web y dist/server
@@ -86,3 +92,4 @@ Ejecuta `scripts/start-app.ps1` (o crea un acceso directo en el escritorio apunt
 
 - La base de datos SQLite se guarda en `data/finanzas.db` (excluida de Git).
 - Realiza copias periódicas desde **Ajustes y Datos → Exportar copia JSON**. El archivo generado es autocontenido (`schemaVersion: 4` desde Spec 16, compatible con importación `schemaVersion: 1`, `2` y `3`) y puede restaurarse de forma atómica en cualquier momento.
+- **Dataset de prueba listo para importar (5 años de histórico):** el repositorio incluye `docs/sample-data/synthetic-5y.backup.json` con 5 años cerrados completos + el mes en curso abierto cubriendo las 16 tablas, todos los enums y los principales casos borde. Puedes importarlo desde **Ajustes y Datos → Importar copia JSON**, o generar un horizonte distinto (`1..20` años) ejecutando `pnpm run sample-data:generate -- --years <N>` (admite también `--as-of YYYY-MM-DD` y `--out <ruta>`) y validarlo con `pnpm run sample-data:validate -- --file <ruta>`.
