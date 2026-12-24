@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { BucketsStatusTable } from "@/ui/features/buckets/BucketsStatusTable";
@@ -107,6 +107,15 @@ describe("BucketsStatusTable", () => {
       name: /Sin asignar/i,
     });
     expect(unassignedButton).toBeInTheDocument();
+
+    // Con activos Sin asignar, el pie no muestra 0,00% ni 0,00 € ficticios en Desviación / Ajuste sugerido
+    const footerRow = screen.getByText("Total patrimonio").closest("tr");
+    expect(footerRow).not.toBeNull();
+    if (footerRow !== null) {
+      expect(within(footerRow).queryByText("0,00%")).not.toBeInTheDocument();
+      expect(within(footerRow).queryByText("0,00 €")).not.toBeInTheDocument();
+      expect(within(footerRow).getAllByText("—")).toHaveLength(3);
+    }
 
     await user.click(unassignedButton);
     expect(screen.getByText("Cuenta Ahorro Sin Cubo")).toBeInTheDocument();

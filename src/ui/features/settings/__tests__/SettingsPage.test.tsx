@@ -963,6 +963,9 @@ describe("SettingsPage", () => {
       screen.getByText(/índice base MSCI World \(2001–2025\)/i),
     ).toBeInTheDocument();
     expect(
+      screen.getByText(/objetivos de cubos por defecto/i),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("button", { name: /Restaurar copia/i }),
     ).toBeEnabled();
   });

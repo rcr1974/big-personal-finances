@@ -200,18 +200,6 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 - **Índice único obligatorio:** `UNIQUE(user_id, instrument_id, year_month)`.
 - **Invariante de dominio:** al menos `close_price` o `return_bps` debe ser no nulo.
 
-### 3.16 `bucket_targets` (Objetivos y bandas de tolerancia de los 4 cubos patrimoniales — Spec 16)
-| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
-|---|---|---|---|
-| `id` | `id` | `TEXT` | `PRIMARY KEY` |
-| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
-| `bucket_key` | `bucketKey` | `TEXT` | `NOT NULL` (`PatrimonialBucket`) |
-| `target_bps` | `targetBps` | `INTEGER` | `NOT NULL` (`0`–`10000`, `Σ = 10000`) |
-| `tolerance_bps` | `toleranceBps` | `INTEGER` | `NOT NULL` (`0`–`10000`, default `500`) |
-| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` |
-
-- **Índice único obligatorio:** `UNIQUE(user_id, bucket_key)`.
-
 ### 3.11 `watchlist_instruments` (Catálogo Watchlist desacoplado con ficha enriquecida — Spec 14)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
 |---|---|---|---|

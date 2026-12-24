@@ -399,7 +399,7 @@ export function BackupCard({ lastBackupAt }: BackupCardProps) {
                       <InlineBanner
                         variant="info"
                         title="Copia v1 (retrocompatible)"
-                        message="Este archivo solo incluye datos patrimoniales. Al restaurarlo se limpiarán Análisis y Watchlist, manteniendo precargado el índice base MSCI World (2001–2025) en ambos módulos."
+                        message="Este archivo solo incluye datos patrimoniales. Al restaurarlo se limpiarán Análisis y Watchlist (manteniendo el índice base MSCI World (2001–2025) en ambos módulos), las cuentas y vehículos quedarán sin asignar y se aplicarán los objetivos de cubos por defecto."
                       />
                     )}
 

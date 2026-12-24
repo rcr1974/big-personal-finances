@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  UpdateBucketTargetsUseCase,
+  type UpdateBucketTargetsRepositories,
+} from "@/application/use-cases/buckets";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
+import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 
 const USER_A = "user-a";
 const USER_B = "user-b";
@@ -151,6 +157,77 @@ describe("Casos de uso de Cubos Patrimoniales S38 (SQLite :memory: con migracion
 
       const stored = await container.repositories.bucketTargets.findAll(USER_A);
       expect(stored[0]?.targetBps).toBe(1500);
+    });
+
+    it("hace rollback completo en SQLite si falla a mitad de la transacción al actualizar los 4 cubos", async () => {
+      await container.useCases.buckets.updateTargets.execute(USER_A, {
+        targets: [
+          { bucketKey: "safety_liquidity", targetBps: 1500, toleranceBps: 500 },
+          { bucketKey: "defensive_income", targetBps: 3500, toleranceBps: 500 },
+          { bucketKey: "liquid_growth", targetBps: 4000, toleranceBps: 500 },
+          {
+            bucketKey: "alternatives_illiquid",
+            targetBps: 1000,
+            toleranceBps: 500,
+          },
+        ],
+      });
+
+      const failingUow =
+        new DrizzleUnitOfWork<UpdateBucketTargetsRepositories>(
+          container.db,
+          (tx) => {
+            const realRepo = new DrizzleBucketTargetRepository(tx);
+            return {
+              bucketTargets: {
+                upsertMany: async (uid, targets) => {
+                  await realRepo.upsertMany(uid, targets.slice(0, 2));
+                  throw new Error(
+                    "Fallo controlado tras persistir 2 de 4 objetivos de cubos",
+                  );
+                },
+              },
+            };
+          },
+        );
+
+      const useCase = new UpdateBucketTargetsUseCase(failingUow, clock);
+      clock.setIso("2026-04-05T12:00:00.000Z");
+
+      await expect(
+        useCase.execute(USER_A, {
+          targets: [
+            {
+              bucketKey: "safety_liquidity",
+              targetBps: 2500,
+              toleranceBps: 300,
+            },
+            {
+              bucketKey: "defensive_income",
+              targetBps: 2500,
+              toleranceBps: 300,
+            },
+            { bucketKey: "liquid_growth", targetBps: 4000, toleranceBps: 500 },
+            {
+              bucketKey: "alternatives_illiquid",
+              targetBps: 1000,
+              toleranceBps: 500,
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        "Fallo controlado tras persistir 2 de 4 objetivos de cubos",
+      );
+
+      // Rollback real verificado: los 4 cubos conservan intactos sus valores anteriores
+      const storedAfterRollback =
+        await container.repositories.bucketTargets.findAll(USER_A);
+      expect(storedAfterRollback.map((t) => t.targetBps)).toEqual([
+        1500, 3500, 4000, 1000,
+      ]);
+      expect(storedAfterRollback.map((t) => t.toleranceBps)).toEqual([
+        500, 500, 500, 500,
+      ]);
     });
   });
 

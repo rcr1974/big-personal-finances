@@ -126,7 +126,6 @@ export function BucketsStatusTable({
   }
 
   const showUnassigned = unassigned.assetsCount > 0;
-  const totalTargetBps = buckets.reduce((acc, item) => acc + item.targetBps, 0);
 
   return (
     <DataTableCard
@@ -378,22 +377,32 @@ export function BucketsStatusTable({
               align="right"
               className="py-3.5 font-semibold tabular-nums whitespace-nowrap"
             >
-              {formatBpsToPercent(totalTargetBps, { decimals: 2 })}
+              {buckets.length > 0 ? "100,00%" : "0,00%"}
             </DataTableCell>
             <DataTableCell align="right" className="py-3.5 text-ink-muted">
               —
             </DataTableCell>
             <DataTableCell
               align="right"
-              className="py-3.5 font-semibold tabular-nums whitespace-nowrap"
+              className={cn(
+                "py-3.5 whitespace-nowrap",
+                showUnassigned
+                  ? "text-ink-muted"
+                  : "font-semibold tabular-nums",
+              )}
             >
-              0,00%
+              {showUnassigned ? "—" : "0,00%"}
             </DataTableCell>
             <DataTableCell
               align="right"
-              className="py-3.5 font-semibold tabular-nums whitespace-nowrap"
+              className={cn(
+                "py-3.5 whitespace-nowrap",
+                showUnassigned
+                  ? "text-ink-muted"
+                  : "font-semibold tabular-nums",
+              )}
             >
-              0,00 €
+              {showUnassigned ? "—" : "0,00 €"}
             </DataTableCell>
             <DataTableCell
               align="right"

@@ -84,12 +84,14 @@ export function BulkAssignBucketsDrawer({
   const [draft, setDraft] = useState<AssetDraftMap>(() =>
     buildInitialDraft(assets),
   );
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraft(buildInitialDraft(assets));
       setFilter(initialFilter);
       setSearch("");
+      setFormError(null);
     }
   }, [open, assets, initialFilter]);
 
@@ -178,6 +180,7 @@ export function BulkAssignBucketsDrawer({
     asset: BucketAssetItemDto,
     bucketKey: PatrimonialBucket | null,
   ) {
+    setFormError(null);
     const compositeKey = getAssetCompositeKey(asset);
     setDraft((prev) => {
       const current = prev[compositeKey] ?? {
@@ -198,6 +201,7 @@ export function BulkAssignBucketsDrawer({
     asset: BucketAssetItemDto,
     kidRiskLevel: KidRiskLevel | null,
   ) {
+    setFormError(null);
     const compositeKey = getAssetCompositeKey(asset);
     setDraft((prev) => {
       const current = prev[compositeKey] ?? {
@@ -216,14 +220,23 @@ export function BulkAssignBucketsDrawer({
 
   async function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormError(null);
     if (pendingAssignments.length === 0) {
       return;
     }
 
-    const parsed = BulkAssignBucketsInputSchema.parse({
+    const parsed = BulkAssignBucketsInputSchema.safeParse({
       assignments: pendingAssignments,
     });
-    await onSubmit(parsed);
+    if (!parsed.success) {
+      setFormError(
+        parsed.error.issues[0]?.message ??
+          "No se pudieron validar las asignaciones seleccionadas.",
+      );
+      return;
+    }
+
+    await onSubmit(parsed.data);
   }
 
   const pendingCount = pendingAssignments.length;
@@ -283,6 +296,10 @@ export function BulkAssignBucketsDrawer({
       >
         {submitError !== null && submitError.length > 0 && (
           <InlineBanner variant="error" message={submitError} />
+        )}
+
+        {formError !== null && formError.length > 0 && (
+          <InlineBanner variant="error" message={formError} />
         )}
 
         <div

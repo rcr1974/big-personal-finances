@@ -128,4 +128,41 @@ describe("BulkAssignBucketsDrawer", () => {
       ],
     });
   });
+
+  it("muestra error inline con safeParse si el lote no supera BulkAssignBucketsInputSchema sin lanzar excepción", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(input: BulkAssignBucketsInput) => void>();
+    const invalidIdAsset: BucketAssetItemDto = {
+      assetKind: "account",
+      id: "id-no-valido",
+      name: "Cuenta con ID inválido",
+      institution: "Banco Test",
+      assetType: "checking",
+      bucketKey: null,
+      kidRiskLevel: null,
+      valueCents: 10_000,
+      shareBps: 10000,
+      isEstimated: false,
+    };
+
+    render(
+      <BulkAssignBucketsDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        assets={[invalidIdAsset]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const kidGroup = screen.getByRole("group", {
+      name: "Nivel KID de Cuenta con ID inválido",
+    });
+    await user.click(within(kidGroup).getByRole("button", { name: "1" }));
+    await user.click(
+      screen.getByRole("button", { name: "Guardar asignaciones" }),
+    );
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
