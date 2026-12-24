@@ -110,6 +110,8 @@ function buildVehicleDto(
     infoUnits: vehicle.infoUnits,
     infoUnitPriceCents: vehicle.infoUnitPriceCents,
     infoUpdatedAt: vehicle.infoUpdatedAt,
+    bucketKey: vehicle.bucketKey,
+    kidRiskLevel: vehicle.kidRiskLevel,
     hasHistory,
     archivedAt: vehicle.archivedAt,
     createdAt: vehicle.createdAt,

@@ -3,6 +3,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -32,6 +33,7 @@ export interface TransactionalRepositories {
   watchlistTags: WatchlistTagRepository;
   watchlistAnnualReturns: WatchlistAnnualReturnRepository;
   watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
+  bucketTargets: BucketTargetRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

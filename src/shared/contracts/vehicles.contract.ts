@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { KidRiskLevelSchema } from "./buckets.contract";
 import { CentsSchema, YearMonthSchema } from "./common.contract";
-import { VehicleTypeSchema } from "./enums.contract";
+import {
+  PatrimonialBucketSchema,
+  VehicleTypeSchema,
+} from "./enums.contract";
 
 export const InfoUnitsSchema = z
   .string()
@@ -24,6 +28,8 @@ export const VehicleDtoSchema = z.object({
   infoUnits: z.string().nullable(),
   infoUnitPriceCents: NonNegativeCentsSchema.nullable(),
   infoUpdatedAt: z.string().datetime().nullable(),
+  bucketKey: PatrimonialBucketSchema.nullable(),
+  kidRiskLevel: KidRiskLevelSchema.nullable(),
   hasHistory: z.boolean(),
   archivedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
@@ -81,6 +87,8 @@ export const CreateVehicleInputSchema = z.object({
   infoUnitPriceCents: NonNegativeCentsSchema.nullable()
     .optional()
     .transform((v) => v ?? null),
+  bucketKey: PatrimonialBucketSchema.nullable().optional(),
+  kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
 });
 
 export type CreateVehicleInput = z.input<typeof CreateVehicleInputSchema>;
@@ -113,6 +121,8 @@ export const UpdateVehicleInputSchema = z
     startMonth: YearMonthSchema.optional(),
     infoUnits: InfoUnitsSchema.nullable().optional(),
     infoUnitPriceCents: NonNegativeCentsSchema.nullable().optional(),
+    bucketKey: PatrimonialBucketSchema.nullable().optional(),
+    kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "Debe proporcionar al menos un campo para actualizar",

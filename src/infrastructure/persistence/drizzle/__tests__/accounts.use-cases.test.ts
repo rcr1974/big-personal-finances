@@ -388,4 +388,39 @@ describe("Casos de uso de Cuentas (SQLite :memory: con migraciones reales)", () 
       container.useCases.accounts.remove.execute(USER_B, txSourceAcc.id),
     ).rejects.toThrow(NotFoundError);
   });
+
+  it("CreateAccount, UpdateAccount y ListAccounts persisten y limpian bucketKey y kidRiskLevel", async () => {
+    const created = await container.useCases.accounts.create.execute(USER_A, {
+      name: "Cuenta Remunerada",
+      institution: "MyInvestor",
+      type: "savings",
+      initialBalanceCents: 150_000,
+      startMonth: "2026-01",
+      bucketKey: "safety_liquidity",
+      kidRiskLevel: 0,
+    });
+
+    expect(created.bucketKey).toBe("safety_liquidity");
+    expect(created.kidRiskLevel).toBe(0);
+
+    const updated = await container.useCases.accounts.update.execute(
+      USER_A,
+      created.id,
+      { bucketKey: "defensive_income", kidRiskLevel: 2 },
+    );
+    expect(updated.bucketKey).toBe("defensive_income");
+    expect(updated.kidRiskLevel).toBe(2);
+
+    const cleared = await container.useCases.accounts.update.execute(
+      USER_A,
+      created.id,
+      { bucketKey: null, kidRiskLevel: null },
+    );
+    expect(cleared.bucketKey).toBeNull();
+    expect(cleared.kidRiskLevel).toBeNull();
+
+    const listed = await container.useCases.accounts.list.execute(USER_A);
+    expect(listed.accounts[0]?.bucketKey).toBeNull();
+    expect(listed.accounts[0]?.kidRiskLevel).toBeNull();
+  });
 });

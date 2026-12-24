@@ -32,6 +32,8 @@ export class CreateAccountUseCase {
       type: parsed.type,
       initialBalanceCents: parsed.initialBalanceCents,
       startMonth: parsed.startMonth,
+      bucketKey: parsed.bucketKey ?? null,
+      kidRiskLevel: parsed.kidRiskLevel ?? null,
       nowIso,
     });
 

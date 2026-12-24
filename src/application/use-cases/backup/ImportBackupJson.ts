@@ -185,6 +185,8 @@ export class ImportBackupJsonUseCase {
       ...item,
       name: item.name.trim(),
       institution: item.institution.trim(),
+      bucketKey: null,
+      kidRiskLevel: null,
       userId,
     }));
     const vehicles: Vehicle[] = backup.data.vehicles.map((item) => ({
@@ -192,6 +194,8 @@ export class ImportBackupJsonUseCase {
       name: item.name.trim(),
       institution: item.institution.trim(),
       isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+      bucketKey: null,
+      kidRiskLevel: null,
       userId,
     }));
     const monthlyFlows: MonthlyFlow[] = backup.data.monthlyFlows.map(

@@ -17,6 +17,7 @@ import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/se
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createBackupRoutes } from "@/infrastructure/http/routes/backup.routes";
+import { createBucketsRoutes } from "@/infrastructure/http/routes/buckets.routes";
 import { createDashboardRoutes } from "@/infrastructure/http/routes/dashboard.routes";
 import { createGoalsRoutes } from "@/infrastructure/http/routes/goals.routes";
 import { createHealthRoutes } from "@/infrastructure/http/routes/health.routes";
@@ -120,6 +121,10 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     app.route(
       "/api/watchlist",
       createWatchlistRoutes(options.container.useCases.watchlist),
+    );
+    app.route(
+      "/api/buckets",
+      createBucketsRoutes(options.container.useCases.buckets),
     );
   }
 

@@ -15,6 +15,12 @@ import {
   PreviewBackupImportUseCase,
 } from "@/application/use-cases/backup";
 import {
+  BulkAssignBucketsUseCase,
+  UpdateBucketTargetsUseCase,
+  type BulkAssignBucketsRepositories,
+  type UpdateBucketTargetsRepositories,
+} from "@/application/use-cases/buckets";
+import {
   GetDashboardSnapshotUseCase,
 } from "@/application/use-cases/dashboard";
 import {
@@ -117,6 +123,7 @@ import type {
   AnalysisInstrumentRepository,
   AnnualGoalRepository,
   AppSettingsRepository,
+  BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
   InstrumentMonthlyReturnRepository,
@@ -142,6 +149,7 @@ import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/r
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
+import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
@@ -269,6 +277,11 @@ export interface WatchlistUseCases {
   readonly copyToAnalysis: CopyWatchlistToAnalysisUseCase;
 }
 
+export interface BucketsUseCases {
+  readonly updateTargets: UpdateBucketTargetsUseCase;
+  readonly bulkAssign: BulkAssignBucketsUseCase;
+}
+
 export interface AppRepositories {
   readonly accounts: AccountRepository;
   readonly monthlyFlows: MonthlyFlowRepository;
@@ -285,6 +298,7 @@ export interface AppRepositories {
   readonly watchlistTags: WatchlistTagRepository;
   readonly watchlistAnnualReturns: WatchlistAnnualReturnRepository;
   readonly watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
+  readonly bucketTargets: BucketTargetRepository;
 }
 
 export interface AppUseCases {
@@ -301,6 +315,7 @@ export interface AppUseCases {
   readonly backup: BackupUseCases;
   readonly instruments: InstrumentsUseCases;
   readonly watchlist: WatchlistUseCases;
+  readonly buckets: BucketsUseCases;
 }
 
 export interface AppContainer {
@@ -351,6 +366,9 @@ export async function createContainer(
     new DrizzleWatchlistAnnualReturnRepository(connection.db);
   const watchlistMonthlyReturnRepository =
     new DrizzleWatchlistMonthlyReturnRepository(connection.db);
+  const bucketTargetRepository = new DrizzleBucketTargetRepository(
+    connection.db,
+  );
 
   const transactionUnitOfWork =
     new DrizzleUnitOfWork<RecordTransactionRepositories>(connection.db, (tx) => ({
@@ -407,8 +425,17 @@ export async function createContainer(
       watchlistTags: new DrizzleWatchlistTagRepository(tx),
       watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
       watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
+      bucketTargets: new DrizzleBucketTargetRepository(tx),
     }),
   );
+
+  const bucketsUnitOfWork = new DrizzleUnitOfWork<
+    UpdateBucketTargetsRepositories & BulkAssignBucketsRepositories
+  >(connection.db, (tx) => ({
+    accounts: new DrizzleAccountRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    bucketTargets: new DrizzleBucketTargetRepository(tx),
+  }));
 
   const watchlistUnitOfWork = new DrizzleUnitOfWork<
     EnsureWatchlistBenchmarkRepositories &
@@ -471,6 +498,7 @@ export async function createContainer(
     watchlistTags: watchlistTagRepository,
     watchlistAnnualReturns: watchlistAnnualReturnRepository,
     watchlistMonthlyReturns: watchlistMonthlyReturnRepository,
+    bucketTargets: bucketTargetRepository,
   };
 
   const useCases: AppUseCases = {
@@ -751,6 +779,10 @@ export async function createContainer(
         watchlistUnitOfWork,
         clock,
       ),
+    },
+    buckets: {
+      updateTargets: new UpdateBucketTargetsUseCase(bucketsUnitOfWork, clock),
+      bulkAssign: new BulkAssignBucketsUseCase(bucketsUnitOfWork, clock),
     },
   };
 

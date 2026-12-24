@@ -105,6 +105,42 @@ describe("vehicles.contract — esquemas Zod", () => {
         }).success,
       ).toBe(false);
     });
+
+    it("acepta bucketKey y kidRiskLevel opcionales/nullable y rechaza valores inválidos", () => {
+      const parsed = CreateVehicleInputSchema.parse({
+        name: "Vanguard Global Stock",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+        bucketKey: "liquid_growth",
+        kidRiskLevel: 4,
+      });
+      expect(parsed.bucketKey).toBe("liquid_growth");
+      expect(parsed.kidRiskLevel).toBe(4);
+
+      expect(
+        CreateVehicleInputSchema.safeParse({
+          name: "Fondo",
+          type: "fund",
+          institution: "MyInvestor",
+          initialValueCents: 10_000,
+          startMonth: "2026-01",
+          bucketKey: "bad_bucket",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        CreateVehicleInputSchema.safeParse({
+          name: "Fondo",
+          type: "fund",
+          institution: "MyInvestor",
+          initialValueCents: 10_000,
+          startMonth: "2026-01",
+          kidRiskLevel: 3.5,
+        }).success,
+      ).toBe(false);
+    });
   });
 
   describe("UpdateVehicleInputSchema", () => {
@@ -136,6 +172,33 @@ describe("vehicles.contract — esquemas Zod", () => {
       expect(
         UpdateVehicleInputSchema.safeParse({ infoUnitPriceCents: -1 }).success,
       ).toBe(false);
+      expect(
+        UpdateVehicleInputSchema.safeParse({ kidRiskLevel: 9 }).success,
+      ).toBe(false);
+      expect(
+        UpdateVehicleInputSchema.safeParse({ bucketKey: "unknown" }).success,
+      ).toBe(false);
+    });
+
+    it("acepta actualizar o limpiar a null bucketKey y kidRiskLevel", () => {
+      expect(
+        UpdateVehicleInputSchema.parse({
+          bucketKey: "alternatives_illiquid",
+          kidRiskLevel: 6,
+        }),
+      ).toEqual({
+        bucketKey: "alternatives_illiquid",
+        kidRiskLevel: 6,
+      });
+      expect(
+        UpdateVehicleInputSchema.parse({
+          bucketKey: null,
+          kidRiskLevel: null,
+        }),
+      ).toEqual({
+        bucketKey: null,
+        kidRiskLevel: null,
+      });
     });
   });
 
@@ -183,6 +246,8 @@ describe("vehicles.contract — esquemas Zod", () => {
         infoUnits: "10.5",
         infoUnitPriceCents: 11_428,
         infoUpdatedAt: "2026-03-01T10:00:00.000Z",
+        bucketKey: "liquid_growth",
+        kidRiskLevel: 4,
         hasHistory: true,
         archivedAt: null,
         createdAt: "2026-01-01T10:00:00.000Z",

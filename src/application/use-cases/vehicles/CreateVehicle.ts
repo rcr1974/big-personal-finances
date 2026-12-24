@@ -35,6 +35,8 @@ export class CreateVehicleUseCase {
       startMonth: parsed.startMonth,
       infoUnits: parsed.infoUnits,
       infoUnitPriceCents: parsed.infoUnitPriceCents,
+      bucketKey: parsed.bucketKey ?? null,
+      kidRiskLevel: parsed.kidRiskLevel ?? null,
       nowIso,
     });
 

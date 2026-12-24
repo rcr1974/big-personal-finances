@@ -14,6 +14,8 @@ export function toAccountDto(
     initialBalanceCents: account.initialBalanceCents,
     currentBalanceCents,
     startMonth: account.startMonth,
+    bucketKey: account.bucketKey,
+    kidRiskLevel: account.kidRiskLevel,
     hasHistory,
     archivedAt: account.archivedAt,
     createdAt: account.createdAt,

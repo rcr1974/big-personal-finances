@@ -118,3 +118,19 @@ export const WatchlistPortfolioFilterSchema = z.enum([
 export type WatchlistPortfolioFilter = z.infer<
   typeof WatchlistPortfolioFilterSchema
 >;
+
+export const PatrimonialBucketSchema = z.enum([
+  "safety_liquidity",
+  "defensive_income",
+  "liquid_growth",
+  "alternatives_illiquid",
+]);
+export type PatrimonialBucket = z.infer<typeof PatrimonialBucketSchema>;
+
+export const BucketRebalanceStatusSchema = z.enum([
+  "on_target",
+  "rebalance_required",
+]);
+export type BucketRebalanceStatus = z.infer<
+  typeof BucketRebalanceStatusSchema
+>;

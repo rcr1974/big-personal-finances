@@ -19,6 +19,8 @@ const SAMPLE_ACCOUNT: AccountDto = {
   initialBalanceCents: 443000,
   currentBalanceCents: 485000,
   startMonth: "2026-01",
+  bucketKey: null,
+  kidRiskLevel: null,
   hasHistory: false,
   archivedAt: null,
   createdAt: "2026-01-01T10:00:00.000Z",
