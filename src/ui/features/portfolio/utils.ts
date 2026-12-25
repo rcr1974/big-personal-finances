@@ -1,5 +1,7 @@
 import type { VehicleType } from "@/shared/contracts/enums.contract";
+import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
 import { InfoUnitsSchema } from "@/shared/contracts/vehicles.contract";
+import { formatCentsToEur } from "@/shared/formatters";
 
 export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
   fund: "Fondo de inversión",
@@ -124,4 +126,61 @@ export function getGainBadgeVariant(
     return "negative";
   }
   return "neutral";
+}
+
+export function extractAvailableInstitutions(
+  positions: readonly PortfolioPositionDto[],
+): string[] {
+  const unique = new Set<string>();
+  for (const pos of positions) {
+    unique.add(pos.vehicle.institution);
+  }
+  return Array.from(unique).sort((a, b) => a.localeCompare(b, "es-ES"));
+}
+
+export interface PortfolioPositionFilters {
+  search: string;
+  type?: VehicleType | undefined;
+  institution?: string | undefined;
+}
+
+export function filterPortfolioPositions(
+  positions: readonly PortfolioPositionDto[],
+  filters: PortfolioPositionFilters,
+): PortfolioPositionDto[] {
+  const needle = filters.search.toLowerCase();
+  return positions.filter((pos) => {
+    if (filters.type !== undefined && pos.vehicle.type !== filters.type) {
+      return false;
+    }
+    if (
+      filters.institution !== undefined &&
+      pos.vehicle.institution !== filters.institution
+    ) {
+      return false;
+    }
+    if (needle.length === 0) {
+      return true;
+    }
+    const matchesName = pos.vehicle.name.toLowerCase().includes(needle);
+    const matchesIsin =
+      pos.vehicle.isinOrTicker?.toLowerCase().includes(needle) ?? false;
+    return matchesName || matchesIsin;
+  });
+}
+
+export function formatInformativePosition(
+  units: string | null,
+  unitPriceCents: number | null,
+): string | null {
+  if (units !== null && unitPriceCents !== null) {
+    return `${units} uds · ${formatCentsToEur(unitPriceCents)}`;
+  }
+  if (units !== null) {
+    return `${units} uds`;
+  }
+  if (unitPriceCents !== null) {
+    return `${formatCentsToEur(unitPriceCents)} / ud`;
+  }
+  return null;
 }
