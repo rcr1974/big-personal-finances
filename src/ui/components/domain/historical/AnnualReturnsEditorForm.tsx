@@ -1,7 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import {
+  type UseFormRegister,
+  useFieldArray,
+  useForm,
+} from "react-hook-form";
 import { z } from "zod";
 import {
   type UpsertAnnualReturnsInput,
@@ -81,6 +85,136 @@ function createAnnualSchema(initialYears: ReadonlySet<number>) {
     });
 }
 
+function buildAnnualReturnsPayload(
+  values: AnnualFormValues,
+  initialYears: ReadonlySet<number>,
+): UpsertAnnualReturnsInput {
+  const entries: Array<{ year: number; returnBps: number }> = [];
+  const submittedYears = new Set<number>();
+
+  for (const row of values.rows) {
+    const year = parseYearInput(row.yearInput);
+    const returnBps = parsePercentInputToBps(row.returnInput);
+    if (year !== null && returnBps !== null) {
+      entries.push({ year, returnBps });
+      submittedYears.add(year);
+    }
+  }
+
+  const deletions = Array.from(initialYears)
+    .filter((year) => !submittedYears.has(year))
+    .sort((a, b) => a - b);
+
+  return UpsertAnnualReturnsInputSchema.parse({ entries, deletions });
+}
+
+interface AnnualReturnRowItemProps {
+  formId: string;
+  fieldId: string;
+  index: number;
+  rowYear: string;
+  yearError: string | undefined;
+  returnError: string | undefined;
+  register: UseFormRegister<AnnualFormValues>;
+  onRemove: (index: number) => void;
+}
+
+function AnnualReturnRowItem({
+  formId,
+  fieldId,
+  index,
+  rowYear,
+  yearError,
+  returnError,
+  register,
+  onRemove,
+}: AnnualReturnRowItemProps) {
+  return (
+    <div className="space-y-2 rounded-control border border-border bg-surface p-3">
+      <div className="grid grid-cols-[96px_1fr_auto] items-start gap-2.5">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${formId}-year-${fieldId}`}
+            className="block text-[11px] font-medium text-ink-muted"
+          >
+            Año
+          </label>
+          <Input
+            id={`${formId}-year-${fieldId}`}
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="2025"
+            aria-label="Año"
+            aria-invalid={yearError !== undefined ? "true" : undefined}
+            className="h-8 tabular-nums"
+            {...register(`rows.${index}.yearInput`)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label
+            htmlFor={`${formId}-return-${fieldId}`}
+            className="block text-[11px] font-medium text-ink-muted"
+          >
+            Rentabilidad (%)
+          </label>
+          <div className="relative">
+            <Input
+              id={`${formId}-return-${fieldId}`}
+              type="text"
+              inputMode="decimal"
+              placeholder="Ej. +6,62"
+              aria-label={
+                rowYear.trim().length === 4
+                  ? `Rentabilidad del año ${rowYear.trim()}`
+                  : "Rentabilidad (%)"
+              }
+              aria-invalid={returnError !== undefined ? "true" : undefined}
+              className="h-8 pr-7 text-right tabular-nums"
+              {...register(`rows.${index}.returnInput`)}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted"
+            >
+              %
+            </span>
+          </div>
+        </div>
+
+        <div className="pt-5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-ink-muted hover:text-negative"
+            aria-label={`Eliminar fila del año ${rowYear.trim() || String(index + 1)}`}
+            onClick={() => onRemove(index)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {(yearError !== undefined || returnError !== undefined) && (
+        <div className="space-y-0.5">
+          {yearError !== undefined && (
+            <p role="alert" className="text-xs text-negative">
+              {yearError}
+            </p>
+          )}
+          {returnError !== undefined && (
+            <p role="alert" className="text-xs text-negative">
+              {returnError}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface AnnualReturnsEditorFormProps {
   formId: string;
   open: boolean;
@@ -106,16 +240,11 @@ export function AnnualReturnsEditorForm({
     () => [...existingEntries].sort((a, b) => b.year - a.year),
     [existingEntries],
   );
-
   const initialYears = useMemo(
     () => new Set(sortedEntries.map((entry) => entry.year)),
     [sortedEntries],
   );
-
-  const schema = useMemo(
-    () => createAnnualSchema(initialYears),
-    [initialYears],
-  );
+  const schema = useMemo(() => createAnnualSchema(initialYears), [initialYears]);
 
   const defaultValues = useMemo<AnnualFormValues>(
     () => ({
@@ -139,10 +268,7 @@ export function AnnualReturnsEditorForm({
     defaultValues,
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control,
-    name: "rows",
-  });
+  const { fields, append, remove } = useFieldArray({ control, name: "rows" });
 
   useEffect(() => {
     if (open && !isLoadingHistory) {
@@ -160,36 +286,11 @@ export function AnnualReturnsEditorForm({
       parsedYears.length > 0
         ? Math.max(...parsedYears)
         : new Date().getFullYear() - 1;
-    const nextYear = Math.min(2100, maxYear + 1);
-    append({
-      yearInput: String(nextYear),
-      returnInput: "",
-    });
+    append({ yearInput: String(Math.min(2100, maxYear + 1)), returnInput: "" });
   }
 
   async function handleFormSubmit(values: AnnualFormValues) {
-    const entries: Array<{ year: number; returnBps: number }> = [];
-    const submittedYears = new Set<number>();
-
-    for (const row of values.rows) {
-      const year = parseYearInput(row.yearInput);
-      const returnBps = parsePercentInputToBps(row.returnInput);
-      if (year !== null && returnBps !== null) {
-        entries.push({ year, returnBps });
-        submittedYears.add(year);
-      }
-    }
-
-    const deletions = Array.from(initialYears)
-      .filter((year) => !submittedYears.has(year))
-      .sort((a, b) => a - b);
-
-    const payload = UpsertAnnualReturnsInputSchema.parse({
-      entries,
-      deletions,
-    });
-
-    await onSubmit(payload);
+    await onSubmit(buildAnnualReturnsPayload(values, initialYears));
   }
 
   const rowsRootError =
@@ -239,103 +340,19 @@ export function AnnualReturnsEditorForm({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {fields.map((field, index) => {
-            const rowYear = watchedRows[index]?.yearInput ?? "";
-            const yearError = errors.rows?.[index]?.yearInput?.message;
-            const returnError = errors.rows?.[index]?.returnInput?.message;
-
-            return (
-              <div
-                key={field.id}
-                className="space-y-2 rounded-control border border-border bg-surface p-3"
-              >
-                <div className="grid grid-cols-[96px_1fr_auto] items-start gap-2.5">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor={`${formId}-year-${field.id}`}
-                      className="block text-[11px] font-medium text-ink-muted"
-                    >
-                      Año
-                    </label>
-                    <Input
-                      id={`${formId}-year-${field.id}`}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
-                      placeholder="2025"
-                      aria-label="Año"
-                      aria-invalid={
-                        yearError !== undefined ? "true" : undefined
-                      }
-                      className="h-8 tabular-nums"
-                      {...register(`rows.${index}.yearInput`)}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label
-                      htmlFor={`${formId}-return-${field.id}`}
-                      className="block text-[11px] font-medium text-ink-muted"
-                    >
-                      Rentabilidad (%)
-                    </label>
-                    <div className="relative">
-                      <Input
-                        id={`${formId}-return-${field.id}`}
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="Ej. +6,62"
-                        aria-label={
-                          rowYear.trim().length === 4
-                            ? `Rentabilidad del año ${rowYear.trim()}`
-                            : "Rentabilidad (%)"
-                        }
-                        aria-invalid={
-                          returnError !== undefined ? "true" : undefined
-                        }
-                        className="h-8 pr-7 text-right tabular-nums"
-                        {...register(`rows.${index}.returnInput`)}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted"
-                      >
-                        %
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="pt-5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-ink-muted hover:text-negative"
-                      aria-label={`Eliminar fila del año ${rowYear.trim() || String(index + 1)}`}
-                      onClick={() => remove(index)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                {(yearError !== undefined || returnError !== undefined) && (
-                  <div className="space-y-0.5">
-                    {yearError !== undefined && (
-                      <p role="alert" className="text-xs text-negative">
-                        {yearError}
-                      </p>
-                    )}
-                    {returnError !== undefined && (
-                      <p role="alert" className="text-xs text-negative">
-                        {returnError}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {fields.map((field, index) => (
+            <AnnualReturnRowItem
+              key={field.id}
+              formId={formId}
+              fieldId={field.id}
+              index={index}
+              rowYear={watchedRows[index]?.yearInput ?? ""}
+              yearError={errors.rows?.[index]?.yearInput?.message}
+              returnError={errors.rows?.[index]?.returnInput?.message}
+              register={register}
+              onRemove={remove}
+            />
+          ))}
         </div>
       )}
     </form>

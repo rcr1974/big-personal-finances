@@ -1,8 +1,47 @@
 import { describe, expect, it } from "vitest";
+import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
 import {
   computeInformativeTotalCents,
+  extractAvailableInstitutions,
+  filterPortfolioPositions,
+  formatInformativePosition,
   normalizeInfoUnitsInput,
 } from "@/ui/features/portfolio/utils";
+
+function buildPosition(
+  overrides: Partial<PortfolioPositionDto["vehicle"]>,
+): PortfolioPositionDto {
+  return {
+    vehicle: {
+      id: "veh-1",
+      name: "Vanguard Global Stock",
+      isinOrTicker: "IE00B03HD191",
+      yahooTicker: null,
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 100000,
+      startMonth: "2025-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+      infoUpdatedAt: null,
+      bucketKey: null,
+      kidRiskLevel: null,
+      archivedAt: null,
+      createdAt: "2025-01-01T00:00:00.000Z",
+      updatedAt: "2025-01-01T00:00:00.000Z",
+      currentValueCents: 120000,
+      hasHistory: false,
+      ...overrides,
+    },
+    netContributedCents: 100000,
+    currentValueCents: 120000,
+    gainLossCents: 20000,
+    gainLossRatio: 0.2,
+    weightRatio: 1,
+    isEstimated: false,
+    lastValuationMonth: "2025-06",
+  };
+}
 
 describe("portfolio utils", () => {
   describe("normalizeInfoUnitsInput", () => {
@@ -44,6 +83,81 @@ describe("portfolio utils", () => {
       expect(computeInformativeTotalCents("1.234567891", 1000)).toBeNull();
       expect(computeInformativeTotalCents("10.5", -100)).toBeNull();
       expect(computeInformativeTotalCents("10.5", 12.5)).toBeNull();
+    });
+  });
+
+  describe("extractAvailableInstitutions", () => {
+    it("devuelve entidades únicas ordenadas alfabéticamente en español", () => {
+      const positions = [
+        buildPosition({ id: "1", institution: "MyInvestor" }),
+        buildPosition({ id: "2", institution: "Indexa Capital" }),
+        buildPosition({ id: "3", institution: "MyInvestor" }),
+        buildPosition({ id: "4", institution: "Ábaco" }),
+      ];
+
+      expect(extractAvailableInstitutions(positions)).toEqual([
+        "Ábaco",
+        "Indexa Capital",
+        "MyInvestor",
+      ]);
+    });
+  });
+
+  describe("filterPortfolioPositions", () => {
+    const positions = [
+      buildPosition({
+        id: "1",
+        name: "Fidelity MSCI World",
+        isinOrTicker: "IE00BYX5NX33",
+        type: "fund",
+        institution: "MyInvestor",
+      }),
+      buildPosition({
+        id: "2",
+        name: "Vanguard FTSE All-World",
+        isinOrTicker: "VWCE",
+        type: "etf",
+        institution: "Interactive Brokers",
+      }),
+      buildPosition({
+        id: "3",
+        name: "Plan Pensiones Indexado",
+        isinOrTicker: null,
+        type: "pension_plan",
+        institution: "Indexa Capital",
+      }),
+    ];
+
+    it("filtra por búsqueda en nombre o ISIN, tipo y entidad", () => {
+      expect(
+        filterPortfolioPositions(positions, { search: "vwce" }).map(
+          (pos) => pos.vehicle.id,
+        ),
+      ).toEqual(["2"]);
+
+      expect(
+        filterPortfolioPositions(positions, {
+          search: "world",
+          type: "fund",
+          institution: "MyInvestor",
+        }).map((pos) => pos.vehicle.id),
+      ).toEqual(["1"]);
+
+      expect(
+        filterPortfolioPositions(positions, { search: "" }).map(
+          (pos) => pos.vehicle.id,
+        ),
+      ).toEqual(["1", "2", "3"]);
+    });
+  });
+
+  describe("formatInformativePosition", () => {
+    it("formatea unidades y precio según los campos presentes", () => {
+      expect(formatInformativePosition("12.5", 10250)).toContain("12.5 uds · ");
+      expect(formatInformativePosition("12.5", 10250)).toContain("102,50");
+      expect(formatInformativePosition("12.5", null)).toBe("12.5 uds");
+      expect(formatInformativePosition(null, 10250)).toContain("/ ud");
+      expect(formatInformativePosition(null, null)).toBeNull();
     });
   });
 });

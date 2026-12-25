@@ -57,40 +57,6 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/infrastructure/http/server.ts",
   "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
   "src/shared/contracts/transactions.contract.ts",
-
-  // UI domain components (8)
-  "src/ui/components/domain/TransactionDrawer.tsx",
-  "src/ui/components/domain/historical/AddYearBatchDrawer.tsx",
-  "src/ui/components/domain/historical/AnnualComparisonBarChart.tsx",
-  "src/ui/components/domain/historical/AnnualComparisonLineChart.tsx",
-  "src/ui/components/domain/historical/AnnualReturnsEditorForm.tsx",
-  "src/ui/components/domain/historical/ComparisonExcelTable.tsx",
-  "src/ui/components/domain/historical/ManualReturnsDrawer.tsx",
-  "src/ui/components/domain/historical/MonthlyYearChart.tsx",
-
-  // UI features (22)
-  "src/ui/features/accounts/AccountDrawer.tsx",
-  "src/ui/features/accounts/AccountsCatalogTab.tsx",
-  "src/ui/features/accounts/MonthlyFlowTab.tsx",
-  "src/ui/features/analysis/InstrumentDetailPage.tsx",
-  "src/ui/features/analysis/InstrumentFormDrawer.tsx",
-  "src/ui/features/buckets/BucketTargetsDrawer.tsx",
-  "src/ui/features/buckets/BucketsPage.tsx",
-  "src/ui/features/buckets/BucketsStatusTable.tsx",
-  "src/ui/features/buckets/BulkAssignBucketsDrawer.tsx",
-  "src/ui/features/dashboard/DashboardPage.tsx",
-  "src/ui/features/goals/GoalModal.tsx",
-  "src/ui/features/goals/GoalsPage.tsx",
-  "src/ui/features/monthly-close/MonthlyClosePage.tsx",
-  "src/ui/features/monthly-close/Step4ReviewAndClose.tsx",
-  "src/ui/features/portfolio/PortfolioPage.tsx",
-  "src/ui/features/portfolio/ValuationDrawer.tsx",
-  "src/ui/features/portfolio/VehicleDetailPage.tsx",
-  "src/ui/features/portfolio/VehicleDrawer.tsx",
-  "src/ui/features/settings/BackupCard.tsx",
-  "src/ui/features/transactions/TransactionsPage.tsx",
-  "src/ui/features/watchlist/CopyToAnalysisDialog.tsx",
-  "src/ui/features/watchlist/WatchlistDetailPage.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [

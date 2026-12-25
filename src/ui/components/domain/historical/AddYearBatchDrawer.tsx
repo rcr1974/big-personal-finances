@@ -1,6 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import {
+  type UseFormRegister,
+  useFieldArray,
+  useForm,
+} from "react-hook-form";
 import { z } from "zod";
 import {
   type UpsertAnnualReturnsByYearInput,
@@ -68,6 +72,93 @@ const AddYearBatchFormSchema = z
 
 type AddYearBatchFormValues = z.infer<typeof AddYearBatchFormSchema>;
 
+function buildAddYearBatchPayload(
+  values: AddYearBatchFormValues,
+): UpsertAnnualReturnsByYearInput | null {
+  const year = parseYearInput(values.yearInput);
+  if (year === null) {
+    return null;
+  }
+
+  const entries: Array<{ instrumentId: string; returnBps: number }> = [];
+  for (const row of values.rows) {
+    if (row.returnInput.trim().length === 0) {
+      continue;
+    }
+    const returnBps = parsePercentInputToBps(row.returnInput);
+    if (returnBps !== null) {
+      entries.push({ instrumentId: row.instrumentId, returnBps });
+    }
+  }
+
+  return UpsertAnnualReturnsByYearInputSchema.parse({ year, entries });
+}
+
+interface AddYearBatchInstrumentRowProps {
+  instrument: HistoricalInstrumentLike;
+  index: number;
+  rowError: string | undefined;
+  register: UseFormRegister<AddYearBatchFormValues>;
+}
+
+function AddYearBatchInstrumentRow({
+  instrument,
+  index,
+  rowError,
+  register,
+}: AddYearBatchInstrumentRowProps) {
+  const identifierText = getInstrumentIdentifierText(instrument);
+
+  return (
+    <div className="space-y-1.5 rounded-control border border-border bg-surface p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[13px] font-medium text-ink-primary">
+              {instrument.name}
+            </p>
+            <Badge
+              variant={instrument.isBenchmark ? "brand" : "neutral"}
+              className="shrink-0"
+            >
+              {getInstrumentBadgeLabel(instrument)}
+            </Badge>
+          </div>
+          {identifierText !== null && (
+            <p className="truncate text-[11px] text-ink-muted">
+              {identifierText}
+            </p>
+          )}
+        </div>
+
+        <div className="relative w-28 shrink-0">
+          <Input
+            type="text"
+            inputMode="decimal"
+            placeholder="Ej. +8,50"
+            aria-label={`Rentabilidad de ${instrument.name}`}
+            aria-invalid={rowError !== undefined ? "true" : undefined}
+            className="h-8 pr-7 text-right tabular-nums"
+            {...register(`rows.${index}.returnInput`)}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted"
+          >
+            %
+          </span>
+        </div>
+      </div>
+
+      {rowError !== undefined && (
+        <p role="alert" className="text-xs text-negative">
+          {rowError}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export interface AddYearBatchDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -112,10 +203,7 @@ export function AddYearBatchDrawer({
     defaultValues,
   });
 
-  const { fields } = useFieldArray({
-    control,
-    name: "rows",
-  });
+  const { fields } = useFieldArray({ control, name: "rows" });
 
   useEffect(() => {
     if (open) {
@@ -123,8 +211,7 @@ export function AddYearBatchDrawer({
     }
   }, [open, defaultValues, reset]);
 
-  const watchedYearInput = watch("yearInput");
-  const parsedWatchedYear = parseYearInput(watchedYearInput);
+  const parsedWatchedYear = parseYearInput(watch("yearInput"));
   const yearAlreadyExists =
     parsedWatchedYear !== null && existingYears.includes(parsedWatchedYear);
 
@@ -136,28 +223,10 @@ export function AddYearBatchDrawer({
   }
 
   async function handleFormSubmit(values: AddYearBatchFormValues) {
-    const year = parseYearInput(values.yearInput);
-    if (year === null) {
-      return;
+    const payload = buildAddYearBatchPayload(values);
+    if (payload !== null) {
+      await onSubmit(payload);
     }
-
-    const entries: Array<{ instrumentId: string; returnBps: number }> = [];
-    for (const row of values.rows) {
-      if (row.returnInput.trim().length === 0) {
-        continue;
-      }
-      const returnBps = parsePercentInputToBps(row.returnInput);
-      if (returnBps !== null) {
-        entries.push({ instrumentId: row.instrumentId, returnBps });
-      }
-    }
-
-    const payload = UpsertAnnualReturnsByYearInputSchema.parse({
-      year,
-      entries,
-    });
-
-    await onSubmit(payload);
   }
 
   const instrumentById = useMemo(() => {
@@ -267,61 +336,14 @@ export function AddYearBatchDrawer({
               if (instrument === undefined) {
                 return null;
               }
-              const rowError = errors.rows?.[index]?.returnInput?.message;
-              const identifierText = getInstrumentIdentifierText(instrument);
-
               return (
-                <div
+                <AddYearBatchInstrumentRow
                   key={field.id}
-                  className="rounded-control border border-border bg-surface p-3 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-[13px] font-medium text-ink-primary">
-                          {instrument.name}
-                        </p>
-                        <Badge
-                          variant={instrument.isBenchmark ? "brand" : "neutral"}
-                          className="shrink-0"
-                        >
-                          {getInstrumentBadgeLabel(instrument)}
-                        </Badge>
-                      </div>
-                      {identifierText !== null && (
-                        <p className="truncate text-[11px] text-ink-muted">
-                          {identifierText}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="relative w-28 shrink-0">
-                      <Input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="Ej. +8,50"
-                        aria-label={`Rentabilidad de ${instrument.name}`}
-                        aria-invalid={
-                          rowError !== undefined ? "true" : undefined
-                        }
-                        className="h-8 pr-7 text-right tabular-nums"
-                        {...register(`rows.${index}.returnInput`)}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-ink-muted"
-                      >
-                        %
-                      </span>
-                    </div>
-                  </div>
-
-                  {rowError !== undefined && (
-                    <p role="alert" className="text-xs text-negative">
-                      {rowError}
-                    </p>
-                  )}
-                </div>
+                  instrument={instrument}
+                  index={index}
+                  rowError={errors.rows?.[index]?.returnInput?.message}
+                  register={register}
+                />
               );
             })}
           </div>
