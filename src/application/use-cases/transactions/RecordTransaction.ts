@@ -1,3 +1,4 @@
+import { toTransactionDto } from "@/application/use-cases/transactions/transaction-dto.mapper";
 import { createCapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import { createValuation } from "@/domain/entities/Valuation";
 import {
@@ -19,13 +20,60 @@ import {
   type RecordTransactionInput,
   type TransactionDto,
 } from "@/shared/contracts/transactions.contract";
-import { toTransactionDto } from "@/application/use-cases/transactions/transaction-dto.mapper";
 
 export interface RecordTransactionRepositories {
   readonly accounts: Pick<AccountRepository, "findById">;
   readonly vehicles: Pick<VehicleRepository, "findById" | "update">;
   readonly transactions: Pick<CapitalTransactionRepository, "save" | "findById">;
   readonly valuations: Pick<ValuationRepository, "upsert">;
+}
+
+async function resolveActiveAccountName(
+  accountRepo: RecordTransactionRepositories["accounts"],
+  userId: string,
+  accountId: string | null,
+  roleLabel: "origen" | "destino",
+): Promise<string | null> {
+  if (accountId === null) {
+    return null;
+  }
+  const account = await accountRepo.findById(userId, accountId);
+  if (account === null) {
+    throw new NotFoundError(`Cuenta ${roleLabel} no encontrada.`, {
+      accountId,
+    });
+  }
+  if (account.archivedAt !== null) {
+    throw new ConflictError(
+      `La cuenta ${roleLabel} está archivada; debe reactivarse antes de registrar un movimiento.`,
+      { accountId: account.id },
+    );
+  }
+  return account.name;
+}
+
+async function resolveActiveVehicle(
+  vehicleRepo: RecordTransactionRepositories["vehicles"],
+  userId: string,
+  vehicleId: string | null,
+  roleLabel: "origen" | "destino",
+): Promise<Vehicle | null> {
+  if (vehicleId === null) {
+    return null;
+  }
+  const vehicle = await vehicleRepo.findById(userId, vehicleId);
+  if (vehicle === null) {
+    throw new NotFoundError(`Vehículo ${roleLabel} no encontrado.`, {
+      vehicleId,
+    });
+  }
+  if (vehicle.archivedAt !== null) {
+    throw new ConflictError(
+      `El vehículo ${roleLabel} está archivado; debe reactivarse antes de registrar un movimiento.`,
+      { vehicleId: vehicle.id },
+    );
+  }
+  return vehicle;
 }
 
 export class RecordTransactionUseCase {
@@ -63,85 +111,30 @@ export class RecordTransactionUseCase {
     });
 
     return this.unitOfWork.run(async (repos) => {
-      let sourceAccountName: string | null = null;
-      if (transaction.sourceAccountId !== null) {
-        const account = await repos.accounts.findById(
-          userId,
-          transaction.sourceAccountId,
-        );
-        if (account === null) {
-          throw new NotFoundError("Cuenta origen no encontrada.", {
-            accountId: transaction.sourceAccountId,
-          });
-        }
-        if (account.archivedAt !== null) {
-          throw new ConflictError(
-            "La cuenta origen está archivada; debe reactivarse antes de registrar un movimiento.",
-            { accountId: account.id },
-          );
-        }
-        sourceAccountName = account.name;
-      }
-
-      let targetAccountName: string | null = null;
-      if (transaction.targetAccountId !== null) {
-        const account = await repos.accounts.findById(
-          userId,
-          transaction.targetAccountId,
-        );
-        if (account === null) {
-          throw new NotFoundError("Cuenta destino no encontrada.", {
-            accountId: transaction.targetAccountId,
-          });
-        }
-        if (account.archivedAt !== null) {
-          throw new ConflictError(
-            "La cuenta destino está archivada; debe reactivarse antes de registrar un movimiento.",
-            { accountId: account.id },
-          );
-        }
-        targetAccountName = account.name;
-      }
-
-      let sourceVehicle: Vehicle | null = null;
-      if (transaction.sourceVehicleId !== null) {
-        const vehicle = await repos.vehicles.findById(
-          userId,
-          transaction.sourceVehicleId,
-        );
-        if (vehicle === null) {
-          throw new NotFoundError("Vehículo origen no encontrado.", {
-            vehicleId: transaction.sourceVehicleId,
-          });
-        }
-        if (vehicle.archivedAt !== null) {
-          throw new ConflictError(
-            "El vehículo origen está archivado; debe reactivarse antes de registrar un movimiento.",
-            { vehicleId: vehicle.id },
-          );
-        }
-        sourceVehicle = vehicle;
-      }
-
-      let targetVehicleName: string | null = null;
-      if (transaction.targetVehicleId !== null) {
-        const vehicle = await repos.vehicles.findById(
-          userId,
-          transaction.targetVehicleId,
-        );
-        if (vehicle === null) {
-          throw new NotFoundError("Vehículo destino no encontrado.", {
-            vehicleId: transaction.targetVehicleId,
-          });
-        }
-        if (vehicle.archivedAt !== null) {
-          throw new ConflictError(
-            "El vehículo destino está archivado; debe reactivarse antes de registrar un movimiento.",
-            { vehicleId: vehicle.id },
-          );
-        }
-        targetVehicleName = vehicle.name;
-      }
+      const sourceAccountName = await resolveActiveAccountName(
+        repos.accounts,
+        userId,
+        transaction.sourceAccountId,
+        "origen",
+      );
+      const targetAccountName = await resolveActiveAccountName(
+        repos.accounts,
+        userId,
+        transaction.targetAccountId,
+        "destino",
+      );
+      const sourceVehicle = await resolveActiveVehicle(
+        repos.vehicles,
+        userId,
+        transaction.sourceVehicleId,
+        "origen",
+      );
+      const targetVehicle = await resolveActiveVehicle(
+        repos.vehicles,
+        userId,
+        transaction.targetVehicleId,
+        "destino",
+      );
 
       await repos.transactions.save(userId, transaction);
 
@@ -173,7 +166,7 @@ export class RecordTransactionUseCase {
         sourceAccountName,
         targetAccountName,
         sourceVehicleName: sourceVehicle?.name ?? null,
-        targetVehicleName,
+        targetVehicleName: targetVehicle?.name ?? null,
       });
     });
   }

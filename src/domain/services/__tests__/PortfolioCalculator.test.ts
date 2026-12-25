@@ -196,13 +196,13 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         totalValueCents: 180_000,
       });
 
-      const posGain = PortfolioCalculator.calculateVehiclePosition(
+      const posGain = PortfolioCalculator.calculateVehiclePosition({
         vehicle,
-        [gainVal],
-        [buyTx],
-        YearMonth.parse("2026-10"),
-        360_000,
-      );
+        valuations: [gainVal],
+        transactions: [buyTx],
+        asOfMonth: YearMonth.parse("2026-10"),
+        totalPortfolioValueCents: 360_000,
+      });
 
       expect(posGain.currentValueCents).toBe(180_000);
       expect(posGain.netContributedCents).toBe(150_000);
@@ -219,13 +219,13 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         yearMonth: "2026-10",
         totalValueCents: 120_000,
       });
-      const posLoss = PortfolioCalculator.calculateVehiclePosition(
+      const posLoss = PortfolioCalculator.calculateVehiclePosition({
         vehicle,
-        [lossVal],
-        [buyTx],
-        YearMonth.parse("2026-10"),
-        0,
-      );
+        valuations: [lossVal],
+        transactions: [buyTx],
+        asOfMonth: YearMonth.parse("2026-10"),
+        totalPortfolioValueCents: 0,
+      });
       expect(posLoss.gainLossCents).toBe(-30_000);
       expect(posLoss.gainLossRatio).toBeCloseTo(-0.2, 10);
       expect(posLoss.weightRatio).toBeNull();
@@ -236,13 +236,13 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         initialValueCents: 0,
         startMonth: "2026-09",
       });
-      const posZero = PortfolioCalculator.calculateVehiclePosition(
-        zeroInitial,
-        [],
-        [],
-        YearMonth.parse("2026-09"),
-        0,
-      );
+      const posZero = PortfolioCalculator.calculateVehiclePosition({
+        vehicle: zeroInitial,
+        valuations: [],
+        transactions: [],
+        asOfMonth: YearMonth.parse("2026-09"),
+        totalPortfolioValueCents: 0,
+      });
       expect(posZero.netContributedCents).toBe(0);
       expect(posZero.gainLossCents).toBe(0);
       expect(posZero.gainLossRatio).toBeNull();
@@ -270,13 +270,13 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         totalValueCents: 0,
       });
 
-      const posSold = PortfolioCalculator.calculateVehiclePosition(
-        soldVehicle,
-        [zeroVal],
-        [sellTx],
-        YearMonth.parse("2026-10"),
-        0,
-      );
+      const posSold = PortfolioCalculator.calculateVehiclePosition({
+        vehicle: soldVehicle,
+        valuations: [zeroVal],
+        transactions: [sellTx],
+        asOfMonth: YearMonth.parse("2026-10"),
+        totalPortfolioValueCents: 0,
+      });
       expect(posSold.currentValueCents).toBe(0);
       expect(posSold.netContributedCents).toBe(-30_000);
       expect(posSold.gainLossCents).toBe(30_000);
@@ -286,14 +286,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
 
   describe("calculatePortfolioOverview (cartera vacía, traspasos neutros, archivados y Gráfica 3)", () => {
     it("gestiona cartera vacía sin errores ni ceros espurios", () => {
-      const overview = PortfolioCalculator.calculatePortfolioOverview(
-        [],
-        [],
-        [],
-        YearMonth.parse("2026-11"),
-        "1y",
-        false,
-      );
+      const overview = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [],
+        valuations: [],
+        transactions: [],
+        asOfMonth: YearMonth.parse("2026-11"),
+        range: "1y",
+        includeArchived: false,
+      });
 
       expect(overview).toEqual({
         asOfMonth: "2026-11",
@@ -348,14 +348,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         }),
       ];
 
-      const overview = PortfolioCalculator.calculatePortfolioOverview(
-        [fundA, fundB],
+      const overview = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [fundA, fundB],
         valuations,
-        [switchTx],
-        YearMonth.parse("2026-10"),
-        "all",
-        false,
-      );
+        transactions: [switchTx],
+        asOfMonth: YearMonth.parse("2026-10"),
+        range: "all",
+        includeArchived: false,
+      });
 
       // Posiciones individuales ajustadas por switch
       const posA = overview.positions.find((p) => p.vehicle.id === VEH_A_ID);
@@ -441,14 +441,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         }),
       ];
 
-      const overviewActiveOnly = PortfolioCalculator.calculatePortfolioOverview(
-        [activeFund, liquidatedFund],
+      const overviewActiveOnly = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [activeFund, liquidatedFund],
         valuations,
-        [sellTx],
-        YearMonth.parse("2026-11"),
-        "all",
-        false,
-      );
+        transactions: [sellTx],
+        asOfMonth: YearMonth.parse("2026-11"),
+        range: "all",
+        includeArchived: false,
+      });
 
       // En 2026-11: totalValue=110k, netContributed=100k+50k-60k=90k, gain=+20k (+10k activo +10k realizado)
       expect(overviewActiveOnly.kpis).toEqual({
@@ -491,14 +491,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
 
       // Con includeArchived=true aparece el archivado al final
       const overviewWithArchived =
-        PortfolioCalculator.calculatePortfolioOverview(
-          [liquidatedFund, activeFund],
+        PortfolioCalculator.calculatePortfolioOverview({
+          vehicles: [liquidatedFund, activeFund],
           valuations,
-          [sellTx],
-          YearMonth.parse("2026-11"),
-          "all",
-          true,
-        );
+          transactions: [sellTx],
+          asOfMonth: YearMonth.parse("2026-11"),
+          range: "all",
+          includeArchived: true,
+        });
       expect(overviewWithArchived.positions.map((p) => p.vehicle.id)).toEqual([
         VEH_A_ID,
         VEH_B_ID,
@@ -521,14 +521,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
 
       const asOf = YearMonth.parse("2026-11"); // 18 meses desde 2025-06
 
-      const res6m = PortfolioCalculator.calculatePortfolioOverview(
-        [oldFund, recentFund],
-        [],
-        [],
-        asOf,
-        "6m",
-        false,
-      );
+      const res6m = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [oldFund, recentFund],
+        valuations: [],
+        transactions: [],
+        asOfMonth: asOf,
+        range: "6m",
+        includeArchived: false,
+      });
       expect(res6m.portfolioHistory).toHaveLength(6);
       expect(res6m.portfolioHistory[0]?.yearMonth).toBe("2026-06");
       expect(res6m.portfolioHistory[5]?.yearMonth).toBe("2026-11");
@@ -542,37 +542,37 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
           ?.totalValueCents,
       ).toBe(120_000);
 
-      const res1y = PortfolioCalculator.calculatePortfolioOverview(
-        [oldFund, recentFund],
-        [],
-        [],
-        asOf,
-        "1y",
-        false,
-      );
+      const res1y = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [oldFund, recentFund],
+        valuations: [],
+        transactions: [],
+        asOfMonth: asOf,
+        range: "1y",
+        includeArchived: false,
+      });
       expect(res1y.portfolioHistory).toHaveLength(12);
       expect(res1y.portfolioHistory[0]?.yearMonth).toBe("2025-12");
 
-      const resAll = PortfolioCalculator.calculatePortfolioOverview(
-        [oldFund, recentFund],
-        [],
-        [],
-        asOf,
-        "all",
-        false,
-      );
+      const resAll = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [oldFund, recentFund],
+        valuations: [],
+        transactions: [],
+        asOfMonth: asOf,
+        range: "all",
+        includeArchived: false,
+      });
       expect(resAll.portfolioHistory).toHaveLength(18);
       expect(resAll.portfolioHistory[0]?.yearMonth).toBe("2025-06");
 
       // Si asOfMonth es anterior al primer startMonth -> []
-      const resBefore = PortfolioCalculator.calculatePortfolioOverview(
-        [oldFund],
-        [],
-        [],
-        YearMonth.parse("2025-05"),
-        "all",
-        false,
-      );
+      const resBefore = PortfolioCalculator.calculatePortfolioOverview({
+        vehicles: [oldFund],
+        valuations: [],
+        transactions: [],
+        asOfMonth: YearMonth.parse("2025-05"),
+        range: "all",
+        includeArchived: false,
+      });
       expect(resBefore.portfolioHistory).toEqual([]);
     });
   });
@@ -608,14 +608,15 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
       ];
 
       // Rango "all" (2026-04 .. 2026-11 = 8 meses)
-      const detailAll = PortfolioCalculator.calculateVehicleDetail(
+      const detailAll = PortfolioCalculator.calculateVehicleDetail({
         vehicle,
         valuations,
-        [],
-        YearMonth.parse("2026-11"),
-        "all",
-        { totalPortfolioValueCents: 240_000, hasHistory: true },
-      );
+        transactions: [],
+        asOfMonth: YearMonth.parse("2026-11"),
+        range: "all",
+        totalPortfolioValueCents: 240_000,
+        hasHistory: true,
+      });
 
       expect(detailAll.position.currentValueCents).toBe(120_000);
       expect(detailAll.position.isEstimated).toBe(true);
@@ -663,14 +664,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
       });
 
       // Rango "6m" (2026-06 .. 2026-11): 2026-06 tiene mes previo real (2026-05 = 105k), así que monthlyChangeCents = +7k
-      const detail6m = PortfolioCalculator.calculateVehicleDetail(
+      const detail6m = PortfolioCalculator.calculateVehicleDetail({
         vehicle,
         valuations,
-        [],
-        YearMonth.parse("2026-11"),
-        "6m",
-        { totalPortfolioValueCents: 240_000 },
-      );
+        transactions: [],
+        asOfMonth: YearMonth.parse("2026-11"),
+        range: "6m",
+        totalPortfolioValueCents: 240_000,
+      });
       expect(detail6m.vehicleHistory).toHaveLength(6);
       expect(detail6m.vehicleHistory[0]).toMatchObject({
         yearMonth: "2026-06",
@@ -706,13 +707,13 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         initialValueCents: 100_000,
         startMonth: "2026-09",
       });
-      const detail = PortfolioCalculator.calculateVehicleDetail(
+      const detail = PortfolioCalculator.calculateVehicleDetail({
         vehicle,
-        [],
-        [],
-        YearMonth.parse("2026-08"),
-        "1y",
-      );
+        valuations: [],
+        transactions: [],
+        asOfMonth: YearMonth.parse("2026-08"),
+        range: "1y",
+      });
       expect(detail.vehicleHistory).toEqual([]);
       expect(detail.position.currentValueCents).toBe(0);
       expect(detail.position.weightRatio).toBeNull();
@@ -796,14 +797,14 @@ describe("PortfolioCalculator (servicio de dominio puro)", () => {
         }),
       ];
 
-      const detail = PortfolioCalculator.calculateVehicleDetail(
+      const detail = PortfolioCalculator.calculateVehicleDetail({
         vehicle,
         valuations,
-        [txSep, txFuture],
-        YearMonth.parse("2026-11"),
-        "all",
-        { totalPortfolioValueCents: 95_000 },
-      );
+        transactions: [txSep, txFuture],
+        asOfMonth: YearMonth.parse("2026-11"),
+        range: "all",
+        totalPortfolioValueCents: 95_000,
+      });
 
       // txFuture (2026-12) no entra en asOfMonth = 2026-11
       expect(detail.position.netContributedCents).toBe(100_000);

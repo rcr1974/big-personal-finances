@@ -21,15 +21,68 @@ function isValidGroupedInteger(value: string, separator: "," | "."): boolean {
   return pattern.test(value);
 }
 
-function splitPositiveDecimalString(
-  raw: string,
-): { readonly integerDigits: string; readonly fractionDigits: string } | null {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
+interface DecimalParts {
+  readonly integerDigits: string;
+  readonly fractionDigits: string;
+}
+
+function splitMixedSeparatorsDecimal(trimmed: string): DecimalParts | null {
+  const lastComma = trimmed.lastIndexOf(",");
+  const lastDot = trimmed.lastIndexOf(".");
+  const decimalSep: "," | "." = lastComma > lastDot ? "," : ".";
+  const thousandsSep: "," | "." = decimalSep === "," ? "." : ",";
+  const decimalIndex = Math.max(lastComma, lastDot);
+
+  const integerPart = trimmed.slice(0, decimalIndex);
+  const fractionPart = trimmed.slice(decimalIndex + 1);
+
+  if (
+    fractionPart.length === 0 ||
+    !/^\d+$/.test(fractionPart) ||
+    integerPart.includes(decimalSep) ||
+    !isValidGroupedInteger(integerPart, thousandsSep)
+  ) {
     return null;
   }
 
+  return {
+    integerDigits: integerPart.replaceAll(thousandsSep, ""),
+    fractionDigits: fractionPart,
+  };
+}
+
+function splitSingleSeparatorDecimal(
+  trimmed: string,
+  sep: "," | ".",
+): DecimalParts | null {
+  const parts = trimmed.split(sep);
+
+  if (parts.length === 2) {
+    const integerPart = parts[0] ?? "";
+    const fractionPart = parts[1] ?? "";
+    if (!/^\d+$/.test(integerPart) || !/^\d+$/.test(fractionPart)) {
+      return null;
+    }
+    return {
+      integerDigits: integerPart,
+      fractionDigits: fractionPart,
+    };
+  }
+
+  if (!isValidGroupedInteger(trimmed, sep)) {
+    return null;
+  }
+
+  return {
+    integerDigits: trimmed.replaceAll(sep, ""),
+    fractionDigits: "",
+  };
+}
+
+function splitPositiveDecimalString(raw: string): DecimalParts | null {
+  const trimmed = raw.trim();
   if (
+    trimmed.length === 0 ||
     trimmed.startsWith("-") ||
     trimmed.startsWith("+") ||
     trimmed.includes("%")
@@ -41,54 +94,11 @@ function splitPositiveDecimalString(
   const hasDot = trimmed.includes(".");
 
   if (hasComma && hasDot) {
-    const lastComma = trimmed.lastIndexOf(",");
-    const lastDot = trimmed.lastIndexOf(".");
-    const decimalSep: "," | "." = lastComma > lastDot ? "," : ".";
-    const thousandsSep: "," | "." = decimalSep === "," ? "." : ",";
-    const decimalIndex = Math.max(lastComma, lastDot);
-
-    const integerPart = trimmed.slice(0, decimalIndex);
-    const fractionPart = trimmed.slice(decimalIndex + 1);
-
-    if (
-      fractionPart.length === 0 ||
-      !/^\d+$/.test(fractionPart) ||
-      integerPart.includes(decimalSep) ||
-      !isValidGroupedInteger(integerPart, thousandsSep)
-    ) {
-      return null;
-    }
-
-    return {
-      integerDigits: integerPart.replaceAll(thousandsSep, ""),
-      fractionDigits: fractionPart,
-    };
+    return splitMixedSeparatorsDecimal(trimmed);
   }
 
   if (hasComma || hasDot) {
-    const sep: "," | "." = hasComma ? "," : ".";
-    const parts = trimmed.split(sep);
-
-    if (parts.length === 2) {
-      const integerPart = parts[0] ?? "";
-      const fractionPart = parts[1] ?? "";
-      if (!/^\d+$/.test(integerPart) || !/^\d+$/.test(fractionPart)) {
-        return null;
-      }
-      return {
-        integerDigits: integerPart,
-        fractionDigits: fractionPart,
-      };
-    }
-
-    if (!isValidGroupedInteger(trimmed, sep)) {
-      return null;
-    }
-
-    return {
-      integerDigits: trimmed.replaceAll(sep, ""),
-      fractionDigits: "",
-    };
+    return splitSingleSeparatorDecimal(trimmed, hasComma ? "," : ".");
   }
 
   if (!/^\d+$/.test(trimmed)) {

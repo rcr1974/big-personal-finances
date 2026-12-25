@@ -83,17 +83,15 @@ export class GetVehicleDetailUseCase {
       (item) => item.transaction,
     );
 
-    const detail = PortfolioCalculator.calculateVehicleDetail(
+    const detail = PortfolioCalculator.calculateVehicleDetail({
       vehicle,
-      vehicleValuations,
-      rawTransactions,
-      targetMonth,
+      valuations: vehicleValuations,
+      transactions: rawTransactions,
+      asOfMonth: targetMonth,
       range,
-      {
-        totalPortfolioValueCents,
-        hasHistory,
-      },
-    );
+      totalPortfolioValueCents,
+      hasHistory,
+    });
 
     const transactions = transactionsWithNames.map((item) =>
       toTransactionDto(item.transaction, {

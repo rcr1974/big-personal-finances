@@ -18,17 +18,22 @@ export {
 } from "@/application/use-cases/watchlist/EnsureWatchlistBenchmark";
 export {
   GetWatchlistComparisonUseCase,
+  type GetWatchlistComparisonDeps,
   type GetWatchlistComparisonQuery,
 } from "@/application/use-cases/watchlist/GetWatchlistComparison";
 export {
   GetWatchlistDetailUseCase,
+  type GetWatchlistDetailDeps,
   type GetWatchlistDetailQuery,
 } from "@/application/use-cases/watchlist/GetWatchlistDetail";
 export {
   ImportWatchlistCsvUseCase,
   type ImportWatchlistCsvRepositories,
 } from "@/application/use-cases/watchlist/ImportWatchlistCsv";
-export { ListWatchlistInstrumentsUseCase } from "@/application/use-cases/watchlist/ListWatchlistInstruments";
+export {
+  ListWatchlistInstrumentsUseCase,
+  type ListWatchlistInstrumentsDeps,
+} from "@/application/use-cases/watchlist/ListWatchlistInstruments";
 export { PreviewWatchlistCsvImportUseCase } from "@/application/use-cases/watchlist/PreviewWatchlistCsvImport";
 export {
   UpdateWatchlistInstrumentUseCase,

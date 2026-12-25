@@ -44,12 +44,10 @@ function nonEmptyQueryParam(value: string | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-export function createInstrumentsRoutes(
+function registerStaticInstrumentRoutes(
+  router: Hono<AppEnv>,
   useCases: InstrumentsUseCases,
-): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
-
-  // Rutas estáticas antes que rutas parametrizadas /:id
+): void {
   router.get("/", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.list.execute(userId);
@@ -87,8 +85,12 @@ export function createInstrumentsRoutes(
     );
     return c.json(UpsertAnnualReturnsByYearResponseSchema.parse(result), 200);
   });
+}
 
-  // Rutas parametrizadas por instrumento /:id
+function registerInstrumentItemRoutes(
+  router: Hono<AppEnv>,
+  useCases: InstrumentsUseCases,
+): void {
   router.get("/:id/detail", async (c) => {
     const userId = c.get("userId");
     const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
@@ -179,6 +181,16 @@ export function createInstrumentsRoutes(
     await useCases.remove.execute(userId, instrumentId);
     return c.body(null, 204);
   });
+}
+
+export function createInstrumentsRoutes(
+  useCases: InstrumentsUseCases,
+): Hono<AppEnv> {
+  const router = new Hono<AppEnv>();
+
+  // Rutas estáticas antes que rutas parametrizadas /:id
+  registerStaticInstrumentRoutes(router, useCases);
+  registerInstrumentItemRoutes(router, useCases);
 
   return router;
 }

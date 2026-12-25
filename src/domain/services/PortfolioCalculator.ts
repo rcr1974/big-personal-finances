@@ -6,28 +6,55 @@ import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { ChartRange } from "@/shared/contracts/monthly-flows.contract";
 import type {
   GetPortfolioOverviewResponseDto,
-  PortfolioHistoryPointDto,
   PortfolioPositionDto,
   ValuationDto,
   VehicleHistoryPointDto,
 } from "@/shared/contracts/portfolio.contract";
-import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
+import {
+  buildVehicleDto,
+  calculateGlobalNetContributedAtMonth,
+  calculateVehicleNetContributedAtMonth,
+  computeGainLossRatio,
+  deriveVehicleHasHistory,
+  groupValuationsByVehicle,
+  isVehicleActiveInMonth,
+  mapValuationsToDtos,
+  resolveVehicleValueAtMonth,
+  sortPortfolioPositions,
+  type ResolvedVehicleValue,
+} from "./portfolio/portfolio-helpers";
+import {
+  buildPortfolioHistory,
+  buildVehicleHistory,
+} from "./portfolio/portfolio-history";
 
-export interface ResolvedVehicleValue {
-  readonly valueCents: number;
-  readonly isEstimated: boolean;
-  readonly lastValuationMonth: string | null;
-}
+export type { ResolvedVehicleValue };
 
-export interface CalculateVehiclePositionOptions {
+export interface CalculateVehiclePositionParams {
+  readonly vehicle: Vehicle;
+  readonly valuations: readonly Valuation[];
+  readonly transactions: readonly CapitalTransaction[];
+  readonly asOfMonth: YearMonth;
+  readonly totalPortfolioValueCents: number | null;
   readonly hasHistory?: boolean | undefined;
 }
 
-export interface CalculatePortfolioOverviewOptions {
+export interface CalculatePortfolioOverviewParams {
+  readonly vehicles: readonly Vehicle[];
+  readonly valuations: readonly Valuation[];
+  readonly transactions: readonly CapitalTransaction[];
+  readonly asOfMonth: YearMonth;
+  readonly range: ChartRange;
+  readonly includeArchived: boolean;
   readonly historyVehicleIds?: ReadonlySet<string> | undefined;
 }
 
-export interface CalculateVehicleDetailOptions {
+export interface CalculateVehicleDetailParams {
+  readonly vehicle: Vehicle;
+  readonly valuations: readonly Valuation[];
+  readonly transactions: readonly CapitalTransaction[];
+  readonly asOfMonth: YearMonth;
+  readonly range: ChartRange;
   readonly totalPortfolioValueCents?: number | undefined;
   readonly hasHistory?: boolean | undefined;
 }
@@ -38,208 +65,40 @@ export interface VehicleDetailCalculationResult {
   readonly valuations: ValuationDto[];
 }
 
-function subtractMonthsClamped(
-  end: YearMonth,
-  monthsBack: number,
-  floor: YearMonth,
-): YearMonth {
-  let current = end;
-  for (let i = 0; i < monthsBack; i += 1) {
-    if (!current.isAfter(floor)) {
-      return floor;
-    }
-    current = current.previous();
-  }
-  return current.isBefore(floor) ? floor : current;
-}
-
-function computeWindowStart(
-  asOfMonth: YearMonth,
-  range: ChartRange,
-  firstMonth: YearMonth,
-): YearMonth {
-  switch (range) {
-    case "6m":
-      return subtractMonthsClamped(asOfMonth, 5, firstMonth);
-    case "1y":
-      return subtractMonthsClamped(asOfMonth, 11, firstMonth);
-    case "all":
-      return firstMonth;
-  }
-}
-
-function isVehicleActiveInMonth(
-  vehicle: Vehicle,
-  targetMonth: YearMonth,
-): boolean {
-  const startMonth = YearMonth.parse(vehicle.startMonth);
-  if (targetMonth.isBefore(startMonth)) {
-    return false;
-  }
-  if (vehicle.archivedAt === null) {
-    return true;
-  }
-  const archivedMonth = YearMonth.fromIsoDate(vehicle.archivedAt.slice(0, 10));
-  return !archivedMonth.isBefore(targetMonth);
-}
-
-function computeGainLossRatio(
-  gainLoss: Money,
-  netContributed: Money,
-): number | null {
-  if (!netContributed.isPositive()) {
-    return null;
-  }
-  return gainLoss.ratioTo(netContributed);
-}
-
-function buildVehicleDto(
-  vehicle: Vehicle,
-  currentValueCents: number,
-  hasHistory: boolean,
-): VehicleDto {
-  return {
-    id: vehicle.id,
-    name: vehicle.name,
-    isinOrTicker: vehicle.isinOrTicker,
-    yahooTicker: vehicle.yahooTicker,
-    type: vehicle.type,
-    institution: vehicle.institution,
-    initialValueCents: vehicle.initialValueCents,
-    currentValueCents,
-    startMonth: vehicle.startMonth,
-    infoUnits: vehicle.infoUnits,
-    infoUnitPriceCents: vehicle.infoUnitPriceCents,
-    infoUpdatedAt: vehicle.infoUpdatedAt,
-    bucketKey: vehicle.bucketKey,
-    kidRiskLevel: vehicle.kidRiskLevel,
-    hasHistory,
-    archivedAt: vehicle.archivedAt,
-    createdAt: vehicle.createdAt,
-    updatedAt: vehicle.updatedAt,
-  };
-}
-
-function calculateVehicleNetContributedAtMonth(
-  vehicle: Vehicle,
-  transactions: readonly CapitalTransaction[],
-  targetMonth: YearMonth,
-): Money {
-  const startMonth = YearMonth.parse(vehicle.startMonth);
-  if (targetMonth.isBefore(startMonth)) {
-    return Money.zero();
-  }
-
-  const targetMonthStr = targetMonth.toString();
-  let net = Money.fromCents(vehicle.initialValueCents);
-
-  for (const tx of transactions) {
-    if (tx.yearMonth > targetMonthStr) {
-      continue;
-    }
-    const amount = Money.fromCents(tx.amountCents);
-    if (
-      (tx.type === "buy" || tx.type === "switch") &&
-      tx.targetVehicleId === vehicle.id
-    ) {
-      net = net.add(amount);
-    }
-    if (
-      (tx.type === "sell" || tx.type === "switch") &&
-      tx.sourceVehicleId === vehicle.id
-    ) {
-      net = net.subtract(amount);
-    }
-  }
-
-  return net;
-}
-
-function calculateGlobalNetContributedAtMonth(
+function summarizePortfolioAtAsOf(
   vehicles: readonly Vehicle[],
-  transactions: readonly CapitalTransaction[],
-  targetMonth: YearMonth,
-): Money {
-  const targetMonthStr = targetMonth.toString();
-  let net = Money.zero();
+  valuationsByVehicle: ReadonlyMap<string, readonly Valuation[]>,
+  asOfMonth: YearMonth,
+): {
+  readonly firstStartMonth: YearMonth | null;
+  readonly totalValueAtAsOf: Money;
+  readonly hasEstimatedPositions: boolean;
+} {
+  let firstStartMonth: YearMonth | null = null;
+  let totalValueAtAsOf = Money.zero();
+  let hasEstimatedPositions = false;
 
   for (const vehicle of vehicles) {
     const startMonth = YearMonth.parse(vehicle.startMonth);
-    if (!targetMonth.isBefore(startMonth)) {
-      net = net.add(Money.fromCents(vehicle.initialValueCents));
+    if (firstStartMonth === null || startMonth.isBefore(firstStartMonth)) {
+      firstStartMonth = startMonth;
+    }
+
+    const resolved = resolveVehicleValueAtMonth(
+      vehicle,
+      valuationsByVehicle.get(vehicle.id) ?? [],
+      asOfMonth,
+    );
+    totalValueAtAsOf = totalValueAtAsOf.add(
+      Money.fromCents(resolved.valueCents),
+    );
+
+    if (isVehicleActiveInMonth(vehicle, asOfMonth) && resolved.isEstimated) {
+      hasEstimatedPositions = true;
     }
   }
 
-  for (const tx of transactions) {
-    if (tx.yearMonth > targetMonthStr) {
-      continue;
-    }
-    if (tx.type === "buy") {
-      net = net.add(Money.fromCents(tx.amountCents));
-    } else if (tx.type === "sell") {
-      net = net.subtract(Money.fromCents(tx.amountCents));
-    }
-  }
-
-  return net;
-}
-
-function deriveVehicleHasHistory(
-  vehicleId: string,
-  valuations: readonly Valuation[],
-  transactions: readonly CapitalTransaction[],
-): boolean {
-  for (const val of valuations) {
-    if (val.vehicleId === vehicleId) {
-      return true;
-    }
-  }
-  for (const tx of transactions) {
-    if (tx.sourceVehicleId === vehicleId || tx.targetVehicleId === vehicleId) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function mapValuationsToDtos(
-  vehicleId: string,
-  valuations: readonly Valuation[],
-): ValuationDto[] {
-  const sortedAsc = valuations
-    .filter((val) => val.vehicleId === vehicleId)
-    .sort((a, b) => a.yearMonth.localeCompare(b.yearMonth));
-
-  const dtosAsc: ValuationDto[] = [];
-  let previousMoney: Money | null = null;
-
-  for (const val of sortedAsc) {
-    const currentMoney = Money.fromCents(val.totalValueCents);
-    let monthlyChangeCents: number | null = null;
-    let monthlyChangeRatio: number | null = null;
-
-    if (previousMoney !== null) {
-      const diff = currentMoney.subtract(previousMoney);
-      monthlyChangeCents = diff.cents;
-      monthlyChangeRatio = diff.ratioTo(previousMoney);
-    }
-
-    dtosAsc.push({
-      id: val.id,
-      vehicleId: val.vehicleId,
-      yearMonth: val.yearMonth,
-      totalValueCents: val.totalValueCents,
-      infoUnits: val.infoUnits,
-      infoUnitPriceCents: val.infoUnitPriceCents,
-      monthlyChangeCents,
-      monthlyChangeRatio,
-      updatedAt: val.updatedAt,
-    });
-
-    previousMoney = currentMoney;
-  }
-
-  return dtosAsc.reverse();
+  return { firstStartMonth, totalValueAtAsOf, hasEstimatedPositions };
 }
 
 export class PortfolioCalculator {
@@ -248,46 +107,7 @@ export class PortfolioCalculator {
     valuations: readonly Valuation[],
     targetMonth: YearMonth,
   ): ResolvedVehicleValue {
-    const startMonth = YearMonth.parse(vehicle.startMonth);
-    if (targetMonth.isBefore(startMonth)) {
-      return {
-        valueCents: 0,
-        isEstimated: false,
-        lastValuationMonth: null,
-      };
-    }
-
-    const targetMonthStr = targetMonth.toString();
-    let latestValuation: Valuation | null = null;
-
-    for (const val of valuations) {
-      if (val.vehicleId !== vehicle.id) {
-        continue;
-      }
-      if (val.yearMonth > targetMonthStr) {
-        continue;
-      }
-      if (
-        latestValuation === null ||
-        val.yearMonth > latestValuation.yearMonth
-      ) {
-        latestValuation = val;
-      }
-    }
-
-    if (latestValuation === null) {
-      return {
-        valueCents: vehicle.initialValueCents,
-        isEstimated: true,
-        lastValuationMonth: null,
-      };
-    }
-
-    return {
-      valueCents: latestValuation.totalValueCents,
-      isEstimated: latestValuation.yearMonth !== targetMonthStr,
-      lastValuationMonth: latestValuation.yearMonth,
-    };
+    return resolveVehicleValueAtMonth(vehicle, valuations, targetMonth);
   }
 
   static calculatePortfolioTotalValueAtMonth(
@@ -295,42 +115,30 @@ export class PortfolioCalculator {
     valuations: readonly Valuation[],
     targetMonth: YearMonth,
   ): number {
-    const valuationsByVehicle = new Map<string, Valuation[]>();
-    for (const val of valuations) {
-      const list = valuationsByVehicle.get(val.vehicleId);
-      if (list !== undefined) {
-        list.push(val);
-      } else {
-        valuationsByVehicle.set(val.vehicleId, [val]);
-      }
-    }
-
+    const valuationsByVehicle = groupValuationsByVehicle(valuations);
     let total = Money.zero();
     for (const vehicle of vehicles) {
-      const resolved = PortfolioCalculator.resolveVehicleValueAtMonth(
+      const resolved = resolveVehicleValueAtMonth(
         vehicle,
         valuationsByVehicle.get(vehicle.id) ?? [],
         targetMonth,
       );
       total = total.add(Money.fromCents(resolved.valueCents));
     }
-
     return total.cents;
   }
 
   static calculateVehiclePosition(
-    vehicle: Vehicle,
-    valuations: readonly Valuation[],
-    transactions: readonly CapitalTransaction[],
-    asOfMonth: YearMonth,
-    totalPortfolioValueCents: number | null,
-    options: CalculateVehiclePositionOptions = {},
+    params: CalculateVehiclePositionParams,
   ): PortfolioPositionDto {
-    const resolved = PortfolioCalculator.resolveVehicleValueAtMonth(
+    const {
       vehicle,
       valuations,
+      transactions,
       asOfMonth,
-    );
+      totalPortfolioValueCents,
+    } = params;
+    const resolved = resolveVehicleValueAtMonth(vehicle, valuations, asOfMonth);
     const currentValue = Money.fromCents(resolved.valueCents);
     const netContributed = calculateVehicleNetContributedAtMonth(
       vehicle,
@@ -338,15 +146,12 @@ export class PortfolioCalculator {
       asOfMonth,
     );
     const gainLoss = currentValue.subtract(netContributed);
-    const gainLossRatio = computeGainLossRatio(gainLoss, netContributed);
-
     const weightRatio =
       totalPortfolioValueCents === null
         ? null
         : currentValue.ratioTo(Money.fromCents(totalPortfolioValueCents));
-
     const hasHistory =
-      options.hasHistory ??
+      params.hasHistory ??
       deriveVehicleHasHistory(vehicle.id, valuations, transactions);
 
     return {
@@ -354,7 +159,7 @@ export class PortfolioCalculator {
       currentValueCents: currentValue.cents,
       netContributedCents: netContributed.cents,
       gainLossCents: gainLoss.cents,
-      gainLossRatio,
+      gainLossRatio: computeGainLossRatio(gainLoss, netContributed),
       weightRatio,
       isEstimated: resolved.isEstimated,
       lastValuationMonth: resolved.lastValuationMonth,
@@ -362,14 +167,17 @@ export class PortfolioCalculator {
   }
 
   static calculatePortfolioOverview(
-    vehicles: readonly Vehicle[],
-    valuations: readonly Valuation[],
-    transactions: readonly CapitalTransaction[],
-    asOfMonth: YearMonth,
-    range: ChartRange,
-    includeArchived: boolean,
-    options: CalculatePortfolioOverviewOptions = {},
+    params: CalculatePortfolioOverviewParams,
   ): GetPortfolioOverviewResponseDto {
+    const {
+      vehicles,
+      valuations,
+      transactions,
+      asOfMonth,
+      range,
+      includeArchived,
+      historyVehicleIds,
+    } = params;
     const asOfMonthStr = asOfMonth.toString();
 
     if (vehicles.length === 0) {
@@ -388,40 +196,9 @@ export class PortfolioCalculator {
       };
     }
 
-    const valuationsByVehicle = new Map<string, Valuation[]>();
-    for (const val of valuations) {
-      const list = valuationsByVehicle.get(val.vehicleId);
-      if (list !== undefined) {
-        list.push(val);
-      } else {
-        valuationsByVehicle.set(val.vehicleId, [val]);
-      }
-    }
-
-    let firstStartMonth: YearMonth | null = null;
-    let totalValueAtAsOf = Money.zero();
-    let hasEstimatedPositions = false;
-
-    for (const vehicle of vehicles) {
-      const startMonth = YearMonth.parse(vehicle.startMonth);
-      if (firstStartMonth === null || startMonth.isBefore(firstStartMonth)) {
-        firstStartMonth = startMonth;
-      }
-
-      const vehicleValuations = valuationsByVehicle.get(vehicle.id) ?? [];
-      const resolved = PortfolioCalculator.resolveVehicleValueAtMonth(
-        vehicle,
-        vehicleValuations,
-        asOfMonth,
-      );
-      totalValueAtAsOf = totalValueAtAsOf.add(
-        Money.fromCents(resolved.valueCents),
-      );
-
-      if (isVehicleActiveInMonth(vehicle, asOfMonth) && resolved.isEstimated) {
-        hasEstimatedPositions = true;
-      }
-    }
+    const valuationsByVehicle = groupValuationsByVehicle(valuations);
+    const { firstStartMonth, totalValueAtAsOf, hasEstimatedPositions } =
+      summarizePortfolioAtAsOf(vehicles, valuationsByVehicle, asOfMonth);
 
     const globalNetContributedAtAsOf = calculateGlobalNetContributedAtMonth(
       vehicles,
@@ -431,91 +208,42 @@ export class PortfolioCalculator {
     const globalGainLossAtAsOf = totalValueAtAsOf.subtract(
       globalNetContributedAtAsOf,
     );
-    const globalGainLossRatioAtAsOf = computeGainLossRatio(
-      globalGainLossAtAsOf,
-      globalNetContributedAtAsOf,
-    );
 
     const visibleVehicles = includeArchived
       ? vehicles
       : vehicles.filter((v) => v.archivedAt === null);
 
-    const positions = visibleVehicles
-      .map((vehicle) => {
+    const positions = sortPortfolioPositions(
+      visibleVehicles.map((vehicle) => {
         const vehicleValuations = valuationsByVehicle.get(vehicle.id) ?? [];
         const hasHistory =
-          options.historyVehicleIds !== undefined
-            ? options.historyVehicleIds.has(vehicle.id)
-            : deriveVehicleHasHistory(vehicle.id, vehicleValuations, transactions);
+          historyVehicleIds !== undefined
+            ? historyVehicleIds.has(vehicle.id)
+            : deriveVehicleHasHistory(
+                vehicle.id,
+                vehicleValuations,
+                transactions,
+              );
 
-        return PortfolioCalculator.calculateVehiclePosition(
+        return PortfolioCalculator.calculateVehiclePosition({
           vehicle,
-          vehicleValuations,
+          valuations: vehicleValuations,
           transactions,
           asOfMonth,
-          totalValueAtAsOf.cents,
-          { hasHistory },
-        );
-      })
-      .sort((a, b) => {
-        const aArchived = a.vehicle.archivedAt !== null ? 1 : 0;
-        const bArchived = b.vehicle.archivedAt !== null ? 1 : 0;
-        if (aArchived !== bArchived) {
-          return aArchived - bArchived;
-        }
-        if (a.currentValueCents !== b.currentValueCents) {
-          return b.currentValueCents - a.currentValueCents;
-        }
-        const nameCmp = a.vehicle.name.localeCompare(b.vehicle.name, "es-ES");
-        if (nameCmp !== 0) {
-          return nameCmp;
-        }
-        return a.vehicle.id.localeCompare(b.vehicle.id);
-      });
-
-    const portfolioHistory: PortfolioHistoryPointDto[] = [];
-    if (firstStartMonth !== null && !asOfMonth.isBefore(firstStartMonth)) {
-      const windowStart = computeWindowStart(asOfMonth, range, firstStartMonth);
-      const months = windowStart.rangeTo(asOfMonth);
-
-      for (const month of months) {
-        let monthValue = Money.zero();
-        let monthIsEstimated = false;
-
-        for (const vehicle of vehicles) {
-          const vehicleValuations = valuationsByVehicle.get(vehicle.id) ?? [];
-          const resolved = PortfolioCalculator.resolveVehicleValueAtMonth(
-            vehicle,
-            vehicleValuations,
-            month,
-          );
-          monthValue = monthValue.add(Money.fromCents(resolved.valueCents));
-          if (isVehicleActiveInMonth(vehicle, month) && resolved.isEstimated) {
-            monthIsEstimated = true;
-          }
-        }
-
-        const monthNetContributed = calculateGlobalNetContributedAtMonth(
-          vehicles,
-          transactions,
-          month,
-        );
-        const monthGainLoss = monthValue.subtract(monthNetContributed);
-        const monthGainLossRatio = computeGainLossRatio(
-          monthGainLoss,
-          monthNetContributed,
-        );
-
-        portfolioHistory.push({
-          yearMonth: month.toString(),
-          totalValueCents: monthValue.cents,
-          netContributedCents: monthNetContributed.cents,
-          gainLossCents: monthGainLoss.cents,
-          gainLossRatio: monthGainLossRatio,
-          isEstimated: monthIsEstimated,
+          totalPortfolioValueCents: totalValueAtAsOf.cents,
+          hasHistory,
         });
-      }
-    }
+      }),
+    );
+
+    const portfolioHistory = buildPortfolioHistory({
+      vehicles,
+      valuationsByVehicle,
+      transactions,
+      firstStartMonth,
+      asOfMonth,
+      range,
+    });
 
     return {
       asOfMonth: asOfMonthStr,
@@ -524,7 +252,10 @@ export class PortfolioCalculator {
         totalValueCents: totalValueAtAsOf.cents,
         netContributedCents: globalNetContributedAtAsOf.cents,
         gainLossCents: globalGainLossAtAsOf.cents,
-        gainLossRatio: globalGainLossRatioAtAsOf,
+        gainLossRatio: computeGainLossRatio(
+          globalGainLossAtAsOf,
+          globalNetContributedAtAsOf,
+        ),
         hasEstimatedPositions,
       },
       positions,
@@ -533,81 +264,42 @@ export class PortfolioCalculator {
   }
 
   static calculateVehicleDetail(
-    vehicle: Vehicle,
-    valuations: readonly Valuation[],
-    transactions: readonly CapitalTransaction[],
-    asOfMonth: YearMonth,
-    range: ChartRange,
-    options: CalculateVehicleDetailOptions = {},
+    params: CalculateVehicleDetailParams,
   ): VehicleDetailCalculationResult {
+    const {
+      vehicle,
+      valuations,
+      transactions,
+      asOfMonth,
+      range,
+      totalPortfolioValueCents,
+      hasHistory,
+    } = params;
     const vehicleValuations = valuations.filter(
       (val) => val.vehicleId === vehicle.id,
     );
 
-    const position = PortfolioCalculator.calculateVehiclePosition(
+    const position = PortfolioCalculator.calculateVehiclePosition({
+      vehicle,
+      valuations: vehicleValuations,
+      transactions,
+      asOfMonth,
+      totalPortfolioValueCents: totalPortfolioValueCents ?? null,
+      hasHistory,
+    });
+
+    const vehicleHistory = buildVehicleHistory({
       vehicle,
       vehicleValuations,
       transactions,
       asOfMonth,
-      options.totalPortfolioValueCents ?? null,
-      { hasHistory: options.hasHistory },
-    );
-
-    const startMonth = YearMonth.parse(vehicle.startMonth);
-    const vehicleHistory: VehicleHistoryPointDto[] = [];
-
-    if (!asOfMonth.isBefore(startMonth)) {
-      const windowStart = computeWindowStart(asOfMonth, range, startMonth);
-      let previousValue: Money | null = windowStart.isAfter(startMonth)
-        ? Money.fromCents(
-            PortfolioCalculator.resolveVehicleValueAtMonth(
-              vehicle,
-              vehicleValuations,
-              windowStart.previous(),
-            ).valueCents,
-          )
-        : null;
-
-      const months = windowStart.rangeTo(asOfMonth);
-      for (const month of months) {
-        const resolved = PortfolioCalculator.resolveVehicleValueAtMonth(
-          vehicle,
-          vehicleValuations,
-          month,
-        );
-        const totalValue = Money.fromCents(resolved.valueCents);
-        const netContributed = calculateVehicleNetContributedAtMonth(
-          vehicle,
-          transactions,
-          month,
-        );
-        const gainLoss = totalValue.subtract(netContributed);
-        const gainLossRatio = computeGainLossRatio(gainLoss, netContributed);
-        const monthlyChangeCents =
-          previousValue === null
-            ? null
-            : totalValue.subtract(previousValue).cents;
-
-        vehicleHistory.push({
-          yearMonth: month.toString(),
-          totalValueCents: totalValue.cents,
-          netContributedCents: netContributed.cents,
-          gainLossCents: gainLoss.cents,
-          gainLossRatio,
-          monthlyChangeCents,
-          isEstimated: resolved.isEstimated,
-        });
-
-        previousValue = totalValue;
-      }
-    }
-
-    const valuationDtos = mapValuationsToDtos(vehicle.id, vehicleValuations);
+      range,
+    });
 
     return {
       position,
       vehicleHistory,
-      valuations: valuationDtos,
+      valuations: mapValuationsToDtos(vehicle.id, vehicleValuations),
     };
   }
 }

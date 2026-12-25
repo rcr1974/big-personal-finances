@@ -106,17 +106,19 @@ export function createWatchlistModule(
     clock,
   );
 
+  const watchlistReadDeps = {
+    ensureWatchlistBenchmark: ensureBenchmark,
+    instrumentRepository: repos.watchlistInstruments,
+    linkRepository: repos.watchlistLinks,
+    tagRepository: repos.watchlistTags,
+    annualReturnRepository: repos.watchlistAnnualReturns,
+    monthlyReturnRepository: repos.watchlistMonthlyReturns,
+    vehicleRepository: repos.vehicles,
+  };
+
   return {
     ensureBenchmark,
-    list: new ListWatchlistInstrumentsUseCase(
-      ensureBenchmark,
-      repos.watchlistInstruments,
-      repos.watchlistLinks,
-      repos.watchlistTags,
-      repos.watchlistAnnualReturns,
-      repos.watchlistMonthlyReturns,
-      repos.vehicles,
-    ),
+    list: new ListWatchlistInstrumentsUseCase(watchlistReadDeps),
     create: new CreateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
     update: new UpdateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
     remove: new DeleteWatchlistInstrumentUseCase(watchlistUnitOfWork),
@@ -132,24 +134,8 @@ export function createWatchlistModule(
       repos.watchlistInstruments,
       repos.watchlistAnnualReturns,
     ),
-    getComparison: new GetWatchlistComparisonUseCase(
-      ensureBenchmark,
-      repos.watchlistInstruments,
-      repos.watchlistLinks,
-      repos.watchlistTags,
-      repos.watchlistAnnualReturns,
-      repos.watchlistMonthlyReturns,
-      repos.vehicles,
-    ),
-    getDetail: new GetWatchlistDetailUseCase(
-      ensureBenchmark,
-      repos.watchlistInstruments,
-      repos.watchlistLinks,
-      repos.watchlistTags,
-      repos.watchlistAnnualReturns,
-      repos.watchlistMonthlyReturns,
-      repos.vehicles,
-    ),
+    getComparison: new GetWatchlistComparisonUseCase(watchlistReadDeps),
+    getDetail: new GetWatchlistDetailUseCase(watchlistReadDeps),
     upsertMonthlyReturns: new UpsertWatchlistMonthlyReturnsUseCase(
       watchlistUnitOfWork,
       clock,

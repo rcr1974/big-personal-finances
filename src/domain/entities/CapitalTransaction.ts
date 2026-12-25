@@ -76,6 +76,80 @@ function normalizeNotes(raw: string | null | undefined): string | null {
   return trimmed;
 }
 
+function validateTransferParticipants(
+  participants: TransactionParticipants,
+): void {
+  const { sourceAccountId, targetAccountId, sourceVehicleId, targetVehicleId } =
+    participants;
+  if (sourceAccountId === null || targetAccountId === null) {
+    throw new ValidationError(
+      "Una transferencia requiere cuenta origen y cuenta destino.",
+    );
+  }
+  if (sourceAccountId === targetAccountId) {
+    throw new ValidationError(
+      "La cuenta destino debe ser distinta de la origen.",
+      { field: "targetAccountId" },
+    );
+  }
+  if (sourceVehicleId !== null || targetVehicleId !== null) {
+    throw new ValidationError("Una transferencia no puede incluir vehículos.");
+  }
+}
+
+function validateBuyParticipants(participants: TransactionParticipants): void {
+  const { sourceAccountId, targetAccountId, sourceVehicleId, targetVehicleId } =
+    participants;
+  if (sourceAccountId === null || targetVehicleId === null) {
+    throw new ValidationError(
+      "Una compra requiere cuenta origen y vehículo destino.",
+    );
+  }
+  if (targetAccountId !== null || sourceVehicleId !== null) {
+    throw new ValidationError(
+      "Una compra solo admite cuenta origen y vehículo destino.",
+    );
+  }
+}
+
+function validateSellParticipants(participants: TransactionParticipants): void {
+  const { sourceAccountId, targetAccountId, sourceVehicleId, targetVehicleId } =
+    participants;
+  if (sourceVehicleId === null || targetAccountId === null) {
+    throw new ValidationError(
+      "Una venta requiere vehículo origen y cuenta destino.",
+    );
+  }
+  if (sourceAccountId !== null || targetVehicleId !== null) {
+    throw new ValidationError(
+      "Una venta solo admite vehículo origen y cuenta destino.",
+    );
+  }
+}
+
+function validateSwitchParticipants(
+  participants: TransactionParticipants,
+): void {
+  const { sourceAccountId, targetAccountId, sourceVehicleId, targetVehicleId } =
+    participants;
+  if (sourceVehicleId === null || targetVehicleId === null) {
+    throw new ValidationError(
+      "Un traspaso requiere vehículo origen y vehículo destino.",
+    );
+  }
+  if (sourceVehicleId === targetVehicleId) {
+    throw new ValidationError(
+      "El vehículo destino debe ser distinto del origen.",
+      { field: "targetVehicleId" },
+    );
+  }
+  if (sourceAccountId !== null || targetAccountId !== null) {
+    throw new ValidationError(
+      "Un traspaso no puede incluir cuentas bancarias.",
+    );
+  }
+}
+
 export function validateTransactionParticipants(
   participants: TransactionParticipants,
 ): void {
@@ -87,87 +161,26 @@ export function validateTransactionParticipants(
     });
   }
 
-  const {
-    type,
-    sourceAccountId,
-    targetAccountId,
-    sourceVehicleId,
-    targetVehicleId,
-    isFullLiquidation,
-  } = participants;
-
-  if (isFullLiquidation && type !== "sell") {
+  if (participants.isFullLiquidation && participants.type !== "sell") {
     throw new ValidationError(
       "La liquidación total solo aplica a ventas/reembolsos.",
       { field: "isFullLiquidation" },
     );
   }
 
-  switch (type) {
-    case "transfer": {
-      if (sourceAccountId === null || targetAccountId === null) {
-        throw new ValidationError(
-          "Una transferencia requiere cuenta origen y cuenta destino.",
-        );
-      }
-      if (sourceAccountId === targetAccountId) {
-        throw new ValidationError(
-          "La cuenta destino debe ser distinta de la origen.",
-          { field: "targetAccountId" },
-        );
-      }
-      if (sourceVehicleId !== null || targetVehicleId !== null) {
-        throw new ValidationError(
-          "Una transferencia no puede incluir vehículos.",
-        );
-      }
+  switch (participants.type) {
+    case "transfer":
+      validateTransferParticipants(participants);
       return;
-    }
-    case "buy": {
-      if (sourceAccountId === null || targetVehicleId === null) {
-        throw new ValidationError(
-          "Una compra requiere cuenta origen y vehículo destino.",
-        );
-      }
-      if (targetAccountId !== null || sourceVehicleId !== null) {
-        throw new ValidationError(
-          "Una compra solo admite cuenta origen y vehículo destino.",
-        );
-      }
+    case "buy":
+      validateBuyParticipants(participants);
       return;
-    }
-    case "sell": {
-      if (sourceVehicleId === null || targetAccountId === null) {
-        throw new ValidationError(
-          "Una venta requiere vehículo origen y cuenta destino.",
-        );
-      }
-      if (sourceAccountId !== null || targetVehicleId !== null) {
-        throw new ValidationError(
-          "Una venta solo admite vehículo origen y cuenta destino.",
-        );
-      }
+    case "sell":
+      validateSellParticipants(participants);
       return;
-    }
-    case "switch": {
-      if (sourceVehicleId === null || targetVehicleId === null) {
-        throw new ValidationError(
-          "Un traspaso requiere vehículo origen y vehículo destino.",
-        );
-      }
-      if (sourceVehicleId === targetVehicleId) {
-        throw new ValidationError(
-          "El vehículo destino debe ser distinto del origen.",
-          { field: "targetVehicleId" },
-        );
-      }
-      if (sourceAccountId !== null || targetAccountId !== null) {
-        throw new ValidationError(
-          "Un traspaso no puede incluir cuentas bancarias.",
-        );
-      }
+    case "switch":
+      validateSwitchParticipants(participants);
       return;
-    }
   }
 }
 

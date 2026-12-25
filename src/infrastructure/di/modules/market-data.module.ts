@@ -57,28 +57,28 @@ export function createMarketDataModule(
   }));
 
   return {
-    previewYahooRange: new PreviewYahooHistoricalRangeUseCase(
-      repos.analysisInstruments,
-      repos.instrumentAnnualReturns,
-      repos.instrumentMonthlyReturns,
-      repos.watchlistInstruments,
-      repos.watchlistAnnualReturns,
-      repos.watchlistMonthlyReturns,
+    previewYahooRange: new PreviewYahooHistoricalRangeUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      instrumentAnnualReturns: repos.instrumentAnnualReturns,
+      instrumentMonthlyReturns: repos.instrumentMonthlyReturns,
+      watchlistInstruments: repos.watchlistInstruments,
+      watchlistAnnualReturns: repos.watchlistAnnualReturns,
+      watchlistMonthlyReturns: repos.watchlistMonthlyReturns,
       marketDataProvider,
       clock,
-    ),
+    }),
     applyYahooRange: new ApplyYahooHistoricalRangeUseCase(
       marketDataUnitOfWork,
       clock,
     ),
-    previewYahooMonthlyBatch: new PreviewYahooMonthlyBatchUseCase(
-      repos.analysisInstruments,
-      repos.instrumentMonthlyReturns,
-      repos.watchlistInstruments,
-      repos.watchlistMonthlyReturns,
+    previewYahooMonthlyBatch: new PreviewYahooMonthlyBatchUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      instrumentMonthlyReturns: repos.instrumentMonthlyReturns,
+      watchlistInstruments: repos.watchlistInstruments,
+      watchlistMonthlyReturns: repos.watchlistMonthlyReturns,
       marketDataProvider,
       clock,
-    ),
+    }),
     applyYahooMonthlyBatch: new ApplyYahooMonthlyBatchUseCase(
       marketDataUnitOfWork,
       clock,

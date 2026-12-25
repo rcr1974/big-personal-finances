@@ -12,52 +12,7 @@
  * - Cuando quede vacía, eliminar este archivo y su bloque en eslint.config.js.
  */
 
-export const LEGACY_CLEAN_CODE_PROD_FILES = [
-  // Application use-cases (25)
-  "src/application/use-cases/backup/ImportBackupJson.ts",
-  "src/application/use-cases/buckets/GetBucketsOverview.ts",
-  "src/application/use-cases/dashboard/GetDashboardSnapshot.ts",
-  "src/application/use-cases/goals/CreateGoal.ts",
-  "src/application/use-cases/goals/GetAnnualGoals.ts",
-  "src/application/use-cases/goals/UpdateGoal.ts",
-  "src/application/use-cases/instruments/ImportInstrumentCsv.ts",
-  "src/application/use-cases/instruments/PreviewInstrumentCsvImport.ts",
-  "src/application/use-cases/market-data/ApplyYahooHistoricalRange.ts",
-  "src/application/use-cases/market-data/ApplyYahooMonthlyBatch.ts",
-  "src/application/use-cases/market-data/PreviewYahooHistoricalRange.ts",
-  "src/application/use-cases/market-data/PreviewYahooMonthlyBatch.ts",
-  "src/application/use-cases/monthly-close/CloseEmptyMonth.ts",
-  "src/application/use-cases/monthly-close/ExecuteMonthlyClose.ts",
-  "src/application/use-cases/monthly-close/GetMonthlyCloseDraft.ts",
-  "src/application/use-cases/monthly-close/PreviewMonthlyClose.ts",
-  "src/application/use-cases/monthly-close/monthly-close-helpers.ts",
-  "src/application/use-cases/transactions/RecordTransaction.ts",
-  "src/application/use-cases/watchlist/CopyWatchlistToAnalysis.ts",
-  "src/application/use-cases/watchlist/GetWatchlistComparison.ts",
-  "src/application/use-cases/watchlist/GetWatchlistDetail.ts",
-  "src/application/use-cases/watchlist/ImportWatchlistCsv.ts",
-  "src/application/use-cases/watchlist/ListWatchlistInstruments.ts",
-  "src/application/use-cases/watchlist/PreviewWatchlistCsvImport.ts",
-  "src/application/use-cases/watchlist/UpdateWatchlistInstrument.ts",
-
-  // Domain entities & services (9)
-  "src/domain/entities/CapitalTransaction.ts",
-  "src/domain/entities/Vehicle.ts",
-  "src/domain/entities/WatchlistInstrument.ts",
-  "src/domain/services/BucketsCalculator.ts",
-  "src/domain/services/InstrumentAnalyticsCalculator.ts",
-  "src/domain/services/InstrumentCsvParser.ts",
-  "src/domain/services/MarketHistoryAggregator.ts",
-  "src/domain/services/PortfolioCalculator.ts",
-  "src/domain/services/ReturnMath.ts",
-
-  // Infrastructure & shared (5)
-  "src/infrastructure/http/routes/instruments.routes.ts",
-  "src/infrastructure/http/routes/watchlist.routes.ts",
-  "src/infrastructure/http/server.ts",
-  "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
-  "src/shared/contracts/transactions.contract.ts",
-];
+export const LEGACY_CLEAN_CODE_PROD_FILES = [];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [
   "src/domain/services/__tests__/BackupIntegrityValidator.test.ts",

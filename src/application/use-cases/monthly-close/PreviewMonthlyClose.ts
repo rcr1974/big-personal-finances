@@ -3,7 +3,6 @@ import {
   type MonthlyFlow,
 } from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
-import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -16,50 +15,109 @@ import type {
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   MonthlyClosePayloadSchema,
+  type MonthlyClosePayload,
   type MonthlyClosePayloadInput,
   type PreviewMonthlyCloseResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
 import {
-  assertAccountAllowedForMonth,
   assertNoDuplicatePayloadIds,
-  assertVehicleAllowedForValuation,
   buildMonthlyCloseSummary,
+  validateMonthlyClosePayloadTargets,
 } from "./monthly-close-helpers";
 
-export class PreviewMonthlyCloseUseCase {
-  private readonly accountRepository: Pick<AccountRepository, "findAll">;
-  private readonly monthlyFlowRepository: Pick<
-    MonthlyFlowRepository,
-    "findUpToMonth"
-  >;
-  private readonly vehicleRepository: Pick<VehicleRepository, "findAll">;
-  private readonly valuationRepository: Pick<ValuationRepository, "findAll">;
-  private readonly transactionRepository: Pick<
+export interface PreviewMonthlyCloseDeps {
+  readonly accountRepository: Pick<AccountRepository, "findAll">;
+  readonly monthlyFlowRepository: Pick<MonthlyFlowRepository, "findUpToMonth">;
+  readonly vehicleRepository: Pick<VehicleRepository, "findAll">;
+  readonly valuationRepository: Pick<ValuationRepository, "findAll">;
+  readonly transactionRepository: Pick<
     CapitalTransactionRepository,
     "findUpToMonth"
   >;
-  private readonly appSettingsRepository: Pick<
-    AppSettingsRepository,
-    "findByUserId"
-  >;
-  private readonly clock: Clock;
+  readonly appSettingsRepository: Pick<AppSettingsRepository, "findByUserId">;
+  readonly clock: Clock;
+}
 
-  constructor(
-    accountRepository: Pick<AccountRepository, "findAll">,
-    monthlyFlowRepository: Pick<MonthlyFlowRepository, "findUpToMonth">,
-    vehicleRepository: Pick<VehicleRepository, "findAll">,
-    valuationRepository: Pick<ValuationRepository, "findAll">,
-    transactionRepository: Pick<CapitalTransactionRepository, "findUpToMonth">,
-    appSettingsRepository: Pick<AppSettingsRepository, "findByUserId">,
-    clock: Clock,
-  ) {
-    this.accountRepository = accountRepository;
-    this.monthlyFlowRepository = monthlyFlowRepository;
-    this.vehicleRepository = vehicleRepository;
-    this.valuationRepository = valuationRepository;
-    this.transactionRepository = transactionRepository;
-    this.appSettingsRepository = appSettingsRepository;
-    this.clock = clock;
+function simulateFlowsForMonth(params: {
+  readonly userId: string;
+  readonly targetMonthStr: string;
+  readonly nowIso: string;
+  readonly existingFlows: readonly MonthlyFlow[];
+  readonly payloadFlows: MonthlyClosePayload["flows"];
+}): MonthlyFlow[] {
+  const simulated = new Map<string, MonthlyFlow>(
+    params.existingFlows.map((flow) => [
+      `${flow.accountId}:${flow.yearMonth}`,
+      flow,
+    ]),
+  );
+
+  for (const flowInput of params.payloadFlows) {
+    const key = `${flowInput.accountId}:${params.targetMonthStr}`;
+    const existing = simulated.get(key);
+    simulated.set(
+      key,
+      createMonthlyFlow({
+        id:
+          existing?.id ??
+          `preview-${flowInput.accountId}-${params.targetMonthStr}`,
+        userId: params.userId,
+        accountId: flowInput.accountId,
+        yearMonth: params.targetMonthStr,
+        incomeCents: flowInput.incomeCents,
+        expenseCents: flowInput.expenseCents,
+        adjustmentCents: flowInput.adjustmentCents,
+        isClosed: existing?.isClosed ?? false,
+        nowIso: params.nowIso,
+      }),
+    );
+  }
+
+  return Array.from(simulated.values());
+}
+
+function simulateValuationsForMonth(params: {
+  readonly userId: string;
+  readonly targetMonthStr: string;
+  readonly nowIso: string;
+  readonly existingValuations: readonly Valuation[];
+  readonly payloadValuations: MonthlyClosePayload["valuations"];
+}): Valuation[] {
+  const simulated = new Map<string, Valuation>(
+    params.existingValuations.map((val) => [
+      `${val.vehicleId}:${val.yearMonth}`,
+      val,
+    ]),
+  );
+
+  for (const valInput of params.payloadValuations) {
+    const key = `${valInput.vehicleId}:${params.targetMonthStr}`;
+    const existing = simulated.get(key);
+    simulated.set(
+      key,
+      createValuation({
+        id:
+          existing?.id ??
+          `preview-${valInput.vehicleId}-${params.targetMonthStr}`,
+        userId: params.userId,
+        vehicleId: valInput.vehicleId,
+        yearMonth: params.targetMonthStr,
+        totalValueCents: valInput.totalValueCents,
+        infoUnits: valInput.infoUnits,
+        infoUnitPriceCents: valInput.infoUnitPriceCents,
+        nowIso: params.nowIso,
+      }),
+    );
+  }
+
+  return Array.from(simulated.values());
+}
+
+export class PreviewMonthlyCloseUseCase {
+  private readonly deps: PreviewMonthlyCloseDeps;
+
+  constructor(deps: PreviewMonthlyCloseDeps) {
+    this.deps = deps;
   }
 
   async execute(
@@ -71,7 +129,7 @@ export class PreviewMonthlyCloseUseCase {
 
     const targetMonth = YearMonth.parse(parsed.yearMonth);
     const targetMonthStr = targetMonth.toString();
-    const nowIso = this.clock.nowIso();
+    const nowIso = this.deps.clock.nowIso();
 
     const [
       accounts,
@@ -81,98 +139,48 @@ export class PreviewMonthlyCloseUseCase {
       transactionsUpToMonth,
       settings,
     ] = await Promise.all([
-      this.accountRepository.findAll(userId, { includeArchived: true }),
-      this.monthlyFlowRepository.findUpToMonth(userId, targetMonthStr),
-      this.vehicleRepository.findAll(userId, { includeArchived: true }),
-      this.valuationRepository.findAll(userId),
-      this.transactionRepository.findUpToMonth(userId, targetMonthStr),
-      this.appSettingsRepository.findByUserId(userId),
+      this.deps.accountRepository.findAll(userId, { includeArchived: true }),
+      this.deps.monthlyFlowRepository.findUpToMonth(userId, targetMonthStr),
+      this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
+      this.deps.valuationRepository.findAll(userId),
+      this.deps.transactionRepository.findUpToMonth(userId, targetMonthStr),
+      this.deps.appSettingsRepository.findByUserId(userId),
     ]);
 
-    const accountsById = new Map(accounts.map((acc) => [acc.id, acc]));
-    for (const flowInput of parsed.flows) {
-      const account = accountsById.get(flowInput.accountId);
-      if (account === undefined) {
-        throw new NotFoundError("Cuenta no encontrada.", {
-          accountId: flowInput.accountId,
-        });
-      }
-      assertAccountAllowedForMonth(
-        account,
-        targetMonth,
+    validateMonthlyClosePayloadTargets({
+      payload: parsed,
+      accounts,
+      vehicles,
+      targetMonth,
+      beforeStartFlowMessage:
         "No se puede previsualizar un flujo anterior al mes de inicio de la cuenta.",
-      );
-    }
-
-    const vehiclesById = new Map(vehicles.map((veh) => [veh.id, veh]));
-    for (const valInput of parsed.valuations) {
-      const vehicle = vehiclesById.get(valInput.vehicleId);
-      if (vehicle === undefined) {
-        throw new NotFoundError("Vehículo no encontrado.", {
-          vehicleId: valInput.vehicleId,
-        });
-      }
-      assertVehicleAllowedForValuation(
-        vehicle,
-        targetMonth,
+      beforeStartValuationMessage:
         "No se puede previsualizar una valoración anterior al mes de inicio del vehículo.",
-      );
-    }
+    });
 
-    // Simulación en memoria de flujos para targetMonth (cero escrituras en SQLite)
-    const simulatedFlowByKey = new Map<string, MonthlyFlow>();
-    for (const flow of flowsUpToMonth) {
-      simulatedFlowByKey.set(`${flow.accountId}:${flow.yearMonth}`, flow);
-    }
-    for (const flowInput of parsed.flows) {
-      const key = `${flowInput.accountId}:${targetMonthStr}`;
-      const existing = simulatedFlowByKey.get(key);
-      simulatedFlowByKey.set(
-        key,
-        createMonthlyFlow({
-          id: existing?.id ?? `preview-${flowInput.accountId}-${targetMonthStr}`,
-          userId,
-          accountId: flowInput.accountId,
-          yearMonth: targetMonthStr,
-          incomeCents: flowInput.incomeCents,
-          expenseCents: flowInput.expenseCents,
-          adjustmentCents: flowInput.adjustmentCents,
-          isClosed: existing?.isClosed ?? false,
-          nowIso,
-        }),
-      );
-    }
+    const appliedFlowsUpToMonth = simulateFlowsForMonth({
+      userId,
+      targetMonthStr,
+      nowIso,
+      existingFlows: flowsUpToMonth,
+      payloadFlows: parsed.flows,
+    });
 
-    // Simulación en memoria de valoraciones para targetMonth (cero escrituras en SQLite)
-    const simulatedValuationByKey = new Map<string, Valuation>();
-    for (const val of valuations) {
-      simulatedValuationByKey.set(`${val.vehicleId}:${val.yearMonth}`, val);
-    }
-    for (const valInput of parsed.valuations) {
-      const key = `${valInput.vehicleId}:${targetMonthStr}`;
-      const existing = simulatedValuationByKey.get(key);
-      simulatedValuationByKey.set(
-        key,
-        createValuation({
-          id: existing?.id ?? `preview-${valInput.vehicleId}-${targetMonthStr}`,
-          userId,
-          vehicleId: valInput.vehicleId,
-          yearMonth: targetMonthStr,
-          totalValueCents: valInput.totalValueCents,
-          infoUnits: valInput.infoUnits,
-          infoUnitPriceCents: valInput.infoUnitPriceCents,
-          nowIso,
-        }),
-      );
-    }
+    const appliedValuations = simulateValuationsForMonth({
+      userId,
+      targetMonthStr,
+      nowIso,
+      existingValuations: valuations,
+      payloadValuations: parsed.valuations,
+    });
 
     return buildMonthlyCloseSummary({
       accounts,
       existingFlowsUpToMonth: flowsUpToMonth,
-      appliedFlowsUpToMonth: Array.from(simulatedFlowByKey.values()),
+      appliedFlowsUpToMonth,
       vehicles,
       existingValuations: valuations,
-      appliedValuations: Array.from(simulatedValuationByKey.values()),
+      appliedValuations,
       transactionsUpToMonth,
       settings,
       targetMonth,

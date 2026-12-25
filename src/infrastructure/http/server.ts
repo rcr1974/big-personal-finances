@@ -46,6 +46,91 @@ export interface CreateAppOptions {
 
 const DEFAULT_PORT = 3456;
 
+function registerContainerApiRoutes(
+  app: Hono<AppEnv>,
+  container: AppContainer,
+): void {
+  app.route("/api/accounts", createAccountsRoutes(container.useCases.accounts));
+  app.route(
+    "/api/monthly-flows",
+    createMonthlyFlowsRoutes(container.useCases.monthlyFlows),
+  );
+  app.route("/api/vehicles", createVehiclesRoutes(container.useCases.vehicles));
+  app.route(
+    "/api/transactions",
+    createTransactionsRoutes(container.useCases.transactions),
+  );
+  app.route(
+    "/api/valuations",
+    createValuationsRoutes(container.useCases.valuations),
+  );
+  app.route(
+    "/api/portfolio",
+    createPortfolioRoutes(container.useCases.portfolio),
+  );
+  app.route(
+    "/api/monthly-close",
+    createMonthlyCloseRoutes(container.useCases.monthlyClose),
+  );
+  app.route("/api/goals", createGoalsRoutes(container.useCases.goals));
+  app.route(
+    "/api/dashboard",
+    createDashboardRoutes(container.useCases.dashboard),
+  );
+  app.route("/api/settings", createSettingsRoutes(container.useCases.settings));
+  app.route("/api/backup", createBackupRoutes(container.useCases.backup));
+  app.route(
+    "/api/instruments",
+    createInstrumentsRoutes(container.useCases.instruments),
+  );
+  app.route(
+    "/api/watchlist",
+    createWatchlistRoutes(container.useCases.watchlist),
+  );
+  app.route("/api/buckets", createBucketsRoutes(container.useCases.buckets));
+  app.route(
+    "/api/market-data",
+    createMarketDataRoutes(container.useCases.marketData),
+  );
+}
+
+function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
+  const resolvedStaticDir = path.resolve(staticDir);
+  const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
+  const staticMiddleware = serveStatic({ root: resolvedStaticDir });
+
+  app.use("*", async (c, next) => {
+    if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
+      await next();
+      return undefined;
+    }
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      await next();
+      return undefined;
+    }
+    return staticMiddleware(c, next);
+  });
+
+  app.get("*", async (c, next) => {
+    if (
+      c.req.path === "/api" ||
+      c.req.path.startsWith("/api/") ||
+      c.req.path.startsWith("/assets/")
+    ) {
+      await next();
+      return undefined;
+    }
+
+    try {
+      const html = await fs.promises.readFile(indexHtmlPath, "utf8");
+      return c.html(html, 200);
+    } catch {
+      await next();
+      return undefined;
+    }
+  });
+}
+
 export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   const allowedPort = options.allowedPort ?? DEFAULT_PORT;
   const allowTestHost =
@@ -55,10 +140,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
 
   app.onError(errorHandler);
   app.use("*", createSecureHeadersMiddleware());
-  app.use(
-    "*",
-    createHostValidationMiddleware({ allowedPort, allowTestHost }),
-  );
+  app.use("*", createHostValidationMiddleware({ allowedPort, allowTestHost }));
   app.use("/api/*", createApiBodyLimitMiddleware());
   app.use("/api/*", createCsrfMiddleware(allowedPort));
   app.use("/api/*", createSessionAuthMiddleware(options.sessionToken));
@@ -74,100 +156,11 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   );
 
   if (options.container !== undefined) {
-    app.route(
-      "/api/accounts",
-      createAccountsRoutes(options.container.useCases.accounts),
-    );
-    app.route(
-      "/api/monthly-flows",
-      createMonthlyFlowsRoutes(options.container.useCases.monthlyFlows),
-    );
-    app.route(
-      "/api/vehicles",
-      createVehiclesRoutes(options.container.useCases.vehicles),
-    );
-    app.route(
-      "/api/transactions",
-      createTransactionsRoutes(options.container.useCases.transactions),
-    );
-    app.route(
-      "/api/valuations",
-      createValuationsRoutes(options.container.useCases.valuations),
-    );
-    app.route(
-      "/api/portfolio",
-      createPortfolioRoutes(options.container.useCases.portfolio),
-    );
-    app.route(
-      "/api/monthly-close",
-      createMonthlyCloseRoutes(options.container.useCases.monthlyClose),
-    );
-    app.route("/api/goals", createGoalsRoutes(options.container.useCases.goals));
-    app.route(
-      "/api/dashboard",
-      createDashboardRoutes(options.container.useCases.dashboard),
-    );
-    app.route(
-      "/api/settings",
-      createSettingsRoutes(options.container.useCases.settings),
-    );
-    app.route(
-      "/api/backup",
-      createBackupRoutes(options.container.useCases.backup),
-    );
-    app.route(
-      "/api/instruments",
-      createInstrumentsRoutes(options.container.useCases.instruments),
-    );
-    app.route(
-      "/api/watchlist",
-      createWatchlistRoutes(options.container.useCases.watchlist),
-    );
-    app.route(
-      "/api/buckets",
-      createBucketsRoutes(options.container.useCases.buckets),
-    );
-    app.route(
-      "/api/market-data",
-      createMarketDataRoutes(options.container.useCases.marketData),
-    );
+    registerContainerApiRoutes(app, options.container);
   }
 
   if (options.staticDir !== undefined) {
-    const resolvedStaticDir = path.resolve(options.staticDir);
-    const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
-    const staticMiddleware = serveStatic({ root: resolvedStaticDir });
-
-    app.use("*", async (c, next) => {
-      if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
-        await next();
-        return undefined;
-      }
-      if (c.req.method !== "GET" && c.req.method !== "HEAD") {
-        await next();
-        return undefined;
-      }
-      return staticMiddleware(c, next);
-    });
-
-    app.get("*", async (c, next) => {
-      if (
-        c.req.path === "/api" ||
-        c.req.path.startsWith("/api/") ||
-        c.req.path.startsWith("/assets/")
-      ) {
-        await next();
-        return undefined;
-      }
-
-      try {
-        const html = await fs.promises.readFile(indexHtmlPath, "utf8");
-        return c.html(html, 200);
-      } catch {
-        await next();
-        return undefined;
-      }
-    });
+    registerStaticSpaServing(app, options.staticDir);
   }
 
   app.notFound((c) => {

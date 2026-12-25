@@ -1,13 +1,16 @@
 import {
-  ExternalMarketDataError,
-  NotFoundError,
-  ValidationError,
-} from "@/domain/errors/DomainError";
+  assertBatchInstrumentsExist,
+  buildErrorBatchRow,
+  buildResolvedBatchRow,
+  fetchUniqueTickersSequentially,
+  partitionUniqueBatchTargets,
+  type BatchRowContext,
+} from "@/application/use-cases/market-data/yahoo-batch-helpers";
+import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
+import type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
+import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
-import type {
-  MarketDailySeries,
-  MarketDataProvider,
-} from "@/domain/ports/MarketDataProvider";
+import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type {
   AnalysisInstrumentRepository,
   InstrumentMonthlyReturnRepository,
@@ -19,6 +22,7 @@ import {
   type ExistingMonthlyRecord,
 } from "@/domain/services/MarketHistoryAggregator";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
+import type { MarketDataScope } from "@/shared/contracts/enums.contract";
 import {
   PreviewYahooMonthlyBatchInputSchema,
   PreviewYahooMonthlyBatchResponseSchema,
@@ -27,50 +31,101 @@ import {
   type YahooMonthlyBatchPreviewRowDto,
 } from "@/shared/contracts/market-data.contract";
 
-type TickerFetchOutcome =
-  | { readonly ok: true; readonly series: MarketDailySeries }
-  | { readonly ok: false; readonly errorMessage: string };
-
-export class PreviewYahooMonthlyBatchUseCase {
-  private readonly analysisInstruments: Pick<
-    AnalysisInstrumentRepository,
-    "findByIds"
-  >;
-  private readonly instrumentMonthlyReturns: Pick<
+export interface PreviewYahooMonthlyBatchDeps {
+  readonly analysisInstruments: Pick<AnalysisInstrumentRepository, "findByIds">;
+  readonly instrumentMonthlyReturns: Pick<
     InstrumentMonthlyReturnRepository,
     "findByInstrumentAndYearMonth"
   >;
-  private readonly watchlistInstruments: Pick<
+  readonly watchlistInstruments: Pick<
     WatchlistInstrumentRepository,
     "findByIds"
   >;
-  private readonly watchlistMonthlyReturns: Pick<
+  readonly watchlistMonthlyReturns: Pick<
     WatchlistMonthlyReturnRepository,
     "findByInstrumentAndYearMonth"
   >;
-  private readonly marketDataProvider: MarketDataProvider;
-  private readonly clock: Clock;
+  readonly marketDataProvider: MarketDataProvider;
+  readonly clock: Clock;
+}
 
-  constructor(
-    analysisInstruments: Pick<AnalysisInstrumentRepository, "findByIds">,
-    instrumentMonthlyReturns: Pick<
-      InstrumentMonthlyReturnRepository,
-      "findByInstrumentAndYearMonth"
-    >,
-    watchlistInstruments: Pick<WatchlistInstrumentRepository, "findByIds">,
-    watchlistMonthlyReturns: Pick<
-      WatchlistMonthlyReturnRepository,
-      "findByInstrumentAndYearMonth"
-    >,
-    marketDataProvider: MarketDataProvider,
-    clock: Clock,
-  ) {
-    this.analysisInstruments = analysisInstruments;
-    this.instrumentMonthlyReturns = instrumentMonthlyReturns;
-    this.watchlistInstruments = watchlistInstruments;
-    this.watchlistMonthlyReturns = watchlistMonthlyReturns;
-    this.marketDataProvider = marketDataProvider;
-    this.clock = clock;
+function resolveBatchInstrumentMetadata(
+  scope: MarketDataScope,
+  instrumentId: string,
+  analysisById: ReadonlyMap<string, AnalysisInstrument>,
+  watchlistById: ReadonlyMap<string, WatchlistInstrument>,
+): {
+  readonly instrumentName: string;
+  readonly instrumentIsin: string | null;
+  readonly storedYahooTicker: string | null;
+} {
+  if (scope === "analysis") {
+    const inst = analysisById.get(instrumentId);
+    if (inst === undefined) {
+      throw new NotFoundError("Instrumento de análisis no encontrado.", {
+        instrumentId,
+      });
+    }
+    return {
+      instrumentName: inst.name,
+      instrumentIsin: inst.isinOrTicker,
+      storedYahooTicker: inst.yahooTicker,
+    };
+  }
+
+  const inst = watchlistById.get(instrumentId);
+  if (inst === undefined) {
+    throw new NotFoundError("Instrumento de Watchlist no encontrado.", {
+      instrumentId,
+    });
+  }
+  return {
+    instrumentName: inst.name,
+    instrumentIsin: inst.isin,
+    storedYahooTicker: inst.yahooTicker,
+  };
+}
+
+export class PreviewYahooMonthlyBatchUseCase {
+  private readonly deps: PreviewYahooMonthlyBatchDeps;
+
+  constructor(deps: PreviewYahooMonthlyBatchDeps) {
+    this.deps = deps;
+  }
+
+  private async loadExistingMonthlyPair(
+    userId: string,
+    scope: MarketDataScope,
+    instrumentId: string,
+    yearMonth: string,
+    prevYearMonth: string,
+  ): Promise<
+    readonly [ExistingMonthlyRecord | null, ExistingMonthlyRecord | null]
+  > {
+    const repo =
+      scope === "analysis"
+        ? this.deps.instrumentMonthlyReturns
+        : this.deps.watchlistMonthlyReturns;
+    const [current, prev] = await Promise.all([
+      repo.findByInstrumentAndYearMonth(userId, instrumentId, yearMonth),
+      repo.findByInstrumentAndYearMonth(userId, instrumentId, prevYearMonth),
+    ]);
+    return [
+      current === null
+        ? null
+        : {
+            closePrice: current.closePrice,
+            returnBps: current.returnBps,
+            source: current.source,
+          },
+      prev === null
+        ? null
+        : {
+            closePrice: prev.closePrice,
+            returnBps: prev.returnBps,
+            source: prev.source,
+          },
+    ];
   }
 
   async execute(
@@ -78,42 +133,25 @@ export class PreviewYahooMonthlyBatchUseCase {
     input: PreviewYahooMonthlyBatchInput,
   ): Promise<PreviewYahooMonthlyBatchResponseDto> {
     const parsed = PreviewYahooMonthlyBatchInputSchema.parse(input);
-
-    const seenTargets = new Set<string>();
-    const analysisIds: string[] = [];
-    const watchlistIds: string[] = [];
-
-    for (const item of parsed.items) {
-      const targetKey = `${item.scope}::${item.instrumentId}`;
-      if (seenTargets.has(targetKey)) {
-        throw new ValidationError(
-          "Hay instrumentos duplicados en la consulta en lote.",
-          { scope: item.scope, instrumentId: item.instrumentId },
-        );
-      }
-      seenTargets.add(targetKey);
-
-      if (item.scope === "analysis") {
-        analysisIds.push(item.instrumentId);
-      } else {
-        watchlistIds.push(item.instrumentId);
-      }
-    }
+    const { analysisIds, watchlistIds } = partitionUniqueBatchTargets(
+      parsed.items,
+      "Hay instrumentos duplicados en la consulta en lote.",
+    );
 
     const window = MarketHistoryAggregator.resolveSingleMonthWindow(
       parsed.yearMonth,
-      this.clock,
+      this.deps.clock,
     );
     const targetYm = YearMonth.parse(parsed.yearMonth);
     const prevYearMonth = targetYm.previous().toString();
-    const isPartialPeriod = targetYm.equals(this.clock.currentYearMonth());
+    const isPartialPeriod = targetYm.equals(this.deps.clock.currentYearMonth());
 
     const [foundAnalysis, foundWatchlist] = await Promise.all([
       analysisIds.length > 0
-        ? this.analysisInstruments.findByIds(userId, analysisIds)
+        ? this.deps.analysisInstruments.findByIds(userId, analysisIds)
         : Promise.resolve([]),
       watchlistIds.length > 0
-        ? this.watchlistInstruments.findByIds(userId, watchlistIds)
+        ? this.deps.watchlistInstruments.findByIds(userId, watchlistIds)
         : Promise.resolve([]),
     ]);
 
@@ -121,51 +159,13 @@ export class PreviewYahooMonthlyBatchUseCase {
     const watchlistById = new Map(
       foundWatchlist.map((inst) => [inst.id, inst]),
     );
+    assertBatchInstrumentsExist(parsed.items, analysisById, watchlistById);
 
-    for (const item of parsed.items) {
-      const exists =
-        item.scope === "analysis"
-          ? analysisById.has(item.instrumentId)
-          : watchlistById.has(item.instrumentId);
-      if (!exists) {
-        throw new NotFoundError(
-          item.scope === "analysis"
-            ? "Instrumento de análisis no encontrado."
-            : "Instrumento de Watchlist no encontrado.",
-          { scope: item.scope, instrumentId: item.instrumentId },
-        );
-      }
-    }
-
-    // Deduplicación estricta por ticker y consulta secuencial aislando errores
-    const uniqueTickers = Array.from(
-      new Set(parsed.items.map((item) => item.yahooTicker)),
+    const outcomesByTicker = await fetchUniqueTickersSequentially(
+      parsed.items.map((item) => item.yahooTicker),
+      window,
+      this.deps.marketDataProvider,
     );
-    const outcomesByTicker = new Map<string, TickerFetchOutcome>();
-
-    for (const ticker of uniqueTickers) {
-      try {
-        const series = await this.marketDataProvider.fetchDailySeries({
-          symbol: ticker,
-          fromDate: window.fromDate,
-          toDate: window.toDate,
-        });
-        outcomesByTicker.set(ticker, { ok: true, series });
-      } catch (err) {
-        if (err instanceof ExternalMarketDataError) {
-          outcomesByTicker.set(ticker, {
-            ok: false,
-            errorMessage: err.message,
-          });
-        } else {
-          outcomesByTicker.set(ticker, {
-            ok: false,
-            errorMessage:
-              "No se ha podido consultar este ticker en Yahoo Finance.",
-          });
-        }
-      }
-    }
 
     const rows: YahooMonthlyBatchPreviewRowDto[] = [];
     let nonEurCount = 0;
@@ -174,112 +174,58 @@ export class PreviewYahooMonthlyBatchUseCase {
     let errorCount = 0;
 
     for (const item of parsed.items) {
-      let instrumentName: string;
-      let instrumentIsin: string | null;
-      let storedYahooTicker: string | null;
-
-      if (item.scope === "analysis") {
-        const inst = analysisById.get(item.instrumentId);
-        if (inst === undefined) {
-          throw new NotFoundError("Instrumento de análisis no encontrado.", {
-            instrumentId: item.instrumentId,
-          });
-        }
-        instrumentName = inst.name;
-        instrumentIsin = inst.isinOrTicker;
-        storedYahooTicker = inst.yahooTicker;
-      } else {
-        const inst = watchlistById.get(item.instrumentId);
-        if (inst === undefined) {
-          throw new NotFoundError("Instrumento de Watchlist no encontrado.", {
-            instrumentId: item.instrumentId,
-          });
-        }
-        instrumentName = inst.name;
-        instrumentIsin = inst.isin;
-        storedYahooTicker = inst.yahooTicker;
-      }
-
+      const meta = resolveBatchInstrumentMetadata(
+        item.scope,
+        item.instrumentId,
+        analysisById,
+        watchlistById,
+      );
       const [existingCurrent, existingPrev] =
-        item.scope === "analysis"
-          ? await Promise.all([
-              this.instrumentMonthlyReturns.findByInstrumentAndYearMonth(
-                userId,
-                item.instrumentId,
-                parsed.yearMonth,
-              ),
-              this.instrumentMonthlyReturns.findByInstrumentAndYearMonth(
-                userId,
-                item.instrumentId,
-                prevYearMonth,
-              ),
-            ])
-          : await Promise.all([
-              this.watchlistMonthlyReturns.findByInstrumentAndYearMonth(
-                userId,
-                item.instrumentId,
-                parsed.yearMonth,
-              ),
-              this.watchlistMonthlyReturns.findByInstrumentAndYearMonth(
-                userId,
-                item.instrumentId,
-                prevYearMonth,
-              ),
-            ]);
+        await this.loadExistingMonthlyPair(
+          userId,
+          item.scope,
+          item.instrumentId,
+          parsed.yearMonth,
+          prevYearMonth,
+        );
 
-      const tickerChanged = storedYahooTicker !== item.yahooTicker;
+      const context: BatchRowContext = {
+        scope: item.scope,
+        instrumentId: item.instrumentId,
+        instrumentName: meta.instrumentName,
+        instrumentIsin: meta.instrumentIsin,
+        yahooTicker: item.yahooTicker,
+        tickerChanged: meta.storedYahooTicker !== item.yahooTicker,
+        yearMonth: parsed.yearMonth,
+        isPartialPeriod,
+      };
+
       const outcome = outcomesByTicker.get(item.yahooTicker);
-
       if (outcome === undefined || !outcome.ok) {
         errorCount += 1;
-        rows.push({
-          scope: item.scope,
-          instrumentId: item.instrumentId,
-          instrumentName,
-          instrumentIsin,
-          yahooTicker: item.yahooTicker,
-          tickerChanged,
-          yearMonth: parsed.yearMonth,
-          lastTradingDate: null,
-          closePrice: null,
-          returnBps: null,
-          currency: null,
-          isNonEurCurrency: false,
-          isPartialPeriod,
-          status: "error",
-          hasConflict: existingCurrent !== null,
-          existingClosePrice: existingCurrent?.closePrice ?? null,
-          existingReturnBps: existingCurrent?.returnBps ?? null,
-          existingSource: existingCurrent?.source ?? null,
-          defaultSelected: false,
-          selectable: false,
-          errorMessage:
+        rows.push(
+          buildErrorBatchRow(
+            context,
+            existingCurrent,
             outcome?.errorMessage ??
-            "No se ha podido consultar este ticker en Yahoo Finance.",
-        });
+              "No se ha podido consultar este ticker en Yahoo Finance.",
+          ),
+        );
         continue;
       }
 
       const existingMonthlyByPeriod = new Map<string, ExistingMonthlyRecord>();
       if (existingCurrent !== null) {
-        existingMonthlyByPeriod.set(parsed.yearMonth, {
-          closePrice: existingCurrent.closePrice,
-          returnBps: existingCurrent.returnBps,
-          source: existingCurrent.source,
-        });
+        existingMonthlyByPeriod.set(parsed.yearMonth, existingCurrent);
       }
       if (existingPrev !== null) {
-        existingMonthlyByPeriod.set(prevYearMonth, {
-          closePrice: existingPrev.closePrice,
-          returnBps: existingPrev.returnBps,
-          source: existingPrev.source,
-        });
+        existingMonthlyByPeriod.set(prevYearMonth, existingPrev);
       }
 
       const single = MarketHistoryAggregator.buildSingleMonthPreview({
         series: outcome.series,
         yearMonth: parsed.yearMonth,
-        clock: this.clock,
+        clock: this.deps.clock,
         existingMonthlyByPeriod,
       });
 
@@ -292,30 +238,7 @@ export class PreviewYahooMonthlyBatchUseCase {
         conflictCount += 1;
       }
 
-      rows.push({
-        scope: item.scope,
-        instrumentId: item.instrumentId,
-        instrumentName,
-        instrumentIsin,
-        yahooTicker: item.yahooTicker,
-        tickerChanged,
-        yearMonth: parsed.yearMonth,
-        lastTradingDate: single.row.lastTradingDate,
-        closePrice: single.row.closePrice,
-        returnBps: single.row.returnBps,
-        currency: single.meta.currency,
-        isNonEurCurrency: single.meta.isNonEurCurrency,
-        isPartialPeriod: single.isPartialPeriod,
-        status: single.row.status,
-        hasConflict: single.row.hasConflict,
-        existingClosePrice: single.row.existingClosePrice,
-        existingReturnBps: single.row.existingReturnBps,
-        existingSource: single.row.existingSource,
-        defaultSelected: single.row.defaultSelected,
-        selectable: single.row.selectable,
-        errorMessage:
-          single.row.status === "no_data" ? single.row.message : null,
-      });
+      rows.push(buildResolvedBatchRow(context, single));
     }
 
     return PreviewYahooMonthlyBatchResponseSchema.parse({

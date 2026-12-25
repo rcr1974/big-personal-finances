@@ -1,3 +1,4 @@
+import { buildCsvImportPreviewResponse } from "@/application/use-cases/shared/csv-import-helpers";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type {
   WatchlistAnnualReturnRepository,
@@ -5,15 +6,11 @@ import type {
   WatchlistMonthlyReturnRepository,
 } from "@/domain/ports/repositories";
 import { InstrumentCsvParser } from "@/domain/services/InstrumentCsvParser";
-import type {
-  CsvPreviewRowStatus,
-  ReturnSource,
-} from "@/shared/contracts/enums.contract";
+import type { ReturnSource } from "@/shared/contracts/enums.contract";
 import {
   CsvImportPreviewInputSchema,
   type CsvImportPreviewInput,
   type CsvImportPreviewResponseDto,
-  type CsvPreviewRowDto,
 } from "@/shared/contracts/instruments.contract";
 
 export class PreviewWatchlistCsvImportUseCase {
@@ -74,94 +71,10 @@ export class PreviewWatchlistCsvImportUseCase {
       }
     }
 
-    let newCount = 0;
-    let overwriteCount = 0;
-    let skippedCount = 0;
-    let ignoredEmptyCount = 0;
-    let errorCount = 0;
-
-    const previewRows: CsvPreviewRowDto[] = parsedCsv.rows.map((row) => {
-      const existingSource = existingSourceByPeriod.get(row.period) ?? null;
-
-      if (row.kind === "error") {
-        errorCount += 1;
-        return {
-          lineNumber: row.lineNumber,
-          period: row.period,
-          closePrice: row.closePrice,
-          returnBps: row.returnBps,
-          status: "error",
-          existingSource,
-          errorMessage: row.errorMessage,
-        };
-      }
-
-      if (row.kind === "ignored_empty") {
-        ignoredEmptyCount += 1;
-        return {
-          lineNumber: row.lineNumber,
-          period: row.period,
-          closePrice: null,
-          returnBps: null,
-          status: "ignored_empty",
-          existingSource,
-          errorMessage: null,
-        };
-      }
-
-      let status: CsvPreviewRowStatus;
-      if (existingSource === null) {
-        status = "new";
-        newCount += 1;
-      } else if (parsedInput.conflictPolicy === "skip_conflicts") {
-        status = "skipped";
-        skippedCount += 1;
-      } else {
-        status = "overwrite";
-        overwriteCount += 1;
-      }
-
-      return {
-        lineNumber: row.lineNumber,
-        period: row.period,
-        closePrice: row.closePrice,
-        returnBps: row.returnBps,
-        status,
-        existingSource,
-        errorMessage: null,
-      };
-    });
-
-    const validCount = newCount + overwriteCount + skippedCount;
-    const errors = [...parsedCsv.errors];
-    if (
-      errors.length === 0 &&
-      errorCount === 0 &&
-      parsedCsv.detectedGranularity !== null &&
-      validCount === 0
-    ) {
-      errors.push("El archivo CSV no contiene ninguna fila válida para importar.");
-    }
-
-    const isValid =
-      errors.length === 0 &&
-      errorCount === 0 &&
-      parsedCsv.detectedGranularity !== null &&
-      validCount > 0;
-
-    return {
-      isValid,
-      detectedFormat: parsedCsv.detectedFormat,
-      detectedGranularity: parsedCsv.detectedGranularity,
-      totalDataRows: parsedCsv.totalDataRows,
-      validCount,
-      newCount,
-      overwriteCount,
-      skippedCount,
-      ignoredEmptyCount,
-      errorCount,
-      rows: previewRows,
-      errors,
-    };
+    return buildCsvImportPreviewResponse(
+      parsedCsv,
+      existingSourceByPeriod,
+      parsedInput.conflictPolicy,
+    );
   }
 }
