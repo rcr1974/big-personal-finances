@@ -58,23 +58,20 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
   "src/shared/contracts/transactions.contract.ts",
 
-  // UI domain components (10)
+  // UI domain components (8)
   "src/ui/components/domain/TransactionDrawer.tsx",
   "src/ui/components/domain/historical/AddYearBatchDrawer.tsx",
   "src/ui/components/domain/historical/AnnualComparisonBarChart.tsx",
   "src/ui/components/domain/historical/AnnualComparisonLineChart.tsx",
   "src/ui/components/domain/historical/AnnualReturnsEditorForm.tsx",
   "src/ui/components/domain/historical/ComparisonExcelTable.tsx",
-  "src/ui/components/domain/historical/CsvImportDialog.tsx",
   "src/ui/components/domain/historical/ManualReturnsDrawer.tsx",
   "src/ui/components/domain/historical/MonthlyYearChart.tsx",
-  "src/ui/components/domain/historical/YahooMarketDataDialog.tsx",
 
-  // UI features (25)
+  // UI features (22)
   "src/ui/features/accounts/AccountDrawer.tsx",
   "src/ui/features/accounts/AccountsCatalogTab.tsx",
   "src/ui/features/accounts/MonthlyFlowTab.tsx",
-  "src/ui/features/analysis/AnalysisPage.tsx",
   "src/ui/features/analysis/InstrumentDetailPage.tsx",
   "src/ui/features/analysis/InstrumentFormDrawer.tsx",
   "src/ui/features/buckets/BucketTargetsDrawer.tsx",
@@ -94,8 +91,6 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/ui/features/transactions/TransactionsPage.tsx",
   "src/ui/features/watchlist/CopyToAnalysisDialog.tsx",
   "src/ui/features/watchlist/WatchlistDetailPage.tsx",
-  "src/ui/features/watchlist/WatchlistFormDrawer.tsx",
-  "src/ui/features/watchlist/WatchlistPage.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [
