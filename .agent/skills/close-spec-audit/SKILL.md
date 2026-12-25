@@ -77,10 +77,9 @@ Identifica únicamente líneas o tablas desfasadas. Si todo coincide al 100%, in
 Revisa **todos los archivos nuevos y modificados respecto a `main`** (`git diff main --name-only`) en `src/` buscando violaciones del **Principio de Responsabilidad Única (SRP)**, abuso del margen pragmático y monolitos que disparen el consumo de tokens:
 
 1. **Control anti-deriva (Zona Verde vs. Zona Amarilla vs. Techo Duro):**
-   - **Cero excepciones no aprobadas:** ¿Se modificó `eslint.config.js` o se añadió algún archivo a `LEGACY_CLEAN_CODE_WARN_FILES` (`eslint.legacy-clean-code.mjs`) para esquivar un techo duro (`500` L prod / `650` L test / `120` L lógica / `220` L `.tsx` / `complexity: 20` / `max-depth: 5` / `max-params: 5`)? (**Hallazgo Crítico — BLOQUEADA**).
+   - **Cero excepciones no aprobadas:** ¿Se modificó `eslint.config.js` para relajar o esquivar un techo duro (`500` L prod / `650` L test / `120` L lógica / `220` L `.tsx` / `complexity: 20` / `max-depth: 5` / `max-params: 5`)? (**Hallazgo Crítico — BLOQUEADA**).
    - **Detector de "zona amarilla":** mide las líneas de código de cada archivo nuevo/modificado en la rama y lista todos los que superen los **objetivos recomendados** (`> 350` L prod, `> 500` L test, funciones `> 80` L lógica o `> 150` L `.tsx`, `complexity > 15`).
    - **Regla anti-abuso del pragmatismo:** el margen hasta el techo duro solo se tolera si existe una razón real de cohesión/coste-beneficio (p. ej. archivo declarativo como `schema.ts` o contrato Zod cohesivo). Si un archivo en zona amarilla es un monolito evitable **o si >20 % de los archivos nuevos de la Spec caen en zona amarilla** → **Hallazgo Crítico (`BLOQUEADA`: refactorizar antes de merge)**.
-   - **Tendencia de deuda:** si la Spec modificó un archivo listado en `LEGACY_CLEAN_CODE_WARN_FILES`, ¿creció en líneas en lugar de descomponerse o mantenerse acotado?
 2. **Principio de Responsabilidad Única (SRP) por capa (Hexagonal + Clean):**
    - `domain/`: ¿Cada servicio puro o entidad tiene una sola razón de cambio (sin mezclar varios algoritmos, parsers o múltiples tablas en una sola clase)?
    - `application/`: ¿Cada archivo corresponde a un único caso de uso de orquestación pura (sin lógica de cálculo duplicada ni >4 parámetros sueltos en el constructor)?

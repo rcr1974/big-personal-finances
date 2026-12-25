@@ -1,0 +1,116 @@
+import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
+import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
+
+export const ANALYSIS_VWCE_ID = "11111111-1111-4111-8111-111111111111";
+export const ANALYSIS_SP500_ID = "22222222-2222-4222-8222-222222222222";
+export const WATCHLIST_FUND_ID = "33333333-3333-4333-8333-333333333333";
+export const WATCHLIST_BROKEN_ID = "44444444-4444-4444-8444-444444444444";
+
+export const ANALYSIS_INSTRUMENTS: AnalysisInstrumentDto[] = [
+  {
+    id: ANALYSIS_VWCE_ID,
+    name: "Vanguard FTSE All-World UCITS ETF",
+    isinOrTicker: "IE00BK5BQT80",
+    yahooTicker: "VWCE.DE",
+    type: "etf",
+    linkedVehicleId: null,
+    linkedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    notes: null,
+    annualYearsCount: 2,
+    monthlyRecordsCount: 1,
+    firstYear: 2024,
+    lastYear: 2025,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: ANALYSIS_SP500_ID,
+    name: "S&P 500 Index",
+    isinOrTicker: "SPX",
+    yahooTicker: "^GSPC",
+    type: "index",
+    linkedVehicleId: null,
+    linkedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    notes: null,
+    annualYearsCount: 0,
+    monthlyRecordsCount: 0,
+    firstYear: null,
+    lastYear: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+];
+
+export const WATCHLIST_INSTRUMENTS: WatchlistInstrumentDto[] = [
+  {
+    id: WATCHLIST_FUND_ID,
+    name: "Vanguard Global Stock Index EUR",
+    isin: "IE00B03HD191",
+    ticker: "VGSI",
+    yahooTicker: null,
+    morningstarId: null,
+    type: "fund",
+    assetManager: "Vanguard",
+    terBps: 18,
+    benchmarkInstrumentId: null,
+    benchmarkInstrumentName: null,
+    benchmarkLabel: null,
+    linkedVehicleId: null,
+    inPortfolio: false,
+    matchedVehicleId: null,
+    matchedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    description: null,
+    notes: null,
+    links: [],
+    tags: [],
+    annualYearsCount: 0,
+    monthlyRecordsCount: 0,
+    firstYear: null,
+    lastYear: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    id: WATCHLIST_BROKEN_ID,
+    name: "Fondo Ticker Inexistente",
+    isin: "IE0000000009",
+    ticker: null,
+    yahooTicker: "BROKEN.XX",
+    morningstarId: null,
+    type: "etf",
+    assetManager: null,
+    terBps: null,
+    benchmarkInstrumentId: null,
+    benchmarkInstrumentName: null,
+    benchmarkLabel: null,
+    linkedVehicleId: null,
+    inPortfolio: false,
+    matchedVehicleId: null,
+    matchedVehicleName: null,
+    benchmarkKey: null,
+    isBenchmark: false,
+    description: null,
+    notes: null,
+    links: [],
+    tags: [],
+    annualYearsCount: 0,
+    monthlyRecordsCount: 0,
+    firstYear: null,
+    lastYear: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  },
+];
+
+export function createJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}

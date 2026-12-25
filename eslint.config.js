@@ -4,7 +4,6 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import { LEGACY_CLEAN_CODE_TEST_FILES } from "./eslint.legacy-clean-code.mjs";
 
 export default tseslint.config(
   {
@@ -258,16 +257,6 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "error",
-        { max: 650, skipBlankLines: true, skipComments: true },
-      ],
-    },
-  },
-  // Transición temporal (R7): solo los tests legacy previos quedan en warn
-  {
-    files: LEGACY_CLEAN_CODE_TEST_FILES,
-    rules: {
-      "max-lines": [
-        "warn",
         { max: 650, skipBlankLines: true, skipComments: true },
       ],
     },

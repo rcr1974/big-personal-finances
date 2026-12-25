@@ -142,7 +142,7 @@ src/
 ### Patrones estrictamente prohibidos
 - `eslint-disable` (en cualquiera de sus formas).
 - `@ts-ignore`, `@ts-expect-error`, `as any`, `any` explícito.
-- Modificar `eslint.config.js`, `eslint.legacy-clean-code.mjs`, `tsconfig.json` o `scripts/check-guardrails.mjs` para relajar reglas o añadir archivos nuevos a la lista temporal `LEGACY_CLEAN_CODE_WARN_FILES` en lugar de refactorizarlos.
+- Modificar `eslint.config.js`, `tsconfig.json` o `scripts/check-guardrails.mjs` para relajar reglas o techos duros Clean Code en lugar de refactorizar los archivos afectados.
 - `parseFloat` dentro de `src/domain/` o `src/shared/formatters/money.ts`.
 - Desactivar los middlewares de seguridad OWASP / `sessionAuthMiddleware` o filtrar `err.stack` en respuestas HTTP.
 
