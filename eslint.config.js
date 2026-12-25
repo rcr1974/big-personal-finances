@@ -4,6 +4,10 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import {
+  LEGACY_CLEAN_CODE_PROD_FILES,
+  LEGACY_CLEAN_CODE_TEST_FILES,
+} from "./eslint.legacy-clean-code.mjs";
 
 export default tseslint.config(
   {
@@ -193,6 +197,107 @@ export default tseslint.config(
     files: ["src/ui/components/ui/**/*.{ts,tsx}"],
     rules: {
       "react-refresh/only-export-components": "off",
+    },
+  },
+  // Clean Code (techos duros anti-monolito): lógica de producción
+  {
+    files: [
+      "src/shared/**/*.ts",
+      "src/domain/**/*.ts",
+      "src/application/**/*.ts",
+      "src/infrastructure/**/*.ts",
+      "src/ui/**/*.ts",
+    ],
+    ignores: [
+      "**/__tests__/**",
+      "**/*.test.ts",
+      "**/*.spec.ts",
+      "src/ui/components/ui/**",
+    ],
+    rules: {
+      "max-lines": [
+        "error",
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines-per-function": [
+        "error",
+        { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+      complexity: ["error", 20],
+      "max-depth": ["error", 5],
+      "max-params": ["error", 5],
+    },
+  },
+  // Clean Code (techos duros anti-monolito): componentes React (.tsx)
+  {
+    files: ["src/ui/**/*.tsx"],
+    ignores: [
+      "**/__tests__/**",
+      "**/*.test.tsx",
+      "**/*.spec.tsx",
+      "src/ui/components/ui/**",
+    ],
+    rules: {
+      "max-lines": [
+        "error",
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines-per-function": [
+        "error",
+        { max: 220, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+      complexity: ["error", 20],
+      "max-depth": ["error", 5],
+      "max-params": ["error", 5],
+    },
+  },
+  // Clean Code (techo duro): archivos de test
+  {
+    files: [
+      "**/__tests__/**/*.{ts,tsx}",
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.{ts,tsx}",
+    ],
+    rules: {
+      "max-lines": [
+        "error",
+        { max: 650, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  // Transición temporal (R1–R7): solo los archivos legacy previos quedan en warn
+  {
+    files: LEGACY_CLEAN_CODE_PROD_FILES,
+    rules: {
+      "max-lines": [
+        "warn",
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines-per-function": [
+        "warn",
+        { max: 220, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+      complexity: ["warn", 20],
+      "max-depth": ["warn", 5],
+      "max-params": ["warn", 5],
+    },
+  },
+  {
+    files: LEGACY_CLEAN_CODE_PROD_FILES.filter((file) => !file.endsWith(".tsx")),
+    rules: {
+      "max-lines-per-function": [
+        "warn",
+        { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+    },
+  },
+  {
+    files: LEGACY_CLEAN_CODE_TEST_FILES,
+    rules: {
+      "max-lines": [
+        "warn",
+        { max: 650, skipBlankLines: true, skipComments: true },
+      ],
     },
   },
 );
