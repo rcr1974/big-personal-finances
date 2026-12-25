@@ -15,23 +15,9 @@
 export const LEGACY_CLEAN_CODE_PROD_FILES = [];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [
-  "src/domain/services/__tests__/BackupIntegrityValidator.test.ts",
-  "src/domain/services/__tests__/BucketsCalculator.test.ts",
-  "src/domain/services/__tests__/GoalCalculator.test.ts",
-  "src/domain/services/__tests__/PortfolioCalculator.test.ts",
-  "src/infrastructure/http/__tests__/backup.routes.test.ts",
-  "src/infrastructure/http/__tests__/instruments.routes.test.ts",
-  "src/infrastructure/http/__tests__/transactions.routes.test.ts",
-  "src/infrastructure/http/__tests__/watchlist.routes.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/backup-import.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/database.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/execute-monthly-close.use-case.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/instruments-monthly-csv.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/instruments.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/market-data.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/monthly-close-draft.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/settings-data.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/valuations.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/watchlist-monthly-csv-copy.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/watchlist.use-cases.test.ts",
   "src/ui/components/domain/historical/__tests__/YahooMarketDataDialog.test.tsx",
