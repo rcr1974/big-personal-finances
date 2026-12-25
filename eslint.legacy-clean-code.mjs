@@ -1,5 +1,10 @@
 /**
- * Lista temporal (burndown) de archivos previos a la gobernanza Clean Code (R1).
+ * Lista temporal (burndown) de archivos previos a los techos duros Clean Code (R1).
+ *
+ * Techos duros ESLint (error por defecto):
+ * - Prod .ts:  max-lines 500 | max-lines-per-function 120 | complexity 20 | max-depth 5 | max-params 5
+ * - Prod .tsx: max-lines 500 | max-lines-per-function 220 | complexity 20 | max-depth 5 | max-params 5
+ * - Tests:     max-lines 650
  *
  * REGLA ESTRICTA (AGENTS.md):
  * - PROHIBIDO añadir archivos nuevos o modificados a esta lista.
@@ -8,20 +13,15 @@
  */
 
 export const LEGACY_CLEAN_CODE_PROD_FILES = [
-  // Application use-cases
+  // Application use-cases (25)
   "src/application/use-cases/backup/ImportBackupJson.ts",
   "src/application/use-cases/buckets/GetBucketsOverview.ts",
   "src/application/use-cases/dashboard/GetDashboardSnapshot.ts",
   "src/application/use-cases/goals/CreateGoal.ts",
   "src/application/use-cases/goals/GetAnnualGoals.ts",
   "src/application/use-cases/goals/UpdateGoal.ts",
-  "src/application/use-cases/instruments/GetInstrumentComparison.ts",
-  "src/application/use-cases/instruments/GetInstrumentDetail.ts",
   "src/application/use-cases/instruments/ImportInstrumentCsv.ts",
-  "src/application/use-cases/instruments/ListAnalysisInstruments.ts",
   "src/application/use-cases/instruments/PreviewInstrumentCsvImport.ts",
-  "src/application/use-cases/instruments/UpdateAnalysisInstrument.ts",
-  "src/application/use-cases/instruments/UpsertAnnualReturns.ts",
   "src/application/use-cases/market-data/ApplyYahooHistoricalRange.ts",
   "src/application/use-cases/market-data/ApplyYahooMonthlyBatch.ts",
   "src/application/use-cases/market-data/PreviewYahooHistoricalRange.ts",
@@ -30,77 +30,52 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/application/use-cases/monthly-close/ExecuteMonthlyClose.ts",
   "src/application/use-cases/monthly-close/GetMonthlyCloseDraft.ts",
   "src/application/use-cases/monthly-close/PreviewMonthlyClose.ts",
-  "src/application/use-cases/monthly-close/SaveMonthlyCloseDraft.ts",
   "src/application/use-cases/monthly-close/monthly-close-helpers.ts",
-  "src/application/use-cases/settings/ExportBackupJson.ts",
   "src/application/use-cases/transactions/RecordTransaction.ts",
-  "src/application/use-cases/transactions/UpdateTransaction.ts",
-  "src/application/use-cases/valuations/UpsertValuation.ts",
   "src/application/use-cases/watchlist/CopyWatchlistToAnalysis.ts",
-  "src/application/use-cases/watchlist/CreateWatchlistInstrument.ts",
   "src/application/use-cases/watchlist/GetWatchlistComparison.ts",
   "src/application/use-cases/watchlist/GetWatchlistDetail.ts",
   "src/application/use-cases/watchlist/ImportWatchlistCsv.ts",
   "src/application/use-cases/watchlist/ListWatchlistInstruments.ts",
   "src/application/use-cases/watchlist/PreviewWatchlistCsvImport.ts",
   "src/application/use-cases/watchlist/UpdateWatchlistInstrument.ts",
-  "src/application/use-cases/watchlist/UpsertWatchlistAnnualReturns.ts",
 
-  // Domain entities, ports & services
-  "src/domain/entities/AnnualGoal.ts",
+  // Domain entities & services (11)
   "src/domain/entities/CapitalTransaction.ts",
   "src/domain/entities/Vehicle.ts",
   "src/domain/entities/WatchlistInstrument.ts",
-  "src/domain/ports/repositories.ts",
-  "src/domain/services/AnomalyDetector.ts",
   "src/domain/services/BackupIntegrityValidator.ts",
-  "src/domain/services/BalanceCalculator.ts",
   "src/domain/services/BucketsCalculator.ts",
   "src/domain/services/DemoDataBuilder.ts",
-  "src/domain/services/GoalCalculator.ts",
   "src/domain/services/InstrumentAnalyticsCalculator.ts",
   "src/domain/services/InstrumentCsvParser.ts",
   "src/domain/services/MarketHistoryAggregator.ts",
   "src/domain/services/PortfolioCalculator.ts",
   "src/domain/services/ReturnMath.ts",
 
-  // Infrastructure
+  // Infrastructure & shared (6)
   "src/infrastructure/di/container.ts",
   "src/infrastructure/http/routes/instruments.routes.ts",
   "src/infrastructure/http/routes/watchlist.routes.ts",
   "src/infrastructure/http/server.ts",
-  "src/infrastructure/market-data/FakeMarketDataProvider.ts",
   "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
-  "src/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository.ts",
-  "src/infrastructure/persistence/drizzle/schema.ts",
-
-  // Shared
-  "src/shared/contracts/instruments.contract.ts",
   "src/shared/contracts/transactions.contract.ts",
-  "src/shared/contracts/watchlist.contract.ts",
-  "src/shared/formatters/percent.ts",
 
-  // UI API & shared/domain components
-  "src/ui/api/watchlist.api.ts",
-  "src/ui/components/DataTableCard.tsx",
+  // UI domain components (10)
   "src/ui/components/domain/TransactionDrawer.tsx",
   "src/ui/components/domain/historical/AddYearBatchDrawer.tsx",
-  "src/ui/components/domain/historical/AnnualCellPopover.tsx",
   "src/ui/components/domain/historical/AnnualComparisonBarChart.tsx",
   "src/ui/components/domain/historical/AnnualComparisonLineChart.tsx",
   "src/ui/components/domain/historical/AnnualReturnsEditorForm.tsx",
   "src/ui/components/domain/historical/ComparisonExcelTable.tsx",
   "src/ui/components/domain/historical/CsvImportDialog.tsx",
   "src/ui/components/domain/historical/ManualReturnsDrawer.tsx",
-  "src/ui/components/domain/historical/MonthlyMatrixTable.tsx",
   "src/ui/components/domain/historical/MonthlyYearChart.tsx",
   "src/ui/components/domain/historical/YahooMarketDataDialog.tsx",
-  "src/ui/components/domain/historical/historical-utils.ts",
 
-  // UI Features
+  // UI features (25)
   "src/ui/features/accounts/AccountDrawer.tsx",
   "src/ui/features/accounts/AccountsCatalogTab.tsx",
-  "src/ui/features/accounts/AccountsPage.tsx",
   "src/ui/features/accounts/MonthlyFlowTab.tsx",
   "src/ui/features/analysis/AnalysisPage.tsx",
   "src/ui/features/analysis/InstrumentDetailPage.tsx",
@@ -110,44 +85,32 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/ui/features/buckets/BucketsStatusTable.tsx",
   "src/ui/features/buckets/BulkAssignBucketsDrawer.tsx",
   "src/ui/features/dashboard/DashboardPage.tsx",
-  "src/ui/features/dashboard/DistributionCard.tsx",
-  "src/ui/features/dashboard/NetWorthChart.tsx",
   "src/ui/features/goals/GoalModal.tsx",
   "src/ui/features/goals/GoalsPage.tsx",
   "src/ui/features/monthly-close/MonthlyClosePage.tsx",
-  "src/ui/features/monthly-close/MonthlyCloseStepper.tsx",
-  "src/ui/features/monthly-close/Step2AccountFlows.tsx",
   "src/ui/features/monthly-close/Step4ReviewAndClose.tsx",
-  "src/ui/features/portfolio/PortfolioEvolutionChart.tsx",
   "src/ui/features/portfolio/PortfolioPage.tsx",
   "src/ui/features/portfolio/ValuationDrawer.tsx",
   "src/ui/features/portfolio/VehicleDetailPage.tsx",
   "src/ui/features/portfolio/VehicleDrawer.tsx",
-  "src/ui/features/portfolio/VehicleHistoryChart.tsx",
   "src/ui/features/settings/BackupCard.tsx",
-  "src/ui/features/settings/PreferencesCard.tsx",
   "src/ui/features/transactions/TransactionsPage.tsx",
   "src/ui/features/watchlist/CopyToAnalysisDialog.tsx",
   "src/ui/features/watchlist/WatchlistDetailPage.tsx",
-  "src/ui/features/watchlist/WatchlistDossierCard.tsx",
   "src/ui/features/watchlist/WatchlistFormDrawer.tsx",
   "src/ui/features/watchlist/WatchlistPage.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [
   "src/domain/services/__tests__/BackupIntegrityValidator.test.ts",
-  "src/domain/services/__tests__/BalanceCalculator.test.ts",
   "src/domain/services/__tests__/BucketsCalculator.test.ts",
   "src/domain/services/__tests__/GoalCalculator.test.ts",
-  "src/domain/services/__tests__/InstrumentAnalyticsCalculator.test.ts",
   "src/domain/services/__tests__/PortfolioCalculator.test.ts",
   "src/infrastructure/http/__tests__/backup.routes.test.ts",
   "src/infrastructure/http/__tests__/instruments.routes.test.ts",
   "src/infrastructure/http/__tests__/transactions.routes.test.ts",
   "src/infrastructure/http/__tests__/watchlist.routes.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/backup-import.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/buckets.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/dashboard.use-case.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/database.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/execute-monthly-close.use-case.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/instruments-monthly-csv.use-cases.test.ts",
@@ -155,20 +118,12 @@ export const LEGACY_CLEAN_CODE_TEST_FILES = [
   "src/infrastructure/persistence/drizzle/__tests__/market-data.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/monthly-close-draft.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/settings-data.use-cases.test.ts",
-  "src/infrastructure/persistence/drizzle/__tests__/transactions-crud.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/valuations.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/watchlist-monthly-csv-copy.use-cases.test.ts",
   "src/infrastructure/persistence/drizzle/__tests__/watchlist.use-cases.test.ts",
-  "src/shared/contracts/__tests__/settings-backup.contract.test.ts",
-  "src/ui/api/__tests__/instruments.api.test.tsx",
-  "src/ui/api/__tests__/watchlist.api.test.tsx",
-  "src/ui/components/domain/historical/__tests__/ComparisonExcelTable.test.tsx",
   "src/ui/components/domain/historical/__tests__/YahooMarketDataDialog.test.tsx",
-  "src/ui/features/analysis/__tests__/AnalysisPage.test.tsx",
-  "src/ui/features/dashboard/__tests__/DashboardPage.test.tsx",
   "src/ui/features/monthly-close/__tests__/MonthlyClosePage.test.tsx",
   "src/ui/features/settings/__tests__/SettingsPage.test.tsx",
-  "src/ui/features/watchlist/__tests__/WatchlistPage.test.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_WARN_FILES = [

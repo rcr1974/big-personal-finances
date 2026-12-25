@@ -111,12 +111,10 @@ src/
      - **ISP (Segregación de Interfaces):** inyectar solo los puertos/sub-interfaces que necesita cada caso de uso; prohibido pasar el contenedor completo o un objeto con todos los repositorios.
      - **DRY con criterio (Regla de Tres) + KISS/YAGNI:** evitar duplicar lógica de negocio o UI entre módulos hermanos, pero no crear abstracciones especulativas para requisitos fuera de la Spec activa.
      - **Claridad, inmutabilidad y *Fail Fast*:** usar *early returns* (cláusulas de guarda), constantes con nombre en lugar de *magic numbers/strings*, datos inmutables (`readonly`, sin mutar argumentos en `domain/services/`), nombres que expresen intención, cero código muerto/comentado (comentar solo el *"por qué"* de un invariante, no el *"qué"*) y **prohibido silenciar errores con `catch` vacío** (lanzar siempre `DomainError` tipado).
-   - **Límites cuantitativos obligatorios** (medidos con `skipBlankLines` y `skipComments` en ESLint):
-     - Archivos de producción (`src/`): **máx. 350 líneas**.
-     - Archivos de test (`*.test.*`, `*.spec.*`): **máx. 500 líneas** (dividir por caso de uso o subdominio y compartir fixtures ligeros).
-     - Funciones/métodos de lógica (`shared/`, `domain/`, `application/`, `infrastructure/` y utilidades `.ts`): **máx. 80 líneas**.
-     - Componentes React (`src/ui/**/*.tsx`): **máx. 150 líneas** por componente.
-     - Complejidad ciclomática: **máx. 15** · Profundidad de anidamiento (`max-depth`): **máx. 4** · Parámetros (`max-params`): **máx. 4** (usar objetos de entrada/dependencias tipados).
+   - **Modelo pragmático de 2 niveles (verificado por ESLint y `close-spec-audit`):**
+     - **Objetivos recomendados por defecto (estándar diario):** archivos prod `≤ 350` L · tests `≤ 500` L · funciones de lógica `≤ 80` L · componentes `.tsx` `≤ 150` L · `complexity ≤ 15` · `max-depth ≤ 4` · `max-params ≤ 4`.
+     - **Techos duros en `error` en ESLint (barrera anti-monolito, con `skipBlankLines` y `skipComments`):** archivos prod `500` L · tests `650` L · funciones de lógica `120` L · componentes `.tsx` `220` L · `complexity: 20` · `max-depth: 5` · `max-params: 5`.
+     - **Pragmatismo coste/beneficio y regla anti-abuso:** la cohesión prevalece sobre la fragmentación artificial (no trocear un archivo declarativo como `schema.ts`, un contrato Zod cohesivo o una función lineal simple si dividirlo empeora la legibilidad). Sin embargo, el margen entre el objetivo recomendado y el techo duro (**"zona amarilla"**) es un **colchón excepcional, no el nuevo objetivo**: cualquier archivo nuevo que entre en zona amarilla debe justificarse por coste/beneficio y será revisado de forma hostil en `close-spec-audit`. El agente **nunca** puede autoconcederse excepciones al techo duro sin aprobación explícita del usuario en `/plan`.
 4. **Jerarquía de verdad ante discrepancias (Cambios evolutivos):**
    - Para el código ya implementado en sesiones anteriores, los **contratos reales en `src/shared/contracts/` y `src/infrastructure/persistence/drizzle/schema.ts`** prevalecen sobre las Specs ya cerradas. Prohibido "deshacer" mejoras existentes para volver a una Spec antigua.
    - Si detectas una contradicción real entre el código existente y `docs/blueprint.md` o la **Spec activa**, **detente y pregúntame en el plan** antes de escribir código.

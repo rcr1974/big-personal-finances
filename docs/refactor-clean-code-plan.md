@@ -8,12 +8,11 @@
 ## Reglas Innegociables para Todas las Sesiones (`R2`–`R7`)
 
 1. **Cero cambios de comportamiento funcional:** refactor estructural puro; toda la lógica, contratos Zod, endpoints REST, esquema SQLite y comportamiento UI deben permanecer 100 % idénticos.
-2. **Principio de Responsabilidad Única (SRP) + Arquitectura Hexagonal + Clean Code:**
+2. **Principio de Responsabilidad Única (SRP) + Clean Code pragmático (modelo de 2 niveles):**
    - Respetar estrictamente las fronteras de `AGENTS.md` (`eslint-plugin-boundaries`).
-   - Todo archivo nuevo o refactorizado debe pasar **sin warnings ni errores** las reglas de `eslint.config.js`:
-     - Prod `.ts`: `max-lines: 350`, `max-lines-per-function: 80`, `complexity: 15`, `max-depth: 4`, `max-params: 4`.
-     - Prod `.tsx`: `max-lines: 350`, `max-lines-per-function: 150`, `complexity: 15`, `max-depth: 4`, `max-params: 4`.
-     - Tests: `max-lines: 500`.
+   - **Objetivos recomendados por defecto (Zona Verde):** prod `≤ 350` L, tests `≤ 500` L, lógica `≤ 80` L/función, React `.tsx` `≤ 150` L/componente, `complexity ≤ 15`, `max-depth ≤ 4`, `max-params ≤ 4`.
+   - **Techos duros ESLint (`error` por defecto):** prod `500` L, tests `650` L, lógica `120` L/función, React `.tsx` `220` L/componente, `complexity: 20`, `max-depth: 5`, `max-params: 5`.
+   - **Pragmatismo coste/beneficio:** evitar fragmentación artificial (no trocear un módulo cohesivo solo por 10 líneas), pero justificar cualquier archivo en "zona amarilla" (`351–500` L prod / `501–650` L test). Todo archivo saneado debe pasar **sin warnings ni errores** en ESLint.
 3. **Burndown de `eslint.legacy-clean-code.mjs`:**
    - **Prohibido** añadir archivos nuevos a `eslint.legacy-clean-code.mjs`.
    - En cada sesión, **eliminar** de `eslint.legacy-clean-code.mjs` todos los archivos que queden saneados y comprobar con `pnpm exec eslint <archivos-tocados>` que devuelven **0 errores y 0 warnings**.
@@ -47,11 +46,11 @@
 - **Alcance exacto:**
   1. Partir `src/infrastructure/di/container.ts` (875 L) en módulos SRP por *bounded context* dentro de `src/infrastructure/di/modules/` (`repositories.module.ts`, `accounts.module.ts`, `portfolio.module.ts`, `monthly-close.module.ts`, `goals-dashboard.module.ts`, `instruments.module.ts`, `watchlist.module.ts`, `buckets.module.ts`, `market-data.module.ts`, `backup-settings.module.ts`), dejando `container.ts` como ensamblador <120 L.
   2. Partir `src/domain/ports/repositories.ts` (445 L) en `src/domain/ports/repositories/` (`accounts.ports.ts`, `portfolio.ports.ts`, `instruments.ports.ts`, `watchlist.ports.ts`, `buckets.ports.ts`, `settings.ports.ts`) y convertir `src/domain/ports/repositories.ts` en un barrel puro que reexporta todo (cero breaking changes en imports).
-  3. Retirar `src/infrastructure/di/container.ts` y `src/domain/ports/repositories.ts` de `eslint.legacy-clean-code.mjs`.
+  3. Retirar `src/infrastructure/di/container.ts` de `eslint.legacy-clean-code.mjs` (y dejar `repositories.ts` modularizado por agregado para ahorro de tokens en futuras Specs).
   4. Marcar `[x]` en `R2` de este documento.
 - **Prompt para copiar en un hilo limpio (modo `/plan`):**
   ```text
-  /plan Estamos en la rama `refactor/modularize-core-hubs`. Lee `@docs/refactor-clean-code-plan.md` (solo las reglas y la sección Sesión R2) y prepara el plan detallado para ejecutar la Sesión R2: modularizar `src/infrastructure/di/container.ts` por bounded context y partir `src/domain/ports/repositories.ts` por agregado aplicando SRP, sin cambios funcionales y retirando ambos de `eslint.legacy-clean-code.mjs`. No edites archivos hasta que apruebe el plan.
+  /plan Estamos en la rama `refactor/modularize-core-hubs`. Lee `@docs/refactor-clean-code-plan.md` (solo las reglas y la sección Sesión R2) y prepara el plan detallado para ejecutar la Sesión R2: modularizar `src/infrastructure/di/container.ts` por bounded context y partir `src/domain/ports/repositories.ts` por agregado aplicando SRP, sin cambios funcionales y retirando `container.ts` de `eslint.legacy-clean-code.mjs`. No edites archivos hasta que apruebe el plan.
   ```
 
 ---
@@ -103,7 +102,7 @@
   ```
 - **Alcance exacto:**
   - `src/ui/components/domain/TransactionDrawer.tsx` (937 L)
-  - `src/ui/features/portfolio/PortfolioPage.tsx` (904 L), `VehicleDetailPage.tsx` (710 L), `VehicleDrawer.tsx` (681 L), `ValuationDrawer.tsx` (448 L), `PortfolioEvolutionChart.tsx`, `VehicleHistoryChart.tsx`
+  - `src/ui/features/portfolio/PortfolioPage.tsx` (904 L), `VehicleDetailPage.tsx` (710 L), `VehicleDrawer.tsx` (681 L), `ValuationDrawer.tsx` (448 L)
   - `src/ui/features/transactions/TransactionsPage.tsx` (553 L)
   - `src/ui/features/goals/GoalModal.tsx` (701 L), `GoalsPage.tsx` (386 L)
   - Retirar todos los archivos saneados de `eslint.legacy-clean-code.mjs` y marcar `[x]` en `R5a`.
@@ -119,12 +118,12 @@
 - **Rama:** continuar en `refactor/ui-core-monoliths` (después de tu commit de `R5a`).
 - **Alcance exacto:**
   - Limpiar el resto de entradas `src/ui/**` (producción) que queden en `eslint.legacy-clean-code.mjs`:
-    - `ManualReturnsDrawer.tsx`, `MonthlyYearChart.tsx`, `ComparisonExcelTable.tsx`, `AnnualComparisonBarChart.tsx`, `AnnualComparisonLineChart.tsx`, `AddYearBatchDrawer.tsx`, `AnnualCellPopover.tsx`, `AnnualReturnsEditorForm.tsx`, `MonthlyMatrixTable.tsx`, `historical-utils.ts`, `DataTableCard.tsx`, `watchlist.api.ts`.
-    - `MonthlyClosePage.tsx`, `MonthlyCloseStepper.tsx`, `Step2AccountFlows.tsx`, `Step4ReviewAndClose.tsx`.
-    - `AccountDrawer.tsx`, `AccountsCatalogTab.tsx`, `AccountsPage.tsx`, `MonthlyFlowTab.tsx`.
+    - `ManualReturnsDrawer.tsx`, `MonthlyYearChart.tsx`, `ComparisonExcelTable.tsx`, `AnnualComparisonBarChart.tsx`, `AnnualComparisonLineChart.tsx`, `AddYearBatchDrawer.tsx`, `AnnualReturnsEditorForm.tsx`.
+    - `MonthlyClosePage.tsx`, `Step4ReviewAndClose.tsx`.
+    - `AccountDrawer.tsx`, `AccountsCatalogTab.tsx`, `MonthlyFlowTab.tsx`.
     - `BucketsPage.tsx`, `BucketsStatusTable.tsx`, `BucketTargetsDrawer.tsx`, `BulkAssignBucketsDrawer.tsx`.
-    - `DashboardPage.tsx`, `DistributionCard.tsx`, `NetWorthChart.tsx`, `BackupCard.tsx`, `PreferencesCard.tsx`.
-    - `InstrumentDetailPage.tsx`, `InstrumentFormDrawer.tsx`, `WatchlistDetailPage.tsx`, `WatchlistDossierCard.tsx`, `CopyToAnalysisDialog.tsx`.
+    - `DashboardPage.tsx`, `BackupCard.tsx`.
+    - `InstrumentDetailPage.tsx`, `InstrumentFormDrawer.tsx`, `WatchlistDetailPage.tsx`, `CopyToAnalysisDialog.tsx`.
   - *(Nota: si el volumen supera ~15–18 archivos, dividir en 2 sublotes dentro de la misma rama: primero `components/domain/historical` + `analysis/watchlist`, y luego `monthly-close + accounts + buckets + dashboard + settings`).*
   - Objetivo al terminar `R5b`: **0 archivos de producción de `src/ui/` restantes en `eslint.legacy-clean-code.mjs`**.
 - **Prompt para copiar en un hilo limpio (modo `/plan`):**
@@ -144,10 +143,10 @@
   ```
 - **Alcance exacto:**
   - Limpiar **todos los archivos de producción no-UI** restantes en `eslint.legacy-clean-code.mjs`:
-    - `domain/services/`: `InstrumentCsvParser.ts` (separar Investing vs Yahoo + utilidades), `BucketsCalculator.ts` (asignación/rebalanceo vs Modified Dietz anual), `PortfolioCalculator.ts`, `InstrumentAnalyticsCalculator.ts`, `MarketHistoryAggregator.ts`, `GoalCalculator.ts`, `BalanceCalculator.ts`, `AnomalyDetector.ts`, `ReturnMath.ts`.
-    - `domain/entities/`: `AnnualGoal.ts`, `CapitalTransaction.ts`, `Vehicle.ts`, `WatchlistInstrument.ts` (extraer validadores/helpers puros para cumplir `max-lines-per-function` y `complexity`).
-    - `application/use-cases/`: extraer helpers cohesivos y sustituir constructores con >4 parámetros por un objeto `deps` tipado (`max-params: 4`), manteniendo intacta la semántica de los casos de uso.
-    - `infrastructure/` y `shared/`: `server.ts`, `instruments.routes.ts`, `watchlist.routes.ts`, `YahooFinanceMarketDataProvider.ts`, `FakeMarketDataProvider.ts`, `DrizzleCapitalTransactionRepository.ts`, `schema.ts` (si procede dividir por tablas manteniendo `schema.ts` como barrel), contratos >350 L y `percent.ts`.
+    - `domain/services/`: `InstrumentCsvParser.ts` (separar Investing vs Yahoo + utilidades), `BucketsCalculator.ts` (asignación/rebalanceo vs Modified Dietz anual), `PortfolioCalculator.ts`, `InstrumentAnalyticsCalculator.ts`, `MarketHistoryAggregator.ts`, `ReturnMath.ts`.
+    - `domain/entities/`: `CapitalTransaction.ts`, `Vehicle.ts`, `WatchlistInstrument.ts` (extraer helpers puros para reducir complejidad ciclomática >20).
+    - `application/use-cases/`: limpiar las 25 entradas legacy (extraer helpers cohesivos o agrupar dependencias en un objeto `deps` tipado donde supere 5 parámetros o 120 L/función), aplicando criterio coste/beneficio.
+    - `infrastructure/` y `shared/`: `server.ts`, `instruments.routes.ts`, `watchlist.routes.ts`, `YahooFinanceMarketDataProvider.ts`, `transactions.contract.ts`.
   - *(Nota: si supera ~18 archivos, dividir en `R6a` = `domain/ + shared/ + infrastructure/` y `R6b` = `application/use-cases/` dentro de la misma rama).*
   - Objetivo al terminar `R6`: **0 archivos de producción en `eslint.legacy-clean-code.mjs`**.
 - **Prompt para copiar en un hilo limpio (modo `/plan`):**
@@ -161,8 +160,8 @@
 
 - **Rama:** continuar en `refactor/domain-and-tests-clean` (después de tu commit de `R6`).
 - **Alcance exacto:**
-  1. Revisar las 34 entradas de `LEGACY_CLEAN_CODE_TEST_FILES` en `eslint.legacy-clean-code.mjs` (empezando por los >900 L: `backup-import.use-cases.test.ts`, `BackupIntegrityValidator.test.ts`, `instruments.routes.test.ts`, `watchlist.use-cases.test.ts`, `settings-data.use-cases.test.ts`, `watchlist.routes.test.ts`, `instruments.use-cases.test.ts`, `market-data.use-cases.test.ts`, `execute-monthly-close.use-case.test.ts`, `SettingsPage.test.tsx`).
-  2. Dividir cada suite grande por subdominio o caso de uso en archivos ≤500 líneas compartiendo builders/fixtures ligeros en `__tests__/fixtures/` (sin perder ni un solo caso de prueba ni debilitar aserciones).
+  1. Revisar las 22 entradas de `LEGACY_CLEAN_CODE_TEST_FILES` (>650 L) en `eslint.legacy-clean-code.mjs` (empezando por los >900 L: `backup-import.use-cases.test.ts`, `BackupIntegrityValidator.test.ts`, `instruments.routes.test.ts`, `watchlist.use-cases.test.ts`, `settings-data.use-cases.test.ts`, `watchlist.routes.test.ts`, `instruments.use-cases.test.ts`, `market-data.use-cases.test.ts`, `execute-monthly-close.use-case.test.ts`, `SettingsPage.test.tsx`).
+  2. Dividir cada suite grande por subdominio o caso de uso en archivos ≤500–650 líneas compartiendo builders/fixtures ligeros en `__tests__/fixtures/` (sin perder ni un solo caso de prueba ni debilitar aserciones).
   3. *(Si supera ~15 suites, dividir en 2 sublotes: primero tests de dominio/persistencia/HTTP y luego tests de UI).*
   4. Al quedar `eslint.legacy-clean-code.mjs` completamente vacío (cierre limpio, cero basura temporal en el repo):
      - Eliminar `eslint.legacy-clean-code.mjs` y su import/bloque temporal de `eslint.config.js`.
@@ -173,3 +172,14 @@
   /plan Seguimos en la rama `refactor/domain-and-tests-clean` (R6 ya commiteada). Lee `@docs/refactor-clean-code-plan.md` (solo reglas y sección Sesión R7) y revisa `LEGACY_CLEAN_CODE_TEST_FILES` en `eslint.legacy-clean-code.mjs`. Prepara el plan por sublotes para dividir los tests monolíticos (>500 L) en suites cohesivas con fixtures compartidos sin perder ninguna aserción. Como paso final obligatorio al vaciar la lista, elimina `eslint.legacy-clean-code.mjs`, el bloque temporal de `eslint.config.js`, `docs/refactor-clean-code-plan.md` y las referencias temporales en `AGENTS.md` y `close-spec-audit/SKILL.md`. No edites archivos hasta que apruebe el plan.
   ```
 - **Al cerrar `R7`:** ejecutar `pnpm verify` (debe pasar con **0 errores y 0 warnings de Clean Code**), hacer commit y fusionar `refactor/domain-and-tests-clean` en `main`.
+
+---
+
+## Auditoría Anti-Deriva en Futuras Specs (Spec 18+)
+
+Al terminar la última sesión de cualquier Spec futura (`feat/specXX-*`) y antes de fusionar a `main`, abre un **hilo limpio** y ejecuta la auditoría hostil (`.agent/skills/close-spec-audit/SKILL.md`), que ahora incluye el **Semáforo Clean Code / Anti-Deriva (Bloque D)**:
+
+```text
+Ejecuta una auditoría final de cierre de Spec usando `.agent/skills/close-spec-audit/SKILL.md` sobre la rama actual respecto a `main` (incluyendo el Bloque D: Semáforo Clean Code / Anti-Deriva de zona amarilla). Solo lectura en código.
+```
+

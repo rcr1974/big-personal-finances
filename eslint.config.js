@@ -199,7 +199,7 @@ export default tseslint.config(
       "react-refresh/only-export-components": "off",
     },
   },
-  // Clean Code: lógica de producción (shared, domain, application, infrastructure y utilidades .ts de UI)
+  // Clean Code (techos duros anti-monolito): lógica de producción
   {
     files: [
       "src/shared/**/*.ts",
@@ -217,18 +217,18 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "error",
-        { max: 350, skipBlankLines: true, skipComments: true },
+        { max: 500, skipBlankLines: true, skipComments: true },
       ],
       "max-lines-per-function": [
         "error",
-        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+        { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
-      complexity: ["error", 15],
-      "max-depth": ["error", 4],
-      "max-params": ["error", 4],
+      complexity: ["error", 20],
+      "max-depth": ["error", 5],
+      "max-params": ["error", 5],
     },
   },
-  // Clean Code: componentes React de producción (.tsx)
+  // Clean Code (techos duros anti-monolito): componentes React (.tsx)
   {
     files: ["src/ui/**/*.tsx"],
     ignores: [
@@ -240,18 +240,18 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "error",
-        { max: 350, skipBlankLines: true, skipComments: true },
+        { max: 500, skipBlankLines: true, skipComments: true },
       ],
       "max-lines-per-function": [
         "error",
-        { max: 150, skipBlankLines: true, skipComments: true, IIFEs: true },
+        { max: 220, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
-      complexity: ["error", 15],
-      "max-depth": ["error", 4],
-      "max-params": ["error", 4],
+      complexity: ["error", 20],
+      "max-depth": ["error", 5],
+      "max-params": ["error", 5],
     },
   },
-  // Clean Code: límite de tamaño en archivos de test (evita suites monolíticas)
+  // Clean Code (techo duro): archivos de test
   {
     files: [
       "**/__tests__/**/*.{ts,tsx}",
@@ -261,7 +261,7 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "error",
-        { max: 500, skipBlankLines: true, skipComments: true },
+        { max: 650, skipBlankLines: true, skipComments: true },
       ],
     },
   },
@@ -271,15 +271,15 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "warn",
-        { max: 350, skipBlankLines: true, skipComments: true },
+        { max: 500, skipBlankLines: true, skipComments: true },
       ],
       "max-lines-per-function": [
         "warn",
-        { max: 150, skipBlankLines: true, skipComments: true, IIFEs: true },
+        { max: 220, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
-      complexity: ["warn", 15],
-      "max-depth": ["warn", 4],
-      "max-params": ["warn", 4],
+      complexity: ["warn", 20],
+      "max-depth": ["warn", 5],
+      "max-params": ["warn", 5],
     },
   },
   {
@@ -287,7 +287,7 @@ export default tseslint.config(
     rules: {
       "max-lines-per-function": [
         "warn",
-        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+        { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
     },
   },
@@ -296,7 +296,7 @@ export default tseslint.config(
     rules: {
       "max-lines": [
         "warn",
-        { max: 500, skipBlankLines: true, skipComments: true },
+        { max: 650, skipBlankLines: true, skipComments: true },
       ],
     },
   },
