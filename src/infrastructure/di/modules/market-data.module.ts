@@ -1,0 +1,87 @@
+import {
+  ApplyYahooHistoricalRangeUseCase,
+  ApplyYahooMonthlyBatchUseCase,
+  PreviewYahooHistoricalRangeUseCase,
+  PreviewYahooMonthlyBatchUseCase,
+  type ApplyYahooMonthlyBatchRepositories,
+  type ApplyYahooRangeRepositories,
+} from "@/application/use-cases/market-data";
+import type { Clock } from "@/domain/ports/Clock";
+import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
+import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
+import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
+import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
+import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
+import { DrizzleWatchlistMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistMonthlyReturnRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
+import type { AppRepositories } from "./repositories.module";
+
+export interface MarketDataUseCases {
+  readonly previewYahooRange: PreviewYahooHistoricalRangeUseCase;
+  readonly applyYahooRange: ApplyYahooHistoricalRangeUseCase;
+  readonly previewYahooMonthlyBatch: PreviewYahooMonthlyBatchUseCase;
+  readonly applyYahooMonthlyBatch: ApplyYahooMonthlyBatchUseCase;
+}
+
+export interface MarketDataModuleDeps {
+  readonly db: AppDatabase;
+  readonly clock: Clock;
+  readonly marketDataProvider: MarketDataProvider;
+  readonly repos: Pick<
+    AppRepositories,
+    | "analysisInstruments"
+    | "instrumentAnnualReturns"
+    | "instrumentMonthlyReturns"
+    | "watchlistInstruments"
+    | "watchlistAnnualReturns"
+    | "watchlistMonthlyReturns"
+  >;
+}
+
+export function createMarketDataModule(
+  deps: MarketDataModuleDeps,
+): MarketDataUseCases {
+  const { db, clock, marketDataProvider, repos } = deps;
+
+  const marketDataUnitOfWork = new DrizzleUnitOfWork<
+    ApplyYahooRangeRepositories & ApplyYahooMonthlyBatchRepositories
+  >(db, (tx) => ({
+    analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
+    instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
+    watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
+  }));
+
+  return {
+    previewYahooRange: new PreviewYahooHistoricalRangeUseCase(
+      repos.analysisInstruments,
+      repos.instrumentAnnualReturns,
+      repos.instrumentMonthlyReturns,
+      repos.watchlistInstruments,
+      repos.watchlistAnnualReturns,
+      repos.watchlistMonthlyReturns,
+      marketDataProvider,
+      clock,
+    ),
+    applyYahooRange: new ApplyYahooHistoricalRangeUseCase(
+      marketDataUnitOfWork,
+      clock,
+    ),
+    previewYahooMonthlyBatch: new PreviewYahooMonthlyBatchUseCase(
+      repos.analysisInstruments,
+      repos.instrumentMonthlyReturns,
+      repos.watchlistInstruments,
+      repos.watchlistMonthlyReturns,
+      marketDataProvider,
+      clock,
+    ),
+    applyYahooMonthlyBatch: new ApplyYahooMonthlyBatchUseCase(
+      marketDataUnitOfWork,
+      clock,
+    ),
+  };
+}

@@ -1,0 +1,102 @@
+import type {
+  AccountRepository,
+  AnalysisInstrumentRepository,
+  AnnualGoalRepository,
+  AppSettingsRepository,
+  BucketTargetRepository,
+  CapitalTransactionRepository,
+  InstrumentAnnualReturnRepository,
+  InstrumentMonthlyReturnRepository,
+  MonthlyFlowRepository,
+  ValuationRepository,
+  VehicleRepository,
+  WatchlistAnnualReturnRepository,
+  WatchlistInstrumentRepository,
+  WatchlistLinkRepository,
+  WatchlistMonthlyReturnRepository,
+  WatchlistTagRepository,
+} from "@/domain/ports/repositories";
+import type { TransactionalRepositories } from "@/domain/ports/UnitOfWork";
+import type {
+  AppDatabase,
+  DbTransaction,
+} from "@/infrastructure/persistence/drizzle/client";
+import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
+import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
+import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
+import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
+import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
+import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
+import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
+import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
+import { DrizzleWatchlistLinkRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistLinkRepository";
+import { DrizzleWatchlistMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistMonthlyReturnRepository";
+import { DrizzleWatchlistTagRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistTagRepository";
+
+export interface AppRepositories {
+  readonly accounts: AccountRepository;
+  readonly monthlyFlows: MonthlyFlowRepository;
+  readonly vehicles: VehicleRepository;
+  readonly transactions: CapitalTransactionRepository;
+  readonly valuations: ValuationRepository;
+  readonly goals: AnnualGoalRepository;
+  readonly appSettings: AppSettingsRepository;
+  readonly analysisInstruments: AnalysisInstrumentRepository;
+  readonly instrumentAnnualReturns: InstrumentAnnualReturnRepository;
+  readonly instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;
+  readonly watchlistInstruments: WatchlistInstrumentRepository;
+  readonly watchlistLinks: WatchlistLinkRepository;
+  readonly watchlistTags: WatchlistTagRepository;
+  readonly watchlistAnnualReturns: WatchlistAnnualReturnRepository;
+  readonly watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
+  readonly bucketTargets: BucketTargetRepository;
+}
+
+export function createRepositories(db: AppDatabase): AppRepositories {
+  return {
+    accounts: new DrizzleAccountRepository(db),
+    monthlyFlows: new DrizzleMonthlyFlowRepository(db),
+    vehicles: new DrizzleVehicleRepository(db),
+    transactions: new DrizzleCapitalTransactionRepository(db),
+    valuations: new DrizzleValuationRepository(db),
+    goals: new DrizzleAnnualGoalRepository(db),
+    appSettings: new DrizzleAppSettingsRepository(db),
+    analysisInstruments: new DrizzleAnalysisInstrumentRepository(db),
+    instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(db),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(db),
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(db),
+    watchlistLinks: new DrizzleWatchlistLinkRepository(db),
+    watchlistTags: new DrizzleWatchlistTagRepository(db),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(db),
+    watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(db),
+    bucketTargets: new DrizzleBucketTargetRepository(db),
+  };
+}
+
+export function createTransactionalRepositories(
+  tx: DbTransaction,
+): TransactionalRepositories {
+  return {
+    accounts: new DrizzleAccountRepository(tx),
+    monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+    transactions: new DrizzleCapitalTransactionRepository(tx),
+    goals: new DrizzleAnnualGoalRepository(tx),
+    settings: new DrizzleAppSettingsRepository(tx),
+    analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
+    instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+    watchlistLinks: new DrizzleWatchlistLinkRepository(tx),
+    watchlistTags: new DrizzleWatchlistTagRepository(tx),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
+    watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
+    bucketTargets: new DrizzleBucketTargetRepository(tx),
+  };
+}

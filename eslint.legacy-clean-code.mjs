@@ -53,8 +53,7 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/domain/services/PortfolioCalculator.ts",
   "src/domain/services/ReturnMath.ts",
 
-  // Infrastructure & shared (6)
-  "src/infrastructure/di/container.ts",
+  // Infrastructure & shared (5)
   "src/infrastructure/http/routes/instruments.routes.ts",
   "src/infrastructure/http/routes/watchlist.routes.ts",
   "src/infrastructure/http/server.ts",

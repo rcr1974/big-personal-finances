@@ -1,0 +1,77 @@
+import {
+  ArchiveAccountUseCase,
+  CreateAccountUseCase,
+  DeleteAccountUseCase,
+  GetMonthlyFlowsHistoryUseCase,
+  GetMonthlyFlowsUseCase,
+  ListAccountsUseCase,
+  UnarchiveAccountUseCase,
+  UpdateAccountUseCase,
+  UpsertMonthlyFlowUseCase,
+  type UpsertMonthlyFlowRepositories,
+} from "@/application/use-cases/accounts";
+import type { Clock } from "@/domain/ports/Clock";
+import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
+import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
+import type { AppRepositories } from "./repositories.module";
+
+export interface AccountsUseCases {
+  readonly list: ListAccountsUseCase;
+  readonly create: CreateAccountUseCase;
+  readonly update: UpdateAccountUseCase;
+  readonly archive: ArchiveAccountUseCase;
+  readonly unarchive: UnarchiveAccountUseCase;
+  readonly remove: DeleteAccountUseCase;
+}
+
+export interface MonthlyFlowsUseCases {
+  readonly getByMonth: GetMonthlyFlowsUseCase;
+  readonly getHistory: GetMonthlyFlowsHistoryUseCase;
+  readonly upsert: UpsertMonthlyFlowUseCase;
+}
+
+export interface AccountsModuleDeps {
+  readonly db: AppDatabase;
+  readonly clock: Clock;
+  readonly repos: Pick<
+    AppRepositories,
+    "accounts" | "monthlyFlows" | "transactions"
+  >;
+}
+
+export function createAccountsModule(deps: AccountsModuleDeps): {
+  readonly accounts: AccountsUseCases;
+  readonly monthlyFlows: MonthlyFlowsUseCases;
+} {
+  const { db, clock, repos } = deps;
+
+  const monthlyFlowUnitOfWork =
+    new DrizzleUnitOfWork<UpsertMonthlyFlowRepositories>(db, (tx) => ({
+      accounts: new DrizzleAccountRepository(tx),
+      monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
+      transactions: new DrizzleCapitalTransactionRepository(tx),
+    }));
+
+  return {
+    accounts: {
+      list: new ListAccountsUseCase(repos.accounts),
+      create: new CreateAccountUseCase(repos.accounts, clock),
+      update: new UpdateAccountUseCase(repos.accounts, clock),
+      archive: new ArchiveAccountUseCase(repos.accounts, clock),
+      unarchive: new UnarchiveAccountUseCase(repos.accounts, clock),
+      remove: new DeleteAccountUseCase(repos.accounts),
+    },
+    monthlyFlows: {
+      getByMonth: new GetMonthlyFlowsUseCase(
+        repos.accounts,
+        repos.monthlyFlows,
+        repos.transactions,
+      ),
+      getHistory: new GetMonthlyFlowsHistoryUseCase(repos.monthlyFlows, clock),
+      upsert: new UpsertMonthlyFlowUseCase(monthlyFlowUnitOfWork, clock),
+    },
+  };
+}
