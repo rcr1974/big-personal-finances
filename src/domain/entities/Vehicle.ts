@@ -229,81 +229,69 @@ export function createVehicle(params: CreateVehicleParams): Vehicle {
   };
 }
 
-export function updateVehicle(
+function hasAnyVehicleChange(changes: UpdateVehicleChanges): boolean {
+  return Object.values(changes).some((value) => value !== undefined);
+}
+
+function resolveUpdatedVehicleIdentity(
+  vehicle: Vehicle,
+  changes: UpdateVehicleChanges,
+): Pick<
+  Vehicle,
+  "name" | "isinOrTicker" | "yahooTicker" | "type" | "institution"
+> {
+  return {
+    name:
+      changes.name !== undefined
+        ? normalizeRequiredText(
+            changes.name,
+            "name",
+            MAX_VEHICLE_NAME_LENGTH,
+            "El nombre es obligatorio.",
+          )
+        : vehicle.name,
+    isinOrTicker:
+      changes.isinOrTicker !== undefined
+        ? normalizeIsinOrTicker(changes.isinOrTicker)
+        : vehicle.isinOrTicker,
+    yahooTicker:
+      changes.yahooTicker !== undefined
+        ? normalizeYahooTicker(changes.yahooTicker)
+        : vehicle.yahooTicker,
+    type:
+      changes.type !== undefined
+        ? validateVehicleType(changes.type)
+        : vehicle.type,
+    institution:
+      changes.institution !== undefined
+        ? normalizeRequiredText(
+            changes.institution,
+            "institution",
+            MAX_VEHICLE_INSTITUTION_LENGTH,
+            "La entidad es obligatoria.",
+          )
+        : vehicle.institution,
+  };
+}
+
+function resolveUpdatedVehicleMetrics(
   vehicle: Vehicle,
   changes: UpdateVehicleChanges,
   nowIso: string,
-): Vehicle {
-  const hasAnyChange =
-    changes.name !== undefined ||
-    changes.isinOrTicker !== undefined ||
-    changes.yahooTicker !== undefined ||
-    changes.type !== undefined ||
-    changes.institution !== undefined ||
-    changes.initialValueCents !== undefined ||
-    changes.startMonth !== undefined ||
-    changes.infoUnits !== undefined ||
-    changes.infoUnitPriceCents !== undefined ||
-    changes.bucketKey !== undefined ||
-    changes.kidRiskLevel !== undefined;
-
-  if (!hasAnyChange) {
-    throw new ValidationError(
-      "Debe proporcionar al menos un campo para actualizar.",
-    );
-  }
-
-  const name =
-    changes.name !== undefined
-      ? normalizeRequiredText(
-          changes.name,
-          "name",
-          MAX_VEHICLE_NAME_LENGTH,
-          "El nombre es obligatorio.",
-        )
-      : vehicle.name;
-
-  const isinOrTicker =
-    changes.isinOrTicker !== undefined
-      ? normalizeIsinOrTicker(changes.isinOrTicker)
-      : vehicle.isinOrTicker;
-
-  const yahooTicker =
-    changes.yahooTicker !== undefined
-      ? normalizeYahooTicker(changes.yahooTicker)
-      : vehicle.yahooTicker;
-
-  const type =
-    changes.type !== undefined
-      ? validateVehicleType(changes.type)
-      : vehicle.type;
-
-  const institution =
-    changes.institution !== undefined
-      ? normalizeRequiredText(
-          changes.institution,
-          "institution",
-          MAX_VEHICLE_INSTITUTION_LENGTH,
-          "La entidad es obligatoria.",
-        )
-      : vehicle.institution;
-
-  const initialValueCents =
-    changes.initialValueCents !== undefined
-      ? parseNonNegativeMoney(changes.initialValueCents, "initialValueCents")
-          .cents
-      : vehicle.initialValueCents;
-
-  const startMonth =
-    changes.startMonth !== undefined
-      ? YearMonth.parse(changes.startMonth).toString()
-      : vehicle.startMonth;
-
+): Pick<
+  Vehicle,
+  | "initialValueCents"
+  | "startMonth"
+  | "infoUnits"
+  | "infoUnitPriceCents"
+  | "infoUpdatedAt"
+  | "bucketKey"
+  | "kidRiskLevel"
+> {
   const infoUnits =
     changes.infoUnits !== undefined
       ? normalizeInfoUnits(changes.infoUnits)
       : vehicle.infoUnits;
-
   const infoUnitPriceCents =
     changes.infoUnitPriceCents !== undefined
       ? normalizeInfoUnitPriceCents(changes.infoUnitPriceCents)
@@ -311,36 +299,51 @@ export function updateVehicle(
 
   const infoTouched =
     changes.infoUnits !== undefined || changes.infoUnitPriceCents !== undefined;
-  let infoUpdatedAt = vehicle.infoUpdatedAt;
-  if (infoTouched) {
-    infoUpdatedAt =
-      infoUnits === null && infoUnitPriceCents === null ? null : nowIso;
-  }
-
-  const bucketKey =
-    changes.bucketKey !== undefined
-      ? normalizeOptionalBucketKey(changes.bucketKey)
-      : vehicle.bucketKey;
-
-  const kidRiskLevel =
-    changes.kidRiskLevel !== undefined
-      ? normalizeOptionalKidRiskLevel(changes.kidRiskLevel)
-      : vehicle.kidRiskLevel;
+  const infoUpdatedAt = infoTouched
+    ? infoUnits === null && infoUnitPriceCents === null
+      ? null
+      : nowIso
+    : vehicle.infoUpdatedAt;
 
   return {
-    ...vehicle,
-    name,
-    isinOrTicker,
-    yahooTicker,
-    type,
-    institution,
-    initialValueCents,
-    startMonth,
+    initialValueCents:
+      changes.initialValueCents !== undefined
+        ? parseNonNegativeMoney(changes.initialValueCents, "initialValueCents")
+            .cents
+        : vehicle.initialValueCents,
+    startMonth:
+      changes.startMonth !== undefined
+        ? YearMonth.parse(changes.startMonth).toString()
+        : vehicle.startMonth,
     infoUnits,
     infoUnitPriceCents,
     infoUpdatedAt,
-    bucketKey,
-    kidRiskLevel,
+    bucketKey:
+      changes.bucketKey !== undefined
+        ? normalizeOptionalBucketKey(changes.bucketKey)
+        : vehicle.bucketKey,
+    kidRiskLevel:
+      changes.kidRiskLevel !== undefined
+        ? normalizeOptionalKidRiskLevel(changes.kidRiskLevel)
+        : vehicle.kidRiskLevel,
+  };
+}
+
+export function updateVehicle(
+  vehicle: Vehicle,
+  changes: UpdateVehicleChanges,
+  nowIso: string,
+): Vehicle {
+  if (!hasAnyVehicleChange(changes)) {
+    throw new ValidationError(
+      "Debe proporcionar al menos un campo para actualizar.",
+    );
+  }
+
+  return {
+    ...vehicle,
+    ...resolveUpdatedVehicleIdentity(vehicle, changes),
+    ...resolveUpdatedVehicleMetrics(vehicle, changes, nowIso),
     updatedAt: nowIso,
   };
 }

@@ -203,6 +203,94 @@ function createDefaultYahooChartClient(): YahooChartClient {
   };
 }
 
+function validateDailySeriesQuery(query: MarketDailySeriesQuery): {
+  readonly symbol: string;
+  readonly period1: Date;
+  readonly period2: Date;
+} {
+  const parsedSymbol = YahooTickerSchema.safeParse(query.symbol);
+  if (!parsedSymbol.success) {
+    throw new ValidationError(
+      parsedSymbol.error.issues[0]?.message ??
+        "Formato de ticker Yahoo no válido.",
+      { field: "symbol" },
+    );
+  }
+
+  if (
+    !IsoDateSchema.safeParse(query.fromDate).success ||
+    !IsoDateSchema.safeParse(query.toDate).success ||
+    query.fromDate > query.toDate
+  ) {
+    throw new ValidationError(
+      "El rango de fechas solicitado para Yahoo Finance no es válido.",
+      { fromDate: query.fromDate, toDate: query.toDate },
+    );
+  }
+
+  const period1 = new Date(`${query.fromDate}T00:00:00.000Z`);
+  const period2 = new Date(`${query.toDate}T00:00:00.000Z`);
+  // period2 inclusivo: avanzamos 1 día natural UTC para incluir las cotizaciones de toDate
+  period2.setUTCDate(period2.getUTCDate() + 1);
+
+  return { symbol: parsedSymbol.data, period1, period2 };
+}
+
+function mapChartMeta(
+  rawMeta: YahooChartMetaLike | null | undefined,
+  fallbackSymbol: string,
+): MarketDailySeries["meta"] {
+  const resolvedSymbol =
+    normalizeOptionalString(
+      rawMeta?.symbol,
+      MAX_META_SYMBOL_LENGTH,
+    )?.toUpperCase() ?? fallbackSymbol;
+  const shortName =
+    normalizeOptionalString(rawMeta?.shortName, MAX_META_SHORT_NAME_LENGTH) ??
+    normalizeOptionalString(rawMeta?.longName, MAX_META_SHORT_NAME_LENGTH);
+  const exchangeName =
+    normalizeOptionalString(
+      rawMeta?.exchangeName,
+      MAX_META_EXCHANGE_NAME_LENGTH,
+    ) ??
+    normalizeOptionalString(
+      rawMeta?.fullExchangeName,
+      MAX_META_EXCHANGE_NAME_LENGTH,
+    );
+  const currency =
+    normalizeOptionalString(
+      rawMeta?.currency,
+      MAX_META_CURRENCY_LENGTH,
+    )?.toUpperCase() ?? null;
+
+  return {
+    symbol: resolvedSymbol,
+    shortName,
+    exchangeName,
+    currency,
+  };
+}
+
+function mapChartQuotes(
+  rawQuotes: readonly YahooChartQuoteLike[] | null | undefined,
+): MarketDailyQuote[] {
+  const quotes: MarketDailyQuote[] = [];
+  for (const rawQuote of rawQuotes ?? []) {
+    const date = formatUtcIsoDate(rawQuote.date);
+    if (date === null) {
+      continue;
+    }
+    const closePrice =
+      normalizePositivePriceToText(rawQuote.adjclose) ??
+      normalizePositivePriceToText(rawQuote.close);
+    if (closePrice === null) {
+      continue;
+    }
+    quotes.push({ date, closePrice });
+  }
+  return quotes;
+}
+
 export class YahooFinanceMarketDataProvider implements MarketDataProvider {
   private readonly client: YahooChartClient;
   private readonly timeoutMs: number;
@@ -215,32 +303,7 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
   async fetchDailySeries(
     query: MarketDailySeriesQuery,
   ): Promise<MarketDailySeries> {
-    const parsedSymbol = YahooTickerSchema.safeParse(query.symbol);
-    if (!parsedSymbol.success) {
-      throw new ValidationError(
-        parsedSymbol.error.issues[0]?.message ??
-          "Formato de ticker Yahoo no válido.",
-        { field: "symbol" },
-      );
-    }
-
-    if (
-      !IsoDateSchema.safeParse(query.fromDate).success ||
-      !IsoDateSchema.safeParse(query.toDate).success ||
-      query.fromDate > query.toDate
-    ) {
-      throw new ValidationError(
-        "El rango de fechas solicitado para Yahoo Finance no es válido.",
-        { fromDate: query.fromDate, toDate: query.toDate },
-      );
-    }
-
-    const symbol = parsedSymbol.data;
-    const period1 = new Date(`${query.fromDate}T00:00:00.000Z`);
-    const period2 = new Date(`${query.toDate}T00:00:00.000Z`);
-    // period2 inclusivo: avanzamos 1 día natural UTC para incluir las cotizaciones de toDate
-    period2.setUTCDate(period2.getUTCDate() + 1);
-
+    const { symbol, period1, period2 } = validateDailySeriesQuery(query);
     const abortController = new AbortController();
     let timerId: ReturnType<typeof setTimeout> | undefined;
 
@@ -254,16 +317,8 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
     try {
       const requestPromise = this.client.chart(
         symbol,
-        {
-          period1,
-          period2,
-          interval: "1d",
-        },
-        {
-          fetchOptions: {
-            signal: abortController.signal,
-          },
-        },
+        { period1, period2, interval: "1d" },
+        { fetchOptions: { signal: abortController.signal } },
       );
 
       // Evita UnhandledPromiseRejection si gana el timeout y el fetch abortado rechaza después
@@ -271,59 +326,9 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
 
       const response = await Promise.race([requestPromise, timeoutPromise]);
 
-      const rawMeta = response?.meta ?? null;
-      const resolvedSymbol =
-        normalizeOptionalString(
-          rawMeta?.symbol,
-          MAX_META_SYMBOL_LENGTH,
-        )?.toUpperCase() ?? symbol;
-      const shortName =
-        normalizeOptionalString(
-          rawMeta?.shortName,
-          MAX_META_SHORT_NAME_LENGTH,
-        ) ??
-        normalizeOptionalString(
-          rawMeta?.longName,
-          MAX_META_SHORT_NAME_LENGTH,
-        );
-      const exchangeName =
-        normalizeOptionalString(
-          rawMeta?.exchangeName,
-          MAX_META_EXCHANGE_NAME_LENGTH,
-        ) ??
-        normalizeOptionalString(
-          rawMeta?.fullExchangeName,
-          MAX_META_EXCHANGE_NAME_LENGTH,
-        );
-      const currency =
-        normalizeOptionalString(
-          rawMeta?.currency,
-          MAX_META_CURRENCY_LENGTH,
-        )?.toUpperCase() ?? null;
-
-      const quotes: MarketDailyQuote[] = [];
-      for (const rawQuote of response?.quotes ?? []) {
-        const date = formatUtcIsoDate(rawQuote.date);
-        if (date === null) {
-          continue;
-        }
-        const closePrice =
-          normalizePositivePriceToText(rawQuote.adjclose) ??
-          normalizePositivePriceToText(rawQuote.close);
-        if (closePrice === null) {
-          continue;
-        }
-        quotes.push({ date, closePrice });
-      }
-
       return {
-        meta: {
-          symbol: resolvedSymbol,
-          shortName,
-          exchangeName,
-          currency,
-        },
-        quotes,
+        meta: mapChartMeta(response?.meta, symbol),
+        quotes: mapChartQuotes(response?.quotes),
       };
     } catch (error) {
       throw mapProviderError(error, symbol);

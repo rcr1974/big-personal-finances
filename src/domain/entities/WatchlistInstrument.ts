@@ -263,128 +263,134 @@ export function createWatchlistInstrument(
   };
 }
 
+function hasAnyWatchlistScalarChange(
+  changes: UpdateWatchlistInstrumentChanges,
+): boolean {
+  return Object.values(changes).some((value) => value !== undefined);
+}
+
+function resolveUpdatedWatchlistIdentity(
+  instrument: WatchlistInstrument,
+  changes: UpdateWatchlistInstrumentChanges,
+): Pick<
+  WatchlistInstrument,
+  "name" | "isin" | "ticker" | "yahooTicker" | "morningstarId" | "type"
+> {
+  return {
+    name:
+      changes.name !== undefined
+        ? normalizeRequiredName(changes.name)
+        : instrument.name,
+    isin:
+      changes.isin !== undefined
+        ? normalizeOptionalText(changes.isin, "isin", MAX_ISIN_LENGTH, true)
+        : instrument.isin,
+    ticker:
+      changes.ticker !== undefined
+        ? normalizeOptionalText(
+            changes.ticker,
+            "ticker",
+            MAX_TICKER_LENGTH,
+            true,
+          )
+        : instrument.ticker,
+    yahooTicker:
+      changes.yahooTicker !== undefined
+        ? normalizeYahooTicker(changes.yahooTicker)
+        : instrument.yahooTicker,
+    morningstarId:
+      changes.morningstarId !== undefined
+        ? normalizeOptionalText(
+            changes.morningstarId,
+            "morningstarId",
+            MAX_MORNINGSTAR_ID_LENGTH,
+            true,
+          )
+        : instrument.morningstarId,
+    type:
+      changes.type !== undefined
+        ? validateInstrumentType(changes.type)
+        : instrument.type,
+  };
+}
+
+function resolveUpdatedWatchlistMetadata(
+  instrument: WatchlistInstrument,
+  changes: UpdateWatchlistInstrumentChanges,
+): Pick<
+  WatchlistInstrument,
+  | "assetManager"
+  | "terBps"
+  | "benchmarkInstrumentId"
+  | "benchmarkLabel"
+  | "linkedVehicleId"
+  | "description"
+  | "notes"
+> {
+  return {
+    assetManager:
+      changes.assetManager !== undefined
+        ? normalizeOptionalText(
+            changes.assetManager,
+            "assetManager",
+            MAX_ASSET_MANAGER_LENGTH,
+          )
+        : instrument.assetManager,
+    terBps:
+      changes.terBps !== undefined
+        ? validateTerBps(changes.terBps)
+        : instrument.terBps,
+    benchmarkInstrumentId:
+      changes.benchmarkInstrumentId !== undefined
+        ? validateBenchmarkReference(
+            instrument.id,
+            changes.benchmarkInstrumentId,
+          )
+        : instrument.benchmarkInstrumentId,
+    benchmarkLabel:
+      changes.benchmarkLabel !== undefined
+        ? normalizeOptionalText(
+            changes.benchmarkLabel,
+            "benchmarkLabel",
+            MAX_BENCHMARK_LABEL_LENGTH,
+          )
+        : instrument.benchmarkLabel,
+    linkedVehicleId:
+      changes.linkedVehicleId !== undefined
+        ? changes.linkedVehicleId
+        : instrument.linkedVehicleId,
+    description:
+      changes.description !== undefined
+        ? normalizeOptionalText(
+            changes.description,
+            "description",
+            MAX_LONG_TEXT_LENGTH,
+          )
+        : instrument.description,
+    notes:
+      changes.notes !== undefined
+        ? normalizeOptionalText(changes.notes, "notes", MAX_LONG_TEXT_LENGTH)
+        : instrument.notes,
+  };
+}
+
 export function updateWatchlistInstrument(
   instrument: WatchlistInstrument,
   changes: UpdateWatchlistInstrumentChanges,
   nowIso: string,
   options?: UpdateWatchlistInstrumentOptions,
 ): WatchlistInstrument {
-  const hasScalarChange =
-    changes.name !== undefined ||
-    changes.isin !== undefined ||
-    changes.ticker !== undefined ||
-    changes.yahooTicker !== undefined ||
-    changes.morningstarId !== undefined ||
-    changes.type !== undefined ||
-    changes.assetManager !== undefined ||
-    changes.terBps !== undefined ||
-    changes.benchmarkInstrumentId !== undefined ||
-    changes.benchmarkLabel !== undefined ||
-    changes.linkedVehicleId !== undefined ||
-    changes.description !== undefined ||
-    changes.notes !== undefined;
-
-  if (!hasScalarChange && !options?.allowNoScalarChanges) {
+  if (
+    !hasAnyWatchlistScalarChange(changes) &&
+    !options?.allowNoScalarChanges
+  ) {
     throw new ValidationError("Debe indicar al menos un campo a actualizar.");
   }
 
-  const name =
-    changes.name !== undefined
-      ? normalizeRequiredName(changes.name)
-      : instrument.name;
-
-  const isin =
-    changes.isin !== undefined
-      ? normalizeOptionalText(changes.isin, "isin", MAX_ISIN_LENGTH, true)
-      : instrument.isin;
-
-  const ticker =
-    changes.ticker !== undefined
-      ? normalizeOptionalText(changes.ticker, "ticker", MAX_TICKER_LENGTH, true)
-      : instrument.ticker;
-
-  const yahooTicker =
-    changes.yahooTicker !== undefined
-      ? normalizeYahooTicker(changes.yahooTicker)
-      : instrument.yahooTicker;
-
-  const morningstarId =
-    changes.morningstarId !== undefined
-      ? normalizeOptionalText(
-          changes.morningstarId,
-          "morningstarId",
-          MAX_MORNINGSTAR_ID_LENGTH,
-          true,
-        )
-      : instrument.morningstarId;
-
-  const type =
-    changes.type !== undefined
-      ? validateInstrumentType(changes.type)
-      : instrument.type;
-
-  const assetManager =
-    changes.assetManager !== undefined
-      ? normalizeOptionalText(
-          changes.assetManager,
-          "assetManager",
-          MAX_ASSET_MANAGER_LENGTH,
-        )
-      : instrument.assetManager;
-
-  const terBps =
-    changes.terBps !== undefined
-      ? validateTerBps(changes.terBps)
-      : instrument.terBps;
-
-  const benchmarkInstrumentId =
-    changes.benchmarkInstrumentId !== undefined
-      ? validateBenchmarkReference(instrument.id, changes.benchmarkInstrumentId)
-      : instrument.benchmarkInstrumentId;
-
-  const benchmarkLabel =
-    changes.benchmarkLabel !== undefined
-      ? normalizeOptionalText(
-          changes.benchmarkLabel,
-          "benchmarkLabel",
-          MAX_BENCHMARK_LABEL_LENGTH,
-        )
-      : instrument.benchmarkLabel;
-
-  const linkedVehicleId =
-    changes.linkedVehicleId !== undefined
-      ? changes.linkedVehicleId
-      : instrument.linkedVehicleId;
-
-  const description =
-    changes.description !== undefined
-      ? normalizeOptionalText(
-          changes.description,
-          "description",
-          MAX_LONG_TEXT_LENGTH,
-        )
-      : instrument.description;
-
-  const notes =
-    changes.notes !== undefined
-      ? normalizeOptionalText(changes.notes, "notes", MAX_LONG_TEXT_LENGTH)
-      : instrument.notes;
-
   return {
     ...instrument,
-    name,
-    isin,
-    ticker,
-    yahooTicker,
-    morningstarId,
-    type,
-    assetManager,
-    terBps,
-    benchmarkInstrumentId,
-    benchmarkLabel,
-    linkedVehicleId,
-    description,
-    notes,
+    ...resolveUpdatedWatchlistIdentity(instrument, changes),
+    ...resolveUpdatedWatchlistMetadata(instrument, changes),
     updatedAt: nowIso,
   };
 }

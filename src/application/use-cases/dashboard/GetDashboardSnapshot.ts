@@ -312,14 +312,14 @@ export class GetDashboardSnapshotUseCase {
     };
 
     const asOfBalances = getBalancesForMonth(asOfMonth);
-    const portfolioOverview = PortfolioCalculator.calculatePortfolioOverview(
+    const portfolioOverview = PortfolioCalculator.calculatePortfolioOverview({
       vehicles,
       valuations,
       transactions,
       asOfMonth,
       range,
-      true,
-    );
+      includeArchived: true,
+    });
 
     const portfolioHistoryByMonth = new Map<string, PortfolioHistoryPointDto>();
     for (const point of portfolioOverview.portfolioHistory) {

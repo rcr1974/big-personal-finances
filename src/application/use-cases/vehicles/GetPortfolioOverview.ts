@@ -67,14 +67,14 @@ export class GetPortfolioOverviewUseCase {
         ),
       ]);
 
-    return PortfolioCalculator.calculatePortfolioOverview(
+    return PortfolioCalculator.calculatePortfolioOverview({
       vehicles,
       valuations,
       transactions,
-      targetMonth,
+      asOfMonth: targetMonth,
       range,
       includeArchived,
-      { historyVehicleIds },
-    );
+      historyVehicleIds,
+    });
   }
 }

@@ -48,12 +48,10 @@ function nonEmptyQueryParam(value: string | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-export function createWatchlistRoutes(
+function registerStaticWatchlistRoutes(
+  router: Hono<AppEnv>,
   useCases: WatchlistUseCases,
-): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
-
-  // Rutas estáticas antes que rutas parametrizadas /:id
+): void {
   router.get("/", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.list.execute(userId);
@@ -97,8 +95,12 @@ export function createWatchlistRoutes(
     );
     return c.json(UpsertAnnualReturnsByYearResponseSchema.parse(result), 200);
   });
+}
 
-  // Rutas parametrizadas por instrumento /:id
+function registerWatchlistItemRoutes(
+  router: Hono<AppEnv>,
+  useCases: WatchlistUseCases,
+): void {
   router.get("/:id/detail", async (c) => {
     const userId = c.get("userId");
     const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
@@ -201,6 +203,16 @@ export function createWatchlistRoutes(
     await useCases.remove.execute(userId, instrumentId);
     return c.body(null, 204);
   });
+}
+
+export function createWatchlistRoutes(
+  useCases: WatchlistUseCases,
+): Hono<AppEnv> {
+  const router = new Hono<AppEnv>();
+
+  // Rutas estáticas antes que rutas parametrizadas /:id
+  registerStaticWatchlistRoutes(router, useCases);
+  registerWatchlistItemRoutes(router, useCases);
 
   return router;
 }
