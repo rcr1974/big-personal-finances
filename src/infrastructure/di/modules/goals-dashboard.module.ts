@@ -38,47 +38,36 @@ export function createGoalsDashboardModule(deps: GoalsDashboardModuleDeps): {
 } {
   const { clock, repos } = deps;
 
+  const goalContextDeps = {
+    accountRepository: repos.accounts,
+    monthlyFlowRepository: repos.monthlyFlows,
+    vehicleRepository: repos.vehicles,
+    valuationRepository: repos.valuations,
+    transactionRepository: repos.transactions,
+    clock,
+  };
+
   return {
     goals: {
-      getAnnual: new GetAnnualGoalsUseCase(
-        repos.goals,
-        repos.accounts,
-        repos.monthlyFlows,
-        repos.vehicles,
-        repos.valuations,
-        repos.transactions,
-        clock,
-      ),
-      create: new CreateGoalUseCase(
-        repos.goals,
-        repos.accounts,
-        repos.monthlyFlows,
-        repos.vehicles,
-        repos.valuations,
-        repos.transactions,
-        clock,
-      ),
-      update: new UpdateGoalUseCase(
-        repos.goals,
-        repos.accounts,
-        repos.monthlyFlows,
-        repos.vehicles,
-        repos.valuations,
-        repos.transactions,
-        clock,
-      ),
+      getAnnual: new GetAnnualGoalsUseCase({
+        ...goalContextDeps,
+        goalRepository: repos.goals,
+      }),
+      create: new CreateGoalUseCase({
+        ...goalContextDeps,
+        goalRepository: repos.goals,
+      }),
+      update: new UpdateGoalUseCase({
+        ...goalContextDeps,
+        goalRepository: repos.goals,
+      }),
       remove: new DeleteGoalUseCase(repos.goals),
     },
     dashboard: {
-      getSnapshot: new GetDashboardSnapshotUseCase(
-        repos.accounts,
-        repos.monthlyFlows,
-        repos.vehicles,
-        repos.valuations,
-        repos.transactions,
-        repos.goals,
-        clock,
-      ),
+      getSnapshot: new GetDashboardSnapshotUseCase({
+        ...goalContextDeps,
+        goalRepository: repos.goals,
+      }),
     },
   };
 }

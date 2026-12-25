@@ -60,23 +60,23 @@ export function createMonthlyCloseModule(
   }));
 
   return {
-    getDraft: new GetMonthlyCloseDraftUseCase(
-      repos.accounts,
-      repos.monthlyFlows,
-      repos.vehicles,
-      repos.valuations,
-      repos.transactions,
+    getDraft: new GetMonthlyCloseDraftUseCase({
+      accountRepository: repos.accounts,
+      monthlyFlowRepository: repos.monthlyFlows,
+      vehicleRepository: repos.vehicles,
+      valuationRepository: repos.valuations,
+      transactionRepository: repos.transactions,
       clock,
-    ),
-    preview: new PreviewMonthlyCloseUseCase(
-      repos.accounts,
-      repos.monthlyFlows,
-      repos.vehicles,
-      repos.valuations,
-      repos.transactions,
-      repos.appSettings,
+    }),
+    preview: new PreviewMonthlyCloseUseCase({
+      accountRepository: repos.accounts,
+      monthlyFlowRepository: repos.monthlyFlows,
+      vehicleRepository: repos.vehicles,
+      valuationRepository: repos.valuations,
+      transactionRepository: repos.transactions,
+      appSettingsRepository: repos.appSettings,
       clock,
-    ),
+    }),
     saveDraft: new SaveMonthlyCloseDraftUseCase(monthlyCloseUnitOfWork, clock),
     execute: new ExecuteMonthlyCloseUseCase(monthlyCloseUnitOfWork, clock),
     closeEmpty: new CloseEmptyMonthUseCase(monthlyCloseUnitOfWork, clock),

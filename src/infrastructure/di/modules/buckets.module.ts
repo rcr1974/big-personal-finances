@@ -45,15 +45,15 @@ export function createBucketsModule(deps: BucketsModuleDeps): BucketsUseCases {
   }));
 
   return {
-    getOverview: new GetBucketsOverviewUseCase(
-      repos.accounts,
-      repos.monthlyFlows,
-      repos.vehicles,
-      repos.valuations,
-      repos.transactions,
-      repos.bucketTargets,
+    getOverview: new GetBucketsOverviewUseCase({
+      accountRepository: repos.accounts,
+      monthlyFlowRepository: repos.monthlyFlows,
+      vehicleRepository: repos.vehicles,
+      valuationRepository: repos.valuations,
+      transactionRepository: repos.transactions,
+      bucketTargetRepository: repos.bucketTargets,
       clock,
-    ),
+    }),
     updateTargets: new UpdateBucketTargetsUseCase(bucketsUnitOfWork, clock),
     bulkAssign: new BulkAssignBucketsUseCase(bucketsUnitOfWork, clock),
   };

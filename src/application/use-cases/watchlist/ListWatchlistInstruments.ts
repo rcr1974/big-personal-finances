@@ -1,3 +1,10 @@
+import { EnsureWatchlistBenchmarkUseCase } from "@/application/use-cases/watchlist/EnsureWatchlistBenchmark";
+import {
+  buildPortfolioMatchIndex,
+  resolvePortfolioMatch,
+  sortWatchlistInstruments,
+  toWatchlistInstrumentDto,
+} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
 import type { WatchlistLink } from "@/domain/entities/WatchlistLink";
 import type { WatchlistTag } from "@/domain/entities/WatchlistTag";
 import type {
@@ -9,43 +16,26 @@ import type {
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { ListWatchlistInstrumentsResponseDto } from "@/shared/contracts/watchlist.contract";
-import { EnsureWatchlistBenchmarkUseCase } from "@/application/use-cases/watchlist/EnsureWatchlistBenchmark";
-import {
-  buildPortfolioMatchIndex,
-  resolvePortfolioMatch,
-  sortWatchlistInstruments,
-  toWatchlistInstrumentDto,
-} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
+
+export interface ListWatchlistInstrumentsDeps {
+  readonly ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase;
+  readonly instrumentRepository: WatchlistInstrumentRepository;
+  readonly linkRepository: WatchlistLinkRepository;
+  readonly tagRepository: WatchlistTagRepository;
+  readonly annualReturnRepository: WatchlistAnnualReturnRepository;
+  readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
+  readonly vehicleRepository: VehicleRepository;
+}
 
 export class ListWatchlistInstrumentsUseCase {
-  private readonly ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase;
-  private readonly instrumentRepository: WatchlistInstrumentRepository;
-  private readonly linkRepository: WatchlistLinkRepository;
-  private readonly tagRepository: WatchlistTagRepository;
-  private readonly annualReturnRepository: WatchlistAnnualReturnRepository;
-  private readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
-  private readonly vehicleRepository: VehicleRepository;
+  private readonly deps: ListWatchlistInstrumentsDeps;
 
-  constructor(
-    ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase,
-    instrumentRepository: WatchlistInstrumentRepository,
-    linkRepository: WatchlistLinkRepository,
-    tagRepository: WatchlistTagRepository,
-    annualReturnRepository: WatchlistAnnualReturnRepository,
-    monthlyReturnRepository: WatchlistMonthlyReturnRepository,
-    vehicleRepository: VehicleRepository,
-  ) {
-    this.ensureWatchlistBenchmark = ensureWatchlistBenchmark;
-    this.instrumentRepository = instrumentRepository;
-    this.linkRepository = linkRepository;
-    this.tagRepository = tagRepository;
-    this.annualReturnRepository = annualReturnRepository;
-    this.monthlyReturnRepository = monthlyReturnRepository;
-    this.vehicleRepository = vehicleRepository;
+  constructor(deps: ListWatchlistInstrumentsDeps) {
+    this.deps = deps;
   }
 
   async execute(userId: string): Promise<ListWatchlistInstrumentsResponseDto> {
-    await this.ensureWatchlistBenchmark.execute(userId);
+    await this.deps.ensureWatchlistBenchmark.execute(userId);
 
     const [
       instruments,
@@ -55,18 +45,17 @@ export class ListWatchlistInstrumentsUseCase {
       monthlyStatsByInstrument,
       vehicles,
     ] = await Promise.all([
-      this.instrumentRepository.findAll(userId),
-      this.linkRepository.findAll(userId),
-      this.tagRepository.findAll(userId),
-      this.annualReturnRepository.getStatsByInstrument(userId),
-      this.monthlyReturnRepository.getStatsByInstrument(userId),
-      this.vehicleRepository.findAll(userId, { includeArchived: true }),
+      this.deps.instrumentRepository.findAll(userId),
+      this.deps.linkRepository.findAll(userId),
+      this.deps.tagRepository.findAll(userId),
+      this.deps.annualReturnRepository.getStatsByInstrument(userId),
+      this.deps.monthlyReturnRepository.getStatsByInstrument(userId),
+      this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
     ]);
 
-    const nameById = new Map<string, string>();
-    for (const instrument of instruments) {
-      nameById.set(instrument.id, instrument.name);
-    }
+    const nameById = new Map(
+      instruments.map((instrument) => [instrument.id, instrument.name]),
+    );
 
     const linksByInstrument = new Map<string, WatchlistLink[]>();
     for (const link of links) {

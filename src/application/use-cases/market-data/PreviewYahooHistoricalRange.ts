@@ -24,64 +24,156 @@ import {
 
 const MAX_MONTHLY_RANGE_MONTHS = 600;
 
-export class PreviewYahooHistoricalRangeUseCase {
-  private readonly analysisInstruments: Pick<
-    AnalysisInstrumentRepository,
-    "findById"
-  >;
-  private readonly instrumentAnnualReturns: Pick<
+export interface PreviewYahooHistoricalRangeDeps {
+  readonly analysisInstruments: Pick<AnalysisInstrumentRepository, "findById">;
+  readonly instrumentAnnualReturns: Pick<
     InstrumentAnnualReturnRepository,
     "findByInstrument"
   >;
-  private readonly instrumentMonthlyReturns: Pick<
+  readonly instrumentMonthlyReturns: Pick<
     InstrumentMonthlyReturnRepository,
     "findByInstrument"
   >;
-  private readonly watchlistInstruments: Pick<
+  readonly watchlistInstruments: Pick<
     WatchlistInstrumentRepository,
     "findById"
   >;
-  private readonly watchlistAnnualReturns: Pick<
+  readonly watchlistAnnualReturns: Pick<
     WatchlistAnnualReturnRepository,
     "findByInstrument"
   >;
-  private readonly watchlistMonthlyReturns: Pick<
+  readonly watchlistMonthlyReturns: Pick<
     WatchlistMonthlyReturnRepository,
     "findByInstrument"
   >;
-  private readonly marketDataProvider: MarketDataProvider;
-  private readonly clock: Clock;
+  readonly marketDataProvider: MarketDataProvider;
+  readonly clock: Clock;
+}
 
-  constructor(
-    analysisInstruments: Pick<AnalysisInstrumentRepository, "findById">,
-    instrumentAnnualReturns: Pick<
-      InstrumentAnnualReturnRepository,
-      "findByInstrument"
-    >,
-    instrumentMonthlyReturns: Pick<
-      InstrumentMonthlyReturnRepository,
-      "findByInstrument"
-    >,
-    watchlistInstruments: Pick<WatchlistInstrumentRepository, "findById">,
-    watchlistAnnualReturns: Pick<
-      WatchlistAnnualReturnRepository,
-      "findByInstrument"
-    >,
-    watchlistMonthlyReturns: Pick<
-      WatchlistMonthlyReturnRepository,
-      "findByInstrument"
-    >,
-    marketDataProvider: MarketDataProvider,
-    clock: Clock,
-  ) {
-    this.analysisInstruments = analysisInstruments;
-    this.instrumentAnnualReturns = instrumentAnnualReturns;
-    this.instrumentMonthlyReturns = instrumentMonthlyReturns;
-    this.watchlistInstruments = watchlistInstruments;
-    this.watchlistAnnualReturns = watchlistAnnualReturns;
-    this.watchlistMonthlyReturns = watchlistMonthlyReturns;
-    this.marketDataProvider = marketDataProvider;
-    this.clock = clock;
+type ParsedRangeInput = ReturnType<typeof PreviewYahooRangeInputSchema.parse>;
+
+export class PreviewYahooHistoricalRangeUseCase {
+  private readonly deps: PreviewYahooHistoricalRangeDeps;
+
+  constructor(deps: PreviewYahooHistoricalRangeDeps) {
+    this.deps = deps;
+  }
+
+  private async previewMonthlyRange(
+    userId: string,
+    instrumentName: string,
+    parsed: Extract<ParsedRangeInput, { granularity: "monthly" }>,
+  ): Promise<PreviewYahooRangeResponseDto> {
+    const fromYm = YearMonth.parse(parsed.fromMonth);
+    const toYm = YearMonth.parse(parsed.toMonth);
+    if (fromYm.rangeTo(toYm).length > MAX_MONTHLY_RANGE_MONTHS) {
+      throw new ValidationError(
+        `El rango máximo por consulta mensual es de ${MAX_MONTHLY_RANGE_MONTHS} meses (50 años).`,
+        { fromMonth: parsed.fromMonth, toMonth: parsed.toMonth },
+      );
+    }
+
+    const window = MarketHistoryAggregator.resolveMonthlyRangeWindow(
+      parsed.fromMonth,
+      parsed.toMonth,
+      this.deps.clock,
+    );
+
+    const [series, existingRows] = await Promise.all([
+      this.deps.marketDataProvider.fetchDailySeries({
+        symbol: parsed.yahooTicker,
+        fromDate: window.fromDate,
+        toDate: window.toDate,
+      }),
+      parsed.scope === "analysis"
+        ? this.deps.instrumentMonthlyReturns.findByInstrument(
+            userId,
+            parsed.instrumentId,
+          )
+        : this.deps.watchlistMonthlyReturns.findByInstrument(
+            userId,
+            parsed.instrumentId,
+          ),
+    ]);
+
+    const existingMonthlyByPeriod = new Map<string, ExistingMonthlyRecord>(
+      existingRows.map((row) => [
+        row.yearMonth,
+        {
+          closePrice: row.closePrice,
+          returnBps: row.returnBps,
+          source: row.source,
+        },
+      ]),
+    );
+
+    const preview = MarketHistoryAggregator.buildMonthlyRangePreview({
+      series,
+      fromMonth: parsed.fromMonth,
+      toMonth: parsed.toMonth,
+      clock: this.deps.clock,
+      existingMonthlyByPeriod,
+    });
+
+    return PreviewYahooRangeResponseSchema.parse({
+      scope: parsed.scope,
+      instrumentId: parsed.instrumentId,
+      instrumentName,
+      granularity: "monthly",
+      ...preview,
+    });
+  }
+
+  private async previewAnnualRange(
+    userId: string,
+    instrumentName: string,
+    parsed: Extract<ParsedRangeInput, { granularity: "annual" }>,
+  ): Promise<PreviewYahooRangeResponseDto> {
+    const window = MarketHistoryAggregator.resolveAnnualRangeWindow(
+      parsed.fromYear,
+      parsed.toYear,
+      this.deps.clock,
+    );
+
+    const [series, existingRows] = await Promise.all([
+      this.deps.marketDataProvider.fetchDailySeries({
+        symbol: parsed.yahooTicker,
+        fromDate: window.fromDate,
+        toDate: window.toDate,
+      }),
+      parsed.scope === "analysis"
+        ? this.deps.instrumentAnnualReturns.findByInstrument(
+            userId,
+            parsed.instrumentId,
+          )
+        : this.deps.watchlistAnnualReturns.findByInstrument(
+            userId,
+            parsed.instrumentId,
+          ),
+    ]);
+
+    const existingAnnualByYear = new Map<number, ExistingAnnualRecord>(
+      existingRows.map((row) => [
+        row.year,
+        { returnBps: row.returnBps, source: row.source },
+      ]),
+    );
+
+    const preview = MarketHistoryAggregator.buildAnnualRangePreview({
+      series,
+      fromYear: parsed.fromYear,
+      toYear: parsed.toYear,
+      clock: this.deps.clock,
+      existingAnnualByYear,
+    });
+
+    return PreviewYahooRangeResponseSchema.parse({
+      scope: parsed.scope,
+      instrumentId: parsed.instrumentId,
+      instrumentName,
+      granularity: "annual",
+      ...preview,
+    });
   }
 
   async execute(
@@ -92,8 +184,14 @@ export class PreviewYahooHistoricalRangeUseCase {
 
     const instrument =
       parsed.scope === "analysis"
-        ? await this.analysisInstruments.findById(userId, parsed.instrumentId)
-        : await this.watchlistInstruments.findById(userId, parsed.instrumentId);
+        ? await this.deps.analysisInstruments.findById(
+            userId,
+            parsed.instrumentId,
+          )
+        : await this.deps.watchlistInstruments.findById(
+            userId,
+            parsed.instrumentId,
+          );
 
     if (instrument === null) {
       throw new NotFoundError(
@@ -105,109 +203,9 @@ export class PreviewYahooHistoricalRangeUseCase {
     }
 
     if (parsed.granularity === "monthly") {
-      const fromYm = YearMonth.parse(parsed.fromMonth);
-      const toYm = YearMonth.parse(parsed.toMonth);
-      if (fromYm.rangeTo(toYm).length > MAX_MONTHLY_RANGE_MONTHS) {
-        throw new ValidationError(
-          `El rango máximo por consulta mensual es de ${MAX_MONTHLY_RANGE_MONTHS} meses (50 años).`,
-          { fromMonth: parsed.fromMonth, toMonth: parsed.toMonth },
-        );
-      }
-
-      const window = MarketHistoryAggregator.resolveMonthlyRangeWindow(
-        parsed.fromMonth,
-        parsed.toMonth,
-        this.clock,
-      );
-
-      const [series, existingRows] = await Promise.all([
-        this.marketDataProvider.fetchDailySeries({
-          symbol: parsed.yahooTicker,
-          fromDate: window.fromDate,
-          toDate: window.toDate,
-        }),
-        parsed.scope === "analysis"
-          ? this.instrumentMonthlyReturns.findByInstrument(
-              userId,
-              parsed.instrumentId,
-            )
-          : this.watchlistMonthlyReturns.findByInstrument(
-              userId,
-              parsed.instrumentId,
-            ),
-      ]);
-
-      const existingMonthlyByPeriod = new Map<string, ExistingMonthlyRecord>();
-      for (const row of existingRows) {
-        existingMonthlyByPeriod.set(row.yearMonth, {
-          closePrice: row.closePrice,
-          returnBps: row.returnBps,
-          source: row.source,
-        });
-      }
-
-      const preview = MarketHistoryAggregator.buildMonthlyRangePreview({
-        series,
-        fromMonth: parsed.fromMonth,
-        toMonth: parsed.toMonth,
-        clock: this.clock,
-        existingMonthlyByPeriod,
-      });
-
-      return PreviewYahooRangeResponseSchema.parse({
-        scope: parsed.scope,
-        instrumentId: parsed.instrumentId,
-        instrumentName: instrument.name,
-        granularity: "monthly",
-        ...preview,
-      });
+      return this.previewMonthlyRange(userId, instrument.name, parsed);
     }
 
-    const window = MarketHistoryAggregator.resolveAnnualRangeWindow(
-      parsed.fromYear,
-      parsed.toYear,
-      this.clock,
-    );
-
-    const [series, existingRows] = await Promise.all([
-      this.marketDataProvider.fetchDailySeries({
-        symbol: parsed.yahooTicker,
-        fromDate: window.fromDate,
-        toDate: window.toDate,
-      }),
-      parsed.scope === "analysis"
-        ? this.instrumentAnnualReturns.findByInstrument(
-            userId,
-            parsed.instrumentId,
-          )
-        : this.watchlistAnnualReturns.findByInstrument(
-            userId,
-            parsed.instrumentId,
-          ),
-    ]);
-
-    const existingAnnualByYear = new Map<number, ExistingAnnualRecord>();
-    for (const row of existingRows) {
-      existingAnnualByYear.set(row.year, {
-        returnBps: row.returnBps,
-        source: row.source,
-      });
-    }
-
-    const preview = MarketHistoryAggregator.buildAnnualRangePreview({
-      series,
-      fromYear: parsed.fromYear,
-      toYear: parsed.toYear,
-      clock: this.clock,
-      existingAnnualByYear,
-    });
-
-    return PreviewYahooRangeResponseSchema.parse({
-      scope: parsed.scope,
-      instrumentId: parsed.instrumentId,
-      instrumentName: instrument.name,
-      granularity: "annual",
-      ...preview,
-    });
+    return this.previewAnnualRange(userId, instrument.name, parsed);
   }
 }

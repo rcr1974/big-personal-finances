@@ -1,7 +1,14 @@
-import { createAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
+import {
+  createAnalysisInstrument,
+  type AnalysisInstrument,
+} from "@/domain/entities/AnalysisInstrument";
 import { createInstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import { createInstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
-import { updateWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
+import type { Vehicle } from "@/domain/entities/Vehicle";
+import {
+  updateWatchlistInstrument,
+  type WatchlistInstrument,
+} from "@/domain/entities/WatchlistInstrument";
 import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -15,6 +22,7 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
+import type { CsvConflictPolicy } from "@/shared/contracts/enums.contract";
 import {
   CopyWatchlistToAnalysisInputSchema,
   type CopyWatchlistToAnalysisInput,
@@ -47,6 +55,155 @@ export interface CopyWatchlistToAnalysisRepositories {
     InstrumentMonthlyReturnRepository,
     "findByInstrument" | "upsertMany" | "deleteByInstrument"
   >;
+}
+
+async function resolveOrCreateAnalysisInstrument(params: {
+  readonly repos: CopyWatchlistToAnalysisRepositories;
+  readonly userId: string;
+  readonly vehicle: Vehicle;
+  readonly watchlist: WatchlistInstrument;
+  readonly nowIso: string;
+}): Promise<{
+  readonly analysisInstrument: AnalysisInstrument;
+  readonly created: boolean;
+}> {
+  const { repos, userId, vehicle, watchlist, nowIso } = params;
+  const existing = await repos.analysisInstruments.findByLinkedVehicleId(
+    userId,
+    vehicle.id,
+  );
+  if (existing !== null) {
+    return { analysisInstrument: existing, created: false };
+  }
+
+  const created = createAnalysisInstrument({
+    id: crypto.randomUUID(),
+    userId,
+    name: vehicle.name,
+    isinOrTicker: vehicle.isinOrTicker ?? watchlist.isin ?? watchlist.ticker,
+    yahooTicker: vehicle.yahooTicker ?? watchlist.yahooTicker,
+    type: vehicle.type,
+    linkedVehicleId: vehicle.id,
+    isBenchmark: false,
+    benchmarkKey: null,
+    notes: null,
+    nowIso,
+  });
+  await repos.analysisInstruments.save(userId, created);
+  return { analysisInstrument: created, created: true };
+}
+
+async function copyWatchlistReturnsToAnalysis(params: {
+  readonly repos: CopyWatchlistToAnalysisRepositories;
+  readonly userId: string;
+  readonly watchlistId: string;
+  readonly analysisInstrumentId: string;
+  readonly conflictPolicy: CsvConflictPolicy;
+  readonly nowIso: string;
+}): Promise<{
+  readonly annualCopiedCount: number;
+  readonly annualSkippedCount: number;
+  readonly monthlyCopiedCount: number;
+  readonly monthlySkippedCount: number;
+}> {
+  const {
+    repos,
+    userId,
+    watchlistId,
+    analysisInstrumentId,
+    conflictPolicy,
+    nowIso,
+  } = params;
+
+  const [sourceAnnuals, sourceMonthlies] = await Promise.all([
+    repos.watchlistAnnualReturns.findByInstrument(userId, watchlistId),
+    repos.watchlistMonthlyReturns.findByInstrument(userId, watchlistId),
+  ]);
+
+  let annualsToCopy = sourceAnnuals;
+  let annualSkippedCount = 0;
+  let monthliesToCopy = sourceMonthlies;
+  let monthlySkippedCount = 0;
+
+  if (conflictPolicy === "replace_all") {
+    await repos.instrumentAnnualReturns.deleteByInstrument(
+      userId,
+      analysisInstrumentId,
+    );
+    await repos.instrumentMonthlyReturns.deleteByInstrument(
+      userId,
+      analysisInstrumentId,
+    );
+  } else if (conflictPolicy === "skip_conflicts") {
+    const [existingAnnuals, existingMonthlies] = await Promise.all([
+      repos.instrumentAnnualReturns.findByInstrument(
+        userId,
+        analysisInstrumentId,
+      ),
+      repos.instrumentMonthlyReturns.findByInstrument(
+        userId,
+        analysisInstrumentId,
+      ),
+    ]);
+
+    const existingYears = new Set(existingAnnuals.map((e) => e.year));
+    annualsToCopy = sourceAnnuals.filter((entry) => {
+      if (existingYears.has(entry.year)) {
+        annualSkippedCount += 1;
+        return false;
+      }
+      return true;
+    });
+
+    const existingYearMonths = new Set(
+      existingMonthlies.map((e) => e.yearMonth),
+    );
+    monthliesToCopy = sourceMonthlies.filter((entry) => {
+      if (existingYearMonths.has(entry.yearMonth)) {
+        monthlySkippedCount += 1;
+        return false;
+      }
+      return true;
+    });
+  }
+
+  const annualEntities = annualsToCopy.map((entry) =>
+    createInstrumentAnnualReturn({
+      id: crypto.randomUUID(),
+      userId,
+      instrumentId: analysisInstrumentId,
+      year: entry.year,
+      returnBps: entry.returnBps,
+      source: entry.source,
+      updatedAt: nowIso,
+    }),
+  );
+  if (annualEntities.length > 0) {
+    await repos.instrumentAnnualReturns.upsertMany(userId, annualEntities);
+  }
+
+  const monthlyEntities = monthliesToCopy.map((entry) =>
+    createInstrumentMonthlyReturn({
+      id: crypto.randomUUID(),
+      userId,
+      instrumentId: analysisInstrumentId,
+      yearMonth: entry.yearMonth,
+      closePrice: entry.closePrice,
+      returnBps: entry.returnBps,
+      source: entry.source,
+      updatedAt: nowIso,
+    }),
+  );
+  if (monthlyEntities.length > 0) {
+    await repos.instrumentMonthlyReturns.upsertMany(userId, monthlyEntities);
+  }
+
+  return {
+    annualCopiedCount: annualEntities.length,
+    annualSkippedCount,
+    monthlyCopiedCount: monthlyEntities.length,
+    monthlySkippedCount,
+  };
 }
 
 export class CopyWatchlistToAnalysisUseCase {
@@ -87,10 +244,7 @@ export class CopyWatchlistToAnalysisUseCase {
       ) {
         throw new ConflictError(
           "Los índices de referencia no se pueden copiar a un vehículo de Cartera.",
-          {
-            instrumentId: watchlistInstrumentId,
-            type: watchlist.type,
-          },
+          { instrumentId: watchlistInstrumentId, type: watchlist.type },
         );
       }
 
@@ -104,119 +258,23 @@ export class CopyWatchlistToAnalysisUseCase {
         });
       }
 
-      let analysisInstrument =
-        await repos.analysisInstruments.findByLinkedVehicleId(
+      const { analysisInstrument, created: analysisInstrumentCreated } =
+        await resolveOrCreateAnalysisInstrument({
+          repos,
           userId,
-          vehicle.id,
-        );
-      let analysisInstrumentCreated = false;
-
-      if (analysisInstrument === null) {
-        analysisInstrument = createAnalysisInstrument({
-          id: crypto.randomUUID(),
-          userId,
-          name: vehicle.name,
-          isinOrTicker:
-            vehicle.isinOrTicker ?? watchlist.isin ?? watchlist.ticker,
-          yahooTicker: vehicle.yahooTicker ?? watchlist.yahooTicker,
-          type: vehicle.type,
-          linkedVehicleId: vehicle.id,
-          isBenchmark: false,
-          benchmarkKey: null,
-          notes: null,
+          vehicle,
+          watchlist,
           nowIso,
         });
-        await repos.analysisInstruments.save(userId, analysisInstrument);
-        analysisInstrumentCreated = true;
-      }
 
-      const [sourceAnnuals, sourceMonthlies] = await Promise.all([
-        repos.watchlistAnnualReturns.findByInstrument(userId, watchlist.id),
-        repos.watchlistMonthlyReturns.findByInstrument(userId, watchlist.id),
-      ]);
-
-      let annualsToCopy = sourceAnnuals;
-      let annualSkippedCount = 0;
-      let monthliesToCopy = sourceMonthlies;
-      let monthlySkippedCount = 0;
-
-      if (parsed.conflictPolicy === "replace_all") {
-        await repos.instrumentAnnualReturns.deleteByInstrument(
-          userId,
-          analysisInstrument.id,
-        );
-        await repos.instrumentMonthlyReturns.deleteByInstrument(
-          userId,
-          analysisInstrument.id,
-        );
-      } else if (parsed.conflictPolicy === "skip_conflicts") {
-        const [existingAnnuals, existingMonthlies] = await Promise.all([
-          repos.instrumentAnnualReturns.findByInstrument(
-            userId,
-            analysisInstrument.id,
-          ),
-          repos.instrumentMonthlyReturns.findByInstrument(
-            userId,
-            analysisInstrument.id,
-          ),
-        ]);
-
-        const existingYears = new Set(existingAnnuals.map((e) => e.year));
-        annualsToCopy = sourceAnnuals.filter((entry) => {
-          if (existingYears.has(entry.year)) {
-            annualSkippedCount += 1;
-            return false;
-          }
-          return true;
-        });
-
-        const existingYearMonths = new Set(
-          existingMonthlies.map((e) => e.yearMonth),
-        );
-        monthliesToCopy = sourceMonthlies.filter((entry) => {
-          if (existingYearMonths.has(entry.yearMonth)) {
-            monthlySkippedCount += 1;
-            return false;
-          }
-          return true;
-        });
-      }
-
-      const annualEntities = annualsToCopy.map((entry) =>
-        createInstrumentAnnualReturn({
-          id: crypto.randomUUID(),
-          userId,
-          instrumentId: analysisInstrument.id,
-          year: entry.year,
-          returnBps: entry.returnBps,
-          source: entry.source,
-          updatedAt: nowIso,
-        }),
-      );
-
-      if (annualEntities.length > 0) {
-        await repos.instrumentAnnualReturns.upsertMany(userId, annualEntities);
-      }
-
-      const monthlyEntities = monthliesToCopy.map((entry) =>
-        createInstrumentMonthlyReturn({
-          id: crypto.randomUUID(),
-          userId,
-          instrumentId: analysisInstrument.id,
-          yearMonth: entry.yearMonth,
-          closePrice: entry.closePrice,
-          returnBps: entry.returnBps,
-          source: entry.source,
-          updatedAt: nowIso,
-        }),
-      );
-
-      if (monthlyEntities.length > 0) {
-        await repos.instrumentMonthlyReturns.upsertMany(
-          userId,
-          monthlyEntities,
-        );
-      }
+      const copyCounts = await copyWatchlistReturnsToAnalysis({
+        repos,
+        userId,
+        watchlistId: watchlist.id,
+        analysisInstrumentId: analysisInstrument.id,
+        conflictPolicy: parsed.conflictPolicy,
+        nowIso,
+      });
 
       if (parsed.linkVehicle && watchlist.linkedVehicleId !== vehicle.id) {
         const updatedWatchlist = updateWatchlistInstrument(
@@ -230,10 +288,7 @@ export class CopyWatchlistToAnalysisUseCase {
       return {
         analysisInstrumentId: analysisInstrument.id,
         analysisInstrumentCreated,
-        annualCopiedCount: annualEntities.length,
-        annualSkippedCount,
-        monthlyCopiedCount: monthlyEntities.length,
-        monthlySkippedCount,
+        ...copyCounts,
       };
     });
   }

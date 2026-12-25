@@ -1,9 +1,11 @@
+import type { Account } from "@/domain/entities/Account";
+import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import {
   createMonthlyFlow,
   type MonthlyFlow,
 } from "@/domain/entities/MonthlyFlow";
-import { createValuation } from "@/domain/entities/Valuation";
-import { updateVehicle } from "@/domain/entities/Vehicle";
+import { createValuation, type Valuation } from "@/domain/entities/Valuation";
+import { updateVehicle, type Vehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -42,6 +44,135 @@ export interface CloseEmptyMonthRepositories {
   readonly transactions: Pick<CapitalTransactionRepository, "findUpToMonth">;
 }
 
+async function closeVisibleAccountsForEmptyMonth(params: {
+  readonly repos: CloseEmptyMonthRepositories;
+  readonly userId: string;
+  readonly targetMonth: YearMonth;
+  readonly nowIso: string;
+  readonly accounts: readonly Account[];
+  readonly flowsUpToMonth: readonly MonthlyFlow[];
+  readonly transactionsUpToMonth: readonly CapitalTransaction[];
+}): Promise<number> {
+  const {
+    repos,
+    userId,
+    targetMonth,
+    nowIso,
+    accounts,
+    flowsUpToMonth,
+    transactionsUpToMonth,
+  } = params;
+  const targetMonthStr = targetMonth.toString();
+
+  const existingFlowByAccount = new Map<string, MonthlyFlow>();
+  for (const flow of flowsUpToMonth) {
+    if (flow.yearMonth === targetMonthStr) {
+      existingFlowByAccount.set(flow.accountId, flow);
+    }
+  }
+
+  const visibleAccounts = findVisibleAccountsInMonth(
+    accounts,
+    flowsUpToMonth,
+    transactionsUpToMonth,
+    targetMonth,
+  );
+
+  for (const account of visibleAccounts) {
+    const existing = existingFlowByAccount.get(account.id);
+    const closedFlow = createMonthlyFlow({
+      id: existing?.id ?? crypto.randomUUID(),
+      userId,
+      accountId: account.id,
+      yearMonth: targetMonthStr,
+      incomeCents: existing?.incomeCents ?? 0,
+      expenseCents: existing?.expenseCents ?? 0,
+      adjustmentCents: existing?.adjustmentCents ?? 0,
+      isClosed: true,
+      nowIso,
+    });
+    await repos.monthlyFlows.upsert(userId, closedFlow);
+  }
+
+  return visibleAccounts.length;
+}
+
+async function carryForwardVehicleValuations(params: {
+  readonly repos: CloseEmptyMonthRepositories;
+  readonly userId: string;
+  readonly targetMonth: YearMonth;
+  readonly nowIso: string;
+  readonly vehicles: readonly Vehicle[];
+  readonly allValuations: readonly Valuation[];
+}): Promise<number> {
+  const { repos, userId, targetMonth, nowIso, vehicles, allValuations } =
+    params;
+  const targetMonthStr = targetMonth.toString();
+  const valuationsByVehicle = groupValuationsByVehicle(allValuations);
+  const visibleVehicles = vehicles.filter((vehicle) =>
+    isVehicleVisibleInMonth(vehicle, targetMonth),
+  );
+
+  let carriedValuationsCount = 0;
+  for (const vehicle of visibleVehicles) {
+    if (isVehicleArchivedAtOrBeforeMonth(vehicle, targetMonth)) {
+      continue;
+    }
+
+    const vehicleVals = valuationsByVehicle.get(vehicle.id) ?? [];
+    if (vehicleVals.some((val) => val.yearMonth === targetMonthStr)) {
+      continue;
+    }
+
+    const carriedValueCents = resolvePreviousVehicleValueCents(
+      vehicle,
+      vehicleVals,
+      targetMonth,
+    );
+    const priorValuation = findLatestPriorValuation(
+      vehicleVals,
+      targetMonthStr,
+    );
+
+    const valuation = createValuation({
+      id: crypto.randomUUID(),
+      userId,
+      vehicleId: vehicle.id,
+      yearMonth: targetMonthStr,
+      totalValueCents: carriedValueCents,
+      infoUnits: priorValuation?.infoUnits ?? vehicle.infoUnits,
+      infoUnitPriceCents:
+        priorValuation?.infoUnitPriceCents ?? vehicle.infoUnitPriceCents,
+      nowIso,
+    });
+    await repos.valuations.upsert(userId, valuation);
+
+    const latest = await repos.valuations.findLatestByVehicle(
+      userId,
+      vehicle.id,
+    );
+    if (
+      vehicle.archivedAt === null &&
+      latest !== null &&
+      latest.yearMonth === targetMonthStr
+    ) {
+      const syncedVehicle = updateVehicle(
+        vehicle,
+        {
+          infoUnits: valuation.infoUnits,
+          infoUnitPriceCents: valuation.infoUnitPriceCents,
+        },
+        nowIso,
+      );
+      await repos.vehicles.update(userId, syncedVehicle);
+    }
+
+    carriedValuationsCount += 1;
+  }
+
+  return carriedValuationsCount;
+}
+
 export class CloseEmptyMonthUseCase {
   private readonly unitOfWork: UnitOfWork<CloseEmptyMonthRepositories>;
   private readonly clock: Clock;
@@ -64,7 +195,6 @@ export class CloseEmptyMonthUseCase {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
-      // 1. Lectura de estado actual dentro de la transacción
       const [
         accounts,
         flowsUpToMonth,
@@ -79,108 +209,28 @@ export class CloseEmptyMonthUseCase {
         repos.valuations.findAll(userId),
       ]);
 
-      // 2. Escritura 1: cerrar todas las cuentas visibles en targetMonth
-      const existingFlowByAccount = new Map<string, MonthlyFlow>();
-      for (const flow of flowsUpToMonth) {
-        if (flow.yearMonth === targetMonthStr) {
-          existingFlowByAccount.set(flow.accountId, flow);
-        }
-      }
-
-      const visibleAccounts = findVisibleAccountsInMonth(
+      const closedAccountsCount = await closeVisibleAccountsForEmptyMonth({
+        repos,
+        userId,
+        targetMonth,
+        nowIso,
         accounts,
         flowsUpToMonth,
         transactionsUpToMonth,
+      });
+
+      const carriedValuationsCount = await carryForwardVehicleValuations({
+        repos,
+        userId,
         targetMonth,
-      );
-
-      for (const account of visibleAccounts) {
-        const existing = existingFlowByAccount.get(account.id);
-        const closedFlow = createMonthlyFlow({
-          id: existing?.id ?? crypto.randomUUID(),
-          userId,
-          accountId: account.id,
-          yearMonth: targetMonthStr,
-          incomeCents: existing?.incomeCents ?? 0,
-          expenseCents: existing?.expenseCents ?? 0,
-          adjustmentCents: existing?.adjustmentCents ?? 0,
-          isClosed: true,
-          nowIso,
-        });
-        await repos.monthlyFlows.upsert(userId, closedFlow);
-      }
-
-      // 3. Escritura 2: arrastrar valoraciones carry-forward para vehículos visibles sin valoración explícita
-      const valuationsByVehicle = groupValuationsByVehicle(allValuations);
-      const visibleVehicles = vehicles.filter((vehicle) =>
-        isVehicleVisibleInMonth(vehicle, targetMonth),
-      );
-
-      let carriedValuationsCount = 0;
-      for (const vehicle of visibleVehicles) {
-        if (isVehicleArchivedAtOrBeforeMonth(vehicle, targetMonth)) {
-          continue;
-        }
-
-        const vehicleVals = valuationsByVehicle.get(vehicle.id) ?? [];
-        const hasExplicit = vehicleVals.some(
-          (val) => val.yearMonth === targetMonthStr,
-        );
-        if (hasExplicit) {
-          continue;
-        }
-
-        const carriedValueCents = resolvePreviousVehicleValueCents(
-          vehicle,
-          vehicleVals,
-          targetMonth,
-        );
-        const priorValuation = findLatestPriorValuation(
-          vehicleVals,
-          targetMonthStr,
-        );
-        const infoUnits = priorValuation?.infoUnits ?? vehicle.infoUnits;
-        const infoUnitPriceCents =
-          priorValuation?.infoUnitPriceCents ?? vehicle.infoUnitPriceCents;
-
-        const valuation = createValuation({
-          id: crypto.randomUUID(),
-          userId,
-          vehicleId: vehicle.id,
-          yearMonth: targetMonthStr,
-          totalValueCents: carriedValueCents,
-          infoUnits,
-          infoUnitPriceCents,
-          nowIso,
-        });
-        await repos.valuations.upsert(userId, valuation);
-
-        const latest = await repos.valuations.findLatestByVehicle(
-          userId,
-          vehicle.id,
-        );
-        if (
-          vehicle.archivedAt === null &&
-          latest !== null &&
-          latest.yearMonth === targetMonthStr
-        ) {
-          const syncedVehicle = updateVehicle(
-            vehicle,
-            {
-              infoUnits: valuation.infoUnits,
-              infoUnitPriceCents: valuation.infoUnitPriceCents,
-            },
-            nowIso,
-          );
-          await repos.vehicles.update(userId, syncedVehicle);
-        }
-
-        carriedValuationsCount += 1;
-      }
+        nowIso,
+        vehicles,
+        allValuations,
+      });
 
       return {
         yearMonth: targetMonthStr,
-        closedAccountsCount: visibleAccounts.length,
+        closedAccountsCount,
         carriedValuationsCount,
       };
     });

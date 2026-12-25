@@ -1,6 +1,20 @@
-import { updateWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
-import { buildWatchlistLinks } from "@/domain/entities/WatchlistLink";
-import { deduplicateWatchlistTags } from "@/domain/entities/WatchlistTag";
+import {
+  buildPortfolioMatchIndex,
+  resolvePortfolioMatch,
+  toWatchlistInstrumentDto,
+} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
+import {
+  updateWatchlistInstrument,
+  type WatchlistInstrument,
+} from "@/domain/entities/WatchlistInstrument";
+import {
+  buildWatchlistLinks,
+  type WatchlistLink,
+} from "@/domain/entities/WatchlistLink";
+import {
+  deduplicateWatchlistTags,
+  type WatchlistTag,
+} from "@/domain/entities/WatchlistTag";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -18,11 +32,6 @@ import {
   type UpdateWatchlistInstrumentInput,
   type WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
-import {
-  buildPortfolioMatchIndex,
-  resolvePortfolioMatch,
-  toWatchlistInstrumentDto,
-} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
 
 export interface UpdateWatchlistInstrumentRepositories {
   readonly watchlistInstruments: Pick<
@@ -46,6 +55,152 @@ export interface UpdateWatchlistInstrumentRepositories {
     "getStatsByInstrument"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById" | "findAll">;
+}
+
+type ParsedUpdateInput = ReturnType<
+  typeof UpdateWatchlistInstrumentInputSchema.parse
+>;
+
+async function validateWatchlistUpdateConstraints(params: {
+  readonly repos: UpdateWatchlistInstrumentRepositories;
+  readonly userId: string;
+  readonly existing: WatchlistInstrument;
+  readonly parsed: ParsedUpdateInput;
+}): Promise<string | null> {
+  const { repos, userId, existing, parsed } = params;
+  const effectiveType = parsed.type ?? existing.type;
+  const effectiveBenchmarkId =
+    parsed.benchmarkInstrumentId !== undefined
+      ? parsed.benchmarkInstrumentId
+      : existing.benchmarkInstrumentId;
+  const effectiveLinkedVehicleId =
+    parsed.linkedVehicleId !== undefined
+      ? parsed.linkedVehicleId
+      : existing.linkedVehicleId;
+
+  const isSystemBenchmark =
+    existing.isBenchmark || existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY;
+  if (isSystemBenchmark && effectiveType !== "index") {
+    throw new ValidationError(
+      "No se puede cambiar el tipo del índice de referencia del sistema.",
+      { field: "type" },
+    );
+  }
+
+  if (effectiveType === "index" && effectiveLinkedVehicleId !== null) {
+    throw new ValidationError(
+      "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
+      { field: "linkedVehicleId" },
+    );
+  }
+
+  if (
+    parsed.linkedVehicleId !== undefined &&
+    parsed.linkedVehicleId !== null
+  ) {
+    const vehicle = await repos.vehicles.findById(
+      userId,
+      parsed.linkedVehicleId,
+    );
+    if (vehicle === null) {
+      throw new NotFoundError("Vehículo vinculado no encontrado.", {
+        linkedVehicleId: parsed.linkedVehicleId,
+      });
+    }
+  }
+
+  if (effectiveBenchmarkId === null) {
+    return null;
+  }
+
+  if (effectiveBenchmarkId === existing.id) {
+    throw new ValidationError(
+      "Un instrumento no puede apuntar a sí mismo como benchmark de referencia.",
+      {
+        field: "benchmarkInstrumentId",
+        benchmarkInstrumentId: effectiveBenchmarkId,
+      },
+    );
+  }
+
+  const benchmark = await repos.watchlistInstruments.findById(
+    userId,
+    effectiveBenchmarkId,
+  );
+  if (benchmark === null) {
+    throw new ValidationError(
+      "El benchmark de referencia indicado no existe en tu Watchlist.",
+      {
+        field: "benchmarkInstrumentId",
+        benchmarkInstrumentId: effectiveBenchmarkId,
+      },
+    );
+  }
+  if (benchmark.type !== "index") {
+    throw new ValidationError(
+      "El benchmark de referencia debe ser un instrumento de tipo índice.",
+      {
+        field: "benchmarkInstrumentId",
+        benchmarkInstrumentId: effectiveBenchmarkId,
+      },
+    );
+  }
+
+  return benchmark.name;
+}
+
+async function syncWatchlistLinksAndTags(params: {
+  readonly repos: UpdateWatchlistInstrumentRepositories;
+  readonly userId: string;
+  readonly instrumentId: string;
+  readonly linksInput: ParsedUpdateInput["links"];
+  readonly tagsInput: ParsedUpdateInput["tags"];
+  readonly nowIso: string;
+}): Promise<{
+  readonly finalLinks: WatchlistLink[];
+  readonly finalTags: WatchlistTag[];
+}> {
+  const { repos, userId, instrumentId, linksInput, tagsInput, nowIso } = params;
+
+  let finalLinks = await repos.watchlistLinks.findByInstrument(
+    userId,
+    instrumentId,
+  );
+  if (linksInput !== undefined) {
+    finalLinks = buildWatchlistLinks({
+      userId,
+      instrumentId,
+      links: linksInput,
+      createdAt: nowIso,
+      generateId: () => crypto.randomUUID(),
+    });
+    await repos.watchlistLinks.replaceForInstrument(
+      userId,
+      instrumentId,
+      finalLinks,
+    );
+  }
+
+  let finalTags = await repos.watchlistTags.findByInstrument(
+    userId,
+    instrumentId,
+  );
+  if (tagsInput !== undefined) {
+    finalTags = deduplicateWatchlistTags({
+      userId,
+      instrumentId,
+      tags: tagsInput,
+      createdAt: nowIso,
+      generateId: () => crypto.randomUUID(),
+    });
+    await repos.watchlistTags.replaceForInstrument(
+      userId,
+      instrumentId,
+      finalTags,
+    );
+  }
+
+  return { finalLinks, finalTags };
 }
 
 export class UpdateWatchlistInstrumentUseCase {
@@ -73,88 +228,18 @@ export class UpdateWatchlistInstrumentUseCase {
         userId,
         instrumentId,
       );
-
       if (existing === null) {
         throw new NotFoundError("Instrumento de Watchlist no encontrado.", {
           instrumentId,
         });
       }
 
-      const effectiveType = parsed.type ?? existing.type;
-      const effectiveBenchmarkId =
-        parsed.benchmarkInstrumentId !== undefined
-          ? parsed.benchmarkInstrumentId
-          : existing.benchmarkInstrumentId;
-      const effectiveLinkedVehicleId =
-        parsed.linkedVehicleId !== undefined
-          ? parsed.linkedVehicleId
-          : existing.linkedVehicleId;
-
-      const isSystemBenchmark =
-        existing.isBenchmark ||
-        existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY;
-      if (isSystemBenchmark && effectiveType !== "index") {
-        throw new ValidationError(
-          "No se puede cambiar el tipo del índice de referencia del sistema.",
-          { field: "type" },
-        );
-      }
-
-      if (effectiveType === "index" && effectiveLinkedVehicleId !== null) {
-        throw new ValidationError(
-          "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
-          { field: "linkedVehicleId" },
-        );
-      }
-
-      if (
-        parsed.linkedVehicleId !== undefined &&
-        parsed.linkedVehicleId !== null
-      ) {
-        const vehicle = await repos.vehicles.findById(
-          userId,
-          parsed.linkedVehicleId,
-        );
-        if (vehicle === null) {
-          throw new NotFoundError("Vehículo vinculado no encontrado.", {
-            linkedVehicleId: parsed.linkedVehicleId,
-          });
-        }
-      }
-
-      let benchmarkInstrumentName: string | null = null;
-      if (effectiveBenchmarkId !== null) {
-        if (effectiveBenchmarkId === existing.id) {
-          throw new ValidationError(
-            "Un instrumento no puede apuntar a sí mismo como benchmark de referencia.",
-            { field: "benchmarkInstrumentId", benchmarkInstrumentId: effectiveBenchmarkId },
-          );
-        }
-
-        const benchmark = await repos.watchlistInstruments.findById(
-          userId,
-          effectiveBenchmarkId,
-        );
-        if (benchmark === null) {
-          throw new ValidationError(
-            "El benchmark de referencia indicado no existe en tu Watchlist.",
-            {
-              field: "benchmarkInstrumentId",
-              benchmarkInstrumentId: effectiveBenchmarkId,
-            },
-          );
-        }
-        if (benchmark.type !== "index") {
-          throw new ValidationError(
-            "El benchmark de referencia debe ser un instrumento de tipo índice.",
-            {
-              field: "benchmarkInstrumentId",
-              benchmarkInstrumentId: effectiveBenchmarkId,
-            },
-          );
-        }
-        benchmarkInstrumentName = benchmark.name;
-      }
+      const benchmarkInstrumentName = await validateWatchlistUpdateConstraints({
+        repos,
+        userId,
+        existing,
+        parsed,
+      });
 
       const { links: linksInput, tags: tagsInput, ...scalarChanges } = parsed;
       const updated = updateWatchlistInstrument(
@@ -166,9 +251,9 @@ export class UpdateWatchlistInstrumentUseCase {
             linksInput !== undefined || tagsInput !== undefined,
         },
       );
-
       await repos.watchlistInstruments.update(userId, updated);
 
+      const effectiveType = parsed.type ?? existing.type;
       if (existing.type === "index" && effectiveType !== "index") {
         await repos.watchlistInstruments.clearBenchmarkReferences(
           userId,
@@ -176,43 +261,14 @@ export class UpdateWatchlistInstrumentUseCase {
         );
       }
 
-      let finalLinks = await repos.watchlistLinks.findByInstrument(
+      const { finalLinks, finalTags } = await syncWatchlistLinksAndTags({
+        repos,
         userId,
-        existing.id,
-      );
-      if (linksInput !== undefined) {
-        finalLinks = buildWatchlistLinks({
-          userId,
-          instrumentId: existing.id,
-          links: linksInput,
-          createdAt: nowIso,
-          generateId: () => crypto.randomUUID(),
-        });
-        await repos.watchlistLinks.replaceForInstrument(
-          userId,
-          existing.id,
-          finalLinks,
-        );
-      }
-
-      let finalTags = await repos.watchlistTags.findByInstrument(
-        userId,
-        existing.id,
-      );
-      if (tagsInput !== undefined) {
-        finalTags = deduplicateWatchlistTags({
-          userId,
-          instrumentId: existing.id,
-          tags: tagsInput,
-          createdAt: nowIso,
-          generateId: () => crypto.randomUUID(),
-        });
-        await repos.watchlistTags.replaceForInstrument(
-          userId,
-          existing.id,
-          finalTags,
-        );
-      }
+        instrumentId: existing.id,
+        linksInput,
+        tagsInput,
+        nowIso,
+      });
 
       const [annualStatsByInstrument, monthlyStatsByInstrument, vehicles] =
         await Promise.all([

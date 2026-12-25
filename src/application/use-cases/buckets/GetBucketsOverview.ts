@@ -13,54 +13,38 @@ import {
   type BucketsOverviewResponseDto,
 } from "@/shared/contracts/buckets.contract";
 
-export class GetBucketsOverviewUseCase {
-  private readonly accountRepository: Pick<AccountRepository, "findAll">;
-  private readonly monthlyFlowRepository: Pick<
-    MonthlyFlowRepository,
-    "findUpToMonth"
-  >;
-  private readonly vehicleRepository: Pick<VehicleRepository, "findAll">;
-  private readonly valuationRepository: Pick<ValuationRepository, "findAll">;
-  private readonly transactionRepository: Pick<
+export interface GetBucketsOverviewDeps {
+  readonly accountRepository: Pick<AccountRepository, "findAll">;
+  readonly monthlyFlowRepository: Pick<MonthlyFlowRepository, "findUpToMonth">;
+  readonly vehicleRepository: Pick<VehicleRepository, "findAll">;
+  readonly valuationRepository: Pick<ValuationRepository, "findAll">;
+  readonly transactionRepository: Pick<
     CapitalTransactionRepository,
     "findUpToMonth"
   >;
-  private readonly bucketTargetRepository: Pick<
-    BucketTargetRepository,
-    "findAll"
-  >;
-  private readonly clock: Clock;
+  readonly bucketTargetRepository: Pick<BucketTargetRepository, "findAll">;
+  readonly clock: Clock;
+}
 
-  constructor(
-    accountRepository: Pick<AccountRepository, "findAll">,
-    monthlyFlowRepository: Pick<MonthlyFlowRepository, "findUpToMonth">,
-    vehicleRepository: Pick<VehicleRepository, "findAll">,
-    valuationRepository: Pick<ValuationRepository, "findAll">,
-    transactionRepository: Pick<CapitalTransactionRepository, "findUpToMonth">,
-    bucketTargetRepository: Pick<BucketTargetRepository, "findAll">,
-    clock: Clock,
-  ) {
-    this.accountRepository = accountRepository;
-    this.monthlyFlowRepository = monthlyFlowRepository;
-    this.vehicleRepository = vehicleRepository;
-    this.valuationRepository = valuationRepository;
-    this.transactionRepository = transactionRepository;
-    this.bucketTargetRepository = bucketTargetRepository;
-    this.clock = clock;
+export class GetBucketsOverviewUseCase {
+  private readonly deps: GetBucketsOverviewDeps;
+
+  constructor(deps: GetBucketsOverviewDeps) {
+    this.deps = deps;
   }
 
   async execute(userId: string): Promise<BucketsOverviewResponseDto> {
-    const asOfMonth = this.clock.currentYearMonth();
+    const asOfMonth = this.deps.clock.currentYearMonth();
     const asOfMonthStr = asOfMonth.toString();
 
     const [accounts, flows, vehicles, valuations, transactions, bucketTargets] =
       await Promise.all([
-        this.accountRepository.findAll(userId, { includeArchived: true }),
-        this.monthlyFlowRepository.findUpToMonth(userId, asOfMonthStr),
-        this.vehicleRepository.findAll(userId, { includeArchived: true }),
-        this.valuationRepository.findAll(userId),
-        this.transactionRepository.findUpToMonth(userId, asOfMonthStr),
-        this.bucketTargetRepository.findAll(userId),
+        this.deps.accountRepository.findAll(userId, { includeArchived: true }),
+        this.deps.monthlyFlowRepository.findUpToMonth(userId, asOfMonthStr),
+        this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
+        this.deps.valuationRepository.findAll(userId),
+        this.deps.transactionRepository.findUpToMonth(userId, asOfMonthStr),
+        this.deps.bucketTargetRepository.findAll(userId),
       ]);
 
     const overview = BucketsCalculator.calculateOverview({

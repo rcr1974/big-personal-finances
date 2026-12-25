@@ -6,8 +6,14 @@ export {
   ExecuteMonthlyCloseUseCase,
   type ExecuteMonthlyCloseRepositories,
 } from "./ExecuteMonthlyClose";
-export { GetMonthlyCloseDraftUseCase } from "./GetMonthlyCloseDraft";
-export { PreviewMonthlyCloseUseCase } from "./PreviewMonthlyClose";
+export {
+  GetMonthlyCloseDraftUseCase,
+  type GetMonthlyCloseDraftDeps,
+} from "./GetMonthlyCloseDraft";
+export {
+  PreviewMonthlyCloseUseCase,
+  type PreviewMonthlyCloseDeps,
+} from "./PreviewMonthlyClose";
 export {
   SaveMonthlyCloseDraftUseCase,
   type SaveMonthlyCloseDraftRepositories,

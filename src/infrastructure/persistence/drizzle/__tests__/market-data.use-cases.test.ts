@@ -129,16 +129,17 @@ describe("Casos de uso Market Data Yahoo Finance (Spec 17 — S42, SQLite :memor
         },
       });
 
-      const useCase = new PreviewYahooHistoricalRangeUseCase(
-        container.repositories.analysisInstruments,
-        container.repositories.instrumentAnnualReturns,
-        container.repositories.instrumentMonthlyReturns,
-        container.repositories.watchlistInstruments,
-        container.repositories.watchlistAnnualReturns,
-        container.repositories.watchlistMonthlyReturns,
-        provider,
+      const useCase = new PreviewYahooHistoricalRangeUseCase({
+        analysisInstruments: container.repositories.analysisInstruments,
+        instrumentAnnualReturns: container.repositories.instrumentAnnualReturns,
+        instrumentMonthlyReturns:
+          container.repositories.instrumentMonthlyReturns,
+        watchlistInstruments: container.repositories.watchlistInstruments,
+        watchlistAnnualReturns: container.repositories.watchlistAnnualReturns,
+        watchlistMonthlyReturns: container.repositories.watchlistMonthlyReturns,
+        marketDataProvider: provider,
         clock,
-      );
+      });
 
       const preview = await useCase.execute(USER_A, {
         scope: "analysis",
@@ -236,16 +237,17 @@ describe("Casos de uso Market Data Yahoo Finance (Spec 17 — S42, SQLite :memor
       expect(benchmark).toBeDefined();
 
       const provider = new FakeMarketDataProvider();
-      const useCase = new PreviewYahooHistoricalRangeUseCase(
-        container.repositories.analysisInstruments,
-        container.repositories.instrumentAnnualReturns,
-        container.repositories.instrumentMonthlyReturns,
-        container.repositories.watchlistInstruments,
-        container.repositories.watchlistAnnualReturns,
-        container.repositories.watchlistMonthlyReturns,
-        provider,
+      const useCase = new PreviewYahooHistoricalRangeUseCase({
+        analysisInstruments: container.repositories.analysisInstruments,
+        instrumentAnnualReturns: container.repositories.instrumentAnnualReturns,
+        instrumentMonthlyReturns:
+          container.repositories.instrumentMonthlyReturns,
+        watchlistInstruments: container.repositories.watchlistInstruments,
+        watchlistAnnualReturns: container.repositories.watchlistAnnualReturns,
+        watchlistMonthlyReturns: container.repositories.watchlistMonthlyReturns,
+        marketDataProvider: provider,
         clock,
-      );
+      });
 
       const preview = await useCase.execute(USER_A, {
         scope: "analysis",
@@ -692,14 +694,15 @@ describe("Casos de uso Market Data Yahoo Finance (Spec 17 — S42, SQLite :memor
         },
       });
 
-      const useCase = new PreviewYahooMonthlyBatchUseCase(
-        container.repositories.analysisInstruments,
-        container.repositories.instrumentMonthlyReturns,
-        container.repositories.watchlistInstruments,
-        container.repositories.watchlistMonthlyReturns,
-        provider,
+      const useCase = new PreviewYahooMonthlyBatchUseCase({
+        analysisInstruments: container.repositories.analysisInstruments,
+        instrumentMonthlyReturns:
+          container.repositories.instrumentMonthlyReturns,
+        watchlistInstruments: container.repositories.watchlistInstruments,
+        watchlistMonthlyReturns: container.repositories.watchlistMonthlyReturns,
+        marketDataProvider: provider,
         clock,
-      );
+      });
 
       const res = await useCase.execute(USER_A, {
         yearMonth: "2026-05",

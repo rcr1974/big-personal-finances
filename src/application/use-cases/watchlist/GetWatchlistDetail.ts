@@ -1,3 +1,9 @@
+import { EnsureWatchlistBenchmarkUseCase } from "@/application/use-cases/watchlist/EnsureWatchlistBenchmark";
+import {
+  buildPortfolioMatchIndex,
+  resolvePortfolioMatch,
+  toWatchlistInstrumentDto,
+} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
 import type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
 import type { WatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
@@ -14,18 +20,22 @@ import type {
 import { InstrumentAnalyticsCalculator } from "@/domain/services/InstrumentAnalyticsCalculator";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { WatchlistDetailResponseDto } from "@/shared/contracts/watchlist.contract";
-import { EnsureWatchlistBenchmarkUseCase } from "@/application/use-cases/watchlist/EnsureWatchlistBenchmark";
-import {
-  buildPortfolioMatchIndex,
-  resolvePortfolioMatch,
-  toWatchlistInstrumentDto,
-} from "@/application/use-cases/watchlist/watchlist-dto.mapper";
 
 const MIN_ANALYSIS_YEAR = 1900;
 const MAX_ANALYSIS_YEAR = 2100;
 
 export interface GetWatchlistDetailQuery {
   readonly year?: number | undefined;
+}
+
+export interface GetWatchlistDetailDeps {
+  readonly ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase;
+  readonly instrumentRepository: WatchlistInstrumentRepository;
+  readonly linkRepository: WatchlistLinkRepository;
+  readonly tagRepository: WatchlistTagRepository;
+  readonly annualReturnRepository: WatchlistAnnualReturnRepository;
+  readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
+  readonly vehicleRepository: VehicleRepository;
 }
 
 function summarizeAnnualStats(
@@ -80,30 +90,10 @@ function summarizeMonthlyStats(
 }
 
 export class GetWatchlistDetailUseCase {
-  private readonly ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase;
-  private readonly instrumentRepository: WatchlistInstrumentRepository;
-  private readonly linkRepository: WatchlistLinkRepository;
-  private readonly tagRepository: WatchlistTagRepository;
-  private readonly annualReturnRepository: WatchlistAnnualReturnRepository;
-  private readonly monthlyReturnRepository: WatchlistMonthlyReturnRepository;
-  private readonly vehicleRepository: VehicleRepository;
+  private readonly deps: GetWatchlistDetailDeps;
 
-  constructor(
-    ensureWatchlistBenchmark: EnsureWatchlistBenchmarkUseCase,
-    instrumentRepository: WatchlistInstrumentRepository,
-    linkRepository: WatchlistLinkRepository,
-    tagRepository: WatchlistTagRepository,
-    annualReturnRepository: WatchlistAnnualReturnRepository,
-    monthlyReturnRepository: WatchlistMonthlyReturnRepository,
-    vehicleRepository: VehicleRepository,
-  ) {
-    this.ensureWatchlistBenchmark = ensureWatchlistBenchmark;
-    this.instrumentRepository = instrumentRepository;
-    this.linkRepository = linkRepository;
-    this.tagRepository = tagRepository;
-    this.annualReturnRepository = annualReturnRepository;
-    this.monthlyReturnRepository = monthlyReturnRepository;
-    this.vehicleRepository = vehicleRepository;
+  constructor(deps: GetWatchlistDetailDeps) {
+    this.deps = deps;
   }
 
   async execute(
@@ -123,9 +113,9 @@ export class GetWatchlistDetailUseCase {
       );
     }
 
-    await this.ensureWatchlistBenchmark.execute(userId);
+    await this.deps.ensureWatchlistBenchmark.execute(userId);
 
-    const instrument = await this.instrumentRepository.findById(
+    const instrument = await this.deps.instrumentRepository.findById(
       userId,
       instrumentId,
     );
@@ -143,13 +133,13 @@ export class GetWatchlistDetailUseCase {
       vehicles,
       benchmarkInstrument,
     ] = await Promise.all([
-      this.linkRepository.findByInstrument(userId, instrumentId),
-      this.tagRepository.findByInstrument(userId, instrumentId),
-      this.annualReturnRepository.findByInstrument(userId, instrumentId),
-      this.monthlyReturnRepository.findByInstrument(userId, instrumentId),
-      this.vehicleRepository.findAll(userId, { includeArchived: true }),
+      this.deps.linkRepository.findByInstrument(userId, instrumentId),
+      this.deps.tagRepository.findByInstrument(userId, instrumentId),
+      this.deps.annualReturnRepository.findByInstrument(userId, instrumentId),
+      this.deps.monthlyReturnRepository.findByInstrument(userId, instrumentId),
+      this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
       instrument.benchmarkInstrumentId !== null
-        ? this.instrumentRepository.findById(
+        ? this.deps.instrumentRepository.findById(
             userId,
             instrument.benchmarkInstrumentId,
           )

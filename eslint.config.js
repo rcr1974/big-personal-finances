@@ -4,10 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import {
-  LEGACY_CLEAN_CODE_PROD_FILES,
-  LEGACY_CLEAN_CODE_TEST_FILES,
-} from "./eslint.legacy-clean-code.mjs";
+import { LEGACY_CLEAN_CODE_TEST_FILES } from "./eslint.legacy-clean-code.mjs";
 
 export default tseslint.config(
   {
@@ -265,32 +262,7 @@ export default tseslint.config(
       ],
     },
   },
-  // Transición temporal (R1–R7): solo los archivos legacy previos quedan en warn
-  {
-    files: LEGACY_CLEAN_CODE_PROD_FILES,
-    rules: {
-      "max-lines": [
-        "warn",
-        { max: 500, skipBlankLines: true, skipComments: true },
-      ],
-      "max-lines-per-function": [
-        "warn",
-        { max: 220, skipBlankLines: true, skipComments: true, IIFEs: true },
-      ],
-      complexity: ["warn", 20],
-      "max-depth": ["warn", 5],
-      "max-params": ["warn", 5],
-    },
-  },
-  {
-    files: LEGACY_CLEAN_CODE_PROD_FILES.filter((file) => !file.endsWith(".tsx")),
-    rules: {
-      "max-lines-per-function": [
-        "warn",
-        { max: 120, skipBlankLines: true, skipComments: true, IIFEs: true },
-      ],
-    },
-  },
+  // Transición temporal (R7): solo los tests legacy previos quedan en warn
   {
     files: LEGACY_CLEAN_CODE_TEST_FILES,
     rules: {

@@ -1,10 +1,11 @@
+import type { Account } from "@/domain/entities/Account";
+import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import {
   createMonthlyFlow,
   type MonthlyFlow,
 } from "@/domain/entities/MonthlyFlow";
 import { createValuation, type Valuation } from "@/domain/entities/Valuation";
-import { updateVehicle } from "@/domain/entities/Vehicle";
-import { NotFoundError } from "@/domain/errors/DomainError";
+import { updateVehicle, type Vehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -19,14 +20,14 @@ import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   MonthlyClosePayloadSchema,
   type ExecuteMonthlyCloseResponseDto,
+  type MonthlyClosePayload,
   type MonthlyClosePayloadInput,
 } from "@/shared/contracts/monthly-close.contract";
 import {
-  assertAccountAllowedForMonth,
   assertNoDuplicatePayloadIds,
-  assertVehicleAllowedForValuation,
   buildMonthlyCloseSummary,
   findVisibleAccountsInMonth,
+  validateMonthlyClosePayloadTargets,
 } from "./monthly-close-helpers";
 
 export interface ExecuteMonthlyCloseRepositories {
@@ -42,6 +43,158 @@ export interface ExecuteMonthlyCloseRepositories {
   >;
   readonly transactions: Pick<CapitalTransactionRepository, "findUpToMonth">;
   readonly appSettings: Pick<AppSettingsRepository, "findByUserId">;
+}
+
+async function persistClosedFlows(params: {
+  readonly repos: ExecuteMonthlyCloseRepositories;
+  readonly userId: string;
+  readonly targetMonth: YearMonth;
+  readonly nowIso: string;
+  readonly accounts: readonly Account[];
+  readonly flowsUpToMonth: readonly MonthlyFlow[];
+  readonly transactionsUpToMonth: readonly CapitalTransaction[];
+  readonly payloadFlows: MonthlyClosePayload["flows"];
+}): Promise<{
+  readonly closedAccountsCount: number;
+  readonly appliedFlowsUpToMonth: MonthlyFlow[];
+}> {
+  const {
+    repos,
+    userId,
+    targetMonth,
+    nowIso,
+    accounts,
+    flowsUpToMonth,
+    transactionsUpToMonth,
+    payloadFlows,
+  } = params;
+  const targetMonthStr = targetMonth.toString();
+
+  const appliedFlowByKey = new Map<string, MonthlyFlow>(
+    flowsUpToMonth.map((flow) => [`${flow.accountId}:${flow.yearMonth}`, flow]),
+  );
+  const payloadAccountIds = new Set<string>();
+  const flowsToClose: MonthlyFlow[] = [];
+
+  for (const flowInput of payloadFlows) {
+    payloadAccountIds.add(flowInput.accountId);
+    const key = `${flowInput.accountId}:${targetMonthStr}`;
+    const existing = appliedFlowByKey.get(key);
+    const closedFlow = createMonthlyFlow({
+      id: existing?.id ?? crypto.randomUUID(),
+      userId,
+      accountId: flowInput.accountId,
+      yearMonth: targetMonthStr,
+      incomeCents: flowInput.incomeCents,
+      expenseCents: flowInput.expenseCents,
+      adjustmentCents: flowInput.adjustmentCents,
+      isClosed: true,
+      nowIso,
+    });
+    flowsToClose.push(closedFlow);
+    appliedFlowByKey.set(key, closedFlow);
+  }
+
+  const visibleAccounts = findVisibleAccountsInMonth(
+    accounts,
+    flowsUpToMonth,
+    transactionsUpToMonth,
+    targetMonth,
+  );
+  for (const account of visibleAccounts) {
+    if (payloadAccountIds.has(account.id)) {
+      continue;
+    }
+    const key = `${account.id}:${targetMonthStr}`;
+    const existing = appliedFlowByKey.get(key);
+    const closedFlow = createMonthlyFlow({
+      id: existing?.id ?? crypto.randomUUID(),
+      userId,
+      accountId: account.id,
+      yearMonth: targetMonthStr,
+      incomeCents: existing?.incomeCents ?? 0,
+      expenseCents: existing?.expenseCents ?? 0,
+      adjustmentCents: existing?.adjustmentCents ?? 0,
+      isClosed: true,
+      nowIso,
+    });
+    flowsToClose.push(closedFlow);
+    appliedFlowByKey.set(key, closedFlow);
+  }
+
+  for (const flow of flowsToClose) {
+    await repos.monthlyFlows.upsert(userId, flow);
+  }
+
+  return {
+    closedAccountsCount: flowsToClose.length,
+    appliedFlowsUpToMonth: Array.from(appliedFlowByKey.values()),
+  };
+}
+
+async function persistCloseValuations(params: {
+  readonly repos: ExecuteMonthlyCloseRepositories;
+  readonly userId: string;
+  readonly targetMonthStr: string;
+  readonly nowIso: string;
+  readonly vehiclesById: ReadonlyMap<string, Vehicle>;
+  readonly allValuations: readonly Valuation[];
+  readonly payloadValuations: MonthlyClosePayload["valuations"];
+}): Promise<Valuation[]> {
+  const {
+    repos,
+    userId,
+    targetMonthStr,
+    nowIso,
+    vehiclesById,
+    allValuations,
+    payloadValuations,
+  } = params;
+
+  const appliedValuationByKey = new Map<string, Valuation>(
+    allValuations.map((val) => [`${val.vehicleId}:${val.yearMonth}`, val]),
+  );
+
+  for (const valInput of payloadValuations) {
+    const vehicle = vehiclesById.get(valInput.vehicleId);
+    if (vehicle === undefined) {
+      continue;
+    }
+
+    const key = `${valInput.vehicleId}:${targetMonthStr}`;
+    const existing = appliedValuationByKey.get(key);
+    const valuation = createValuation({
+      id: existing?.id ?? crypto.randomUUID(),
+      userId,
+      vehicleId: valInput.vehicleId,
+      yearMonth: targetMonthStr,
+      totalValueCents: valInput.totalValueCents,
+      infoUnits: valInput.infoUnits,
+      infoUnitPriceCents: valInput.infoUnitPriceCents,
+      nowIso,
+    });
+
+    await repos.valuations.upsert(userId, valuation);
+    appliedValuationByKey.set(key, valuation);
+
+    const latest = await repos.valuations.findLatestByVehicle(
+      userId,
+      valInput.vehicleId,
+    );
+    if (latest !== null && latest.yearMonth === targetMonthStr) {
+      const syncedVehicle = updateVehicle(
+        vehicle,
+        {
+          infoUnits: valuation.infoUnits,
+          infoUnitPriceCents: valuation.infoUnitPriceCents,
+        },
+        nowIso,
+      );
+      await repos.vehicles.update(userId, syncedVehicle);
+    }
+  }
+
+  return Array.from(appliedValuationByKey.values());
 }
 
 export class ExecuteMonthlyCloseUseCase {
@@ -68,7 +221,6 @@ export class ExecuteMonthlyCloseUseCase {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
-      // 1. Lectura y validación previa completa dentro de la transacción
       const [
         accounts,
         flowsUpToMonth,
@@ -85,148 +237,46 @@ export class ExecuteMonthlyCloseUseCase {
         repos.appSettings.findByUserId(userId),
       ]);
 
-      const accountsById = new Map(accounts.map((acc) => [acc.id, acc]));
-      for (const flowInput of parsed.flows) {
-        const account = accountsById.get(flowInput.accountId);
-        if (account === undefined) {
-          throw new NotFoundError("Cuenta no encontrada.", {
-            accountId: flowInput.accountId,
-          });
-        }
-        assertAccountAllowedForMonth(
-          account,
-          targetMonth,
-          "No se puede cerrar un flujo anterior al mes de inicio de la cuenta.",
-        );
-      }
-
-      const vehiclesById = new Map(vehicles.map((veh) => [veh.id, veh]));
-      for (const valInput of parsed.valuations) {
-        const vehicle = vehiclesById.get(valInput.vehicleId);
-        if (vehicle === undefined) {
-          throw new NotFoundError("Vehículo no encontrado.", {
-            vehicleId: valInput.vehicleId,
-          });
-        }
-        assertVehicleAllowedForValuation(
-          vehicle,
-          targetMonth,
-          "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
-        );
-      }
-
-      // 2. Escritura 1: upsert de todas las cuentas del payload + cualquier otra cuenta visible del mes con isClosed = true
-      const appliedFlowByKey = new Map<string, MonthlyFlow>();
-      for (const flow of flowsUpToMonth) {
-        appliedFlowByKey.set(`${flow.accountId}:${flow.yearMonth}`, flow);
-      }
-
-      const payloadAccountIds = new Set<string>();
-      const flowsToClose: MonthlyFlow[] = [];
-
-      for (const flowInput of parsed.flows) {
-        payloadAccountIds.add(flowInput.accountId);
-        const key = `${flowInput.accountId}:${targetMonthStr}`;
-        const existing = appliedFlowByKey.get(key);
-        const closedFlow = createMonthlyFlow({
-          id: existing?.id ?? crypto.randomUUID(),
-          userId,
-          accountId: flowInput.accountId,
-          yearMonth: targetMonthStr,
-          incomeCents: flowInput.incomeCents,
-          expenseCents: flowInput.expenseCents,
-          adjustmentCents: flowInput.adjustmentCents,
-          isClosed: true,
-          nowIso,
-        });
-        flowsToClose.push(closedFlow);
-        appliedFlowByKey.set(key, closedFlow);
-      }
-
-      const visibleAccounts = findVisibleAccountsInMonth(
+      const { vehiclesById } = validateMonthlyClosePayloadTargets({
+        payload: parsed,
         accounts,
-        flowsUpToMonth,
-        transactionsUpToMonth,
+        vehicles,
         targetMonth,
-      );
-      for (const account of visibleAccounts) {
-        if (payloadAccountIds.has(account.id)) {
-          continue;
-        }
-        const key = `${account.id}:${targetMonthStr}`;
-        const existing = appliedFlowByKey.get(key);
-        const closedFlow = createMonthlyFlow({
-          id: existing?.id ?? crypto.randomUUID(),
+        beforeStartFlowMessage:
+          "No se puede cerrar un flujo anterior al mes de inicio de la cuenta.",
+        beforeStartValuationMessage:
+          "No se puede guardar una valoración anterior al mes de inicio del vehículo.",
+      });
+
+      const { closedAccountsCount, appliedFlowsUpToMonth } =
+        await persistClosedFlows({
+          repos,
           userId,
-          accountId: account.id,
-          yearMonth: targetMonthStr,
-          incomeCents: existing?.incomeCents ?? 0,
-          expenseCents: existing?.expenseCents ?? 0,
-          adjustmentCents: existing?.adjustmentCents ?? 0,
-          isClosed: true,
+          targetMonth,
           nowIso,
-        });
-        flowsToClose.push(closedFlow);
-        appliedFlowByKey.set(key, closedFlow);
-      }
-
-      for (const flow of flowsToClose) {
-        await repos.monthlyFlows.upsert(userId, flow);
-      }
-
-      // 3. Escritura 2: upsert de valoraciones y sincronización condicional en vehicles
-      const appliedValuationByKey = new Map<string, Valuation>();
-      for (const val of allValuations) {
-        appliedValuationByKey.set(`${val.vehicleId}:${val.yearMonth}`, val);
-      }
-
-      for (const valInput of parsed.valuations) {
-        const vehicle = vehiclesById.get(valInput.vehicleId);
-        if (vehicle === undefined) {
-          continue;
-        }
-
-        const key = `${valInput.vehicleId}:${targetMonthStr}`;
-        const existing = appliedValuationByKey.get(key);
-        const valuation = createValuation({
-          id: existing?.id ?? crypto.randomUUID(),
-          userId,
-          vehicleId: valInput.vehicleId,
-          yearMonth: targetMonthStr,
-          totalValueCents: valInput.totalValueCents,
-          infoUnits: valInput.infoUnits,
-          infoUnitPriceCents: valInput.infoUnitPriceCents,
-          nowIso,
+          accounts,
+          flowsUpToMonth,
+          transactionsUpToMonth,
+          payloadFlows: parsed.flows,
         });
 
-        await repos.valuations.upsert(userId, valuation);
-        appliedValuationByKey.set(key, valuation);
+      const appliedValuations = await persistCloseValuations({
+        repos,
+        userId,
+        targetMonthStr,
+        nowIso,
+        vehiclesById,
+        allValuations,
+        payloadValuations: parsed.valuations,
+      });
 
-        const latest = await repos.valuations.findLatestByVehicle(
-          userId,
-          valInput.vehicleId,
-        );
-        if (latest !== null && latest.yearMonth === targetMonthStr) {
-          const syncedVehicle = updateVehicle(
-            vehicle,
-            {
-              infoUnits: valuation.infoUnits,
-              infoUnitPriceCents: valuation.infoUnitPriceCents,
-            },
-            nowIso,
-          );
-          await repos.vehicles.update(userId, syncedVehicle);
-        }
-      }
-
-      // 4. Resumen final del cierre (anomalías ±25% informativas, no bloqueantes)
       const summary = buildMonthlyCloseSummary({
         accounts,
         existingFlowsUpToMonth: flowsUpToMonth,
-        appliedFlowsUpToMonth: Array.from(appliedFlowByKey.values()),
+        appliedFlowsUpToMonth,
         vehicles,
         existingValuations: allValuations,
-        appliedValuations: Array.from(appliedValuationByKey.values()),
+        appliedValuations,
         transactionsUpToMonth,
         settings,
         targetMonth,
@@ -234,7 +284,7 @@ export class ExecuteMonthlyCloseUseCase {
 
       return {
         yearMonth: targetMonthStr,
-        closedAccountsCount: flowsToClose.length,
+        closedAccountsCount,
         savedValuationsCount: parsed.valuations.length,
         summary,
       };

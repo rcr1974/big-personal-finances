@@ -6,5 +6,11 @@ export {
   ApplyYahooMonthlyBatchUseCase,
   type ApplyYahooMonthlyBatchRepositories,
 } from "./ApplyYahooMonthlyBatch";
-export { PreviewYahooHistoricalRangeUseCase } from "./PreviewYahooHistoricalRange";
-export { PreviewYahooMonthlyBatchUseCase } from "./PreviewYahooMonthlyBatch";
+export {
+  PreviewYahooHistoricalRangeUseCase,
+  type PreviewYahooHistoricalRangeDeps,
+} from "./PreviewYahooHistoricalRange";
+export {
+  PreviewYahooMonthlyBatchUseCase,
+  type PreviewYahooMonthlyBatchDeps,
+} from "./PreviewYahooMonthlyBatch";
