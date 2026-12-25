@@ -57,19 +57,6 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/infrastructure/http/server.ts",
   "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
   "src/shared/contracts/transactions.contract.ts",
-
-  // UI features (11)
-  "src/ui/features/accounts/AccountDrawer.tsx",
-  "src/ui/features/accounts/AccountsCatalogTab.tsx",
-  "src/ui/features/accounts/MonthlyFlowTab.tsx",
-  "src/ui/features/buckets/BucketTargetsDrawer.tsx",
-  "src/ui/features/buckets/BucketsPage.tsx",
-  "src/ui/features/buckets/BucketsStatusTable.tsx",
-  "src/ui/features/buckets/BulkAssignBucketsDrawer.tsx",
-  "src/ui/features/dashboard/DashboardPage.tsx",
-  "src/ui/features/monthly-close/MonthlyClosePage.tsx",
-  "src/ui/features/monthly-close/Step4ReviewAndClose.tsx",
-  "src/ui/features/settings/BackupCard.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [

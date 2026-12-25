@@ -1,6 +1,13 @@
+import {
+  type GetMonthlyCloseDraftResponseDto,
+  MonthlyCloseFlowInputSchema,
+  type MonthlyClosePayloadInput,
+  MonthlyCloseValuationInputSchema,
+} from "@/shared/contracts/monthly-close.contract";
 import type { MonthlyFlowRowDto } from "@/shared/contracts/monthly-flows.contract";
 import type { TransactionDto } from "@/shared/contracts/transactions.contract";
 import { ACCOUNT_TYPE_LABELS } from "@/shared/formatters";
+import type { EditableValuationDraft } from "@/ui/features/monthly-close/Step3Valuations";
 
 export interface EditableFlowDraft {
   incomeCents: number;
@@ -131,4 +138,99 @@ export function sumDraftCents(values: readonly number[]): number {
     total += value;
   }
   return total;
+}
+
+export function buildMonthlyClosePayload(
+  draft: GetMonthlyCloseDraftResponseDto | undefined,
+  flowOverrides: Readonly<Record<string, EditableFlowDraft>>,
+  valuationOverrides: Readonly<Record<string, EditableValuationDraft>>,
+): MonthlyClosePayloadInput | null {
+  if (draft === undefined) {
+    return null;
+  }
+
+  return {
+    yearMonth: draft.yearMonth,
+    flows: draft.accountFlows.map((row) => {
+      const override = flowOverrides[row.accountId];
+      return {
+        accountId: row.accountId,
+        incomeCents: override?.incomeCents ?? row.incomeCents,
+        expenseCents: override?.expenseCents ?? row.expenseCents,
+        adjustmentCents: override?.adjustmentCents ?? row.adjustmentCents,
+      };
+    }),
+    valuations: draft.vehicleValuations
+      .filter((row) => !row.isArchived)
+      .map((row) => {
+        const override = valuationOverrides[row.vehicleId];
+        return {
+          vehicleId: row.vehicleId,
+          totalValueCents: override?.totalValueCents ?? row.totalValueCents,
+          infoUnits: override?.infoUnits ?? row.infoUnits,
+          infoUnitPriceCents:
+            override?.infoUnitPriceCents ?? row.infoUnitPriceCents,
+        };
+      }),
+  };
+}
+
+function validateFlowStep(
+  draft: GetMonthlyCloseDraftResponseDto,
+  flowOverrides: Readonly<Record<string, EditableFlowDraft>>,
+): string | null {
+  for (const row of draft.accountFlows) {
+    const override = flowOverrides[row.accountId];
+    const parsed = MonthlyCloseFlowInputSchema.safeParse({
+      accountId: row.accountId,
+      incomeCents: override?.incomeCents ?? row.incomeCents,
+      expenseCents: override?.expenseCents ?? row.expenseCents,
+      adjustmentCents: override?.adjustmentCents ?? row.adjustmentCents,
+    });
+    if (!parsed.success) {
+      return `Revisa los importes de «${row.accountName}»: los ingresos y gastos deben ser mayores o iguales a 0,00 €.`;
+    }
+  }
+  return null;
+}
+
+function validateValuationStep(
+  draft: GetMonthlyCloseDraftResponseDto,
+  valuationOverrides: Readonly<Record<string, EditableValuationDraft>>,
+): string | null {
+  for (const row of draft.vehicleValuations) {
+    if (row.isArchived) {
+      continue;
+    }
+    const override = valuationOverrides[row.vehicleId];
+    const parsed = MonthlyCloseValuationInputSchema.safeParse({
+      vehicleId: row.vehicleId,
+      totalValueCents: override?.totalValueCents ?? row.totalValueCents,
+      infoUnits: override?.infoUnits ?? row.infoUnits,
+      infoUnitPriceCents:
+        override?.infoUnitPriceCents ?? row.infoUnitPriceCents,
+    });
+    if (!parsed.success) {
+      return `Revisa la valoración de «${row.vehicleName}»: debe ser un importe válido mayor o igual a 0,00 €.`;
+    }
+  }
+  return null;
+}
+
+export function validateMonthlyCloseStep(params: {
+  step: WizardStep;
+  draft: GetMonthlyCloseDraftResponseDto | undefined;
+  flowOverrides: Readonly<Record<string, EditableFlowDraft>>;
+  valuationOverrides: Readonly<Record<string, EditableValuationDraft>>;
+}): string | null {
+  if (params.draft === undefined) {
+    return "El borrador del mes todavía no está disponible.";
+  }
+  if (params.step === 2) {
+    return validateFlowStep(params.draft, params.flowOverrides);
+  }
+  if (params.step === 3) {
+    return validateValuationStep(params.draft, params.valuationOverrides);
+  }
+  return null;
 }

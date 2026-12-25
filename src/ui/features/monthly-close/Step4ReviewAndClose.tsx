@@ -8,7 +8,7 @@ import {
 } from "@/shared/formatters";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
-import { KpiCard } from "@/ui/components/KpiCard";
+import { KpiCard, type KpiCardTone } from "@/ui/components/KpiCard";
 import { PercentBadge } from "@/ui/components/PercentBadge";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -35,6 +35,183 @@ function getRatioBadgeVariant(
   return ratio > 0 ? "positive" : "negative";
 }
 
+function getDeltaTone(deltaCents: number | null | undefined): KpiCardTone {
+  if (deltaCents === null || deltaCents === undefined || deltaCents === 0) {
+    return "default";
+  }
+  return deltaCents > 0 ? "positive" : "negative";
+}
+
+function Step4SummaryKpis({
+  preview,
+  isLoading,
+}: {
+  preview: PreviewMonthlyCloseResponseDto | null;
+  isLoading: boolean;
+}) {
+  const netWorthDeltaBadgeVariant = getRatioBadgeVariant(
+    preview?.netWorthDeltaRatio ?? null,
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <KpiCard
+        title="Liquidez"
+        value={
+          preview !== null ? formatCentsToEur(preview.after.liquidityCents) : "—"
+        }
+        subtitle={
+          preview !== null
+            ? `Antes: ${formatCentsToEur(preview.before.liquidityCents)}`
+            : undefined
+        }
+        isLoading={isLoading}
+      />
+
+      <KpiCard
+        title="Cartera"
+        value={
+          preview !== null ? formatCentsToEur(preview.after.portfolioCents) : "—"
+        }
+        subtitle={
+          preview !== null
+            ? `Antes: ${formatCentsToEur(preview.before.portfolioCents)}`
+            : undefined
+        }
+        isLoading={isLoading}
+      />
+
+      <KpiCard
+        title="Patrimonio Neto"
+        value={
+          preview !== null ? formatCentsToEur(preview.after.netWorthCents) : "—"
+        }
+        subtitle={
+          preview !== null
+            ? `Antes: ${formatCentsToEur(preview.before.netWorthCents)} · Variación: ${formatCentsToEur(preview.netWorthDeltaCents, { showSign: true })}`
+            : undefined
+        }
+        badge={
+          preview !== null ? (
+            <PercentBadge variant={netWorthDeltaBadgeVariant}>
+              {preview.netWorthDeltaRatio !== null
+                ? formatRatioToPercent(preview.netWorthDeltaRatio, {
+                    showSign: true,
+                  })
+                : "—"}
+            </PercentBadge>
+          ) : undefined
+        }
+        tone={getDeltaTone(preview?.netWorthDeltaCents)}
+        isLoading={isLoading}
+      />
+    </div>
+  );
+}
+
+function Step4MonthlySavingsCard({
+  monthLabel,
+  preview,
+  isLoading,
+}: {
+  monthLabel: string;
+  preview: PreviewMonthlyCloseResponseDto | null;
+  isLoading: boolean;
+}) {
+  const savingsRateBadgeVariant = getRatioBadgeVariant(
+    preview?.savingsRateRatio ?? null,
+  );
+
+  return (
+    <section className="rounded-card border border-border bg-surface p-5 shadow-card">
+      {isLoading ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-7 w-44" />
+          </div>
+          <Skeleton className="h-6 w-24" />
+        </div>
+      ) : preview !== null ? (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[13px] font-medium text-ink-secondary">
+              Ahorro neto de {monthLabel}
+            </p>
+            <p
+              className={cn(
+                "font-display text-2xl font-bold tracking-tight tabular-nums",
+                preview.monthlySavingsCents > 0
+                  ? "text-positive-text"
+                  : preview.monthlySavingsCents < 0
+                    ? "text-negative"
+                    : "text-ink-primary",
+              )}
+            >
+              {formatCentsToEur(preview.monthlySavingsCents, { showSign: true })}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-ink-secondary">Tasa de ahorro:</span>
+            <PercentBadge variant={savingsRateBadgeVariant}>
+              {preview.savingsRateRatio !== null
+                ? formatRatioToPercent(preview.savingsRateRatio)
+                : "—"}
+            </PercentBadge>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-ink-muted">
+          Sin simulación disponible. Reintenta la previsualización para revisar
+          los totales del mes.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Step4AnomaliesSection({
+  anomalies,
+}: {
+  anomalies: PreviewMonthlyCloseResponseDto["anomalies"];
+}) {
+  return (
+    <section aria-label="Alertas del detector de erratas" className="space-y-3">
+      {anomalies.length > 0 ? (
+        <>
+          <div className="space-y-0.5">
+            <h2 className="font-display text-[15px] font-semibold text-ink-primary">
+              Alertas de revisión ({anomalies.length})
+            </h2>
+            <p className="text-xs text-ink-secondary">
+              Revisa estas variaciones inusuales antes de confirmar. Estos
+              avisos son informativos y no bloquean el cierre del mes.
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            {anomalies.map((anomaly) => (
+              <InlineBanner
+                key={`${anomaly.code}-${anomaly.entityId}`}
+                variant="warning"
+                title={`Revisión: ${anomaly.entityName} (${formatRatioToPercent(anomaly.deviationRatio, { showSign: true })})`}
+                message={`${anomaly.message} Base esperada: ${formatCentsToEur(anomaly.baselineCents)} → Propuesto: ${formatCentsToEur(anomaly.proposedCents)}.`}
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-2.5 rounded-card border border-positive/25 bg-positive-soft px-4 py-3 text-[13px] text-positive-ink">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-positive" />
+          <span>
+            Sin variaciones inusuales detectadas respecto al mes anterior.
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Step4ReviewAndClose({
   yearMonth,
   isMonthClosed,
@@ -56,7 +233,6 @@ export function Step4ReviewAndClose({
     if (submittingGuardRef.current || isExecuting) {
       return;
     }
-
     submittingGuardRef.current = true;
     try {
       await onConfirmClose();
@@ -65,13 +241,6 @@ export function Step4ReviewAndClose({
       setConfirmOpen(false);
     }
   }
-
-  const netWorthDeltaBadgeVariant = getRatioBadgeVariant(
-    preview?.netWorthDeltaRatio ?? null,
-  );
-  const savingsRateBadgeVariant = getRatioBadgeVariant(
-    preview?.savingsRateRatio ?? null,
-  );
 
   const anomaliesCount = preview?.anomalies.length ?? 0;
 
@@ -94,159 +263,16 @@ export function Step4ReviewAndClose({
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <KpiCard
-          title="Liquidez"
-          value={
-            preview !== null
-              ? formatCentsToEur(preview.after.liquidityCents)
-              : "—"
-          }
-          subtitle={
-            preview !== null
-              ? `Antes: ${formatCentsToEur(preview.before.liquidityCents)}`
-              : undefined
-          }
-          isLoading={isLoading}
-        />
+      <Step4SummaryKpis preview={preview} isLoading={isLoading} />
 
-        <KpiCard
-          title="Cartera"
-          value={
-            preview !== null
-              ? formatCentsToEur(preview.after.portfolioCents)
-              : "—"
-          }
-          subtitle={
-            preview !== null
-              ? `Antes: ${formatCentsToEur(preview.before.portfolioCents)}`
-              : undefined
-          }
-          isLoading={isLoading}
-        />
-
-        <KpiCard
-          title="Patrimonio Neto"
-          value={
-            preview !== null
-              ? formatCentsToEur(preview.after.netWorthCents)
-              : "—"
-          }
-          subtitle={
-            preview !== null
-              ? `Antes: ${formatCentsToEur(preview.before.netWorthCents)} · Variación: ${formatCentsToEur(preview.netWorthDeltaCents, { showSign: true })}`
-              : undefined
-          }
-          badge={
-            preview !== null ? (
-              <PercentBadge variant={netWorthDeltaBadgeVariant}>
-                {preview.netWorthDeltaRatio !== null
-                  ? formatRatioToPercent(preview.netWorthDeltaRatio, {
-                      showSign: true,
-                    })
-                  : "—"}
-              </PercentBadge>
-            ) : undefined
-          }
-          tone={
-            preview === null
-              ? "default"
-              : preview.netWorthDeltaCents > 0
-                ? "positive"
-                : preview.netWorthDeltaCents < 0
-                  ? "negative"
-                  : "default"
-          }
-          isLoading={isLoading}
-        />
-      </div>
-
-      <section className="rounded-card border border-border bg-surface p-5 shadow-card">
-        {isLoading ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-7 w-44" />
-            </div>
-            <Skeleton className="h-6 w-24" />
-          </div>
-        ) : preview !== null ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-[13px] font-medium text-ink-secondary">
-                Ahorro neto de {monthLabel}
-              </p>
-              <p
-                className={cn(
-                  "font-display text-2xl font-bold tracking-tight tabular-nums",
-                  preview.monthlySavingsCents > 0
-                    ? "text-positive-text"
-                    : preview.monthlySavingsCents < 0
-                      ? "text-negative"
-                      : "text-ink-primary",
-                )}
-              >
-                {formatCentsToEur(preview.monthlySavingsCents, {
-                  showSign: true,
-                })}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs text-ink-secondary">
-                Tasa de ahorro:
-              </span>
-              <PercentBadge variant={savingsRateBadgeVariant}>
-                {preview.savingsRateRatio !== null
-                  ? formatRatioToPercent(preview.savingsRateRatio)
-                  : "—"}
-              </PercentBadge>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-ink-muted">
-            Sin simulación disponible. Reintenta la previsualización para
-            revisar los totales del mes.
-          </p>
-        )}
-      </section>
+      <Step4MonthlySavingsCard
+        monthLabel={monthLabel}
+        preview={preview}
+        isLoading={isLoading}
+      />
 
       {!isLoading && preview !== null && (
-        <section
-          aria-label="Alertas del detector de erratas"
-          className="space-y-3"
-        >
-          {preview.anomalies.length > 0 ? (
-            <>
-              <div className="space-y-0.5">
-                <h2 className="font-display text-[15px] font-semibold text-ink-primary">
-                  Alertas de revisión ({preview.anomalies.length})
-                </h2>
-                <p className="text-xs text-ink-secondary">
-                  Revisa estas variaciones inusuales antes de confirmar. Estos
-                  avisos son informativos y no bloquean el cierre del mes.
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                {preview.anomalies.map((anomaly) => (
-                  <InlineBanner
-                    key={`${anomaly.code}-${anomaly.entityId}`}
-                    variant="warning"
-                    title={`Revisión: ${anomaly.entityName} (${formatRatioToPercent(anomaly.deviationRatio, { showSign: true })})`}
-                    message={`${anomaly.message} Base esperada: ${formatCentsToEur(anomaly.baselineCents)} → Propuesto: ${formatCentsToEur(anomaly.proposedCents)}.`}
-                  />
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-card border border-positive/25 bg-positive-soft px-4 py-3 text-[13px] text-positive-ink">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-positive" />
-              <span>
-                Sin variaciones inusuales detectadas respecto al mes anterior.
-              </span>
-            </div>
-          )}
-        </section>
+        <Step4AnomaliesSection anomalies={preview.anomalies} />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5 shadow-card">

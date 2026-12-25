@@ -1,6 +1,5 @@
 import { CalendarRange } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import type {
   ChartRange,
@@ -8,10 +7,7 @@ import type {
   RetroactiveWarningDto,
   UpsertMonthlyFlowInput,
 } from "@/shared/contracts/monthly-flows.contract";
-import {
-  formatCentsToEur,
-  formatRatioToPercent,
-} from "@/shared/formatters";
+import { formatCentsToEur, formatRatioToPercent } from "@/shared/formatters";
 import {
   useMonthlyFlows,
   useMonthlyFlowsHistory,
@@ -21,24 +17,22 @@ import {
   DataTable,
   DataTableBody,
   DataTableCard,
-  DataTableCell,
-  DataTableFooter,
   DataTableHead,
   DataTableHeader,
   DataTableRow,
 } from "@/ui/components/DataTableCard";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
-import { InlineMoneyCell } from "@/ui/components/InlineMoneyCell";
 import { MonthNavigator } from "@/ui/components/MonthNavigator";
 import { PercentBadge } from "@/ui/components/PercentBadge";
 import { Badge } from "@/ui/components/ui/badge";
-import {
-  ACCOUNT_TYPE_LABELS,
-  getCurrentYearMonth,
-} from "@/ui/features/accounts/account-labels";
+import { getCurrentYearMonth } from "@/ui/features/accounts/account-labels";
 import { IncomeExpenseChart } from "@/ui/features/accounts/IncomeExpenseChart";
-import { ReconcilePopover } from "@/ui/components/domain/ReconcilePopover";
+import {
+  type FlowFieldKey,
+  MonthlyFlowAccountRow,
+  MonthlyFlowTotalsFooter,
+} from "@/ui/features/accounts/MonthlyFlowTableRows";
 import { cn } from "@/ui/lib/utils";
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -46,6 +40,15 @@ function getErrorMessage(error: unknown, fallback: string): string {
     return error.message;
   }
   return fallback;
+}
+
+function getSavingsRateVariant(
+  ratio: number | null | undefined,
+): "positive" | "negative" | "neutral" {
+  if (ratio === null || ratio === undefined || ratio === 0) {
+    return "neutral";
+  }
+  return ratio > 0 ? "positive" : "negative";
 }
 
 export interface MonthlyFlowTabProps {
@@ -79,12 +82,11 @@ export function MonthlyFlowTab({
 
   async function saveRowFlow(
     row: MonthlyFlowRowDto,
-    fieldKey: "income" | "expense" | "adjustment",
+    fieldKey: FlowFieldKey,
     input: UpsertMonthlyFlowInput,
     successMessage: string,
   ) {
-    const key = `${row.accountId}:${fieldKey}`;
-    setSavingKey(key);
+    setSavingKey(`${row.accountId}:${fieldKey}`);
     setMutationError(null);
     try {
       const response = await upsertMutation.mutateAsync({
@@ -109,17 +111,6 @@ export function MonthlyFlowTab({
   const data = flowsQuery.data;
   const rows = data?.rows ?? [];
   const totals = data?.totals;
-
-  const savingsRateVariant =
-    totals?.savingsRateRatio === null || totals === undefined
-      ? "neutral"
-      : totals.savingsRateRatio > 0
-        ? "positive"
-        : totals.savingsRateRatio < 0
-          ? "negative"
-          : "neutral";
-
-  const warningSummaryMessage = warnings.map((item) => item.message).join(" ");
 
   return (
     <div className="space-y-6">
@@ -146,7 +137,9 @@ export function MonthlyFlowTab({
               >
                 {formatCentsToEur(totals.netSavingsCents, { showSign: true })}
               </span>
-              <PercentBadge variant={savingsRateVariant}>
+              <PercentBadge
+                variant={getSavingsRateVariant(totals.savingsRateRatio)}
+              >
                 {totals.savingsRateRatio !== null
                   ? formatRatioToPercent(totals.savingsRateRatio)
                   : "—"}
@@ -160,7 +153,7 @@ export function MonthlyFlowTab({
         <InlineBanner
           variant="warning"
           title="Meses posteriores con ajustes afectados"
-          message={warningSummaryMessage}
+          message={warnings.map((item) => item.message).join(" ")}
         />
       )}
 
@@ -219,221 +212,18 @@ export function MonthlyFlowTab({
             </DataTableHeader>
 
             <DataTableBody>
-              {rows.map((row) => {
-                const baseBalanceCents =
-                  row.closingBalanceCents - row.adjustmentCents;
-                const isNegativeClosing = row.closingBalanceCents < 0;
-
-                return (
-                  <DataTableRow
-                    key={row.accountId}
-                    className={cn(row.isArchived && "bg-surface-subtle/20")}
-                  >
-                    <DataTableCell>
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-ink-primary">
-                            {row.accountName}
-                          </span>
-                          {row.isArchived && (
-                            <Badge variant="neutral">Archivada</Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-ink-muted">
-                          {row.institution} ·{" "}
-                          {ACCOUNT_TYPE_LABELS[row.accountType]}
-                        </p>
-                      </div>
-                    </DataTableCell>
-
-                    <DataTableCell
-                      align="right"
-                      className="whitespace-nowrap text-ink-secondary tabular-nums"
-                    >
-                      {formatCentsToEur(row.openingBalanceCents)}
-                    </DataTableCell>
-
-                    <DataTableCell align="right" className="whitespace-nowrap">
-                      <InlineMoneyCell
-                        valueCents={row.incomeCents}
-                        allowNegative={false}
-                        tone="positive"
-                        ariaLabel={`Ingresos de ${row.accountName}`}
-                        isSaving={savingKey === `${row.accountId}:income`}
-                        onSave={(nextIncomeCents) =>
-                          saveRowFlow(
-                            row,
-                            "income",
-                            {
-                              incomeCents: nextIncomeCents,
-                              expenseCents: row.expenseCents,
-                              adjustmentCents: row.adjustmentCents,
-                            },
-                            `Ingresos de «${row.accountName}» actualizados.`,
-                          )
-                        }
-                      />
-                    </DataTableCell>
-
-                    <DataTableCell align="right" className="whitespace-nowrap">
-                      <InlineMoneyCell
-                        valueCents={row.expenseCents}
-                        allowNegative={false}
-                        tone="negative"
-                        ariaLabel={`Gastos de ${row.accountName}`}
-                        isSaving={savingKey === `${row.accountId}:expense`}
-                        onSave={(nextExpenseCents) =>
-                          saveRowFlow(
-                            row,
-                            "expense",
-                            {
-                              incomeCents: row.incomeCents,
-                              expenseCents: nextExpenseCents,
-                              adjustmentCents: row.adjustmentCents,
-                            },
-                            `Gastos de «${row.accountName}» actualizados.`,
-                          )
-                        }
-                      />
-                    </DataTableCell>
-
-                    <DataTableCell align="right" className="whitespace-nowrap">
-                      <Link
-                        to="/transactions"
-                        title="Ver movimientos en Transacciones"
-                        aria-label={`Ver movimientos en Transacciones de ${row.accountName}`}
-                        className={cn(
-                          "inline-block tabular-nums underline-offset-4 transition-colors hover:underline",
-                          row.netCapitalMovementsCents > 0
-                            ? "text-positive-text font-medium"
-                            : "text-ink-secondary",
-                        )}
-                      >
-                        {formatCentsToEur(row.netCapitalMovementsCents, {
-                          showSign: true,
-                        })}
-                      </Link>
-                    </DataTableCell>
-
-                    <DataTableCell align="right" className="whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <span
-                          className={cn(
-                            "tabular-nums",
-                            row.adjustmentCents !== 0
-                              ? "font-medium text-warning-text"
-                              : "text-ink-muted",
-                          )}
-                        >
-                          {formatCentsToEur(row.adjustmentCents, {
-                            showSign: true,
-                          })}
-                        </span>
-                        <ReconcilePopover
-                          accountName={row.accountName}
-                          baseBalanceCents={baseBalanceCents}
-                          currentAdjustmentCents={row.adjustmentCents}
-                          isPending={
-                            savingKey === `${row.accountId}:adjustment`
-                          }
-                          onReconcile={(nextAdjustmentCents) =>
-                            saveRowFlow(
-                              row,
-                              "adjustment",
-                              {
-                                incomeCents: row.incomeCents,
-                                expenseCents: row.expenseCents,
-                                adjustmentCents: nextAdjustmentCents,
-                              },
-                              `Saldo de «${row.accountName}» cuadrado correctamente.`,
-                            )
-                          }
-                        />
-                      </div>
-                    </DataTableCell>
-
-                    <DataTableCell align="right" className="whitespace-nowrap">
-                      <span
-                        className={cn(
-                          "font-semibold tabular-nums",
-                          isNegativeClosing
-                            ? "text-negative"
-                            : "text-ink-primary",
-                        )}
-                      >
-                        {formatCentsToEur(row.closingBalanceCents)}
-                      </span>
-                    </DataTableCell>
-                  </DataTableRow>
-                );
-              })}
+              {rows.map((row) => (
+                <MonthlyFlowAccountRow
+                  key={row.accountId}
+                  row={row}
+                  savingKey={savingKey}
+                  onSaveFlow={saveRowFlow}
+                />
+              ))}
             </DataTableBody>
 
             {totals !== undefined && (
-              <DataTableFooter>
-                <DataTableRow hoverable={false}>
-                  <DataTableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-ink-primary">
-                        Totales del periodo
-                      </span>
-                      <span className="text-xs font-normal text-ink-muted tabular-nums">
-                        {rows.length} {rows.length === 1 ? "cuenta" : "cuentas"}
-                      </span>
-                    </div>
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className="whitespace-nowrap font-semibold tabular-nums"
-                  >
-                    {formatCentsToEur(totals.openingBalanceCents)}
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className="whitespace-nowrap font-semibold text-positive-text tabular-nums"
-                  >
-                    {formatCentsToEur(totals.incomeCents)}
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className="whitespace-nowrap font-semibold text-negative tabular-nums"
-                  >
-                    {formatCentsToEur(totals.expenseCents)}
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className="whitespace-nowrap font-semibold text-ink-secondary tabular-nums"
-                  >
-                    {formatCentsToEur(totals.netCapitalMovementsCents, {
-                      showSign: true,
-                    })}
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className={cn(
-                      "whitespace-nowrap font-semibold tabular-nums",
-                      totals.adjustmentCents !== 0
-                        ? "text-warning-text"
-                        : "text-ink-muted",
-                    )}
-                  >
-                    {formatCentsToEur(totals.adjustmentCents, {
-                      showSign: true,
-                    })}
-                  </DataTableCell>
-                  <DataTableCell
-                    align="right"
-                    className={cn(
-                      "whitespace-nowrap font-semibold tabular-nums",
-                      totals.closingBalanceCents < 0
-                        ? "text-negative"
-                        : "text-ink-primary",
-                    )}
-                  >
-                    {formatCentsToEur(totals.closingBalanceCents)}
-                  </DataTableCell>
-                </DataTableRow>
-              </DataTableFooter>
+              <MonthlyFlowTotalsFooter totals={totals} rowsCount={rows.length} />
             )}
           </DataTable>
         </DataTableCard>

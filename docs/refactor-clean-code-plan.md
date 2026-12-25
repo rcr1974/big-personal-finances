@@ -28,7 +28,7 @@
 - [x] **`R3`** — Fase 2B: Modularizar `BackupIntegrityValidator`, `DemoDataBuilder` y `generate-test-backup-5y.mjs` *(rama `refactor/modularize-core-hubs`)*.
 - [x] **`R4`** — Fase 3A: Trocear los 5 grandes monolitos UI de Históricos y Watchlist/Análisis *(rama `refactor/ui-historical-monoliths`)*.
 - [x] **`R5a`** — Fase 3B-1: Trocear monolitos UI de Cartera, Transacciones y Objetivos *(rama `refactor/ui-core-monoliths`)*.
-- [ ] **`R5b`** — Fase 3B-2: Trocear monolitos UI restantes (Cierre mensual, Cuentas, Cubos, Ajustes, Detalles/Gráficas) *(rama `refactor/ui-core-monoliths`)*.
+- [x] **`R5b`** — Fase 3B-2: Trocear monolitos UI restantes (Cierre mensual, Cuentas, Cubos, Ajustes, Detalles/Gráficas) *(rama `refactor/ui-core-monoliths`)*.
 - [ ] **`R6`** — Fase 3C: Aplicar SRP a servicios de Dominio, Casos de Uso, Rutas y Contratos legacy *(rama `refactor/domain-and-tests-clean`)*.
 - [ ] **`R7`** — Fase 3D: Partir suites de Tests monolíticas (>500 L) y eliminar `eslint.legacy-clean-code.mjs` *(rama `refactor/domain-and-tests-clean`)*.
 
