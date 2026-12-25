@@ -1,40 +1,35 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ListAccountsResponseDto } from "@/shared/contracts/accounts.contract";
-import type {
-  CloseEmptyMonthResponseDto,
-  ExecuteMonthlyCloseResponseDto,
-  GetMonthlyCloseDraftResponseDto,
-  PreviewMonthlyCloseResponseDto,
-  SaveMonthlyCloseDraftResponseDto,
+import { type ListAccountsResponseDto } from "@/shared/contracts/accounts.contract";
+import {
+  type CloseEmptyMonthResponseDto,
+  type ExecuteMonthlyCloseResponseDto,
+  type GetMonthlyCloseDraftResponseDto,
+  type PreviewMonthlyCloseResponseDto,
+  type SaveMonthlyCloseDraftResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
-import type { ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
+import { type ListVehiclesResponseDto } from "@/shared/contracts/vehicles.contract";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
+import {
+  ACCOUNT_ID,
+  VEHICLE_ID,
+  SAMPLE_DRAFT,
+  SAMPLE_PREVIEW,
+  createJsonResponse,
+  installMonthlyCloseTestPolyfills,
+} from "./fixtures/monthly-close-page.fixtures";
+import userEvent from "@testing-library/user-event";
 
 beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === "undefined") {
-    globalThis.ResizeObserver = class ResizeObserver {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-  }
-  if (!Element.prototype.hasPointerCapture) {
-    Element.prototype.hasPointerCapture = () => false;
-  }
-  if (!Element.prototype.setPointerCapture) {
-    Element.prototype.setPointerCapture = () => {};
-  }
-  if (!Element.prototype.releasePointerCapture) {
-    Element.prototype.releasePointerCapture = () => {};
-  }
-  if (!Element.prototype.scrollIntoView) {
-    Element.prototype.scrollIntoView = () => {};
-  }
+  installMonthlyCloseTestPolyfills();
 });
 
 afterEach(() => {
@@ -42,115 +37,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
-const VEHICLE_ID = "22222222-2222-4222-8222-222222222222";
-const TX_ID = "33333333-3333-4333-8333-333333333333";
-
-const SAMPLE_DRAFT: GetMonthlyCloseDraftResponseDto = {
-  yearMonth: "2026-11",
-  isMonthClosed: false,
-  skippedMonths: ["2026-10"],
-  transactions: [
-    {
-      id: TX_ID,
-      date: "2026-11-05",
-      yearMonth: "2026-11",
-      type: "buy",
-      sourceAccountId: ACCOUNT_ID,
-      sourceAccountName: "Cuenta Nómina",
-      targetAccountId: null,
-      targetAccountName: null,
-      sourceVehicleId: null,
-      sourceVehicleName: null,
-      targetVehicleId: VEHICLE_ID,
-      targetVehicleName: "MSCI World ETF",
-      amountCents: 100000,
-      isFullLiquidation: false,
-      notes: "Aportación mensual",
-      createdAt: "2026-11-05T10:00:00.000Z",
-    },
-  ],
-  accountFlows: [
-    {
-      accountId: ACCOUNT_ID,
-      accountName: "Cuenta Nómina",
-      institution: "ING",
-      accountType: "checking",
-      isArchived: false,
-      yearMonth: "2026-11",
-      openingBalanceCents: 400000,
-      incomeCents: 300000,
-      expenseCents: 200000,
-      netCapitalMovementsCents: -100000,
-      adjustmentCents: 0,
-      closingBalanceCents: 400000,
-      isClosed: false,
-    },
-  ],
-  vehicleValuations: [
-    {
-      vehicleId: VEHICLE_ID,
-      vehicleName: "MSCI World ETF",
-      isinOrTicker: "IE00B4L5Y983",
-      institution: "MyInvestor",
-      isArchived: false,
-      previousValueCents: 1000000,
-      netVehicleFlowsInMonthCents: 100000,
-      totalValueCents: 1000000,
-      hasExplicitValuation: false,
-      infoUnits: null,
-      infoUnitPriceCents: null,
-    },
-  ],
-};
-
-const EMPTY_DRAFT: GetMonthlyCloseDraftResponseDto = {
-  yearMonth: "2026-11",
-  isMonthClosed: false,
-  skippedMonths: [],
-  transactions: [],
-  accountFlows: [],
-  vehicleValuations: [],
-};
-
-const SAMPLE_PREVIEW: PreviewMonthlyCloseResponseDto = {
-  yearMonth: "2026-11",
-  before: {
-    liquidityCents: 400000,
-    portfolioCents: 1000000,
-    netWorthCents: 1400000,
-  },
-  after: {
-    liquidityCents: 450000,
-    portfolioCents: 1450000,
-    netWorthCents: 1900000,
-  },
-  netWorthDeltaCents: 500000,
-  netWorthDeltaRatio: 0.357143,
-  monthlySavingsCents: 150000,
-  savingsRateRatio: 0.428571,
-  anomalies: [
-    {
-      code: "VEHICLE_VALUATION_ANOMALY",
-      entityId: VEHICLE_ID,
-      entityName: "MSCI World ETF",
-      baselineCents: 1100000,
-      proposedCents: 1450000,
-      deviationRatio: 0.318182,
-      thresholdPct: 25,
-      message:
-        "MSCI World ETF varió +31,8% respecto a la base esperada del mes.",
-    },
-  ],
-};
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 function renderPage() {
   const queryClient = new QueryClient({
@@ -176,151 +62,7 @@ function renderPage() {
   );
 }
 
-describe("MonthlyClosePage", () => {
-  it("muestra estado Loading (TableSkeleton) mientras carga el borrador", () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => new Promise(() => {})),
-    );
-
-    renderPage();
-
-    expect(screen.getByLabelText("Cargando datos")).toBeInTheDocument();
-  });
-
-  it("muestra estado Empty si no existen cuentas ni vehículos y navega a /accounts", async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async () => createJsonResponse(EMPTY_DRAFT)),
-    );
-
-    renderPage();
-
-    expect(
-      await screen.findByText(/Aún no tienes cuentas ni vehículos activos/i),
-    ).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole("button", { name: /Ir a Cuentas y Flujo/i }),
-    );
-
-    expect(
-      await screen.findByText("Destino Cuentas y Flujo"),
-    ).toBeInTheDocument();
-  });
-
-  it("muestra estado Error al fallar el borrador y permite reintentar", async () => {
-    const user = userEvent.setup();
-    let draftCalls = 0;
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async (input) => {
-        const url = typeof input === "string" ? input : input.toString();
-        if (url.startsWith("/api/monthly-close/draft")) {
-          draftCalls += 1;
-          if (draftCalls === 1) {
-            return createJsonResponse(
-              {
-                code: "INTERNAL_ERROR",
-                message: "Base de datos bloqueada temporalmente.",
-              },
-              500,
-            );
-          }
-          return createJsonResponse(SAMPLE_DRAFT);
-        }
-        if (url.startsWith("/api/accounts")) {
-          return createJsonResponse({
-            accounts: [],
-            totalActiveBalanceCents: 0,
-          } satisfies ListAccountsResponseDto);
-        }
-        if (url.startsWith("/api/vehicles")) {
-          return createJsonResponse({
-            vehicles: [],
-            totalActiveValueCents: 0,
-            availableInstitutions: [],
-          } satisfies ListVehiclesResponseDto);
-        }
-        return createJsonResponse({}, 404);
-      }),
-    );
-
-    renderPage();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Base de datos bloqueada temporalmente.",
-    );
-
-    await user.click(screen.getByRole("button", { name: /Reintentar/i }));
-
-    expect(
-      await screen.findByText(/Cierre Mensual — Noviembre 2026/i),
-    ).toBeInTheDocument();
-    expect(draftCalls).toBe(2);
-  });
-
-  it("renderiza el aviso de meses saltados y permite cerrar el mes saltado sin actividad", async () => {
-    const user = userEvent.setup();
-    let closedEmptyPayload: Record<string, unknown> | null = null;
-    let isOctClosed = false;
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async (input, init) => {
-        const url = typeof input === "string" ? input : input.toString();
-
-        if (url.startsWith("/api/monthly-close/draft")) {
-          return createJsonResponse({
-            ...SAMPLE_DRAFT,
-            skippedMonths: isOctClosed ? [] : ["2026-10"],
-          } satisfies GetMonthlyCloseDraftResponseDto);
-        }
-
-        if (
-          url === "/api/monthly-close/close-empty" &&
-          init?.method === "POST"
-        ) {
-          closedEmptyPayload = JSON.parse(String(init.body)) as Record<
-            string,
-            unknown
-          >;
-          isOctClosed = true;
-          return createJsonResponse({
-            yearMonth: "2026-10",
-            closedAccountsCount: 1,
-            carriedValuationsCount: 1,
-          } satisfies CloseEmptyMonthResponseDto);
-        }
-
-        return createJsonResponse({}, 404);
-      }),
-    );
-
-    renderPage();
-
-    const closeEmptyBtn = await screen.findByRole("button", {
-      name: /Cerrar Octubre 2026 sin actividad/i,
-    });
-    expect(closeEmptyBtn).toBeInTheDocument();
-
-    await user.click(closeEmptyBtn);
-
-    await waitFor(() => {
-      expect(closedEmptyPayload).toEqual({ yearMonth: "2026-10" });
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("button", {
-          name: /Cerrar Octubre 2026 sin actividad/i,
-        }),
-      ).not.toBeInTheDocument();
-    });
-  });
-
+describe("MonthlyClosePage (wizard 4 pasos, anclaje de mes y archivados)", () => {
   it("recorre los 4 pasos, abre TransactionDrawer, edita flujos/valoraciones, guarda borrador, muestra alertas ±25% y confirma cierre", async () => {
     const user = userEvent.setup();
     let capturedSaveDraft: Record<string, unknown> | null = null;
