@@ -1,0 +1,172 @@
+import {
+  CopyWatchlistToAnalysisUseCase,
+  CreateWatchlistInstrumentUseCase,
+  DeleteWatchlistAnnualReturnUseCase,
+  DeleteWatchlistInstrumentUseCase,
+  DeleteWatchlistMonthlyReturnUseCase,
+  EnsureWatchlistBenchmarkUseCase,
+  GetWatchlistComparisonUseCase,
+  GetWatchlistDetailUseCase,
+  ImportWatchlistCsvUseCase,
+  ListWatchlistInstrumentsUseCase,
+  PreviewWatchlistCsvImportUseCase,
+  UpdateWatchlistInstrumentUseCase,
+  UpsertWatchlistAnnualReturnsByYearUseCase,
+  UpsertWatchlistAnnualReturnsUseCase,
+  UpsertWatchlistMonthlyReturnsUseCase,
+  type CopyWatchlistToAnalysisRepositories,
+  type CreateWatchlistInstrumentRepositories,
+  type DeleteWatchlistInstrumentRepositories,
+  type EnsureWatchlistBenchmarkRepositories,
+  type ImportWatchlistCsvRepositories,
+  type UpdateWatchlistInstrumentRepositories,
+  type UpsertWatchlistAnnualReturnsByYearRepositories,
+  type UpsertWatchlistAnnualReturnsRepositories,
+  type UpsertWatchlistMonthlyReturnsRepositories,
+} from "@/application/use-cases/watchlist";
+import type { Clock } from "@/domain/ports/Clock";
+import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
+import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
+import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
+import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
+import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
+import { DrizzleWatchlistLinkRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistLinkRepository";
+import { DrizzleWatchlistMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistMonthlyReturnRepository";
+import { DrizzleWatchlistTagRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistTagRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
+import type { AppRepositories } from "./repositories.module";
+
+export interface WatchlistUseCases {
+  readonly ensureBenchmark: EnsureWatchlistBenchmarkUseCase;
+  readonly list: ListWatchlistInstrumentsUseCase;
+  readonly create: CreateWatchlistInstrumentUseCase;
+  readonly update: UpdateWatchlistInstrumentUseCase;
+  readonly remove: DeleteWatchlistInstrumentUseCase;
+  readonly upsertAnnualReturns: UpsertWatchlistAnnualReturnsUseCase;
+  readonly upsertAnnualReturnsByYear: UpsertWatchlistAnnualReturnsByYearUseCase;
+  readonly deleteAnnualReturn: DeleteWatchlistAnnualReturnUseCase;
+  readonly getComparison: GetWatchlistComparisonUseCase;
+  readonly getDetail: GetWatchlistDetailUseCase;
+  readonly upsertMonthlyReturns: UpsertWatchlistMonthlyReturnsUseCase;
+  readonly deleteMonthlyReturn: DeleteWatchlistMonthlyReturnUseCase;
+  readonly previewCsvImport: PreviewWatchlistCsvImportUseCase;
+  readonly importCsv: ImportWatchlistCsvUseCase;
+  readonly copyToAnalysis: CopyWatchlistToAnalysisUseCase;
+}
+
+export interface WatchlistModuleDeps {
+  readonly db: AppDatabase;
+  readonly clock: Clock;
+  readonly repos: Pick<
+    AppRepositories,
+    | "watchlistInstruments"
+    | "watchlistLinks"
+    | "watchlistTags"
+    | "watchlistAnnualReturns"
+    | "watchlistMonthlyReturns"
+    | "vehicles"
+  >;
+}
+
+type WatchlistUnitOfWorkRepositories = EnsureWatchlistBenchmarkRepositories &
+  CreateWatchlistInstrumentRepositories &
+  UpdateWatchlistInstrumentRepositories &
+  DeleteWatchlistInstrumentRepositories &
+  UpsertWatchlistAnnualReturnsRepositories &
+  UpsertWatchlistAnnualReturnsByYearRepositories &
+  UpsertWatchlistMonthlyReturnsRepositories &
+  ImportWatchlistCsvRepositories &
+  CopyWatchlistToAnalysisRepositories;
+
+function createWatchlistUnitOfWork(
+  db: AppDatabase,
+): DrizzleUnitOfWork<WatchlistUnitOfWorkRepositories> {
+  return new DrizzleUnitOfWork<WatchlistUnitOfWorkRepositories>(db, (tx) => ({
+    watchlistInstruments: new DrizzleWatchlistInstrumentRepository(tx),
+    watchlistLinks: new DrizzleWatchlistLinkRepository(tx),
+    watchlistTags: new DrizzleWatchlistTagRepository(tx),
+    watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
+    watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
+    instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
+    instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+  }));
+}
+
+export function createWatchlistModule(
+  deps: WatchlistModuleDeps,
+): WatchlistUseCases {
+  const { db, clock, repos } = deps;
+  const watchlistUnitOfWork = createWatchlistUnitOfWork(db);
+  const ensureBenchmark = new EnsureWatchlistBenchmarkUseCase(
+    watchlistUnitOfWork,
+    clock,
+  );
+
+  return {
+    ensureBenchmark,
+    list: new ListWatchlistInstrumentsUseCase(
+      ensureBenchmark,
+      repos.watchlistInstruments,
+      repos.watchlistLinks,
+      repos.watchlistTags,
+      repos.watchlistAnnualReturns,
+      repos.watchlistMonthlyReturns,
+      repos.vehicles,
+    ),
+    create: new CreateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
+    update: new UpdateWatchlistInstrumentUseCase(watchlistUnitOfWork, clock),
+    remove: new DeleteWatchlistInstrumentUseCase(watchlistUnitOfWork),
+    upsertAnnualReturns: new UpsertWatchlistAnnualReturnsUseCase(
+      watchlistUnitOfWork,
+      clock,
+    ),
+    upsertAnnualReturnsByYear: new UpsertWatchlistAnnualReturnsByYearUseCase(
+      watchlistUnitOfWork,
+      clock,
+    ),
+    deleteAnnualReturn: new DeleteWatchlistAnnualReturnUseCase(
+      repos.watchlistInstruments,
+      repos.watchlistAnnualReturns,
+    ),
+    getComparison: new GetWatchlistComparisonUseCase(
+      ensureBenchmark,
+      repos.watchlistInstruments,
+      repos.watchlistLinks,
+      repos.watchlistTags,
+      repos.watchlistAnnualReturns,
+      repos.watchlistMonthlyReturns,
+      repos.vehicles,
+    ),
+    getDetail: new GetWatchlistDetailUseCase(
+      ensureBenchmark,
+      repos.watchlistInstruments,
+      repos.watchlistLinks,
+      repos.watchlistTags,
+      repos.watchlistAnnualReturns,
+      repos.watchlistMonthlyReturns,
+      repos.vehicles,
+    ),
+    upsertMonthlyReturns: new UpsertWatchlistMonthlyReturnsUseCase(
+      watchlistUnitOfWork,
+      clock,
+    ),
+    deleteMonthlyReturn: new DeleteWatchlistMonthlyReturnUseCase(
+      repos.watchlistInstruments,
+      repos.watchlistMonthlyReturns,
+    ),
+    previewCsvImport: new PreviewWatchlistCsvImportUseCase(
+      repos.watchlistInstruments,
+      repos.watchlistAnnualReturns,
+      repos.watchlistMonthlyReturns,
+    ),
+    importCsv: new ImportWatchlistCsvUseCase(watchlistUnitOfWork, clock),
+    copyToAnalysis: new CopyWatchlistToAnalysisUseCase(
+      watchlistUnitOfWork,
+      clock,
+    ),
+  };
+}

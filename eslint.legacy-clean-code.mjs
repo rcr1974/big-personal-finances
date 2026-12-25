@@ -40,21 +40,18 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/application/use-cases/watchlist/PreviewWatchlistCsvImport.ts",
   "src/application/use-cases/watchlist/UpdateWatchlistInstrument.ts",
 
-  // Domain entities & services (11)
+  // Domain entities & services (9)
   "src/domain/entities/CapitalTransaction.ts",
   "src/domain/entities/Vehicle.ts",
   "src/domain/entities/WatchlistInstrument.ts",
-  "src/domain/services/BackupIntegrityValidator.ts",
   "src/domain/services/BucketsCalculator.ts",
-  "src/domain/services/DemoDataBuilder.ts",
   "src/domain/services/InstrumentAnalyticsCalculator.ts",
   "src/domain/services/InstrumentCsvParser.ts",
   "src/domain/services/MarketHistoryAggregator.ts",
   "src/domain/services/PortfolioCalculator.ts",
   "src/domain/services/ReturnMath.ts",
 
-  // Infrastructure & shared (6)
-  "src/infrastructure/di/container.ts",
+  // Infrastructure & shared (5)
   "src/infrastructure/http/routes/instruments.routes.ts",
   "src/infrastructure/http/routes/watchlist.routes.ts",
   "src/infrastructure/http/server.ts",

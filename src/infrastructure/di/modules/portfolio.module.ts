@@ -1,0 +1,129 @@
+import {
+  DeleteTransactionUseCase,
+  ListTransactionsUseCase,
+  RecordTransactionUseCase,
+  UpdateTransactionUseCase,
+  type RecordTransactionRepositories,
+} from "@/application/use-cases/transactions";
+import {
+  DeleteValuationUseCase,
+  UpsertValuationUseCase,
+  type DeleteValuationRepositories,
+  type UpsertValuationRepositories,
+} from "@/application/use-cases/valuations";
+import {
+  ArchiveVehicleUseCase,
+  CreateVehicleUseCase,
+  DeleteVehicleUseCase,
+  GetPortfolioOverviewUseCase,
+  GetVehicleDetailUseCase,
+  ListVehiclesUseCase,
+  UnarchiveVehicleUseCase,
+  UpdateVehicleUseCase,
+} from "@/application/use-cases/vehicles";
+import type { Clock } from "@/domain/ports/Clock";
+import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
+import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
+import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
+import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
+import type { AppRepositories } from "./repositories.module";
+
+export interface VehiclesUseCases {
+  readonly list: ListVehiclesUseCase;
+  readonly create: CreateVehicleUseCase;
+  readonly update: UpdateVehicleUseCase;
+  readonly archive: ArchiveVehicleUseCase;
+  readonly unarchive: UnarchiveVehicleUseCase;
+  readonly remove: DeleteVehicleUseCase;
+}
+
+export interface TransactionsUseCases {
+  readonly list: ListTransactionsUseCase;
+  readonly record: RecordTransactionUseCase;
+  readonly update: UpdateTransactionUseCase;
+  readonly remove: DeleteTransactionUseCase;
+}
+
+export interface ValuationsUseCases {
+  readonly upsert: UpsertValuationUseCase;
+  readonly remove: DeleteValuationUseCase;
+}
+
+export interface PortfolioUseCases {
+  readonly getOverview: GetPortfolioOverviewUseCase;
+  readonly getVehicleDetail: GetVehicleDetailUseCase;
+}
+
+export interface PortfolioModuleDeps {
+  readonly db: AppDatabase;
+  readonly clock: Clock;
+  readonly repos: Pick<
+    AppRepositories,
+    "accounts" | "vehicles" | "transactions" | "valuations"
+  >;
+}
+
+export function createPortfolioModule(deps: PortfolioModuleDeps): {
+  readonly vehicles: VehiclesUseCases;
+  readonly transactions: TransactionsUseCases;
+  readonly valuations: ValuationsUseCases;
+  readonly portfolio: PortfolioUseCases;
+} {
+  const { db, clock, repos } = deps;
+
+  const transactionUnitOfWork =
+    new DrizzleUnitOfWork<RecordTransactionRepositories>(db, (tx) => ({
+      accounts: new DrizzleAccountRepository(tx),
+      vehicles: new DrizzleVehicleRepository(tx),
+      transactions: new DrizzleCapitalTransactionRepository(tx),
+      valuations: new DrizzleValuationRepository(tx),
+    }));
+
+  const valuationUnitOfWork = new DrizzleUnitOfWork<
+    UpsertValuationRepositories & DeleteValuationRepositories
+  >(db, (tx) => ({
+    vehicles: new DrizzleVehicleRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+  }));
+
+  return {
+    vehicles: {
+      list: new ListVehiclesUseCase(repos.vehicles),
+      create: new CreateVehicleUseCase(repos.vehicles, clock),
+      update: new UpdateVehicleUseCase(repos.vehicles, clock),
+      archive: new ArchiveVehicleUseCase(repos.vehicles, clock),
+      unarchive: new UnarchiveVehicleUseCase(repos.vehicles, clock),
+      remove: new DeleteVehicleUseCase(repos.vehicles),
+    },
+    transactions: {
+      list: new ListTransactionsUseCase(repos.transactions),
+      record: new RecordTransactionUseCase(transactionUnitOfWork, clock),
+      update: new UpdateTransactionUseCase(
+        repos.transactions,
+        repos.accounts,
+        repos.vehicles,
+      ),
+      remove: new DeleteTransactionUseCase(repos.transactions),
+    },
+    valuations: {
+      upsert: new UpsertValuationUseCase(valuationUnitOfWork, clock),
+      remove: new DeleteValuationUseCase(valuationUnitOfWork, clock),
+    },
+    portfolio: {
+      getOverview: new GetPortfolioOverviewUseCase(
+        repos.vehicles,
+        repos.valuations,
+        repos.transactions,
+        clock,
+      ),
+      getVehicleDetail: new GetVehicleDetailUseCase(
+        repos.vehicles,
+        repos.valuations,
+        repos.transactions,
+        clock,
+      ),
+    },
+  };
+}
