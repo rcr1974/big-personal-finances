@@ -1,6 +1,6 @@
 ---
 name: close-spec-audit
-description: Auditoría final de cierre de Spec antes de fusionar a main. Actúa como revisor hostil para evaluar calidad real de TDD, seguridad OWASP semántica, invariantes hexagonales y sincronización quirúrgica de documentos vivos (Doc-Sync). Usar al finalizar la última sesión de una rama feat/specXX-* o tras un cambio relevante antes del merge a main.
+description: Auditoría final de cierre de Spec antes de fusionar a main. Actúa como revisor hostil para evaluar calidad real de TDD, seguridad OWASP semántica, invariantes hexagonales, Clean Code/modularidad y sincronización quirúrgica de documentos vivos (Doc-Sync). Usar al finalizar la última sesión de una rama feat/specXX-* o tras un cambio relevante antes del merge a main.
 ---
 
 # Skill: `close-spec-audit` — Auditoría de Cierre de Spec y Doc-Sync
@@ -13,7 +13,7 @@ Actúa como un **ingeniero senior revisor (modo hostil y objetivo)** antes de fu
 
 - **Solo lectura en código:** Durante esta auditoría **NO modifiques ningún archivo en `src/`, `e2e/` ni `drizzle/`**. Solo reporta hallazgos.
 - **Edición en `docs/` bajo aprobación:** Si detectas desfases en documentos vivos, presenta primero el listado exacto de cambios propuestos en el plan y espera aprobación explícita antes de editar `docs/`.
-- **Archivos inmutables:** Nunca modifiques `docs/specs/00..11-*.md`, `AGENTS.md` ni `scripts/check-guardrails.mjs` (si ves algo mejorable en ellos, menciónalo como propuesta, sin tocarlos).
+- **Archivos inmutables:** Nunca modifiques `docs/specs/00..17-*.md` (ya cerradas), `AGENTS.md`, `eslint.config.js` ni `scripts/check-guardrails.mjs` (si ves algo mejorable en ellos, menciónalo como propuesta, sin tocarlos).
 - **Git prohibido:** Nunca ejecutes `git commit`, `git merge`, `git push`, `git rebase` ni `git reset --hard`.
 
 ---
@@ -72,11 +72,28 @@ Identifica únicamente líneas o tablas desfasadas. Si todo coincide al 100%, in
 
 ---
 
-## 5. Formato obligatorio del informe
+## 5. Bloque D — Auditoría de Clean Code y Modularidad
+
+Revisa los archivos nuevos y modificados en `src/` buscando deuda estructural y monolitos que incrementen el consumo de tokens y degraden mantenibilidad:
+
+1. **Límites de tamaño y complejidad:**
+   - ¿Algún archivo nuevo o modificado se ha añadido a `LEGACY_CLEAN_CODE_WARN_FILES` (`eslint.legacy-clean-code.mjs`) para esquivar `max-lines`, `max-lines-per-function`, `complexity`, `max-depth` o `max-params`? (**Hallazgo Crítico**).
+   - ¿Algún archivo de producción modificado que ya estaba en la lista legacy creció en lugar de descomponerse en submódulos cohesivos?
+2. **Cohesión y SRP en UI:**
+   - ¿Hay pantallas o diálogos nuevos que concentran múltiples pestañas, formularios extensos, `useState`/`useMemo` masivos y renderizado en una sola función en vez de separar custom hooks, helpers puros y subcomponentes?
+3. **Cohesión en Dominio, DI y Tests:**
+   - ¿Los servicios de dominio o módulos DI nuevos se mantienen acotados a una responsabilidad única y bien nombrada?
+   - ¿Las suites de tests nuevas se mantienen ≤500 líneas y reutilizan builders/fixtures compartidos en lugar de copiar bloques de setup?
+4. **Duplicación entre módulos hermanos:**
+   - ¿Se ha duplicado lógica no trivial entre features (p. ej. `analysis` vs `watchlist`) que debería haberse promovido a `src/domain/services/`, `src/shared/` o `src/ui/components/domain/`?
+
+---
+
+## 6. Formato obligatorio del informe
 
 Entrega tu respuesta con esta estructura concisa:
 
 1. **Veredicto:** `LISTA PARA MERGE` | `REQUIERE DOC-SYNC` | `BLOQUEADA (corregir antes de merge)`
 2. **Hallazgos Críticos (bloqueantes):** `[Archivo:Línea]` + problema concreto + solución mínima esperada (o *"Ninguno"*).
-3. **Hallazgos Medios / Mejoras recomendadas (no bloqueantes):** Lista breve (o *"Ninguno"*).
+3. **Hallazgos Medios / Deuda Clean Code (no bloqueantes salvo incumplimiento de límites):** Lista breve (o *"Ninguno"*).
 4. **Propuesta de `Doc-Sync`:** Qué archivo y sección exacta de `docs/` actualizar y por qué (o *"Sin cambios necesarios"*). Pregunta al usuario si aprueba aplicar los cambios en `docs/`.

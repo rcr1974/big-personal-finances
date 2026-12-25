@@ -1,6 +1,6 @@
 # AGENTS.md — Guardrails de Ingeniería (Finanzas Personales MVP v1.0)
 
-Este documento define las reglas **no negociables** para cualquier agente de código que trabaje en este repositorio. Antes de planificar o escribir código, lee también `@README.md`, `@docs/architecture.md`, `@docs/blueprint.md` y `@docs/design/design.md`.
+Este documento define las reglas **no negociables** para cualquier agente de código que trabaje en este repositorio. Antes de planificar o escribir código, consulta **de forma selectiva** solo las secciones pertinentes de `@docs/blueprint.md` (usando su índice inicial), `@docs/design/design.md` (si tocas UI), `@docs/architecture.md` (si hay impacto estructural) y la Spec activa, evitando cargar documentación irrelevante en el contexto.
 
 ---
 
@@ -85,32 +85,44 @@ src/
 
 ---
 
-## 5. Metodología de Trabajo (SDD + TDD Estricto)
+## 5. Metodología de Trabajo (SDD + TDD Estricto + Clean Code)
 
-1. **Alcance estricto por Spec / Sesión:**
-   - Implementar únicamente el alcance y los casos de uso indicados para la sesión activa (`S01`–`S31`).
+1. **Alcance estricto por Spec / Sesión y presupuesto de contexto (tokens):**
+   - Implementar únicamente el alcance y los casos de uso indicados para la sesión activa (`S01`–`S43` y futuras Specs).
    - Prohibido introducir datos *mock* permanentes o adelantar funcionalidades fuera de alcance (`README.md` sección 3).
+   - **Sesiones acotadas al redactar Specs:** toda sesión nueva debe diseñarse para tocar como máximo **~10–18 archivos** y cubrir **1–2 responsabilidades claras** (si una Spec requiere más trabajo, dividir en 4–5 sesiones cortas en lugar de 3 sesiones sobredimensionadas).
+   - **Lectura quirúrgica de contexto:** leer únicamente la Spec activa, las secciones concretas de `docs/blueprint.md` / `docs/design/design.md` que aplican a la tarea y únicamente la captura Stitch PNG de la pantalla en curso. **Prohibido** abrir `docs/sample-data/synthetic-5y.backup.json` o `data/synthetic-*.backup.json` dentro del contexto del agente.
+   - **Descomposición previa en `/plan`:** antes de escribir código, listar los módulos, hooks y subcomponentes que se crearán garantizando que ninguno supere los límites de Clean Code.
 2. **TDD estricto (Red → Green → Refactor) con ejecución acotada:**
    - Escribir siempre el test **primero** (formateadores, dominio, casos de uso, rutas Hono y componentes con lógica).
    - Durante el ciclo **Red → Green → Refactor**, ejecutar únicamente el archivo de test activo (`pnpm test:run <ruta-al-archivo.test.ts>`) para minimizar ruido y consumo de contexto.
    - Verificar que **falla (Red)** por el motivo esperado.
    - Implementar el código **mínimo** para que pase (**Green**) en ese test acotado.
-   - Refactorizar manteniendo el test en verde; reservar la suite completa y `pnpm verify` para el cierre de la sesión.
+   - **Fase `Refactor` obligatoria (no negociable):** nunca dar una tarea por terminada al llegar a Green si el archivo o la función supera los límites de Clean Code. Extraer helpers puros, validadores por subdominio, custom hooks o subcomponentes manteniendo el test en verde; reservar la suite completa y `pnpm verify` para el cierre de la sesión.
    - Los tests de integración de casos de uso corren siempre contra **SQLite `:memory:` con migraciones Drizzle reales** (prohibido mockear la base de datos en integración).
-3. **Jerarquía de verdad ante discrepancias (Cambios evolutivos):**
+3. **Clean Code y cohesión interna (verificados por ESLint):**
+   - **Límites cuantitativos obligatorios** (medidos con `skipBlankLines` y `skipComments` en ESLint):
+     - Archivos de producción (`src/`): **máx. 350 líneas**.
+     - Archivos de test (`*.test.*`, `*.spec.*`): **máx. 500 líneas** (dividir por caso de uso o subdominio y compartir fixtures ligeros).
+     - Funciones/métodos de lógica (`shared/`, `domain/`, `application/`, `infrastructure/` y utilidades `.ts`): **máx. 80 líneas**.
+     - Componentes React (`src/ui/**/*.tsx`): **máx. 150 líneas** por componente.
+     - Complejidad ciclomática: **máx. 15** · Profundidad de anidamiento (`max-depth`): **máx. 4** · Parámetros (`max-params`): **máx. 4** (usar objetos de entrada tipados).
+   - **Descomposición obligatoria en UI:** una pantalla o diálogo complejo debe separar estado/efectos en un **custom hook**, lógica pura de transformación en **helpers `.ts`** y la vista en **subcomponentes presentacionales cohesivos**. Prohibido concentrar múltiples pestañas, formularios extensos y tablas en una sola función React.
+   - **Modularidad en piezas transversales:** en DI (`infrastructure/di/`), puertos (`domain/ports/`), validadores de backup y builders de datos, organizar siempre por subdominio/bounded context en lugar de acumular código en un archivo monolítico.
+4. **Jerarquía de verdad ante discrepancias (Cambios evolutivos):**
    - Para el código ya implementado en sesiones anteriores, los **contratos reales en `src/shared/contracts/` y `src/infrastructure/persistence/drizzle/schema.ts`** prevalecen sobre las Specs ya cerradas. Prohibido "deshacer" mejoras existentes para volver a una Spec antigua.
    - Si detectas una contradicción real entre el código existente y `docs/blueprint.md` o la **Spec activa**, **detente y pregúntame en el plan** antes de escribir código.
    - Cualquier cambio transversal en tablas, enums, endpoints o tokens debe actualizar `docs/blueprint.md` / `docs/design/design.md` en el mismo lote de cambios que el código.
-4. **Mantenimiento de documentos vivos (`Doc-Sync`) y Auditoría:**
+5. **Mantenimiento de documentos vivos (`Doc-Sync`) y Auditoría:**
    - **Actualización quirúrgica en el plan:** Si una tarea modifica `schema.ts`, enums, endpoints REST, tokens de diseño o componentes compartidos en `src/ui/components/`, incluye en el `/plan` la actualización mínima necesaria en `docs/blueprint.md`, `docs/design/design.md`, `docs/architecture.md` o `README.md`.
-   - **Sincronización incremental de datos de prueba (`sample-data`):** Si una Spec o cambio modifica `schema.ts`, `backup.contract.ts`, enums persistidos o reglas/calculadoras de dominio, actualiza de forma incremental `scripts/generate-test-backup-5y.mjs` y `scripts/validate-test-backup-5y.ts` (solo el bloque nuevo/modificado), regenera `data/synthetic-5y.backup.json` y `docs/sample-data/synthetic-5y.backup.json` con `pnpm run sample-data:generate`, valídalo con `pnpm run sample-data:validate` e indica al usuario el comando si debe re-ejecutarlo.
-   - **Inmutabilidad del histórico:** Nunca reescribas ni alteres las Specs ya cerradas (`docs/specs/00..13-*.md` una vez cerradas) ni migraciones SQLite anteriores en `drizzle/`.
-   - **Protección de guardrails:** Nunca modifiques `AGENTS.md` ni `scripts/check-guardrails.mjs` por iniciativa propia; si detectas que una regla necesita ajuste, proponlo en el plan y espera aprobación explícita del usuario.
-   - **Auditoría de cierre de Spec:** Antes de fusionar una rama `feat/specXX-*` a `main` (especialmente en Specs complejas `04`, `06`, `07` y `10`), el usuario puede invocar la skill `.agent/skills/close-spec-audit/SKILL.md` en un hilo limpio para auditar calidad TDD, seguridad OWASP semántica y sincronización de documentos vivos.
-5. **Control de ramas y seguridad en Git:**
+   - **Sincronización incremental de datos de prueba (`sample-data`):** Si una Spec o cambio modifica `schema.ts`, `backup.contract.ts`, enums persistidos o reglas/calculadoras de dominio, actualiza de forma incremental `scripts/generate-test-backup-5y.mjs` (o su módulo en `scripts/sample-data/`) y `scripts/validate-test-backup-5y.ts` (solo el bloque nuevo/modificado), regenera `data/synthetic-5y.backup.json` y `docs/sample-data/synthetic-5y.backup.json` con `pnpm run sample-data:generate`, valídalo con `pnpm run sample-data:validate` e indica al usuario el comando si debe re-ejecutarlo.
+   - **Inmutabilidad del histórico:** Nunca reescribas ni alteres las Specs ya cerradas (`docs/specs/00..17-*.md` una vez cerradas) ni migraciones SQLite anteriores en `drizzle/`.
+   - **Protección de guardrails:** Nunca modifiques `AGENTS.md`, `eslint.config.js` ni `scripts/check-guardrails.mjs` por iniciativa propia; si detectas que una regla necesita ajuste, proponlo en el plan y espera aprobación explícita del usuario.
+   - **Auditoría de cierre de Spec:** Antes de fusionar una rama `feat/specXX-*` a `main`, el usuario puede invocar la skill `.agent/skills/close-spec-audit/SKILL.md` en un hilo limpio para auditar calidad TDD, seguridad OWASP semántica, Clean Code/modularidad y sincronización de documentos vivos.
+6. **Control de ramas y seguridad en Git:**
    - **Validación obligatoria al inicio:** Antes de proponer cambios en `/plan`, comprueba `git branch --show-current` y `git status --short`.
    - **Protección de `main`:** Nunca edites archivos estando en la rama `main`. Todo cambio debe hacerse en una rama creada desde `main` siguiendo estas convenciones:
-     - Desarrollo de Spec: `feat/specXX-nombre` (1 rama por Spec, 1 commit manual por sesión `S01`–`S31`).
+     - Desarrollo de Spec: `feat/specXX-nombre` (1 rama por Spec, 1 commit manual por sesión).
      - Corrección de errores tras cerrar una Spec: `fix/descripcion-corta`.
      - Pequeñas modificaciones, mejoras o refactors: `refactor/descripcion-corta`, `chore/descripcion-corta` o `feat/descripcion-corta`.
      - Cambios puramente documentales (`Doc-Sync`): `docs/descripcion-corta`.
@@ -124,7 +136,7 @@ src/
 ### Patrones estrictamente prohibidos
 - `eslint-disable` (en cualquiera de sus formas).
 - `@ts-ignore`, `@ts-expect-error`, `as any`, `any` explícito.
-- Modificar `eslint.config.js`, `tsconfig.json` o `scripts/check-guardrails.mjs` para relajar reglas.
+- Modificar `eslint.config.js`, `eslint.legacy-clean-code.mjs`, `tsconfig.json` o `scripts/check-guardrails.mjs` para relajar reglas o añadir archivos nuevos a la lista temporal `LEGACY_CLEAN_CODE_WARN_FILES` en lugar de refactorizarlos.
 - `parseFloat` dentro de `src/domain/` o `src/shared/formatters/money.ts`.
 - Desactivar los middlewares de seguridad OWASP / `sessionAuthMiddleware` o filtrar `err.stack` en respuestas HTTP.
 

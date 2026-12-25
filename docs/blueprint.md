@@ -1,6 +1,17 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`17`) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`17` y futuras) debe alinearse 1:1 con este glosario.
+> **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
+
+### Índice Rápido de Navegación
+| Sección | Contenido | Líneas aprox. |
+|---|---|---|
+| **1. Roadmap de Specs (`S01`–`S43`)** | Mapa de las 18 Specs, sesiones y capturas Stitch | `L18–L44` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L45–L60` |
+| **3. Glosario de las 16 Tablas SQLite** | `accounts` (`3.1`) → `bucket_targets` (`3.16`) | `L61–L307` |
+| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L308–L335` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L336–L434` |
+| **6. Contratos de Series Históricas** | Las 8 gráficas Recharts y contratos de series | `L435–fin` |
 
 ---
 
