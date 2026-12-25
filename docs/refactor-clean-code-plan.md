@@ -25,7 +25,7 @@
 
 - [x] **`R1`** — Gobernanza Clean Code, SRP, ESLint, `AGENTS.md`, `close-spec-audit` e índice de `docs/blueprint.md` *(rama `chore/clean-code-guardrails`)*.
 - [x] **`R2`** — Fase 2A: Modularizar DI (`container.ts`) y puertos (`repositories.ts`) *(rama `refactor/modularize-core-hubs`)*.
-- [ ] **`R3`** — Fase 2B: Modularizar `BackupIntegrityValidator`, `DemoDataBuilder` y `generate-test-backup-5y.mjs` *(rama `refactor/modularize-core-hubs`)*.
+- [x] **`R3`** — Fase 2B: Modularizar `BackupIntegrityValidator`, `DemoDataBuilder` y `generate-test-backup-5y.mjs` *(rama `refactor/modularize-core-hubs`)*.
 - [ ] **`R4`** — Fase 3A: Trocear los 5 grandes monolitos UI de Históricos y Watchlist/Análisis *(rama `refactor/ui-historical-monoliths`)*.
 - [ ] **`R5a`** — Fase 3B-1: Trocear monolitos UI de Cartera, Transacciones y Objetivos *(rama `refactor/ui-core-monoliths`)*.
 - [ ] **`R5b`** — Fase 3B-2: Trocear monolitos UI restantes (Cierre mensual, Cuentas, Cubos, Ajustes, Detalles/Gráficas) *(rama `refactor/ui-core-monoliths`)*.
