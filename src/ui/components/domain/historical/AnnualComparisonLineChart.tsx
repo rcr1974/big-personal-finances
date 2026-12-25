@@ -1,4 +1,4 @@
-import { Eye, LineChart as LineChartIcon, Plus, X } from "lucide-react";
+import { LineChart as LineChartIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -15,16 +15,14 @@ import { ChartCard } from "@/ui/components/ChartCard";
 import { ChartTooltip } from "@/ui/components/ChartTooltip";
 import { EmptyState } from "@/ui/components/EmptyState";
 import {
+  HiddenLineSeriesPopover,
+  HistoricalSeriesChip,
+} from "@/ui/components/domain/historical/AnnualChartSeriesControls";
+import {
   formatBase100Value,
   getReturnToneClass,
   type HistoricalComparisonRowLike,
 } from "@/ui/components/domain/historical/historical-utils";
-import { Button } from "@/ui/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/ui/components/ui/popover";
 import { cn } from "@/ui/lib/utils";
 
 export type LineChartMode = "return_pct" | "base100";
@@ -68,8 +66,7 @@ export function AnnualLineTooltipContent({
       label: row.instrument.name,
       value: formatBase100Value(baseVal),
       color,
-      valueClassName:
-        baseVal === null ? "text-ink-muted" : "text-ink-primary",
+      valueClassName: baseVal === null ? "text-ink-muted" : "text-ink-primary",
     };
   });
 
@@ -77,12 +74,53 @@ export function AnnualLineTooltipContent({
     <ChartTooltip
       title={yearKey}
       subtitle={
-        mode === "return_pct"
-          ? "Rentabilidad anual (%)"
-          : "Base 100 acumulada"
+        mode === "return_pct" ? "Rentabilidad anual (%)" : "Base 100 acumulada"
       }
       items={items}
     />
+  );
+}
+
+function LineChartModeToggle({
+  mode,
+  onChange,
+}: {
+  mode: LineChartMode;
+  onChange: (nextMode: LineChartMode) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Modo de la gráfica de líneas"
+      className="inline-flex items-center rounded-control border border-border bg-surface-subtle p-0.5"
+    >
+      <button
+        type="button"
+        aria-pressed={mode === "return_pct"}
+        onClick={() => onChange("return_pct")}
+        className={cn(
+          "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
+          mode === "return_pct"
+            ? "bg-brand text-white shadow-card"
+            : "text-ink-secondary hover:text-ink-primary",
+        )}
+      >
+        Rentabilidad anual (%)
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === "base100"}
+        onClick={() => onChange("base100")}
+        className={cn(
+          "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
+          mode === "base100"
+            ? "bg-brand text-white shadow-card"
+            : "text-ink-secondary hover:text-ink-primary",
+        )}
+      >
+        Base 100 acumulada
+      </button>
+    </div>
   );
 }
 
@@ -120,12 +158,10 @@ export function AnnualComparisonLineChart({
   }, [rows]);
 
   const hiddenSet = useMemo(() => new Set(hiddenIds), [hiddenIds]);
-
   const visibleRows = useMemo(
     () => rows.filter((row) => !hiddenSet.has(row.instrument.id)),
     [rows, hiddenSet],
   );
-
   const hiddenRows = useMemo(
     () => rows.filter((row) => hiddenSet.has(row.instrument.id)),
     [rows, hiddenSet],
@@ -136,12 +172,10 @@ export function AnnualComparisonLineChart({
       const point: LineChartDatum = { year };
       const yearKey = String(year);
       for (const row of visibleRows) {
-        if (mode === "return_pct") {
-          point[row.instrument.id] =
-            row.cellsByYear[yearKey]?.returnBps ?? null;
-        } else {
-          point[row.instrument.id] = row.base100ByYear[yearKey] ?? null;
-        }
+        point[row.instrument.id] =
+          mode === "return_pct"
+            ? (row.cellsByYear[yearKey]?.returnBps ?? null)
+            : (row.base100ByYear[yearKey] ?? null);
       }
       return point;
     });
@@ -164,40 +198,7 @@ export function AnnualComparisonLineChart({
   return (
     <ChartCard
       title="Evolución anual multi-instrumento"
-      headerAction={
-        <div
-          role="group"
-          aria-label="Modo de la gráfica de líneas"
-          className="inline-flex items-center rounded-control border border-border bg-surface-subtle p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={mode === "return_pct"}
-            onClick={() => setMode("return_pct")}
-            className={cn(
-              "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
-              mode === "return_pct"
-                ? "bg-brand text-white shadow-card"
-                : "text-ink-secondary hover:text-ink-primary",
-            )}
-          >
-            Rentabilidad anual (%)
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "base100"}
-            onClick={() => setMode("base100")}
-            className={cn(
-              "cursor-pointer rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
-              mode === "base100"
-                ? "bg-brand text-white shadow-card"
-                : "text-ink-secondary hover:text-ink-primary",
-            )}
-          >
-            Base 100 acumulada
-          </button>
-        </div>
-      }
+      headerAction={<LineChartModeToggle mode={mode} onChange={setMode} />}
       heightClass={isLoading ? "h-72" : "h-auto"}
       isLoading={isLoading}
       error={error}
@@ -217,108 +218,29 @@ export function AnnualComparisonLineChart({
           className="flex flex-wrap items-center gap-2"
           aria-label="Series visibles en la gráfica de líneas"
         >
-          {visibleRows.map((row) => {
-            const color =
-              colorByInstrumentId.get(row.instrument.id) ??
-              "var(--color-series-1)";
-            const chipLabel = row.instrument.isBenchmark
-              ? `${row.instrument.name} (Ref.)`
-              : row.instrument.name;
+          {visibleRows.map((row) => (
+            <HistoricalSeriesChip
+              key={row.instrument.id}
+              name={row.instrument.name}
+              isBenchmark={row.instrument.isBenchmark}
+              color={
+                colorByInstrumentId.get(row.instrument.id) ??
+                "var(--color-series-1)"
+              }
+              benchmarkSuffix="(Ref.)"
+              benchmarkChipClassName="border-brand/25 bg-brand-soft/70 text-brand"
+              indicatorVariant={row.instrument.isBenchmark ? "line" : "dot"}
+              removeActionLabel={`Ocultar ${row.instrument.name}`}
+              onRemove={() => handleHide(row.instrument.id)}
+            />
+          ))}
 
-            return (
-              <span
-                key={row.instrument.id}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                  row.instrument.isBenchmark
-                    ? "border-brand/25 bg-brand-soft/70 text-brand"
-                    : "border-border bg-surface text-ink-primary",
-                )}
-              >
-                {row.instrument.isBenchmark ? (
-                  <span
-                    aria-hidden="true"
-                    className="h-0.5 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                  />
-                )}
-                <span className="max-w-[220px] truncate">{chipLabel}</span>
-                <button
-                  type="button"
-                  aria-label={`Ocultar ${row.instrument.name}`}
-                  onClick={() => handleHide(row.instrument.id)}
-                  className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            );
-          })}
-
-          {hiddenRows.length > 0 && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-7 rounded-full px-3 text-xs font-medium text-brand border-action/25 bg-action-soft/40 hover:bg-action-soft/70"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Mostrar ocultos ({hiddenRows.length})</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-72 p-3">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-                    <p className="text-xs font-semibold text-ink-primary">
-                      Series ocultas ({hiddenRows.length})
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleShowAll}
-                      className="cursor-pointer text-xs font-medium text-action hover:underline"
-                    >
-                      Mostrar todos
-                    </button>
-                  </div>
-                  <div className="max-h-56 space-y-1 overflow-y-auto">
-                    {hiddenRows.map((row) => {
-                      const color =
-                        colorByInstrumentId.get(row.instrument.id) ??
-                        "var(--color-series-1)";
-                      return (
-                        <button
-                          key={row.instrument.id}
-                          type="button"
-                          onClick={() => handleShow(row.instrument.id)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-ink-primary transition-colors hover:bg-surface-hover"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ backgroundColor: color }}
-                            />
-                            <span className="truncate">
-                              {row.instrument.name}
-                            </span>
-                          </span>
-                          <Eye className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+          <HiddenLineSeriesPopover
+            hiddenRows={hiddenRows}
+            colorByInstrumentId={colorByInstrumentId}
+            onShow={handleShow}
+            onShowAll={handleShowAll}
+          />
         </div>
 
         {visibleRows.length === 0 ? (
@@ -326,10 +248,7 @@ export function AnnualComparisonLineChart({
             icon={<LineChartIcon className="h-5 w-5" />}
             title="Todas las series están ocultas"
             description="Activa uno o más instrumentos para visualizar su evolución anual."
-            action={{
-              label: "Mostrar todos",
-              onClick: handleShowAll,
-            }}
+            action={{ label: "Mostrar todos", onClick: handleShowAll }}
             className="border-0 py-8 shadow-none"
           />
         ) : (

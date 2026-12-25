@@ -58,21 +58,10 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/infrastructure/market-data/YahooFinanceMarketDataProvider.ts",
   "src/shared/contracts/transactions.contract.ts",
 
-  // UI domain components (7)
-  "src/ui/components/domain/historical/AddYearBatchDrawer.tsx",
-  "src/ui/components/domain/historical/AnnualComparisonBarChart.tsx",
-  "src/ui/components/domain/historical/AnnualComparisonLineChart.tsx",
-  "src/ui/components/domain/historical/AnnualReturnsEditorForm.tsx",
-  "src/ui/components/domain/historical/ComparisonExcelTable.tsx",
-  "src/ui/components/domain/historical/ManualReturnsDrawer.tsx",
-  "src/ui/components/domain/historical/MonthlyYearChart.tsx",
-
-  // UI features (15)
+  // UI features (11)
   "src/ui/features/accounts/AccountDrawer.tsx",
   "src/ui/features/accounts/AccountsCatalogTab.tsx",
   "src/ui/features/accounts/MonthlyFlowTab.tsx",
-  "src/ui/features/analysis/InstrumentDetailPage.tsx",
-  "src/ui/features/analysis/InstrumentFormDrawer.tsx",
   "src/ui/features/buckets/BucketTargetsDrawer.tsx",
   "src/ui/features/buckets/BucketsPage.tsx",
   "src/ui/features/buckets/BucketsStatusTable.tsx",
@@ -81,8 +70,6 @@ export const LEGACY_CLEAN_CODE_PROD_FILES = [
   "src/ui/features/monthly-close/MonthlyClosePage.tsx",
   "src/ui/features/monthly-close/Step4ReviewAndClose.tsx",
   "src/ui/features/settings/BackupCard.tsx",
-  "src/ui/features/watchlist/CopyToAnalysisDialog.tsx",
-  "src/ui/features/watchlist/WatchlistDetailPage.tsx",
 ];
 
 export const LEGACY_CLEAN_CODE_TEST_FILES = [

@@ -1,0 +1,173 @@
+import {
+  ArrowRightLeft,
+  CloudDownload,
+  MoreHorizontal,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
+import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
+import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/ui/components/ui/dropdown-menu";
+import { Skeleton } from "@/ui/components/ui/skeleton";
+
+function buildHeaderSubtitle(instrument: WatchlistInstrumentDto): string {
+  const parts: string[] = [];
+  if (instrument.isin !== null) {
+    parts.push(instrument.isin);
+  } else if (instrument.ticker !== null) {
+    parts.push(instrument.ticker);
+  }
+  parts.push("EUR (Acumulación)");
+  if (instrument.morningstarId !== null) {
+    parts.push(`Morningstar: ${instrument.morningstarId}`);
+  }
+  return parts.join(" · ");
+}
+
+export interface WatchlistDetailHeaderProps {
+  instrument: WatchlistInstrumentDto | null;
+  isInitialLoading: boolean;
+  canCopyToAnalysis: boolean;
+  onCopyToAnalysis: () => void;
+  onEditForm: () => void;
+  onEditHistory: () => void;
+  onImportCsv: () => void;
+  onImportYahoo: () => void;
+  onRequestDelete: () => void;
+}
+
+export function WatchlistDetailHeader({
+  instrument,
+  isInitialLoading,
+  canCopyToAnalysis,
+  onCopyToAnalysis,
+  onEditForm,
+  onEditHistory,
+  onImportCsv,
+  onImportYahoo,
+  onRequestDelete,
+}: WatchlistDetailHeaderProps) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      {isInitialLoading || instrument === null ? (
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-80" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+              {instrument.name}
+            </h1>
+            <Badge variant={instrument.isBenchmark ? "brand" : "neutral"}>
+              {getInstrumentBadgeLabel(instrument)}
+            </Badge>
+            {instrument.inPortfolio &&
+              (instrument.matchedVehicleId !== null ? (
+                <Link
+                  to={`/portfolio/${instrument.matchedVehicleId}`}
+                  title={
+                    instrument.matchedVehicleName !== null
+                      ? `Ver en Cartera: ${instrument.matchedVehicleName}`
+                      : "Ver vehículo en Cartera"
+                  }
+                  className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
+                >
+                  <Badge variant="positive">En cartera</Badge>
+                </Link>
+              ) : (
+                <Badge variant="positive">En cartera</Badge>
+              ))}
+          </div>
+
+          <p className="text-[13px] text-ink-secondary">
+            {buildHeaderSubtitle(instrument)}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {canCopyToAnalysis && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onCopyToAnalysis}
+          >
+            <ArrowRightLeft className="h-4 w-4" />
+            Copiar a Análisis
+          </Button>
+        )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={instrument === null}
+          onClick={onEditForm}
+        >
+          Editar ficha
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={instrument === null}
+          onClick={onEditHistory}
+        >
+          Editar históricos
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={instrument === null}
+          onClick={onImportCsv}
+        >
+          <Upload className="h-4 w-4" />
+          Importar CSV
+        </Button>
+
+        <Button
+          type="button"
+          disabled={instrument === null}
+          onClick={onImportYahoo}
+        >
+          <CloudDownload className="h-4 w-4" />
+          Importar Yahoo
+        </Button>
+
+        {instrument !== null && !instrument.isBenchmark && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label={`Más acciones para ${instrument.name}`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={onRequestDelete}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar de Watchlist
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+    </header>
+  );
+}

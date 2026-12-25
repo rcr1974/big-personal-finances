@@ -1,4 +1,4 @@
-import { BarChart3, Plus, RotateCcw, X } from "lucide-react";
+import { BarChart3, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -15,6 +15,10 @@ import { ChartCard } from "@/ui/components/ChartCard";
 import { ChartTooltip } from "@/ui/components/ChartTooltip";
 import { EmptyState } from "@/ui/components/EmptyState";
 import {
+  BarSeriesPickerPopover,
+  HistoricalSeriesChip,
+} from "@/ui/components/domain/historical/AnnualChartSeriesControls";
+import {
   getReturnToneClass,
   type HistoricalComparisonRowLike,
   MAX_BAR_CHART_INSTRUMENTS,
@@ -22,13 +26,6 @@ import {
   resolveInitialBarSelection,
 } from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
-import { Button } from "@/ui/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/ui/components/ui/popover";
-import { cn } from "@/ui/lib/utils";
 
 export interface AnnualBarTooltipContentProps {
   active?: boolean | undefined;
@@ -59,11 +56,7 @@ export function AnnualBarTooltipContent({
   });
 
   return (
-    <ChartTooltip
-      title={yearKey}
-      subtitle="Rentabilidad anual"
-      items={items}
-    />
+    <ChartTooltip title={yearKey} subtitle="Rentabilidad anual" items={items} />
   );
 }
 
@@ -122,8 +115,6 @@ export function AnnualComparisonBarChart({
     });
   }, [years, selectedRows]);
 
-  const isAtLimit = selectedRows.length >= MAX_BAR_CHART_INSTRUMENTS;
-
   function handleRemove(instrumentId: string) {
     setHasUserCustomized(true);
     setSelectedIds((prev) => prev.filter((id) => id !== instrumentId));
@@ -174,115 +165,29 @@ export function AnnualComparisonBarChart({
           className="flex flex-wrap items-center gap-2"
           aria-label="Instrumentos seleccionados en la gráfica de barras"
         >
-          {selectedRows.map((row) => {
-            const color =
-              colorByInstrumentId.get(row.instrument.id) ??
-              "var(--color-series-1)";
-            const chipLabel = row.instrument.isBenchmark
-              ? `${row.instrument.name} (Referencia)`
-              : row.instrument.name;
-            return (
-              <span
-                key={row.instrument.id}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                  row.instrument.isBenchmark
-                    ? "border-brand/25 bg-brand-soft/60 text-brand"
-                    : "border-border bg-surface text-ink-primary",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                <span className="max-w-[220px] truncate">{chipLabel}</span>
-                <button
-                  type="button"
-                  aria-label={`Quitar ${row.instrument.name}`}
-                  onClick={() => handleRemove(row.instrument.id)}
-                  className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            );
-          })}
+          {selectedRows.map((row) => (
+            <HistoricalSeriesChip
+              key={row.instrument.id}
+              name={row.instrument.name}
+              isBenchmark={row.instrument.isBenchmark}
+              color={
+                colorByInstrumentId.get(row.instrument.id) ??
+                "var(--color-series-1)"
+              }
+              benchmarkSuffix="(Referencia)"
+              removeActionLabel={`Quitar ${row.instrument.name}`}
+              onRemove={() => handleRemove(row.instrument.id)}
+            />
+          ))}
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-7 rounded-full px-3 text-xs font-medium text-brand border-action/25 bg-action-soft/40 hover:bg-action-soft/70"
-              >
-                <Plus className="h-3 w-3" />
-                <span>
-                  Elegir ({selectedRows.length}/{MAX_BAR_CHART_INSTRUMENTS})
-                </span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-80 p-3">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-primary">
-                      Elegir instrumentos ({selectedRows.length}/
-                      {MAX_BAR_CHART_INSTRUMENTS})
-                    </p>
-                    <p className="text-[11px] text-ink-muted">
-                      {isAtLimit
-                        ? "Límite de 5 alcanzado. Quita uno para añadir otro."
-                        : "Selecciona hasta 5 instrumentos para comparar en barras."}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="max-h-60 space-y-1 overflow-y-auto pr-1">
-                  {rows.map((row) => {
-                    const checked = selectedSet.has(row.instrument.id);
-                    const disabled = !checked && isAtLimit;
-                    const color =
-                      colorByInstrumentId.get(row.instrument.id) ??
-                      "var(--color-series-1)";
-                    return (
-                      <label
-                        key={row.instrument.id}
-                        className={cn(
-                          "flex items-center gap-2.5 rounded-sm px-2 py-1.5 text-xs transition-colors",
-                          disabled
-                            ? "cursor-not-allowed opacity-50"
-                            : "cursor-pointer hover:bg-surface-hover",
-                        )}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={disabled}
-                          onChange={() => handleToggle(row.instrument.id)}
-                          className="h-3.5 w-3.5 rounded border-border accent-brand"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span className="flex-1 truncate text-ink-primary">
-                          {row.instrument.name}
-                        </span>
-                        {row.instrument.isBenchmark && (
-                          <Badge variant="brand" className="text-[10px]">
-                            Ref.
-                          </Badge>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
+          <BarSeriesPickerPopover
+            rows={rows}
+            selectedSet={selectedSet}
+            selectedCount={selectedRows.length}
+            maxInstruments={MAX_BAR_CHART_INSTRUMENTS}
+            colorByInstrumentId={colorByInstrumentId}
+            onToggle={handleToggle}
+          />
         </div>
 
         {selectedRows.length === 0 ? (

@@ -1,50 +1,19 @@
-import {
-  ArrowRightLeft,
-  CalendarRange,
-  CloudDownload,
-  ExternalLink,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  SearchX,
-  SlidersHorizontal,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { Plus, SearchX } from "lucide-react";
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
-import type { InstrumentAnnualCellDto } from "@/shared/contracts/instruments.contract";
-import { formatBpsToPercent, formatRatioToPercent } from "@/shared/formatters";
 import {
   DataTable,
   DataTableBody,
   DataTableCard,
-  DataTableCell,
   DataTableHead,
   DataTableHeader,
-  DataTableRow,
 } from "@/ui/components/DataTableCard";
 import { EmptyState } from "@/ui/components/EmptyState";
-import { AnnualCellPopover } from "@/ui/components/domain/historical/AnnualCellPopover";
-import {
-  getInstrumentBadgeLabel,
-  getInstrumentIdentifierText,
-  getReturnToneClass,
-  type HistoricalComparisonRowLike,
-  type HistoricalInstrumentLike,
+import { ComparisonExcelRow } from "@/ui/components/domain/historical/ComparisonExcelRow";
+import type {
+  HistoricalComparisonRowLike,
+  HistoricalInstrumentLike,
 } from "@/ui/components/domain/historical/historical-utils";
-import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
-import { cn } from "@/ui/lib/utils";
-
-const MAX_VISIBLE_ROW_TAGS = 4;
 
 export interface ComparisonExcelTableProps<
   TInstrument extends HistoricalInstrumentLike = HistoricalInstrumentLike,
@@ -81,22 +50,6 @@ export interface ComparisonExcelTableProps<
   onDeleteInstrument: (instrument: TInstrument) => void;
   deleteLabel?: string;
   onSelectTag?: (tag: string) => void;
-}
-
-function getCellForYear<TInstrument extends HistoricalInstrumentLike>(
-  row: HistoricalComparisonRowLike<TInstrument>,
-  year: number,
-): InstrumentAnnualCellDto {
-  const existing = row.cellsByYear[String(year)];
-  if (existing !== undefined) {
-    return existing;
-  }
-  return {
-    year,
-    returnBps: null,
-    origin: "missing",
-    source: null,
-  };
 }
 
 export function ComparisonExcelTable<
@@ -217,322 +170,29 @@ export function ComparisonExcelTable<
         </DataTableHeader>
 
         <DataTableBody>
-          {rows.map((row) => {
-            const { instrument, summary } = row;
-            const positiveYearsText =
-              summary.positiveYearsRatio !== null
-                ? formatRatioToPercent(summary.positiveYearsRatio, {
-                    decimals: 1,
-                  })
-                : "N/D";
-
-            const detailPath = getInstrumentDetailPath?.(instrument) ?? null;
-            const identifierText = getInstrumentIdentifierText(instrument);
-            const hasTer =
-              instrument.terBps !== undefined && instrument.terBps !== null;
-            const tags = instrument.tags ?? [];
-            const visibleTags = tags.slice(0, MAX_VISIBLE_ROW_TAGS);
-            const hiddenTagsCount = Math.max(
-              0,
-              tags.length - visibleTags.length,
-            );
-            const showMetaBadges =
-              instrument.inPortfolio === true || hasTer || visibleTags.length > 0;
-            const hasLinkedVehicleSubtitle =
-              instrument.linkedVehicleName !== undefined &&
-              instrument.linkedVehicleName !== null;
-
-            return (
-              <DataTableRow key={instrument.id} className="group">
-                <DataTableCell className="sticky left-0 z-10 min-w-[260px] max-w-[300px] bg-surface py-3.5 shadow-[1px_0_0_var(--color-border)] transition-colors duration-150 group-hover:bg-surface-hover">
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-0.5">
-                        {detailPath !== null ? (
-                          <Link
-                            to={detailPath}
-                            className={cn(
-                              "block text-[13px] font-semibold leading-5 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 rounded-xs",
-                              instrument.isBenchmark
-                                ? "text-brand"
-                                : "text-ink-primary hover:text-brand",
-                            )}
-                          >
-                            {instrument.name}
-                          </Link>
-                        ) : (
-                          <span
-                            className={cn(
-                              "block text-[13px] font-semibold leading-5",
-                              instrument.isBenchmark
-                                ? "text-brand"
-                                : "text-ink-primary",
-                            )}
-                          >
-                            {instrument.name}
-                          </span>
-                        )}
-                        {(identifierText !== null || hasLinkedVehicleSubtitle) && (
-                          <p className="truncate text-[11px] text-ink-muted">
-                            {identifierText}
-                            {identifierText !== null && hasLinkedVehicleSubtitle
-                              ? " · "
-                              : ""}
-                            {hasLinkedVehicleSubtitle
-                              ? `Cartera: ${instrument.linkedVehicleName}`
-                              : ""}
-                          </p>
-                        )}
-                      </div>
-                      <Badge
-                        variant={instrument.isBenchmark ? "brand" : "neutral"}
-                        className="mt-0.5 shrink-0"
-                      >
-                        {getInstrumentBadgeLabel(instrument)}
-                      </Badge>
-                    </div>
-
-                    {showMetaBadges && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        {instrument.inPortfolio === true && (
-                          <Badge
-                            variant="positive"
-                            title={
-                              instrument.matchedVehicleName !== undefined &&
-                              instrument.matchedVehicleName !== null
-                                ? `En cartera: ${instrument.matchedVehicleName}`
-                                : "Presente en tu Cartera"
-                            }
-                            className="text-[10px]"
-                          >
-                            En cartera
-                          </Badge>
-                        )}
-                        {hasTer && (
-                          <Badge
-                            variant="neutral"
-                            className="text-[10px] tabular-nums"
-                          >
-                            TER{" "}
-                            {formatBpsToPercent(instrument.terBps ?? null, {
-                              showSign: false,
-                            })}
-                          </Badge>
-                        )}
-                        {visibleTags.map((tag) =>
-                          onSelectTag !== undefined ? (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => onSelectTag(tag)}
-                              className="inline-flex cursor-pointer items-center rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary transition-colors hover:bg-brand-soft hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
-                            >
-                              #{tag}
-                            </button>
-                          ) : (
-                            <span
-                              key={tag}
-                              className="inline-flex items-center rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary"
-                            >
-                              #{tag}
-                            </span>
-                          ),
-                        )}
-                        {hiddenTagsCount > 0 && (
-                          <span className="inline-flex items-center rounded-sm bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-muted tabular-nums">
-                            +{hiddenTagsCount}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </DataTableCell>
-
-                {yearsDescending.map((year) => {
-                  const cell = getCellForYear(row, year);
-                  return (
-                    <DataTableCell
-                      key={year}
-                      align="right"
-                      className="whitespace-nowrap px-1.5 py-2"
-                    >
-                      <AnnualCellPopover
-                        instrumentId={instrument.id}
-                        instrumentName={instrument.name}
-                        year={year}
-                        cell={cell}
-                        onSave={onSaveCell}
-                        onDelete={onDeleteCell}
-                      />
-                    </DataTableCell>
-                  );
-                })}
-
-                <DataTableCell
-                  align="right"
-                  className={cn(
-                    "whitespace-nowrap border-l border-border bg-surface-subtle/20 px-3 py-3.5 text-[13px] font-semibold tabular-nums",
-                    getReturnToneClass(summary.cagrBps),
-                  )}
-                >
-                  {formatBpsToPercent(summary.cagrBps, { showSign: true })}
-                </DataTableCell>
-
-                <DataTableCell
-                  align="right"
-                  title={
-                    summary.bestYear !== null
-                      ? `Mejor año: ${summary.bestYear.year}`
-                      : undefined
-                  }
-                  className={cn(
-                    "whitespace-nowrap bg-surface-subtle/20 px-3 py-3.5 text-[13px] font-medium tabular-nums",
-                    getReturnToneClass(summary.bestYear?.returnBps ?? null),
-                  )}
-                >
-                  {formatBpsToPercent(summary.bestYear?.returnBps ?? null, {
-                    showSign: true,
-                  })}
-                </DataTableCell>
-
-                <DataTableCell
-                  align="right"
-                  title={
-                    summary.worstYear !== null
-                      ? `Peor año: ${summary.worstYear.year}`
-                      : undefined
-                  }
-                  className={cn(
-                    "whitespace-nowrap bg-surface-subtle/20 px-3 py-3.5 text-[13px] font-medium tabular-nums",
-                    getReturnToneClass(summary.worstYear?.returnBps ?? null),
-                  )}
-                >
-                  {formatBpsToPercent(summary.worstYear?.returnBps ?? null, {
-                    showSign: true,
-                  })}
-                </DataTableCell>
-
-                <DataTableCell
-                  align="right"
-                  className={cn(
-                    "whitespace-nowrap bg-surface-subtle/20 px-3 py-3.5 text-[13px] font-semibold tabular-nums",
-                    summary.positiveYearsRatio === null
-                      ? "text-ink-muted"
-                      : "text-ink-primary",
-                  )}
-                >
-                  {positiveYearsText}
-                </DataTableCell>
-
-                <DataTableCell
-                  align="right"
-                  className="whitespace-nowrap px-3 py-2"
-                >
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-ink-muted hover:text-ink-primary"
-                      aria-label={`Editar anuales de ${instrument.name}`}
-                      title="Editar anuales"
-                      onClick={() => onEditAnnualReturns(instrument)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-ink-muted hover:text-ink-primary"
-                          aria-label={`Acciones para ${instrument.name}`}
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {onViewDetail !== undefined ? (
-                          <DropdownMenuItem
-                            onSelect={() => onViewDetail(instrument)}
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            {viewDetailLabel}
-                          </DropdownMenuItem>
-                        ) : detailPath !== null ? (
-                          <DropdownMenuItem asChild>
-                            <Link to={detailPath}>
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              {viewDetailLabel}
-                            </Link>
-                          </DropdownMenuItem>
-                        ) : null}
-                        {onCopyToAnalysis !== undefined &&
-                          canCopyToAnalysis(instrument) && (
-                            <DropdownMenuItem
-                              onSelect={() => onCopyToAnalysis(instrument)}
-                            >
-                              <ArrowRightLeft className="h-3.5 w-3.5" />
-                              Copiar histórico a Análisis
-                            </DropdownMenuItem>
-                          )}
-                        <DropdownMenuItem
-                          onSelect={() => onEditMetadata(instrument)}
-                        >
-                          <SlidersHorizontal className="h-3.5 w-3.5" />
-                          {editMetadataLabel}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() => onEditAnnualReturns(instrument)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Editar anuales
-                        </DropdownMenuItem>
-                        {onEditMonthlyReturns !== undefined && (
-                          <DropdownMenuItem
-                            onSelect={() => onEditMonthlyReturns(instrument)}
-                          >
-                            <CalendarRange className="h-3.5 w-3.5" />
-                            Editar mensuales
-                          </DropdownMenuItem>
-                        )}
-                        {onImportCsv !== undefined && (
-                          <DropdownMenuItem
-                            onSelect={() => onImportCsv(instrument)}
-                          >
-                            <Upload className="h-3.5 w-3.5" />
-                            Importar CSV
-                          </DropdownMenuItem>
-                        )}
-                        {onImportYahoo !== undefined && (
-                          <DropdownMenuItem
-                            onSelect={() => onImportYahoo(instrument)}
-                          >
-                            <CloudDownload className="h-3.5 w-3.5" />
-                            Importar Yahoo
-                          </DropdownMenuItem>
-                        )}
-                        {!instrument.isBenchmark && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onSelect={() => onDeleteInstrument(instrument)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              {deleteLabel}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </DataTableCell>
-              </DataTableRow>
-            );
-          })}
+          {rows.map((row) => (
+            <ComparisonExcelRow
+              key={row.instrument.id}
+              row={row}
+              yearsDescending={yearsDescending}
+              detailPath={getInstrumentDetailPath?.(row.instrument) ?? null}
+              viewDetailLabel={viewDetailLabel}
+              editMetadataLabel={editMetadataLabel}
+              deleteLabel={deleteLabel}
+              canCopy={canCopyToAnalysis(row.instrument)}
+              onSaveCell={onSaveCell}
+              onDeleteCell={onDeleteCell}
+              onEditAnnualReturns={onEditAnnualReturns}
+              onEditMonthlyReturns={onEditMonthlyReturns}
+              onImportCsv={onImportCsv}
+              onImportYahoo={onImportYahoo}
+              onViewDetail={onViewDetail}
+              onCopyToAnalysis={onCopyToAnalysis}
+              onEditMetadata={onEditMetadata}
+              onDeleteInstrument={onDeleteInstrument}
+              onSelectTag={onSelectTag}
+            />
+          ))}
         </DataTableBody>
       </DataTable>
     </DataTableCard>
