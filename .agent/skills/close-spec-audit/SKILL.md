@@ -72,20 +72,24 @@ Identifica únicamente líneas o tablas desfasadas. Si todo coincide al 100%, in
 
 ---
 
-## 5. Bloque D — Auditoría de Clean Code y Modularidad
+## 5. Bloque D — Auditoría de Clean Code, SRP y Modularidad
 
-Revisa los archivos nuevos y modificados en `src/` buscando deuda estructural y monolitos que incrementen el consumo de tokens y degraden mantenibilidad:
+Revisa los archivos nuevos y modificados en `src/` buscando violaciones del **Principio de Responsabilidad Única (SRP)**, deuda estructural y monolitos que incrementen el consumo de tokens y degraden mantenibilidad:
 
 1. **Límites de tamaño y complejidad:**
    - ¿Algún archivo nuevo o modificado se ha añadido a `LEGACY_CLEAN_CODE_WARN_FILES` (`eslint.legacy-clean-code.mjs`) para esquivar `max-lines`, `max-lines-per-function`, `complexity`, `max-depth` o `max-params`? (**Hallazgo Crítico**).
    - ¿Algún archivo de producción modificado que ya estaba en la lista legacy creció en lugar de descomponerse en submódulos cohesivos?
-2. **Cohesión y SRP en UI:**
-   - ¿Hay pantallas o diálogos nuevos que concentran múltiples pestañas, formularios extensos, `useState`/`useMemo` masivos y renderizado en una sola función en vez de separar custom hooks, helpers puros y subcomponentes?
-3. **Cohesión en Dominio, DI y Tests:**
-   - ¿Los servicios de dominio o módulos DI nuevos se mantienen acotados a una responsabilidad única y bien nombrada?
+2. **Principio de Responsabilidad Única (SRP) por capa (Hexagonal + Clean):**
+   - `domain/`: ¿Cada servicio puro o entidad tiene una sola razón de cambio (sin mezclar varios algoritmos, parsers o múltiples tablas en una sola clase)?
+   - `application/`: ¿Cada archivo corresponde a un único caso de uso de orquestación pura (sin lógica de cálculo duplicada ni >4 parámetros sueltos en el constructor)?
+   - `infrastructure/`: ¿Las rutas Hono solo validan con Zod, invocan el caso de uso y devuelven la respuesta HTTP (cero lógica de negocio), y la composición DI sigue modularizada por *bounded context*?
+   - `ui/`: ¿Están separados estado/efectos (custom hooks `use*.ts`), transformaciones puras (helpers `.ts`) y vista (subcomponentes presentacionales) en lugar de concentrar pestañas, formularios extensos y tablas en una sola función?
+3. **ISP, OCP, claridad y manejo limpio de errores:**
+   - **ISP / OCP:** ¿Cada caso de uso recibe solo los puertos que realmente usa (sin pasar el contenedor completo) y las extensiones transversales se componen como módulos en lugar de engordar archivos centrales?
+   - **Claridad y *Fail Fast*:** ¿Hay *magic numbers/strings* repetidos, mutación de parámetros en dominio, código muerto/comentado, comentarios redundantes o bloques `catch` vacíos que oculten fallos en lugar de lanzar `DomainError`?
+4. **Cohesión en Tests y duplicación (DRY / YAGNI):**
    - ¿Las suites de tests nuevas se mantienen ≤500 líneas y reutilizan builders/fixtures compartidos en lugar de copiar bloques de setup?
-4. **Duplicación entre módulos hermanos:**
-   - ¿Se ha duplicado lógica no trivial entre features (p. ej. `analysis` vs `watchlist`) que debería haberse promovido a `src/domain/services/`, `src/shared/` o `src/ui/components/domain/`?
+   - ¿Se ha duplicado lógica no trivial entre módulos hermanos (p. ej. `analysis` vs `watchlist`) que debería haberse promovido a `src/domain/services/`, `src/shared/` o `src/ui/components/domain/`, o se introdujo sobre-ingeniería innecesaria (YAGNI)?
 
 ---
 

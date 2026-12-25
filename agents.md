@@ -100,15 +100,23 @@ src/
    - Implementar el código **mínimo** para que pase (**Green**) en ese test acotado.
    - **Fase `Refactor` obligatoria (no negociable):** nunca dar una tarea por terminada al llegar a Green si el archivo o la función supera los límites de Clean Code. Extraer helpers puros, validadores por subdominio, custom hooks o subcomponentes manteniendo el test en verde; reservar la suite completa y `pnpm verify` para el cierre de la sesión.
    - Los tests de integración de casos de uso corren siempre contra **SQLite `:memory:` con migraciones Drizzle reales** (prohibido mockear la base de datos en integración).
-3. **Clean Code y cohesión interna (verificados por ESLint):**
+3. **Clean Code, Principio de Responsabilidad Única (SRP) y cohesión interna (verificados por ESLint):**
+   - **Principio de Responsabilidad Única (SRP) en Arquitectura Hexagonal + Clean:** cada módulo, clase, servicio, caso de uso, hook y componente debe tener **una sola razón de cambio**:
+     - `domain/`: las entidades solo protegen invariantes de su agregado; los servicios puros resuelven **un único algoritmo o subdominio** (prohibido concentrar validación de múltiples tablas, múltiples parsers o varios cálculos inconexos en un solo servicio); los puertos de repositorio se agrupan por agregado.
+     - `application/`: **1 archivo = 1 caso de uso = 1 acción de negocio** (orquestación pura sin reglas de cálculo repetidas ni detalles de Drizzle/Hono); si requiere >3 dependencias, inyectarlas como un único objeto `deps` tipado.
+     - `infrastructure/`: 1 repositorio = 1 agregado/tabla; 1 archivo de rutas Hono = 1 recurso REST (solo validación Zod → caso de uso → respuesta HTTP, cero lógica de negocio); composición DI separada por *bounded context*.
+     - `ui/`: separación estricta entre **estado/efectos** (custom hooks `use*.ts`), **lógica pura de transformación** (helpers `.ts`) y **presentación** (subcomponentes cohesivos). Prohibido concentrar múltiples pestañas, formularios extensos, lógica de interacción compleja y tablas en una sola función React.
+   - **Principios Clean Code y SOLID aplicables (además de SRP y DIP hexagonal):**
+     - **OCP (Abierto/Cerrado por composición):** en puntos transversales que crecen con cada Spec (`container`, validadores de backup, builders de demo, parsers), extender añadiendo un módulo registrable en vez de engordar un `if/else` o archivo central.
+     - **ISP (Segregación de Interfaces):** inyectar solo los puertos/sub-interfaces que necesita cada caso de uso; prohibido pasar el contenedor completo o un objeto con todos los repositorios.
+     - **DRY con criterio (Regla de Tres) + KISS/YAGNI:** evitar duplicar lógica de negocio o UI entre módulos hermanos, pero no crear abstracciones especulativas para requisitos fuera de la Spec activa.
+     - **Claridad, inmutabilidad y *Fail Fast*:** usar *early returns* (cláusulas de guarda), constantes con nombre en lugar de *magic numbers/strings*, datos inmutables (`readonly`, sin mutar argumentos en `domain/services/`), nombres que expresen intención, cero código muerto/comentado (comentar solo el *"por qué"* de un invariante, no el *"qué"*) y **prohibido silenciar errores con `catch` vacío** (lanzar siempre `DomainError` tipado).
    - **Límites cuantitativos obligatorios** (medidos con `skipBlankLines` y `skipComments` en ESLint):
      - Archivos de producción (`src/`): **máx. 350 líneas**.
      - Archivos de test (`*.test.*`, `*.spec.*`): **máx. 500 líneas** (dividir por caso de uso o subdominio y compartir fixtures ligeros).
      - Funciones/métodos de lógica (`shared/`, `domain/`, `application/`, `infrastructure/` y utilidades `.ts`): **máx. 80 líneas**.
      - Componentes React (`src/ui/**/*.tsx`): **máx. 150 líneas** por componente.
-     - Complejidad ciclomática: **máx. 15** · Profundidad de anidamiento (`max-depth`): **máx. 4** · Parámetros (`max-params`): **máx. 4** (usar objetos de entrada tipados).
-   - **Descomposición obligatoria en UI:** una pantalla o diálogo complejo debe separar estado/efectos en un **custom hook**, lógica pura de transformación en **helpers `.ts`** y la vista en **subcomponentes presentacionales cohesivos**. Prohibido concentrar múltiples pestañas, formularios extensos y tablas en una sola función React.
-   - **Modularidad en piezas transversales:** en DI (`infrastructure/di/`), puertos (`domain/ports/`), validadores de backup y builders de datos, organizar siempre por subdominio/bounded context en lugar de acumular código en un archivo monolítico.
+     - Complejidad ciclomática: **máx. 15** · Profundidad de anidamiento (`max-depth`): **máx. 4** · Parámetros (`max-params`): **máx. 4** (usar objetos de entrada/dependencias tipados).
 4. **Jerarquía de verdad ante discrepancias (Cambios evolutivos):**
    - Para el código ya implementado en sesiones anteriores, los **contratos reales en `src/shared/contracts/` y `src/infrastructure/persistence/drizzle/schema.ts`** prevalecen sobre las Specs ya cerradas. Prohibido "deshacer" mejoras existentes para volver a una Spec antigua.
    - Si detectas una contradicción real entre el código existente y `docs/blueprint.md` o la **Spec activa**, **detente y pregúntame en el plan** antes de escribir código.
