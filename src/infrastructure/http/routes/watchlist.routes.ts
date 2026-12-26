@@ -2,6 +2,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { WatchlistUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import {
+  nonEmptyQueryParam,
+  parseQuantitativeAnalyticsQuery,
+  parseWatchlistQuantitativeAnalyticsQuery,
+} from "@/infrastructure/http/helpers/parse-quantitative-query";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import {
@@ -29,6 +34,10 @@ import {
   WatchlistDetailResponseSchema,
   WatchlistInstrumentDtoSchema,
 } from "@/shared/contracts/watchlist.contract";
+import {
+  QuantitativeComparisonAnalyticsResponseSchema,
+  QuantitativeDetailAnalyticsResponseSchema,
+} from "@/shared/contracts/quantitative-analytics.contract";
 
 const WatchlistIdParamSchema = z
   .string()
@@ -39,14 +48,6 @@ const YearParamSchema = z
   .regex(/^\d{4}$/, "Año no válido")
   .transform((value) => Number(value))
   .pipe(AnalysisYearSchema);
-
-function nonEmptyQueryParam(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
 
 function registerStaticWatchlistRoutes(
   router: Hono<AppEnv>,
@@ -86,6 +87,19 @@ function registerStaticWatchlistRoutes(
     return c.json(WatchlistComparisonResponseSchema.parse(result), 200);
   });
 
+  router.get("/analytics", async (c) => {
+    const userId = c.get("userId");
+    const query = parseWatchlistQuantitativeAnalyticsQuery(c);
+    const result = await useCases.getQuantitativeAnalytics.execute(
+      userId,
+      query,
+    );
+    return c.json(
+      QuantitativeComparisonAnalyticsResponseSchema.parse(result),
+      200,
+    );
+  });
+
   router.put("/annual-returns/by-year", async (c) => {
     const userId = c.get("userId");
     const input = await parseJsonBody(c, UpsertAnnualReturnsByYearInputSchema);
@@ -97,22 +111,10 @@ function registerStaticWatchlistRoutes(
   });
 }
 
-function registerWatchlistItemRoutes(
+function registerWatchlistReturnRoutes(
   router: Hono<AppEnv>,
   useCases: WatchlistUseCases,
 ): void {
-  router.get("/:id/detail", async (c) => {
-    const userId = c.get("userId");
-    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
-    const query = InstrumentDetailQuerySchema.parse({
-      year: nonEmptyQueryParam(c.req.query("year")),
-    });
-    const result = await useCases.getDetail.execute(userId, instrumentId, {
-      year: query.year,
-    });
-    return c.json(WatchlistDetailResponseSchema.parse(result), 200);
-  });
-
   router.put("/:id/annual-returns", async (c) => {
     const userId = c.get("userId");
     const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
@@ -176,6 +178,40 @@ function registerWatchlistItemRoutes(
     );
     return c.json(CsvImportApplyResponseSchema.parse(result), 200);
   });
+}
+
+function registerWatchlistItemRoutes(
+  router: Hono<AppEnv>,
+  useCases: WatchlistUseCases,
+): void {
+  router.get("/:id/detail", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const query = InstrumentDetailQuerySchema.parse({
+      year: nonEmptyQueryParam(c.req.query("year")),
+    });
+    const result = await useCases.getDetail.execute(userId, instrumentId, {
+      year: query.year,
+    });
+    return c.json(WatchlistDetailResponseSchema.parse(result), 200);
+  });
+
+  router.get("/:id/analytics", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const query = parseQuantitativeAnalyticsQuery(c);
+    const result = await useCases.getDetailAnalytics.execute(
+      userId,
+      instrumentId,
+      query,
+    );
+    return c.json(
+      QuantitativeDetailAnalyticsResponseSchema.parse(result),
+      200,
+    );
+  });
+
+  registerWatchlistReturnRoutes(router, useCases);
 
   router.post("/:id/copy-to-analysis", async (c) => {
     const userId = c.get("userId");

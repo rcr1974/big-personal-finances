@@ -16,6 +16,8 @@ import {
   type PreviewYahooRangeInput,
   type PreviewYahooRangeResponseDto,
   PreviewYahooRangeResponseSchema,
+  type SearchYahooSymbolsResponseDto,
+  SearchYahooSymbolsResponseSchema,
 } from "@/shared/contracts/market-data.contract";
 import { apiFetch } from "@/ui/api/http-client";
 import { instrumentsKeys } from "@/ui/api/instruments.api";
@@ -109,5 +111,21 @@ export function useApplyYahooMonthlyBatch() {
     onSuccess: async () => {
       await invalidateMarketDataConsumers(queryClient);
     },
+  });
+}
+
+export function searchYahooSymbols(
+  query: string,
+): Promise<SearchYahooSymbolsResponseDto> {
+  const params = new URLSearchParams({ q: query.trim() });
+  return apiFetch(
+    `/api/market-data/yahoo/search?${params.toString()}`,
+    SearchYahooSymbolsResponseSchema,
+  );
+}
+
+export function useSearchYahooSymbols() {
+  return useMutation<SearchYahooSymbolsResponseDto, Error, string>({
+    mutationFn: (query) => searchYahooSymbols(query),
   });
 }

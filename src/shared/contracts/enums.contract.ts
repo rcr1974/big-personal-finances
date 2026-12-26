@@ -155,3 +155,14 @@ export const BucketRebalanceStatusSchema = z.enum([
 export type BucketRebalanceStatus = z.infer<
   typeof BucketRebalanceStatusSchema
 >;
+
+export const YahooSearchQuoteTypeSchema = z.enum([
+  "EQUITY",
+  "ETF",
+  "MUTUALFUND",
+  "INDEX",
+]);
+export type YahooSearchQuoteType = z.infer<typeof YahooSearchQuoteTypeSchema>;
+
+export const MarketRegimeSchema = z.enum(["growth", "crisis", "recovery"]);
+export type MarketRegime = z.infer<typeof MarketRegimeSchema>;

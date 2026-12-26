@@ -11,12 +11,23 @@ import {
   PreviewYahooMonthlyBatchResponseSchema,
   PreviewYahooRangeInputSchema,
   PreviewYahooRangeResponseSchema,
+  SearchYahooSymbolsResponseSchema,
+  YahooSearchQuerySchema,
 } from "@/shared/contracts/market-data.contract";
 
 export function createMarketDataRoutes(
   useCases: MarketDataUseCases,
 ): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
+
+  router.get("/yahoo/search", async (c) => {
+    const userId = c.get("userId");
+    const query = YahooSearchQuerySchema.parse({
+      q: c.req.query("q") ?? "",
+    });
+    const result = await useCases.searchYahooSymbols.execute(userId, query);
+    return c.json(SearchYahooSymbolsResponseSchema.parse(result), 200);
+  });
 
   router.post("/yahoo/range/preview", async (c) => {
     const userId = c.get("userId");

@@ -1,6 +1,7 @@
 import { CloudDownload } from "lucide-react";
 import { useId } from "react";
 import type { YahooRangeImportController } from "@/ui/components/domain/historical/yahoo-dialog/useYahooRangeImport";
+import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -27,6 +28,9 @@ function RangeCatalogSelectsRow({
   const instrumentSelectId = useId();
   const tickerInputId = useId();
   const saveTickerCheckboxId = useId();
+  const selectedEntry = controller.rangeScopeEntries.find(
+    (entry) => entry.id === controller.rangeInstrumentId,
+  );
 
   return (
     <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
@@ -52,7 +56,7 @@ function RangeCatalogSelectsRow({
         </Select>
       </div>
 
-      <div className="space-y-1.5 md:col-span-5">
+      <div className="space-y-1.5 md:col-span-4">
         <label
           htmlFor={instrumentSelectId}
           className="block text-xs font-medium text-ink-secondary"
@@ -91,34 +95,42 @@ function RangeCatalogSelectsRow({
         </Select>
       </div>
 
-      <div className="space-y-1.5 md:col-span-4">
+      <div className="space-y-1.5 md:col-span-5">
         <label
           htmlFor={tickerInputId}
           className="block text-xs font-medium text-ink-secondary"
         >
           Ticker Yahoo Finance
         </label>
-        <Input
-          id={tickerInputId}
-          value={controller.rangeTicker}
-          onChange={(event) =>
-            controller.handleRangeTickerChange(event.target.value)
-          }
-          placeholder="Ej. VWCE.DE"
-          maxLength={24}
+        <YahooTickerSearchPopover
+          isin={selectedEntry?.isin}
+          name={selectedEntry?.name}
+          onSelectTicker={controller.handleRangeTickerChange}
           disabled={isBusy}
-          className="font-mono uppercase"
-          aria-invalid={
-            controller.rangeFieldErrors.yahooTicker !== undefined
-              ? "true"
-              : undefined
-          }
-          aria-describedby={
-            controller.rangeFieldErrors.yahooTicker !== undefined
-              ? `${tickerInputId}-error`
-              : undefined
-          }
-        />
+          panelMode="popover"
+        >
+          <Input
+            id={tickerInputId}
+            value={controller.rangeTicker}
+            onChange={(event) =>
+              controller.handleRangeTickerChange(event.target.value)
+            }
+            placeholder="Ej. VWCE.DE"
+            maxLength={24}
+            disabled={isBusy}
+            className="font-mono uppercase"
+            aria-invalid={
+              controller.rangeFieldErrors.yahooTicker !== undefined
+                ? "true"
+                : undefined
+            }
+            aria-describedby={
+              controller.rangeFieldErrors.yahooTicker !== undefined
+                ? `${tickerInputId}-error`
+                : undefined
+            }
+          />
+        </YahooTickerSearchPopover>
         {controller.rangeFieldErrors.yahooTicker !== undefined && (
           <p
             id={`${tickerInputId}-error`}
@@ -149,14 +161,121 @@ function RangeCatalogSelectsRow({
   );
 }
 
+function RangeGranularityAndDatesControls({
+  controller,
+  isBusy,
+}: {
+  readonly controller: YahooRangeImportController;
+  readonly isBusy: boolean;
+}) {
+  const fromInputId = useId();
+  const toInputId = useId();
+  const isMonthly = controller.granularity === "monthly";
+
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="space-y-1.5">
+        <span className="block text-xs font-medium text-ink-secondary">
+          Granularidad
+        </span>
+        <div
+          role="group"
+          aria-label="Granularidad de consulta"
+          className="inline-flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={isMonthly}
+            disabled={isBusy}
+            onClick={() => controller.handleGranularityChange("monthly")}
+            className={cn(
+              "cursor-pointer rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
+              isMonthly
+                ? "bg-brand-soft text-brand"
+                : "text-ink-secondary hover:text-ink-primary",
+            )}
+          >
+            Mensual
+          </button>
+          <button
+            type="button"
+            aria-pressed={!isMonthly}
+            disabled={isBusy}
+            onClick={() => controller.handleGranularityChange("annual")}
+            className={cn(
+              "cursor-pointer rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
+              !isMonthly
+                ? "bg-brand-soft text-brand"
+                : "text-ink-secondary hover:text-ink-primary",
+            )}
+          >
+            Anual
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor={fromInputId}
+          className="block text-xs font-medium text-ink-secondary"
+        >
+          Desde
+        </label>
+        <Input
+          id={fromInputId}
+          type="text"
+          inputMode="numeric"
+          value={isMonthly ? controller.fromMonth : controller.fromYear}
+          onChange={(event) =>
+            controller.handleRangeDateChange("from", event.target.value)
+          }
+          placeholder={isMonthly ? "2025-07" : "2020"}
+          maxLength={isMonthly ? 7 : 4}
+          disabled={isBusy}
+          className="w-28 tabular-nums"
+          aria-invalid={
+            controller.rangeFieldErrors.from !== undefined ? "true" : undefined
+          }
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor={toInputId}
+          className="block text-xs font-medium text-ink-secondary"
+        >
+          Hasta
+        </label>
+        <Input
+          id={toInputId}
+          type="text"
+          inputMode="numeric"
+          value={isMonthly ? controller.toMonth : controller.toYear}
+          onChange={(event) =>
+            controller.handleRangeDateChange("to", event.target.value)
+          }
+          placeholder={isMonthly ? "2026-01" : "2025"}
+          maxLength={isMonthly ? 7 : 4}
+          disabled={isBusy}
+          className="w-28 tabular-nums"
+          aria-invalid={
+            controller.rangeFieldErrors.to !== undefined ? "true" : undefined
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
 export function YahooRangeFilterCard({
   controller,
   isBusy,
   isCatalogLoading,
 }: YahooRangeFilterCardProps) {
-  const fromInputId = useId();
-  const toInputId = useId();
-  const isMonthly = controller.granularity === "monthly";
+  const dateOrGeneralError =
+    controller.rangeFieldErrors.from ??
+    controller.rangeFieldErrors.to ??
+    controller.rangeFieldErrors.general;
 
   return (
     <div className="shrink-0 space-y-4 rounded-card border border-border bg-surface-subtle/40 p-4">
@@ -167,101 +286,10 @@ export function YahooRangeFilterCard({
       />
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border/70 pt-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-ink-secondary">
-              Granularidad
-            </span>
-            <div
-              role="group"
-              aria-label="Granularidad de consulta"
-              className="inline-flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={isMonthly}
-                disabled={isBusy}
-                onClick={() => controller.handleGranularityChange("monthly")}
-                className={cn(
-                  "cursor-pointer rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
-                  isMonthly
-                    ? "bg-brand-soft text-brand"
-                    : "text-ink-secondary hover:text-ink-primary",
-                )}
-              >
-                Mensual
-              </button>
-              <button
-                type="button"
-                aria-pressed={!isMonthly}
-                disabled={isBusy}
-                onClick={() => controller.handleGranularityChange("annual")}
-                className={cn(
-                  "cursor-pointer rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors duration-150",
-                  !isMonthly
-                    ? "bg-brand-soft text-brand"
-                    : "text-ink-secondary hover:text-ink-primary",
-                )}
-              >
-                Anual
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor={fromInputId}
-              className="block text-xs font-medium text-ink-secondary"
-            >
-              Desde
-            </label>
-            <Input
-              id={fromInputId}
-              type="text"
-              inputMode="numeric"
-              value={isMonthly ? controller.fromMonth : controller.fromYear}
-              onChange={(event) =>
-                controller.handleRangeDateChange("from", event.target.value)
-              }
-              placeholder={isMonthly ? "2025-07" : "2020"}
-              maxLength={isMonthly ? 7 : 4}
-              disabled={isBusy}
-              className="w-28 tabular-nums"
-              aria-invalid={
-                controller.rangeFieldErrors.from !== undefined
-                  ? "true"
-                  : undefined
-              }
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor={toInputId}
-              className="block text-xs font-medium text-ink-secondary"
-            >
-              Hasta
-            </label>
-            <Input
-              id={toInputId}
-              type="text"
-              inputMode="numeric"
-              value={isMonthly ? controller.toMonth : controller.toYear}
-              onChange={(event) =>
-                controller.handleRangeDateChange("to", event.target.value)
-              }
-              placeholder={isMonthly ? "2026-01" : "2025"}
-              maxLength={isMonthly ? 7 : 4}
-              disabled={isBusy}
-              className="w-28 tabular-nums"
-              aria-invalid={
-                controller.rangeFieldErrors.to !== undefined
-                  ? "true"
-                  : undefined
-              }
-            />
-          </div>
-        </div>
+        <RangeGranularityAndDatesControls
+          controller={controller}
+          isBusy={isBusy}
+        />
 
         <Button
           type="button"
@@ -275,13 +303,9 @@ export function YahooRangeFilterCard({
         </Button>
       </div>
 
-      {(controller.rangeFieldErrors.from !== undefined ||
-        controller.rangeFieldErrors.to !== undefined ||
-        controller.rangeFieldErrors.general !== undefined) && (
+      {dateOrGeneralError !== undefined && (
         <p role="alert" className="text-xs text-negative">
-          {controller.rangeFieldErrors.from ??
-            controller.rangeFieldErrors.to ??
-            controller.rangeFieldErrors.general}
+          {dateOrGeneralError}
         </p>
       )}
     </div>

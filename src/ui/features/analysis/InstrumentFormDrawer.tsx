@@ -123,6 +123,12 @@ export function InstrumentFormDrawer({
           register={form.register}
           control={form.control}
           errors={form.formState.errors}
+          onSelectYahooTicker={(symbol) =>
+            form.setValue("yahooTicker", symbol, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
         />
       </form>
     </DrawerShell>

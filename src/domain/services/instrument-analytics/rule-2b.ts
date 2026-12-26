@@ -117,7 +117,7 @@ export function calculateSummary(
   };
 }
 
-function resolveMonthlyCellReturn(
+export function resolveMonthlyCellReturn(
   ym: YearMonth,
   entry: MonthlyReturnLike,
   monthlyByYm: ReadonlyMap<string, MonthlyReturnLike>,

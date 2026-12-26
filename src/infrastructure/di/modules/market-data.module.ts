@@ -3,6 +3,7 @@ import {
   ApplyYahooMonthlyBatchUseCase,
   PreviewYahooHistoricalRangeUseCase,
   PreviewYahooMonthlyBatchUseCase,
+  SearchYahooSymbolsUseCase,
   type ApplyYahooMonthlyBatchRepositories,
   type ApplyYahooRangeRepositories,
 } from "@/application/use-cases/market-data";
@@ -23,6 +24,7 @@ export interface MarketDataUseCases {
   readonly applyYahooRange: ApplyYahooHistoricalRangeUseCase;
   readonly previewYahooMonthlyBatch: PreviewYahooMonthlyBatchUseCase;
   readonly applyYahooMonthlyBatch: ApplyYahooMonthlyBatchUseCase;
+  readonly searchYahooSymbols: SearchYahooSymbolsUseCase;
 }
 
 export interface MarketDataModuleDeps {
@@ -83,5 +85,8 @@ export function createMarketDataModule(
       marketDataUnitOfWork,
       clock,
     ),
+    searchYahooSymbols: new SearchYahooSymbolsUseCase({
+      marketDataProvider,
+    }),
   };
 }

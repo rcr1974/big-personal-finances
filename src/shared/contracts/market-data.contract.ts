@@ -24,6 +24,17 @@ export {
   OptionalYahooTickerInputSchema,
 };
 
+export {
+  YAHOO_SEARCH_FORBIDDEN_REGEX,
+  YahooSearchQuerySchema,
+  YahooSymbolCandidateSchema,
+  SearchYahooSymbolsResponseSchema,
+  type YahooSearchQueryInput,
+  type ParsedYahooSearchQuery,
+  type YahooSymbolCandidateDto,
+  type SearchYahooSymbolsResponseDto,
+} from "./market-data-search.contract";
+
 export const YahooSymbolMetaSchema = z.object({
   symbol: z.string().min(1).max(32),
   shortName: z.string().max(120).nullable(),

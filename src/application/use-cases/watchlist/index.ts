@@ -27,6 +27,15 @@ export {
   type GetWatchlistDetailQuery,
 } from "@/application/use-cases/watchlist/GetWatchlistDetail";
 export {
+  GetWatchlistDetailAnalyticsUseCase,
+  type GetWatchlistDetailAnalyticsDeps,
+} from "@/application/use-cases/watchlist/GetWatchlistDetailAnalytics";
+export {
+  GetWatchlistQuantitativeAnalyticsUseCase,
+  type GetWatchlistQuantitativeAnalyticsDeps,
+  type GetWatchlistQuantitativeAnalyticsQuery,
+} from "@/application/use-cases/watchlist/GetWatchlistQuantitativeAnalytics";
+export {
   ImportWatchlistCsvUseCase,
   type ImportWatchlistCsvRepositories,
 } from "@/application/use-cases/watchlist/ImportWatchlistCsv";

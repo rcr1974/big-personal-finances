@@ -189,6 +189,12 @@ export function WatchlistFormDrawer({
           isSystemBenchmark={isSystemBenchmark}
           isIndexType={isIndexType}
           vehicles={vehicles}
+          onSelectYahooTicker={(symbol) =>
+            setValue("yahooTicker", symbol, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
         />
 
         <WatchlistMetadataFields

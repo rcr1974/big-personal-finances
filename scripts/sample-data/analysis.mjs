@@ -1,4 +1,10 @@
 import {
+  EURO_SHORT_BOND_60M_SERIES,
+  MSCI_WORLD_60M_SERIES,
+  buildCorrelatedMonthlySeries,
+  buildEtfWorldPrefixSeries,
+} from "./quantitative-series.mjs";
+import {
   MSCI_WORLD_BENCHMARK_KEY,
   MSCI_WORLD_EUR_ANNUAL,
   deterministicUuid,
@@ -48,6 +54,7 @@ export function buildSyntheticAnalysis({ timeline, vehIds }) {
   const aiIds = {
     msciWorld: deterministicUuid("analysis:msci_world_eur"),
     eurostoxx: deterministicUuid("analysis:eurostoxx50"),
+    euroBond1to3: deterministicUuid("analysis:euro_bond_1_3y"),
     vanguardGlobal: deterministicUuid("analysis:vanguard_global"),
     etfWorld: deterministicUuid("analysis:ishares_etf_world"),
     pension: deterministicUuid("analysis:pension_indexado"),
@@ -81,6 +88,20 @@ export function buildSyntheticAnalysis({ timeline, vehIds }) {
       benchmarkKey: null,
       isBenchmark: false,
       notes: "Índice secundario de bolsa europea con dividendos netos.",
+      createdAt: monthStartIso(startYm),
+      updatedAt: exportedAt,
+    },
+    {
+      id: aiIds.euroBond1to3,
+      name: "Bloomberg Euro Aggregate 1-3Y (EUR)",
+      isinOrTicker: "LE13TREU",
+      yahooTicker: null,
+      type: "index",
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      notes:
+        "Referente defensivo de renta fija euro corto plazo (baja volatilidad y baja correlación).",
       createdAt: monthStartIso(startYm),
       updatedAt: exportedAt,
     },
@@ -254,20 +275,39 @@ export function buildSyntheticAnalysis({ timeline, vehIds }) {
     });
   };
 
-  const vg2025Bps = [295, -60, -760, -390, 580, 90, 365, 25, 270, 350, -30, -15];
-  let vgPrice = 42.15;
-  for (let m = 1; m <= 12; m += 1) {
-    const bps = vg2025Bps[m - 1];
-    vgPrice = vgPrice * (1 + bps / 10_000);
-    pushAiMonthly(
-      aiIds.vanguardGlobal,
-      `2025-${String(m).padStart(2, "0")}`,
-      vgPrice.toFixed(4),
-      bps,
-      "csv",
-    );
-  }
+  const pushSeries = (instrumentId, series) => {
+    for (const row of series) {
+      pushAiMonthly(instrumentId, row.ym, row.price, row.bps, row.source);
+    }
+  };
 
+  pushSeries(aiIds.msciWorld, MSCI_WORLD_60M_SERIES);
+  pushSeries(
+    aiIds.eurostoxx,
+    buildCorrelatedMonthlySeries({
+      baseSeries: MSCI_WORLD_60M_SERIES,
+      seedKey: "analysis:eurostoxx50",
+      beta: 0.92,
+      alphaMonthlyBps: -12,
+      noiseAmpBps: 185,
+      initialPrice: 100,
+    }),
+  );
+  pushSeries(aiIds.euroBond1to3, EURO_SHORT_BOND_60M_SERIES);
+  pushSeries(
+    aiIds.vanguardGlobal,
+    buildCorrelatedMonthlySeries({
+      baseSeries: MSCI_WORLD_60M_SERIES,
+      seedKey: "analysis:vanguard_global",
+      beta: 0.995,
+      alphaMonthlyBps: -2,
+      noiseAmpBps: 18,
+      initialPrice: 31.4,
+      sourceForYm: () => "csv",
+    }),
+  );
+
+  pushSeries(aiIds.etfWorld, buildEtfWorldPrefixSeries());
   for (const row of ETF_MONTHLY_SERIES) {
     pushAiMonthly(
       aiIds.etfWorld,

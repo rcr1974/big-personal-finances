@@ -14,3 +14,7 @@ export {
   PreviewYahooMonthlyBatchUseCase,
   type PreviewYahooMonthlyBatchDeps,
 } from "./PreviewYahooMonthlyBatch";
+export {
+  SearchYahooSymbolsUseCase,
+  type SearchYahooSymbolsDeps,
+} from "./SearchYahooSymbols";

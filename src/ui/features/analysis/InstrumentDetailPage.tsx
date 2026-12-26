@@ -4,14 +4,10 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
-import {
-  HistoricalDetailKpiGrid,
-  HistoricalDetailNotFound,
-} from "@/ui/components/domain/historical/HistoricalDetailPrimitives";
+import { HistoricalDetailNotFound } from "@/ui/components/domain/historical/HistoricalDetailPrimitives";
 import { ManualReturnsDrawer } from "@/ui/components/domain/historical/ManualReturnsDrawer";
-import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
-import { MonthlyYearChart } from "@/ui/components/domain/historical/MonthlyYearChart";
 import { YahooMarketDataDialog } from "@/ui/components/domain/historical/YahooMarketDataDialog";
+import { HistoricalDetailViewTabsShell } from "@/ui/components/domain/historical/quantitative/HistoricalDetailViewTabsShell";
 import { InstrumentDetailHeader } from "@/ui/features/analysis/InstrumentDetailHeader";
 import { InstrumentFormDrawer } from "@/ui/features/analysis/InstrumentFormDrawer";
 import { useInstrumentDetailController } from "@/ui/features/analysis/useInstrumentDetailController";
@@ -172,25 +168,19 @@ export function InstrumentDetailPage() {
             onRequestDelete={() => controller.setDeleteConfirmOpen(true)}
           />
 
-          <HistoricalDetailKpiGrid
+          <HistoricalDetailViewTabsShell
+            scope="analysis"
+            instrumentId={id}
             summary={detail?.summary}
-            isLoading={controller.isInitialLoading}
-          />
-
-          <MonthlyYearChart
             availableYears={controller.availableYears}
             selectedYear={controller.activeYear}
-            series={detail?.selectedYearSeries ?? []}
-            isLoading={controller.isInitialLoading}
-            onSelectYear={(year) => controller.setSelectedYear(year)}
-            onImportCsv={() => controller.setCsvDialogOpen(true)}
-          />
-
-          <MonthlyMatrixTable
+            selectedYearSeries={detail?.selectedYearSeries ?? []}
             yearRows={controller.yearRows}
-            isLoading={controller.isInitialLoading}
+            isHistoryLoading={controller.isInitialLoading}
+            onSelectYear={(year) => controller.setSelectedYear(year)}
             onEditYear={(year) => controller.openManualDrawer("monthly", year)}
             onImportCsv={() => controller.setCsvDialogOpen(true)}
+            onImportYahoo={() => controller.setYahooDialogOpen(true)}
           />
         </>
       )}

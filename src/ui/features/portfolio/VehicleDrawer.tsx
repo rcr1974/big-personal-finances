@@ -133,6 +133,12 @@ export function VehicleDrawer({
           register={register}
           control={control}
           errors={errors}
+          onSelectYahooTicker={(symbol) =>
+            setValue("yahooTicker", symbol, {
+              shouldValidate: true,
+              shouldDirty: true,
+            })
+          }
         />
 
         <VehicleClassificationSection
