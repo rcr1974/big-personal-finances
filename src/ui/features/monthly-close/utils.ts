@@ -6,7 +6,7 @@ import {
 } from "@/shared/contracts/monthly-close.contract";
 import type { MonthlyFlowRowDto } from "@/shared/contracts/monthly-flows.contract";
 import type { TransactionDto } from "@/shared/contracts/transactions.contract";
-import { ACCOUNT_TYPE_LABELS } from "@/shared/formatters";
+import { ACCOUNT_TYPE_LABELS, MONTHS_SHORT } from "@/shared/formatters";
 import type { EditableValuationDraft } from "@/ui/features/monthly-close/Step3Valuations";
 
 export interface EditableFlowDraft {
@@ -83,6 +83,25 @@ export function formatIsoDateToEs(isoDate: string): string {
     return isoDate;
   }
   return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function formatIsoDateShortEs(isoDate: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(isoDate);
+  if (
+    match === null ||
+    match[1] === undefined ||
+    match[2] === undefined ||
+    match[3] === undefined
+  ) {
+    return isoDate;
+  }
+  const monthIdx = Number.parseInt(match[2], 10) - 1;
+  const monthLabel = MONTHS_SHORT[monthIdx]?.toLowerCase();
+  if (monthLabel === undefined) {
+    return isoDate;
+  }
+  const day = Number.parseInt(match[3], 10);
+  return `${day} ${monthLabel} ${match[1]}`;
 }
 
 export function getDefaultDateForYearMonth(yearMonth: string): string {

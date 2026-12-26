@@ -205,6 +205,24 @@ describe("WatchlistFormDrawer", () => {
     await user.click(terInput);
     await user.paste("-0,50");
 
+    const categoryInput = screen.getByLabelText(/^Categoría$/i);
+    await user.click(categoryInput);
+    await user.paste("RV Global Cap. Grande Blend");
+
+    const aumInput = screen.getByLabelText(/Patrimonio \(AUM\)/i);
+    await user.click(aumInput);
+    await user.paste("-100");
+
+    const aumCurrencyInput = screen.getByLabelText(/Divisa AUM/i);
+    await user.click(aumCurrencyInput);
+    await user.paste("eur");
+
+    const dividendYieldInput = screen.getByLabelText(
+      /Rentabilidad por dividendo/i,
+    );
+    await user.click(dividendYieldInput);
+    await user.paste("-2,5");
+
     // 3. Añadir etiquetas (con deduplicación case-insensitive)
     const tagInput = screen.getByLabelText(/Añadir etiqueta/i);
     await user.click(tagInput);
@@ -237,6 +255,8 @@ describe("WatchlistFormDrawer", () => {
       await screen.findByText(/Debe ser una URL válida que empiece por https:\/\//i),
     ).toBeInTheDocument();
     expect(terInput).toHaveAttribute("aria-invalid", "true");
+    expect(aumInput).toHaveAttribute("aria-invalid", "true");
+    expect(dividendYieldInput).toHaveAttribute("aria-invalid", "true");
     expect(linkUrlInput).toHaveAttribute("aria-invalid", "true");
     expect(onSubmit).not.toHaveBeenCalled();
 
@@ -252,10 +272,16 @@ describe("WatchlistFormDrawer", () => {
     ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
 
-    // 5. Corregir TER (1,04 -> 104 bps) y URL a https://
+    // 5. Corregir TER (1,04 -> 104 bps), AUM (29.450 -> 29450), dividendo (1,85 -> 185 bps) y URL a https://
     await user.clear(terInput);
     await user.click(terInput);
     await user.paste("1,04");
+    await user.clear(aumInput);
+    await user.click(aumInput);
+    await user.paste("29.450");
+    await user.clear(dividendYieldInput);
+    await user.click(dividendYieldInput);
+    await user.paste("1,85");
     await user.clear(linkUrlInput);
     await user.click(linkUrlInput);
     await user.paste(
@@ -293,10 +319,10 @@ describe("WatchlistFormDrawer", () => {
         morningstarId: "F00000LK2Q",
         type: "fund",
         assetManager: "Fundsmith",
-        category: null,
-        aumMillions: null,
-        aumCurrency: null,
-        dividendYieldBps: null,
+        category: "RV Global Cap. Grande Blend",
+        aumMillions: 29450,
+        aumCurrency: "EUR",
+        dividendYieldBps: 185,
         terBps: 104,
         benchmarkInstrumentId: MSCI_ID,
         benchmarkLabel: null,

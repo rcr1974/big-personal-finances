@@ -19,6 +19,7 @@ import {
   NO_SELECTION,
   type WatchlistFormValues,
 } from "@/ui/features/watchlist/watchlist-form/watchlist-form.schema";
+import { WatchlistMarketProfileFields } from "@/ui/features/watchlist/watchlist-form/WatchlistMarketProfileFields";
 
 export interface WatchlistMetadataFieldsProps {
   readonly register: UseFormRegister<WatchlistFormValues>;
@@ -37,6 +38,8 @@ export function WatchlistMetadataFields({
 }: WatchlistMetadataFieldsProps) {
   return (
     <>
+      <WatchlistMarketProfileFields register={register} errors={errors} />
+
       <section className="space-y-4 border-t border-border pt-5">
         <h3 className="text-[13px] font-semibold text-ink-primary">
           Benchmark de referencia

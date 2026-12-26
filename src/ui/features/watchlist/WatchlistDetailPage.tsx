@@ -13,6 +13,7 @@ import { useWatchlistDetailController } from "@/ui/features/watchlist/useWatchli
 import { WatchlistDetailHeader } from "@/ui/features/watchlist/WatchlistDetailHeader";
 import { WatchlistDossierCard } from "@/ui/features/watchlist/WatchlistDossierCard";
 import { WatchlistFormDrawer } from "@/ui/features/watchlist/WatchlistFormDrawer";
+import { WatchlistYahooProfileDialog } from "@/ui/features/watchlist/yahoo-profile/WatchlistYahooProfileDialog";
 
 type Controller = ReturnType<typeof useWatchlistDetailController>;
 
@@ -87,6 +88,15 @@ function WatchlistDetailDrawers({ controller }: { controller: Controller }) {
         onImported={(message) => {
           toast.success(message);
         }}
+      />
+
+      <WatchlistYahooProfileDialog
+        open={controller.yahooProfileDialogOpen}
+        onOpenChange={controller.setYahooProfileDialogOpen}
+        yahooTicker={instrument?.yahooTicker ?? ""}
+        instrumentName={instrument?.name ?? ""}
+        instrumentId={instrument?.id}
+        onApplySelected={controller.handleApplyYahooProfile}
       />
 
       <ConfirmDialog
@@ -166,6 +176,7 @@ export function WatchlistDetailPage() {
             isInitialLoading={controller.isInitialLoading}
             canCopyToAnalysis={controller.canCopyToAnalysis}
             onCopyToAnalysis={() => controller.setCopyDialogOpen(true)}
+            onEnrichFromYahoo={() => controller.setYahooProfileDialogOpen(true)}
             onEditForm={() => {
               controller.setFormSubmitError(null);
               controller.setFormDrawerOpen(true);

@@ -234,6 +234,9 @@ describe("WatchlistDetailPage (/watchlist/:id)", () => {
     ).toHaveAttribute("href", "/watchlist");
     expect(screen.getByText("En cartera")).toBeInTheDocument();
     expect(screen.getByText("Fondo")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Completar desde Yahoo/i }),
+    ).toBeDisabled();
 
     // Dossier completo
     expect(screen.getByText("IE00BYX5NX33")).toBeInTheDocument();
@@ -412,5 +415,144 @@ describe("WatchlistDetailPage (/watchlist/:id)", () => {
       screen.getByText("Aún no hay históricos registrados para este instrumento"),
     ).toBeInTheDocument();
     expect(screen.getAllByText("N/D").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("permite completar ficha desde Yahoo en WatchlistDetailPage vía PATCH selectivo y deshabilita el botón sin yahooTicker", async () => {
+    const user = userEvent.setup();
+    let capturedPatch: Record<string, unknown> | null = null;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), "http://localhost");
+      if (url.pathname === `/api/watchlist/${INSTRUMENT_ID}/detail`) {
+        return createJsonResponse(
+          createDetailResponse(2026, {
+            yahooTicker: "VWCE.DE",
+            category: null,
+            aumMillions: null,
+            aumCurrency: null,
+          }),
+        );
+      }
+      if (url.pathname === "/api/market-data/yahoo/profile/preview") {
+        return createJsonResponse({
+          yahooTicker: "VWCE.DE",
+          shortName: "Fidelity MSCI World Index Fund",
+          currency: "EUR",
+          availableCount: 2,
+          totalCount: 6,
+          fields: [
+            {
+              key: "assetManager",
+              label: "Gestora",
+              currentDisplay: "Fidelity International",
+              yahooDisplay: "Fidelity",
+              status: "conflict",
+              selectable: true,
+              defaultSelected: false,
+            },
+            {
+              key: "category",
+              label: "Categoría",
+              currentDisplay: null,
+              yahooDisplay: "RV Global Cap. Grande Blend",
+              status: "new",
+              selectable: true,
+              defaultSelected: true,
+            },
+            {
+              key: "terBps",
+              label: "TER anual",
+              currentDisplay: "0,12%",
+              yahooDisplay: "0,12%",
+              status: "unchanged",
+              selectable: false,
+              defaultSelected: false,
+            },
+            {
+              key: "aum",
+              label: "Patrimonio (AUM)",
+              currentDisplay: null,
+              yahooDisplay: "29.450 M€",
+              status: "new",
+              selectable: true,
+              defaultSelected: true,
+            },
+            {
+              key: "dividendYieldBps",
+              label: "Rentabilidad por dividendo",
+              currentDisplay: null,
+              yahooDisplay: null,
+              status: "unavailable",
+              selectable: false,
+              defaultSelected: false,
+            },
+            {
+              key: "description",
+              label: "Descripción",
+              currentDisplay: "Fondo indexado de réplica física global.",
+              yahooDisplay: null,
+              status: "unavailable",
+              selectable: false,
+              defaultSelected: false,
+            },
+          ],
+          proposedPatch: {
+            assetManager: "Fidelity",
+            category: "RV Global Cap. Grande Blend",
+            terBps: 12,
+            aumMillions: 29450,
+            aumCurrency: "EUR",
+            dividendYieldBps: null,
+            description: null,
+          },
+        });
+      }
+      if (
+        url.pathname === `/api/watchlist/${INSTRUMENT_ID}` &&
+        init?.method === "PATCH"
+      ) {
+        capturedPatch = JSON.parse(String(init.body)) as Record<
+          string,
+          unknown
+        >;
+        return createJsonResponse({
+          ...createDetailResponse(2026, {
+            yahooTicker: "VWCE.DE",
+            category: "RV Global Cap. Grande Blend",
+            aumMillions: 29450,
+            aumCurrency: "EUR",
+          }).instrument,
+        });
+      }
+      return createJsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderWatchlistDetail();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Fidelity MSCI World Index Fund",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+    const enrichButton = screen.getByRole("button", {
+      name: /Completar desde Yahoo/i,
+    });
+    expect(enrichButton).toBeEnabled();
+    await user.click(enrichButton);
+
+    const applyButton = await screen.findByRole("button", {
+      name: /Aplicar 2 campos seleccionados/i,
+    });
+    await user.click(applyButton);
+
+    await waitFor(() => {
+      expect(capturedPatch).toEqual({
+        category: "RV Global Cap. Grande Blend",
+        aumMillions: 29450,
+        aumCurrency: "EUR",
+      });
+    });
   });
 });

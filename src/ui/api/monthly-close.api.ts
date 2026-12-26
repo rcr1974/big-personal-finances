@@ -18,6 +18,9 @@ import {
   PreviewMonthlyCloseResponseSchema,
   type SaveMonthlyCloseDraftResponseDto,
   SaveMonthlyCloseDraftResponseSchema,
+  type SuggestMonthlyCloseValuationsInput,
+  type SuggestMonthlyCloseValuationsResponseDto,
+  SuggestMonthlyCloseValuationsResponseSchema,
 } from "@/shared/contracts/monthly-close.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
 import { goalsKeys } from "@/ui/api/goals.api";
@@ -145,5 +148,23 @@ export function useCloseEmptyMonth() {
     onSuccess: async () => {
       await invalidateMonthlyCloseQueries(queryClient);
     },
+  });
+}
+
+export function useSuggestMonthlyCloseValuations() {
+  return useMutation<
+    SuggestMonthlyCloseValuationsResponseDto,
+    Error,
+    SuggestMonthlyCloseValuationsInput
+  >({
+    mutationFn: (input) =>
+      apiFetch(
+        "/api/monthly-close/suggest-valuations",
+        SuggestMonthlyCloseValuationsResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
   });
 }

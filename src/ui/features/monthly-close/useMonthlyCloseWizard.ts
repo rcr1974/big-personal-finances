@@ -4,6 +4,7 @@ import {
   type MonthlyClosePayloadInput,
   MonthlyClosePayloadSchema,
   type PreviewMonthlyCloseResponseDto,
+  type SuggestedMonthlyCloseValuationDto,
 } from "@/shared/contracts/monthly-close.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
 import {
@@ -78,7 +79,39 @@ function useWizardLocalState() {
     next: EditableValuationDraft,
   ) {
     clearEditErrors();
+    setPreviewData(null);
     setValuationOverrides((prev) => ({ ...prev, [vehicleId]: next }));
+  }
+
+  function handleApplyYahooSuggestions(
+    suggestions: readonly SuggestedMonthlyCloseValuationDto[],
+  ) {
+    if (suggestions.length === 0) {
+      return;
+    }
+    clearEditErrors();
+    setPreviewData(null);
+    setValuationOverrides((prev) => {
+      const next = { ...prev };
+      for (const item of suggestions) {
+        next[item.vehicleId] = {
+          totalValueCents: item.suggestedTotalValueCents,
+          infoUnits: item.infoUnits,
+          infoUnitPriceCents: item.suggestedUnitPriceCents,
+          yahooSuggestionMeta: {
+            yahooTicker: item.yahooTicker,
+            closePrice: item.closePrice,
+            lastTradingDate: item.lastTradingDate,
+            infoUnits: item.infoUnits,
+          },
+        };
+      }
+      return next;
+    });
+    const count = suggestions.length;
+    toast.success(
+      `${count} ${count === 1 ? "sugerencia cargada" : "sugerencias cargadas"} al borrador editable.`,
+    );
   }
 
   return {
@@ -109,6 +142,7 @@ function useWizardLocalState() {
     resetWizardStateForMonth,
     handleUpdateFlow,
     handleUpdateValuation,
+    handleApplyYahooSuggestions,
   };
 }
 
@@ -353,6 +387,7 @@ export function useMonthlyCloseWizard() {
     },
     handleUpdateFlow: state.handleUpdateFlow,
     handleUpdateValuation: state.handleUpdateValuation,
+    handleApplyYahooSuggestions: state.handleApplyYahooSuggestions,
     retryPreview: () => {
       const payload = buildPayload();
       if (payload !== null) {

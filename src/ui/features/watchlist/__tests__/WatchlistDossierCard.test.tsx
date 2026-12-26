@@ -16,10 +16,10 @@ const FULL_INSTRUMENT: WatchlistInstrumentDto = {
   morningstarId: "F00000X06T",
   type: "fund",
   assetManager: "Fidelity International",
-  category: null,
-  aumMillions: null,
-  aumCurrency: null,
-  dividendYieldBps: null,
+  category: "RV Global Cap. Grande Blend",
+  aumMillions: 29450,
+  aumCurrency: "EUR",
+  dividendYieldBps: 185,
   terBps: 12,
   benchmarkInstrumentId: "11111111-1111-4111-8111-111111111111",
   benchmarkInstrumentName: "MSCI World (EUR, Acumulación)",
@@ -59,7 +59,7 @@ const FULL_INSTRUMENT: WatchlistInstrumentDto = {
 };
 
 describe("WatchlistDossierCard", () => {
-  it("renderiza ficha completa (ISIN, Ticker, Morningstar ID, Gestora, TER, Benchmark, Descripción, Notas, Etiquetas y Enlaces seguros)", () => {
+  it("renderiza ficha completa (ISIN, Ticker, Morningstar ID, Gestora, Categoría, TER, Patrimonio AUM, Dividendo, Benchmark, Descripción, Notas, Etiquetas y Enlaces seguros)", () => {
     render(<WatchlistDossierCard instrument={FULL_INSTRUMENT} />);
 
     expect(screen.getByText("IE00BYX5NX33")).toBeInTheDocument();
@@ -67,7 +67,10 @@ describe("WatchlistDossierCard", () => {
     expect(screen.getByText("0P000185P2.F")).toBeInTheDocument();
     expect(screen.getByText("F00000X06T")).toBeInTheDocument();
     expect(screen.getByText("Fidelity International")).toBeInTheDocument();
+    expect(screen.getByText("RV Global Cap. Grande Blend")).toBeInTheDocument();
     expect(screen.getByText("0,12%")).toBeInTheDocument();
+    expect(screen.getByText("29.450 M€")).toBeInTheDocument();
+    expect(screen.getByText("1,85%")).toBeInTheDocument();
     expect(
       screen.getByText("MSCI World (EUR, Acumulación)"),
     ).toBeInTheDocument();
@@ -136,6 +139,10 @@ describe("WatchlistDossierCard", () => {
       yahooTicker: null,
       morningstarId: null,
       assetManager: null,
+      category: null,
+      aumMillions: null,
+      aumCurrency: null,
+      dividendYieldBps: null,
       terBps: null,
       benchmarkInstrumentId: null,
       benchmarkInstrumentName: null,
@@ -149,7 +156,7 @@ describe("WatchlistDossierCard", () => {
     render(<WatchlistDossierCard instrument={minimal} />);
 
     expect(screen.getByText("MSCI ACWI Net EUR")).toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(6);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(9);
     expect(screen.getByText("Sin descripción registrada.")).toBeInTheDocument();
     expect(screen.getByText("Sin notas personales.")).toBeInTheDocument();
     expect(screen.getByText("Sin etiquetas.")).toBeInTheDocument();

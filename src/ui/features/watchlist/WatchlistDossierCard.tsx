@@ -3,7 +3,7 @@ import {
   isSafeHttpsUrl,
   type WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
-import { formatBpsToPercent } from "@/shared/formatters";
+import { formatAumMillions, formatBpsToPercent } from "@/shared/formatters";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
 export interface WatchlistDossierCardProps {
@@ -23,117 +23,161 @@ function resolveBenchmarkText(instrument: WatchlistInstrumentDto): string {
   );
 }
 
+function WatchlistDossierSkeleton() {
+  return (
+    <section
+      role="status"
+      aria-label="Cargando ficha del instrumento"
+      className="space-y-5 rounded-card border border-border bg-surface p-6 shadow-card"
+    >
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {Array.from({ length: 10 }, (_, index) => (
+          <div key={`meta-sk-${index}`} className="space-y-1.5">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-5 border-t border-border pt-4 lg:grid-cols-2">
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 lg:grid-cols-2">
+        <div className="flex gap-2">
+          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-16 rounded-full" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-6 w-20 rounded-full" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WatchlistDossierMetadataGrid({
+  instrument,
+}: {
+  readonly instrument: WatchlistInstrumentDto;
+}) {
+  const terDisplay =
+    instrument.terBps !== null
+      ? formatBpsToPercent(instrument.terBps, { showSign: false })
+      : "—";
+  const aumDisplay =
+    instrument.aumMillions !== null
+      ? formatAumMillions(instrument.aumMillions, instrument.aumCurrency)
+      : "—";
+  const dividendYieldDisplay =
+    instrument.dividendYieldBps !== null
+      ? formatBpsToPercent(instrument.dividendYieldBps, { showSign: false })
+      : "—";
+
+  return (
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">ISIN</dt>
+        <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
+          {instrument.isin ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">Ticker Yahoo</dt>
+        <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
+          {instrument.yahooTicker ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">Ticker</dt>
+        <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
+          {instrument.ticker ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">
+          Morningstar ID
+        </dt>
+        <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
+          {instrument.morningstarId ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">Gestora</dt>
+        <dd className="mt-1 truncate text-[13px] font-medium text-ink-primary">
+          {instrument.assetManager ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">Categoría</dt>
+        <dd className="mt-1 truncate text-[13px] font-medium text-ink-primary">
+          {instrument.category ?? "—"}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">TER anual</dt>
+        <dd className="mt-1 text-[13px] font-semibold tabular-nums text-ink-primary">
+          {terDisplay}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">
+          Patrimonio (AUM)
+        </dt>
+        <dd className="mt-1 truncate text-[13px] font-semibold tabular-nums text-ink-primary">
+          {aumDisplay}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">
+          Rentabilidad por dividendo
+        </dt>
+        <dd className="mt-1 text-[13px] font-semibold tabular-nums text-ink-primary">
+          {dividendYieldDisplay}
+        </dd>
+      </div>
+
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium text-ink-muted">Benchmark</dt>
+        <dd className="mt-1 truncate text-[13px] font-medium text-ink-primary">
+          {resolveBenchmarkText(instrument)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 export function WatchlistDossierCard({
   instrument,
   isLoading = false,
 }: WatchlistDossierCardProps) {
   if (isLoading || instrument === null) {
-    return (
-      <section
-        role="status"
-        aria-label="Cargando ficha del instrumento"
-        className="space-y-5 rounded-card border border-border bg-surface p-6 shadow-card"
-      >
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 7 }, (_, index) => (
-            <div key={`meta-sk-${index}`} className="space-y-1.5">
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-5 border-t border-border pt-4 lg:grid-cols-2">
-          <div className="space-y-2">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-3.5 w-28" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 lg:grid-cols-2">
-          <div className="flex gap-2">
-            <Skeleton className="h-6 w-20 rounded-full" />
-            <Skeleton className="h-6 w-16 rounded-full" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-6 w-24 rounded-full" />
-            <Skeleton className="h-6 w-20 rounded-full" />
-          </div>
-        </div>
-      </section>
-    );
+    return <WatchlistDossierSkeleton />;
   }
 
   const safeLinks = instrument.links.filter((link) => isSafeHttpsUrl(link.url));
-  const terDisplay =
-    instrument.terBps !== null
-      ? formatBpsToPercent(instrument.terBps, { showSign: false })
-      : "—";
 
   return (
     <section
       aria-label="Ficha descriptiva del instrumento"
       className="space-y-5 rounded-card border border-border bg-surface p-6 shadow-card"
     >
-      {/* Bloque 1: Metadatos clave */}
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">ISIN</dt>
-          <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
-            {instrument.isin ?? "—"}
-          </dd>
-        </div>
+      <WatchlistDossierMetadataGrid instrument={instrument} />
 
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">
-            Ticker Yahoo
-          </dt>
-          <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
-            {instrument.yahooTicker ?? "—"}
-          </dd>
-        </div>
-
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">Ticker</dt>
-          <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
-            {instrument.ticker ?? "—"}
-          </dd>
-        </div>
-
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">
-            Morningstar ID
-          </dt>
-          <dd className="mt-1 truncate font-mono text-[13px] font-medium text-ink-primary">
-            {instrument.morningstarId ?? "—"}
-          </dd>
-        </div>
-
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">Gestora</dt>
-          <dd className="mt-1 truncate text-[13px] font-medium text-ink-primary">
-            {instrument.assetManager ?? "—"}
-          </dd>
-        </div>
-
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">TER anual</dt>
-          <dd className="mt-1 text-[13px] font-semibold tabular-nums text-ink-primary">
-            {terDisplay}
-          </dd>
-        </div>
-
-        <div className="min-w-0">
-          <dt className="text-[11px] font-medium text-ink-muted">Benchmark</dt>
-          <dd className="mt-1 truncate text-[13px] font-medium text-ink-primary">
-            {resolveBenchmarkText(instrument)}
-          </dd>
-        </div>
-      </dl>
-
-      {/* Bloque 2: Descripción y notas personales */}
       <div className="grid grid-cols-1 gap-5 border-t border-border pt-4 lg:grid-cols-2">
         <div className="space-y-1.5">
           <h2 className="text-xs font-medium text-ink-muted">Descripción</h2>
@@ -164,7 +208,6 @@ export function WatchlistDossierCard({
         </div>
       </div>
 
-      {/* Bloque 3: Etiquetas personales y enlaces externos seguros */}
       <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 lg:grid-cols-2">
         <div className="space-y-2">
           <h2 className="text-xs font-medium text-ink-muted">
@@ -201,7 +244,10 @@ export function WatchlistDossierCard({
                   className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-medium text-brand transition-colors hover:bg-action-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40"
                 >
                   <span>{link.label}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                 </a>
               ))}
             </div>
