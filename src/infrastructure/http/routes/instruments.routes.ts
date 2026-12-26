@@ -100,37 +100,10 @@ function registerStaticInstrumentRoutes(
   });
 }
 
-function registerInstrumentItemRoutes(
+function registerInstrumentReturnRoutes(
   router: Hono<AppEnv>,
   useCases: InstrumentsUseCases,
 ): void {
-  router.get("/:id/detail", async (c) => {
-    const userId = c.get("userId");
-    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
-    const query = InstrumentDetailQuerySchema.parse({
-      year: nonEmptyQueryParam(c.req.query("year")),
-    });
-    const result = await useCases.getDetail.execute(userId, instrumentId, {
-      year: query.year,
-    });
-    return c.json(InstrumentDetailResponseSchema.parse(result), 200);
-  });
-
-  router.get("/:id/analytics", async (c) => {
-    const userId = c.get("userId");
-    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
-    const query = parseQuantitativeAnalyticsQuery(c);
-    const result = await useCases.getDetailAnalytics.execute(
-      userId,
-      instrumentId,
-      query,
-    );
-    return c.json(
-      QuantitativeDetailAnalyticsResponseSchema.parse(result),
-      200,
-    );
-  });
-
   router.put("/:id/annual-returns", async (c) => {
     const userId = c.get("userId");
     const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
@@ -194,6 +167,40 @@ function registerInstrumentItemRoutes(
     );
     return c.json(CsvImportApplyResponseSchema.parse(result), 200);
   });
+}
+
+function registerInstrumentItemRoutes(
+  router: Hono<AppEnv>,
+  useCases: InstrumentsUseCases,
+): void {
+  router.get("/:id/detail", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
+    const query = InstrumentDetailQuerySchema.parse({
+      year: nonEmptyQueryParam(c.req.query("year")),
+    });
+    const result = await useCases.getDetail.execute(userId, instrumentId, {
+      year: query.year,
+    });
+    return c.json(InstrumentDetailResponseSchema.parse(result), 200);
+  });
+
+  router.get("/:id/analytics", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
+    const query = parseQuantitativeAnalyticsQuery(c);
+    const result = await useCases.getDetailAnalytics.execute(
+      userId,
+      instrumentId,
+      query,
+    );
+    return c.json(
+      QuantitativeDetailAnalyticsResponseSchema.parse(result),
+      200,
+    );
+  });
+
+  registerInstrumentReturnRoutes(router, useCases);
 
   router.patch("/:id", async (c) => {
     const userId = c.get("userId");
