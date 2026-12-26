@@ -13,7 +13,7 @@ import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
-  BackupFileV5Schema,
+  BackupFileV6Schema,
   ImportBackupResponseSchema,
   type BackupFileV1Dto,
   type BackupFileV2Dto,
@@ -84,25 +84,37 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       ).json(),
     );
 
-    const exportedV5 = BackupFileV5Schema.parse(
+    const exportedV6 = BackupFileV6Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),
     );
+    const {
+      instrumentXraySnapshots: _xr,
+      instrumentDividendSnapshots: _dv,
+      ...v5BaseData
+    } = exportedV6.data;
     const exportedV4: BackupFileV4Dto = {
       schemaVersion: 4,
-      exportedAt: exportedV5.exportedAt,
-      appVersion: exportedV5.appVersion,
+      exportedAt: exportedV6.exportedAt,
+      appVersion: exportedV6.appVersion,
       data: {
-        ...exportedV5.data,
-        vehicles: exportedV5.data.vehicles.map(
+        ...v5BaseData,
+        vehicles: v5BaseData.vehicles.map(
           ({ yahooTicker: _yt, ...rest }) => rest,
         ),
-        analysisInstruments: exportedV5.data.analysisInstruments.map(
+        analysisInstruments: v5BaseData.analysisInstruments.map(
           ({ yahooTicker: _yt, ...rest }) => rest,
         ),
-        watchlistInstruments: exportedV5.data.watchlistInstruments.map(
-          ({ yahooTicker: _yt, ...rest }) => rest,
+        watchlistInstruments: v5BaseData.watchlistInstruments.map(
+          ({
+            yahooTicker: _yt,
+            category: _c,
+            aumMillions: _a,
+            aumCurrency: _ac,
+            dividendYieldBps: _d,
+            ...rest
+          }) => rest,
         ),
       },
     };
@@ -140,14 +152,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       MSCI_WORLD_BENCHMARK_KEY,
     );
 
-    // 3. Importar v5 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist + yahooTicker
-    const importV5Res = await app.request("/api/backup/import", {
+    // 3. Importar v6 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist + yahooTicker
+    const importV6Res = await app.request("/api/backup/import", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(exportedV5),
+      body: JSON.stringify(exportedV6),
     });
-    expect(importV5Res.status).toBe(200);
-    expect(ImportBackupResponseSchema.parse(await importV5Res.json())).toEqual({
+    expect(importV6Res.status).toBe(200);
+    expect(ImportBackupResponseSchema.parse(await importV6Res.json())).toEqual({
       imported: true,
       counts: {
         accounts: 3,
@@ -165,6 +177,8 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
         bucketTargets: 4,
+        instrumentXraySnapshots: 0,
+        instrumentDividendSnapshots: 0,
       },
     });
 
@@ -248,7 +262,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       body: JSON.stringify(exportedV4),
     });
     expect(importV4Res.status).toBe(200);
-    const exportedAfterV4 = BackupFileV5Schema.parse(
+    const exportedAfterV4 = BackupFileV6Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),

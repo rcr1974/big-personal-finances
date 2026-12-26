@@ -63,6 +63,8 @@ describe("settings/utils", () => {
       "watchlistTags",
       "watchlistAnnualReturns",
       "watchlistMonthlyReturns",
+      "instrumentXraySnapshots",
+      "instrumentDividendSnapshots",
     ]);
   });
   it("buildBackupFilename genera el nombre finanzas-backup-YYYY-MM-DD.json", () => {

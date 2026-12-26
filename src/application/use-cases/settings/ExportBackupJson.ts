@@ -11,7 +11,9 @@ import type {
   BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -23,8 +25,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV5Schema,
-  type BackupFileV5Dto,
+  BackupFileV6Schema,
+  type BackupFileV6Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -56,6 +58,14 @@ export interface ExportBackupRepositories {
     "findAll"
   >;
   readonly bucketTargets: Pick<BucketTargetRepository, "findAll">;
+  readonly instrumentXraySnapshots: Pick<
+    InstrumentXRaySnapshotRepository,
+    "findAll"
+  >;
+  readonly instrumentDividendSnapshots: Pick<
+    InstrumentDividendSnapshotRepository,
+    "findAll"
+  >;
 }
 
 export class ExportBackupJsonUseCase {
@@ -73,7 +83,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV5Dto> {
+  async execute(userId: string): Promise<BackupFileV6Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -94,6 +104,8 @@ export class ExportBackupJsonUseCase {
         watchlistAnnualReturns,
         watchlistMonthlyReturns,
         bucketTargets,
+        instrumentXraySnapshots,
+        instrumentDividendSnapshots,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -111,6 +123,8 @@ export class ExportBackupJsonUseCase {
         repos.watchlistAnnualReturns.findAll(userId),
         repos.watchlistMonthlyReturns.findAll(userId),
         repos.bucketTargets.findAll(userId),
+        repos.instrumentXraySnapshots.findAll(userId),
+        repos.instrumentDividendSnapshots.findAll(userId),
       ]);
 
       const baseSettings =
@@ -124,8 +138,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV5Schema.parse({
-        schemaVersion: 5,
+      return BackupFileV6Schema.parse({
+        schemaVersion: 6,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -172,6 +186,12 @@ export class ExportBackupJsonUseCase {
             ({ userId: _userId, ...rest }) => rest,
           ),
           bucketTargets: bucketTargets.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          instrumentXraySnapshots: instrumentXraySnapshots.map(
+            ({ userId: _userId, ...rest }) => rest,
+          ),
+          instrumentDividendSnapshots: instrumentDividendSnapshots.map(
             ({ userId: _userId, ...rest }) => rest,
           ),
         },

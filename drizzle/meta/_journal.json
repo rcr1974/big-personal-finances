@@ -50,6 +50,13 @@
       "when": 1798125975984,
       "tag": "0006_funny_pixie",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798322803830,
+      "tag": "0007_curly_cassandra_nova",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,9 @@ import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizz
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -144,6 +146,10 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
         const wlAnnualsRepo = new DrizzleWatchlistAnnualReturnRepository(tx);
         const wlMonthliesRepo = new DrizzleWatchlistMonthlyReturnRepository(tx);
         const bucketTargetsRepo = new DrizzleBucketTargetRepository(tx);
+        const xrayRepo = new DrizzleInstrumentXRaySnapshotRepository(tx);
+        const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
+          tx,
+        );
 
         return {
           accounts: {
@@ -303,6 +309,26 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
               );
             },
           },
+          instrumentXraySnapshots: {
+            deleteAllByUser: async (u) => {
+              await xrayRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentXraySnapshots");
+            },
+            insertMany: async (u, items) => {
+              await xrayRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentXraySnapshots");
+            },
+          },
+          instrumentDividendSnapshots: {
+            deleteAllByUser: async (u) => {
+              await dividendRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentDividendSnapshots");
+            },
+            insertMany: async (u, items) => {
+              await dividendRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentDividendSnapshots");
+            },
+          },
         };
       },
     );
@@ -317,6 +343,8 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
 
     // Confirmar orden estricto de FKs sobre las 16 tablas antes del fallo
     expect(executedSteps).toEqual([
+      "delete:instrumentDividendSnapshots",
+      "delete:instrumentXraySnapshots",
       "delete:bucketTargets",
       "delete:watchlistMonthlyReturns",
       "delete:watchlistAnnualReturns",

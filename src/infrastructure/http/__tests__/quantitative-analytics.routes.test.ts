@@ -68,6 +68,16 @@ describe("Rutas HTTP /analytics en Análisis y Watchlist (Spec 18 — S46)", () 
       fetchDailySeries:
         fetchDailySeriesSpy as MarketDataProvider["fetchDailySeries"],
       searchSymbols: searchSymbolsSpy as MarketDataProvider["searchSymbols"],
+      fetchInstrumentSummary: vi
+        .fn()
+        .mockRejectedValue(
+          new Error("NO_YAHOO_CALL"),
+        ) as MarketDataProvider["fetchInstrumentSummary"],
+      fetchDividendAndSplitEvents: vi
+        .fn()
+        .mockRejectedValue(
+          new Error("NO_YAHOO_CALL"),
+        ) as MarketDataProvider["fetchDividendAndSplitEvents"],
     };
 
     container = await createContainer({

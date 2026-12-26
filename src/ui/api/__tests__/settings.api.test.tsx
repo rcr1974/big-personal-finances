@@ -84,6 +84,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -101,6 +103,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [],
 };
@@ -123,6 +127,8 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
 };
 
@@ -144,6 +150,8 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
 };
 

@@ -6,7 +6,9 @@ import type {
   BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -34,6 +36,8 @@ export interface TransactionalRepositories {
   watchlistAnnualReturns: WatchlistAnnualReturnRepository;
   watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
   bucketTargets: BucketTargetRepository;
+  instrumentXraySnapshots: InstrumentXRaySnapshotRepository;
+  instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

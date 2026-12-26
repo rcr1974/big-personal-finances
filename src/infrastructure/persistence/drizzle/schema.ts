@@ -10,11 +10,13 @@ import type {
   GoalScope,
   GoalType,
   InstrumentType,
+  MarketDataScope,
   PatrimonialBucket,
   ReturnSource,
   TransactionType,
   VehicleType,
   WatchlistLinkProvider,
+  XRayCoverageStatus,
 } from "@/shared/contracts/enums.contract";
 
 export const accounts = sqliteTable("accounts", {
@@ -235,6 +237,10 @@ export const watchlistInstruments = sqliteTable(
     morningstarId: text("morningstar_id"),
     type: text("type").$type<InstrumentType>().notNull(),
     assetManager: text("asset_manager"),
+    category: text("category"),
+    aumMillions: integer("aum_millions"),
+    aumCurrency: text("aum_currency"),
+    dividendYieldBps: integer("dividend_yield_bps"),
     terBps: integer("ter_bps"),
     benchmarkInstrumentId: text("benchmark_instrument_id").references(
       (): AnySQLiteColumn => watchlistInstruments.id,
@@ -358,6 +364,84 @@ export const bucketTargets = sqliteTable(
   ],
 );
 
+export const instrumentXraySnapshots = sqliteTable(
+  "instrument_xray_snapshots",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    scope: text("scope").$type<MarketDataScope>().notNull(),
+    analysisInstrumentId: text("analysis_instrument_id").references(
+      () => analysisInstruments.id,
+      { onDelete: "cascade" },
+    ),
+    watchlistInstrumentId: text("watchlist_instrument_id").references(
+      () => watchlistInstruments.id,
+      { onDelete: "cascade" },
+    ),
+    yahooTicker: text("yahoo_ticker").notNull(),
+    coverageStatus: text("coverage_status")
+      .$type<XRayCoverageStatus>()
+      .notNull(),
+    stockBps: integer("stock_bps"),
+    bondBps: integer("bond_bps"),
+    cashBps: integer("cash_bps"),
+    otherBps: integer("other_bps"),
+    peHundredths: integer("pe_hundredths"),
+    pbHundredths: integer("pb_hundredths"),
+    peCategoryHundredths: integer("pe_category_hundredths"),
+    pbCategoryHundredths: integer("pb_category_hundredths"),
+    topHoldingsJson: text("top_holdings_json").notNull().default("[]"),
+    sectorWeightsJson: text("sector_weights_json").notNull().default("[]"),
+    fetchedAt: text("fetched_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("instrument_xray_snapshots_user_analysis_idx").on(
+      table.userId,
+      table.analysisInstrumentId,
+    ),
+    uniqueIndex("instrument_xray_snapshots_user_watchlist_idx").on(
+      table.userId,
+      table.watchlistInstrumentId,
+    ),
+  ],
+);
+
+export const instrumentDividendSnapshots = sqliteTable(
+  "instrument_dividend_snapshots",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().default("local-user"),
+    scope: text("scope").$type<MarketDataScope>().notNull(),
+    analysisInstrumentId: text("analysis_instrument_id").references(
+      () => analysisInstruments.id,
+      { onDelete: "cascade" },
+    ),
+    watchlistInstrumentId: text("watchlist_instrument_id").references(
+      () => watchlistInstruments.id,
+      { onDelete: "cascade" },
+    ),
+    yahooTicker: text("yahoo_ticker").notNull(),
+    currency: text("currency"),
+    fromDate: text("from_date").notNull(),
+    toDate: text("to_date").notNull(),
+    dividendsJson: text("dividends_json").notNull().default("[]"),
+    splitsJson: text("splits_json").notNull().default("[]"),
+    fetchedAt: text("fetched_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("instrument_dividend_snapshots_user_analysis_idx").on(
+      table.userId,
+      table.analysisInstrumentId,
+    ),
+    uniqueIndex("instrument_dividend_snapshots_user_watchlist_idx").on(
+      table.userId,
+      table.watchlistInstrumentId,
+    ),
+  ],
+);
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -375,4 +459,6 @@ export const schema = {
   watchlistAnnualReturns,
   watchlistMonthlyReturns,
   bucketTargets,
+  instrumentXraySnapshots,
+  instrumentDividendSnapshots,
 };

@@ -7,7 +7,9 @@ import type {
   BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -77,6 +79,14 @@ export interface LoadDemoDataRepositories {
     BucketTargetRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly instrumentXraySnapshots: Pick<
+    InstrumentXRaySnapshotRepository,
+    "deleteAllByUser"
+  >;
+  readonly instrumentDividendSnapshots: Pick<
+    InstrumentDividendSnapshotRepository,
+    "deleteAllByUser"
+  >;
 }
 
 export class LoadDemoDataUseCase {
@@ -92,7 +102,9 @@ export class LoadDemoDataUseCase {
     const demo = DemoDataBuilder.build(userId, this.clock);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (15 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (17 tablas de datos)
+      await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
+      await repos.instrumentXraySnapshots.deleteAllByUser(userId);
       await repos.bucketTargets.deleteAllByUser(userId);
       await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
       await repos.watchlistAnnualReturns.deleteAllByUser(userId);
@@ -164,6 +176,8 @@ export class LoadDemoDataUseCase {
         watchlistAnnualReturns: demo.watchlistAnnualReturns.length,
         watchlistMonthlyReturns: demo.watchlistMonthlyReturns.length,
         bucketTargets: demo.bucketTargets.length,
+        instrumentXraySnapshots: 0,
+        instrumentDividendSnapshots: 0,
       },
     });
   }

@@ -27,7 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4 o 5).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5 o 6).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
@@ -54,6 +54,8 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       watchlistAnnualReturns: 0,
       watchlistMonthlyReturns: 0,
       bucketTargets: 0,
+      instrumentXraySnapshots: 0,
+      instrumentDividendSnapshots: 0,
     };
   }
 
@@ -73,6 +75,8 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       watchlistAnnualReturns: 0,
       watchlistMonthlyReturns: 0,
       bucketTargets: 0,
+      instrumentXraySnapshots: 0,
+      instrumentDividendSnapshots: 0,
     };
   }
 
@@ -90,6 +94,19 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       ...analysisCounts,
       ...watchlistCounts,
       bucketTargets: 0,
+      instrumentXraySnapshots: 0,
+      instrumentDividendSnapshots: 0,
+    };
+  }
+
+  if (backup.schemaVersion === 4 || backup.schemaVersion === 5) {
+    return {
+      ...baseCounts,
+      ...analysisCounts,
+      ...watchlistCounts,
+      bucketTargets: backup.data.bucketTargets.length,
+      instrumentXraySnapshots: 0,
+      instrumentDividendSnapshots: 0,
     };
   }
 
@@ -98,6 +115,8 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     ...analysisCounts,
     ...watchlistCounts,
     bucketTargets: backup.data.bucketTargets.length,
+    instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
+    instrumentDividendSnapshots: backup.data.instrumentDividendSnapshots.length,
   };
 }
 

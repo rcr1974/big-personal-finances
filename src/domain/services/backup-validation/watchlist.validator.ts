@@ -295,7 +295,7 @@ export function validateWatchlistSection(
   errors: string[],
   data: WatchlistBackupData,
   vehicleIds: ReadonlySet<string>,
-): void {
+): Set<string> {
   const state: WatchlistInstrumentState = {
     watchlistById: new Map<string, BackupWatchlistInstrument>(),
     benchmarkKeys: new Set<string>(),
@@ -327,4 +327,6 @@ export function validateWatchlistSection(
     watchlistIds,
     "Rentabilidad mensual Watchlist",
   );
+
+  return watchlistIds;
 }

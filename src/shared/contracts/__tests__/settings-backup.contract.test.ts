@@ -31,6 +31,8 @@ const ZERO_COUNTS = {
   watchlistAnnualReturns: 0,
   watchlistMonthlyReturns: 0,
   bucketTargets: 0,
+  instrumentXraySnapshots: 0,
+  instrumentDividendSnapshots: 0,
 };
 
 const SAMPLE_DEMO_COUNTS = {
@@ -49,6 +51,8 @@ const SAMPLE_DEMO_COUNTS = {
   watchlistAnnualReturns: 49,
   watchlistMonthlyReturns: 33,
   bucketTargets: 4,
+  instrumentXraySnapshots: 0,
+  instrumentDividendSnapshots: 0,
 };
 
 describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {

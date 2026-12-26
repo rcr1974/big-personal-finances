@@ -12,6 +12,8 @@ function createStubProvider(
   return {
     fetchDailySeries: vi.fn(),
     searchSymbols: vi.fn(),
+    fetchInstrumentSummary: vi.fn(),
+    fetchDividendAndSplitEvents: vi.fn(),
     ...overrides,
   };
 }

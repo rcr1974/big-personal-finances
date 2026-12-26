@@ -1,5 +1,12 @@
 import { z } from "zod";
 import {
+  BackupInstrumentDividendSnapshotSchema,
+  BackupInstrumentXRaySnapshotSchema,
+  BackupWatchlistV6FieldsShape,
+  type BackupInstrumentDividendSnapshotDto,
+  type BackupInstrumentXRaySnapshotDto,
+} from "./backup-v6.contract";
+import {
   BucketBpsSchema,
   KidRiskLevelSchema,
 } from "./buckets.contract";
@@ -337,12 +344,53 @@ export const BackupFileV5Schema = z.object({
 
 export type BackupFileV5Dto = z.infer<typeof BackupFileV5Schema>;
 
+export {
+  BackupInstrumentDividendSnapshotSchema,
+  BackupInstrumentXRaySnapshotSchema,
+  type BackupInstrumentDividendSnapshotDto,
+  type BackupInstrumentXRaySnapshotDto,
+};
+
+export const BackupWatchlistInstrumentV6Schema =
+  BackupWatchlistInstrumentV5Schema.extend(BackupWatchlistV6FieldsShape);
+
+export const BackupFileV6Schema = z.object({
+  schemaVersion: z.literal(6),
+  exportedAt: z.string().datetime(),
+  appVersion: z.string().min(1),
+  data: z.object({
+    settings: BackupSettingsSchema,
+    accounts: z.array(BackupAccountV4Schema),
+    monthlyFlows: z.array(BackupMonthlyFlowSchema),
+    vehicles: z.array(BackupVehicleV5Schema),
+    valuations: z.array(BackupValuationSchema),
+    transactions: z.array(BackupTransactionSchema),
+    goals: z.array(BackupGoalSchema),
+    analysisInstruments: z.array(BackupAnalysisInstrumentV5Schema),
+    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
+    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
+    watchlistInstruments: z.array(BackupWatchlistInstrumentV6Schema),
+    watchlistLinks: z.array(BackupWatchlistLinkSchema),
+    watchlistTags: z.array(BackupWatchlistTagSchema),
+    watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
+    watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
+    bucketTargets: z.array(BackupBucketTargetSchema),
+    instrumentXraySnapshots: z.array(BackupInstrumentXRaySnapshotSchema),
+    instrumentDividendSnapshots: z.array(
+      BackupInstrumentDividendSnapshotSchema,
+    ),
+  }),
+});
+
+export type BackupFileV6Dto = z.infer<typeof BackupFileV6Schema>;
+
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
   BackupFileV2Schema,
   BackupFileV3Schema,
   BackupFileV4Schema,
   BackupFileV5Schema,
+  BackupFileV6Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

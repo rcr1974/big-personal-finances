@@ -77,6 +77,8 @@ export function createBackupSettingsModule(deps: BackupSettingsModuleDeps): {
         watchlistAnnualReturns: repos.watchlistAnnualReturns,
         watchlistMonthlyReturns: repos.watchlistMonthlyReturns,
         bucketTargets: repos.bucketTargets,
+        instrumentXraySnapshots: repos.instrumentXraySnapshots,
+        instrumentDividendSnapshots: repos.instrumentDividendSnapshots,
       }),
       importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },
