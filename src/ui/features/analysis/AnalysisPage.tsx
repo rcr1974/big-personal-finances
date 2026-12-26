@@ -1,23 +1,154 @@
-import { ChartNoAxesCombined, CloudDownload, Plus, Upload } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  CloudDownload,
+  Grid2x2,
+  Plus,
+  Upload,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useInstrumentQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/HistoricalRangeToolbarRow";
+import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
+import { RiskBenchmarkTabPanel } from "@/ui/components/domain/historical/quantitative/RiskBenchmarkTabPanel";
+import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
 import { Button } from "@/ui/components/ui/button";
 import { AnalysisDrawersHost } from "@/ui/features/analysis/AnalysisDrawersHost";
 import { useAnalysisComparisonData } from "@/ui/features/analysis/useAnalysisComparisonData";
-import { useAnalysisPageActions } from "@/ui/features/analysis/useAnalysisPageActions";
+import {
+  type AnalysisPageActionsController,
+  useAnalysisPageActions,
+} from "@/ui/features/analysis/useAnalysisPageActions";
+
+function AnalysisAnnualContent({
+  data,
+  actions,
+}: {
+  readonly data: ReturnType<typeof useAnalysisComparisonData>;
+  readonly actions: AnalysisPageActionsController;
+}) {
+  const navigate = useNavigate();
+
+  return (
+    <>
+      {data.staleRefreshError !== null && (
+        <InlineBanner
+          variant="error"
+          title="No se pudo actualizar el análisis de instrumentos"
+          message={data.staleRefreshError}
+          onRetry={() => {
+            void data.comparisonQuery.refetch();
+          }}
+        />
+      )}
+
+      {data.onlyBenchmarkExists && (
+        <InlineBanner
+          variant="info"
+          title="Referencia MSCI World lista para comparar"
+          message="Añade tus fondos, ETFs, acciones o planes de pensiones para comparar su rentabilidad anual frente al índice de referencia."
+          action={
+            <Button
+              type="button"
+              size="sm"
+              onClick={actions.handleOpenCreateInstrument}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Añadir instrumento
+            </Button>
+          }
+        />
+      )}
+
+      <AnnualComparisonBarChart
+        years={data.years}
+        rows={data.allRows}
+        colorByInstrumentId={data.colorByInstrumentId}
+        isLoading={data.isInitialLoading}
+      />
+
+      <AnnualComparisonLineChart
+        years={data.years}
+        rows={data.allRows}
+        colorByInstrumentId={data.colorByInstrumentId}
+        isLoading={data.isInitialLoading}
+      />
+
+      <ComparisonExcelTable
+        years={data.years}
+        rows={data.filteredTableRows}
+        isLoading={data.isInitialLoading}
+        searchQuery={data.filters.searchQuery}
+        onClearSearch={() => data.filters.setSearchQuery("")}
+        getInstrumentDetailPath={(instrument) => `/analysis/${instrument.id}`}
+        onAddYear={actions.handleOpenBatchDrawer}
+        onSaveCell={actions.handleSaveCell}
+        onDeleteCell={actions.handleDeleteCell}
+        onEditAnnualReturns={(instrument) =>
+          actions.handleOpenManualDrawer(instrument, "annual")
+        }
+        onEditMonthlyReturns={(instrument) =>
+          actions.handleOpenManualDrawer(instrument, "monthly")
+        }
+        onImportCsv={(instrument) => actions.handleOpenCsvImport(instrument)}
+        onImportYahoo={(instrument) =>
+          actions.handleOpenYahooImport(instrument)
+        }
+        onViewDetail={(instrument) => {
+          void navigate(`/analysis/${instrument.id}`);
+        }}
+        onEditMetadata={actions.handleOpenEditInstrument}
+        onDeleteInstrument={(instrument) => {
+          actions.overlays.setDeletingInstrument(instrument);
+        }}
+      />
+    </>
+  );
+}
 
 export function AnalysisPage() {
-  const navigate = useNavigate();
   const data = useAnalysisComparisonData();
   const actions = useAnalysisPageActions({
     allRows: data.allRows,
     availableMaxYear: data.comparisonQuery.data?.availableMaxYear,
   });
+  const quant = useQuantitativeTabState();
+
+  const analyticsQuery = useInstrumentQuantitativeAnalytics(
+    {
+      fromYear: data.filters.rangeQueryParams.fromYear,
+      toYear: data.filters.rangeQueryParams.toYear,
+      benchmarkId: quant.selectedBenchmarkId,
+      riskFreeRateBps: quant.riskFreeRateBps,
+    },
+    { enabled: quant.isRiskBenchmarkTab },
+  );
+
+  const analyticsError = analyticsQuery.isError
+    ? analyticsQuery.error instanceof Error
+      ? analyticsQuery.error.message
+      : "No se pudo cargar la analítica cuantitativa."
+    : null;
+
+  function openYahooByInstrumentId(instrumentId?: string) {
+    const target =
+      instrumentId !== undefined
+        ? data.allInstruments.find((item) => item.id === instrumentId)
+        : undefined;
+    actions.handleOpenYahooImport(target);
+  }
+
+  function openCsvByInstrumentId(instrumentId?: string) {
+    const target =
+      instrumentId !== undefined
+        ? data.allInstruments.find((item) => item.id === instrumentId)
+        : undefined;
+    actions.handleOpenCsvImport(target);
+  }
 
   return (
     <div className="space-y-6">
@@ -60,7 +191,7 @@ export function AnalysisPage() {
 
       <section
         aria-label="Filtros del comparador"
-        className="rounded-card border border-border bg-surface p-3 shadow-card"
+        className="space-y-3 rounded-card border border-border bg-surface p-3 shadow-card"
       >
         <HistoricalRangeToolbarRow
           filters={data.filters}
@@ -71,7 +202,15 @@ export function AnalysisPage() {
           searchLabel="Buscar instrumento por nombre o ISIN"
           searchPlaceholder="Buscar por nombre o ISIN..."
           searchWidthClassName="w-64"
+          showCommonYearsToggle={!quant.isQuantitativeTab}
         />
+
+        <div className="border-t border-border/70 pt-2.5">
+          <HistoricalComparisonViewTabs
+            activeTab={quant.activeTab}
+            onChangeTab={quant.setActiveTab}
+          />
+        </div>
       </section>
 
       {data.pageError !== null ? (
@@ -93,84 +232,35 @@ export function AnalysisPage() {
             onClick: actions.handleOpenCreateInstrument,
           }}
         />
+      ) : quant.isRiskBenchmarkTab ? (
+        <RiskBenchmarkTabPanel
+          data={analyticsQuery.data}
+          colorByInstrumentId={data.colorByInstrumentId}
+          isLoading={
+            analyticsQuery.isLoading && analyticsQuery.data === undefined
+          }
+          error={analyticsError}
+          onRetry={() => {
+            void analyticsQuery.refetch();
+          }}
+          selectedBenchmarkId={quant.selectedBenchmarkId}
+          onChangeBenchmarkId={quant.setSelectedBenchmarkId}
+          riskFreeRateBps={quant.riskFreeRateBps}
+          onChangeRiskFreeRateBps={quant.setRiskFreeRateBps}
+          searchQuery={data.filters.searchQuery}
+          onClearSearch={() => data.filters.setSearchQuery("")}
+          getInstrumentDetailPath={(id) => `/analysis/${id}`}
+          onImportYahoo={openYahooByInstrumentId}
+          onImportCsv={openCsvByInstrumentId}
+        />
+      ) : quant.isCorrelationRollingTab ? (
+        <EmptyState
+          icon={<Grid2x2 className="h-5 w-5" />}
+          title="Correlación y Rolling Returns"
+          description="La matriz de correlación mensual (-1 a +1) y los retornos móviles 3A/5A estarán disponibles en la sesión S48."
+        />
       ) : (
-        <>
-          {data.staleRefreshError !== null && (
-            <InlineBanner
-              variant="error"
-              title="No se pudo actualizar el análisis de instrumentos"
-              message={data.staleRefreshError}
-              onRetry={() => {
-                void data.comparisonQuery.refetch();
-              }}
-            />
-          )}
-
-          {data.onlyBenchmarkExists && (
-            <InlineBanner
-              variant="info"
-              title="Referencia MSCI World lista para comparar"
-              message="Añade tus fondos, ETFs, acciones o planes de pensiones para comparar su rentabilidad anual frente al índice de referencia."
-              action={
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={actions.handleOpenCreateInstrument}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Añadir instrumento
-                </Button>
-              }
-            />
-          )}
-
-          <AnnualComparisonBarChart
-            years={data.years}
-            rows={data.allRows}
-            colorByInstrumentId={data.colorByInstrumentId}
-            isLoading={data.isInitialLoading}
-          />
-
-          <AnnualComparisonLineChart
-            years={data.years}
-            rows={data.allRows}
-            colorByInstrumentId={data.colorByInstrumentId}
-            isLoading={data.isInitialLoading}
-          />
-
-          <ComparisonExcelTable
-            years={data.years}
-            rows={data.filteredTableRows}
-            isLoading={data.isInitialLoading}
-            searchQuery={data.filters.searchQuery}
-            onClearSearch={() => data.filters.setSearchQuery("")}
-            getInstrumentDetailPath={(instrument) =>
-              `/analysis/${instrument.id}`
-            }
-            onAddYear={actions.handleOpenBatchDrawer}
-            onSaveCell={actions.handleSaveCell}
-            onDeleteCell={actions.handleDeleteCell}
-            onEditAnnualReturns={(instrument) =>
-              actions.handleOpenManualDrawer(instrument, "annual")
-            }
-            onEditMonthlyReturns={(instrument) =>
-              actions.handleOpenManualDrawer(instrument, "monthly")
-            }
-            onImportCsv={(instrument) =>
-              actions.handleOpenCsvImport(instrument)
-            }
-            onImportYahoo={(instrument) =>
-              actions.handleOpenYahooImport(instrument)
-            }
-            onViewDetail={(instrument) => {
-              void navigate(`/analysis/${instrument.id}`);
-            }}
-            onEditMetadata={actions.handleOpenEditInstrument}
-            onDeleteInstrument={(instrument) => {
-              actions.overlays.setDeletingInstrument(instrument);
-            }}
-          />
-        </>
+        <AnalysisAnnualContent data={data} actions={actions} />
       )}
 
       <AnalysisDrawersHost

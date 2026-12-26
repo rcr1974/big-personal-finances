@@ -3,9 +3,11 @@ import {
   Controller,
   type FieldErrors,
   type UseFormRegister,
+  useWatch,
 } from "react-hook-form";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Input } from "@/ui/components/ui/input";
 import {
   Select,
@@ -145,14 +147,23 @@ export function InstrumentLinkedVehicleField({
 function InstrumentIdentifierFields({
   isIndexMode,
   register,
+  control,
   errors,
+  onSelectYahooTicker,
 }: {
   isIndexMode: boolean;
   register: UseFormRegister<InstrumentFormValues>;
+  control: Control<InstrumentFormValues>;
   errors: FieldErrors<InstrumentFormValues>;
+  onSelectYahooTicker: (symbol: string) => void;
 }) {
+  const [watchedName, watchedIsin] = useWatch({
+    control,
+    name: ["name", "isinOrTicker"],
+  });
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="space-y-4">
       <div className="space-y-1.5">
         <label
           htmlFor="analysis-instrument-isin"
@@ -191,19 +202,27 @@ function InstrumentIdentifierFields({
         >
           Ticker Yahoo Finance (opcional)
         </label>
-        <Input
-          id="analysis-instrument-yahoo-ticker"
-          placeholder={isIndexMode ? "Ej. ^GSPC" : "Ej. VWCE.DE"}
-          maxLength={24}
-          className="font-mono uppercase"
-          aria-invalid={errors.yahooTicker !== undefined ? "true" : undefined}
-          aria-describedby={
-            errors.yahooTicker !== undefined
-              ? "analysis-instrument-yahoo-ticker-error"
-              : undefined
-          }
-          {...register("yahooTicker")}
-        />
+        <YahooTickerSearchPopover
+          isin={watchedIsin}
+          name={watchedName}
+          onSelectTicker={onSelectYahooTicker}
+        >
+          <Input
+            id="analysis-instrument-yahoo-ticker"
+            placeholder={isIndexMode ? "Ej. ^GSPC" : "Ej. VWCE.DE"}
+            maxLength={24}
+            className="font-mono uppercase"
+            aria-invalid={
+              errors.yahooTicker !== undefined ? "true" : undefined
+            }
+            aria-describedby={
+              errors.yahooTicker !== undefined
+                ? "analysis-instrument-yahoo-ticker-error"
+                : undefined
+            }
+            {...register("yahooTicker")}
+          />
+        </YahooTickerSearchPopover>
         {errors.yahooTicker?.message !== undefined && (
           <p
             id="analysis-instrument-yahoo-ticker-error"
@@ -223,11 +242,13 @@ export function InstrumentMetadataFields({
   register,
   control,
   errors,
+  onSelectYahooTicker,
 }: {
   isIndexMode: boolean;
   register: UseFormRegister<InstrumentFormValues>;
   control: Control<InstrumentFormValues>;
   errors: FieldErrors<InstrumentFormValues>;
+  onSelectYahooTicker: (symbol: string) => void;
 }) {
   return (
     <>
@@ -268,7 +289,9 @@ export function InstrumentMetadataFields({
       <InstrumentIdentifierFields
         isIndexMode={isIndexMode}
         register={register}
+        control={control}
         errors={errors}
+        onSelectYahooTicker={onSelectYahooTicker}
       />
 
       {!isIndexMode && (

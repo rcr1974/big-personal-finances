@@ -3,8 +3,10 @@ import {
   Controller,
   type FieldErrors,
   type UseFormRegister,
+  useWatch,
 } from "react-hook-form";
 import { MoneyInput } from "@/ui/components/MoneyInput";
+import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Input } from "@/ui/components/ui/input";
 import {
   Select,
@@ -20,12 +22,20 @@ export interface VehicleIdentityFieldsProps {
   register: UseFormRegister<VehicleFormValues>;
   control: Control<VehicleFormValues>;
   errors: FieldErrors<VehicleFormValues>;
+  onSelectYahooTicker: (symbol: string) => void;
 }
 
 function VehicleIdentifiersFields({
   register,
+  control,
   errors,
-}: Pick<VehicleIdentityFieldsProps, "register" | "errors">) {
+  onSelectYahooTicker,
+}: VehicleIdentityFieldsProps) {
+  const [watchedName, watchedIsin] = useWatch({
+    control,
+    name: ["name", "isinOrTicker"],
+  });
+
   return (
     <>
       <div className="space-y-1.5">
@@ -56,53 +66,55 @@ function VehicleIdentifiersFields({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="vehicle-isin"
-            className="block text-[13px] font-medium text-ink-primary"
+      <div className="space-y-1.5">
+        <label
+          htmlFor="vehicle-isin"
+          className="block text-[13px] font-medium text-ink-primary"
+        >
+          ISIN (opcional)
+        </label>
+        <Input
+          id="vehicle-isin"
+          placeholder="Ej. IE00BYX5NX33"
+          maxLength={24}
+          className="font-mono uppercase"
+          aria-invalid={errors.isinOrTicker !== undefined ? "true" : undefined}
+          aria-describedby={
+            errors.isinOrTicker !== undefined ? "vehicle-isin-error" : undefined
+          }
+          {...register("isinOrTicker")}
+        />
+        {errors.isinOrTicker?.message !== undefined && (
+          <p
+            id="vehicle-isin-error"
+            role="alert"
+            className="text-xs text-negative"
           >
-            ISIN (opcional)
-          </label>
-          <Input
-            id="vehicle-isin"
-            placeholder="Ej. IE00BYX5NX33"
-            maxLength={24}
-            className="font-mono uppercase"
-            aria-invalid={
-              errors.isinOrTicker !== undefined ? "true" : undefined
-            }
-            aria-describedby={
-              errors.isinOrTicker !== undefined
-                ? "vehicle-isin-error"
-                : undefined
-            }
-            {...register("isinOrTicker")}
-          />
-          {errors.isinOrTicker?.message !== undefined && (
-            <p
-              id="vehicle-isin-error"
-              role="alert"
-              className="text-xs text-negative"
-            >
-              {errors.isinOrTicker.message}
-            </p>
-          )}
-        </div>
+            {errors.isinOrTicker.message}
+          </p>
+        )}
+      </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="vehicle-yahoo-ticker"
-            className="block text-[13px] font-medium text-ink-primary"
-          >
-            Ticker Yahoo Finance (opcional)
-          </label>
+      <div className="space-y-1.5">
+        <label
+          htmlFor="vehicle-yahoo-ticker"
+          className="block text-[13px] font-medium text-ink-primary"
+        >
+          Ticker Yahoo Finance (opcional)
+        </label>
+        <YahooTickerSearchPopover
+          isin={watchedIsin}
+          name={watchedName}
+          onSelectTicker={onSelectYahooTicker}
+        >
           <Input
             id="vehicle-yahoo-ticker"
             placeholder="Ej. VWCE.DE o 0P00000RQC.F"
             maxLength={24}
             className="font-mono uppercase"
-            aria-invalid={errors.yahooTicker !== undefined ? "true" : undefined}
+            aria-invalid={
+              errors.yahooTicker !== undefined ? "true" : undefined
+            }
             aria-describedby={
               errors.yahooTicker !== undefined
                 ? "vehicle-yahoo-ticker-error"
@@ -110,20 +122,20 @@ function VehicleIdentifiersFields({
             }
             {...register("yahooTicker")}
           />
-          {errors.yahooTicker?.message !== undefined ? (
-            <p
-              id="vehicle-yahoo-ticker-error"
-              role="alert"
-              className="text-xs text-negative"
-            >
-              {errors.yahooTicker.message}
-            </p>
-          ) : (
-            <p className="text-xs text-ink-muted">
-              Solo usado para consultas bajo demanda en Análisis y Watchlist.
-            </p>
-          )}
-        </div>
+        </YahooTickerSearchPopover>
+        {errors.yahooTicker?.message !== undefined ? (
+          <p
+            id="vehicle-yahoo-ticker-error"
+            role="alert"
+            className="text-xs text-negative"
+          >
+            {errors.yahooTicker.message}
+          </p>
+        ) : (
+          <p className="text-xs text-ink-muted">
+            Solo usado para consultas bajo demanda en Análisis y Watchlist.
+          </p>
+        )}
       </div>
     </>
   );
@@ -276,10 +288,7 @@ function VehicleInitialSetupFields({
 export function VehicleIdentityFields(props: VehicleIdentityFieldsProps) {
   return (
     <>
-      <VehicleIdentifiersFields
-        register={props.register}
-        errors={props.errors}
-      />
+      <VehicleIdentifiersFields {...props} />
       <VehicleInitialSetupFields {...props} />
     </>
   );

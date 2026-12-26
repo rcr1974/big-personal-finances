@@ -1,6 +1,7 @@
 import { CloudDownload } from "lucide-react";
 import { useId } from "react";
 import type { YahooRangeImportController } from "@/ui/components/domain/historical/yahoo-dialog/useYahooRangeImport";
+import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -27,6 +28,9 @@ function RangeCatalogSelectsRow({
   const instrumentSelectId = useId();
   const tickerInputId = useId();
   const saveTickerCheckboxId = useId();
+  const selectedEntry = controller.rangeScopeEntries.find(
+    (entry) => entry.id === controller.rangeInstrumentId,
+  );
 
   return (
     <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
@@ -52,7 +56,7 @@ function RangeCatalogSelectsRow({
         </Select>
       </div>
 
-      <div className="space-y-1.5 md:col-span-5">
+      <div className="space-y-1.5 md:col-span-4">
         <label
           htmlFor={instrumentSelectId}
           className="block text-xs font-medium text-ink-secondary"
@@ -91,34 +95,42 @@ function RangeCatalogSelectsRow({
         </Select>
       </div>
 
-      <div className="space-y-1.5 md:col-span-4">
+      <div className="space-y-1.5 md:col-span-5">
         <label
           htmlFor={tickerInputId}
           className="block text-xs font-medium text-ink-secondary"
         >
           Ticker Yahoo Finance
         </label>
-        <Input
-          id={tickerInputId}
-          value={controller.rangeTicker}
-          onChange={(event) =>
-            controller.handleRangeTickerChange(event.target.value)
-          }
-          placeholder="Ej. VWCE.DE"
-          maxLength={24}
+        <YahooTickerSearchPopover
+          isin={selectedEntry?.isin}
+          name={selectedEntry?.name}
+          onSelectTicker={controller.handleRangeTickerChange}
           disabled={isBusy}
-          className="font-mono uppercase"
-          aria-invalid={
-            controller.rangeFieldErrors.yahooTicker !== undefined
-              ? "true"
-              : undefined
-          }
-          aria-describedby={
-            controller.rangeFieldErrors.yahooTicker !== undefined
-              ? `${tickerInputId}-error`
-              : undefined
-          }
-        />
+          panelMode="popover"
+        >
+          <Input
+            id={tickerInputId}
+            value={controller.rangeTicker}
+            onChange={(event) =>
+              controller.handleRangeTickerChange(event.target.value)
+            }
+            placeholder="Ej. VWCE.DE"
+            maxLength={24}
+            disabled={isBusy}
+            className="font-mono uppercase"
+            aria-invalid={
+              controller.rangeFieldErrors.yahooTicker !== undefined
+                ? "true"
+                : undefined
+            }
+            aria-describedby={
+              controller.rangeFieldErrors.yahooTicker !== undefined
+                ? `${tickerInputId}-error`
+                : undefined
+            }
+          />
+        </YahooTickerSearchPopover>
         {controller.rangeFieldErrors.yahooTicker !== undefined && (
           <p
             id={`${tickerInputId}-error`}

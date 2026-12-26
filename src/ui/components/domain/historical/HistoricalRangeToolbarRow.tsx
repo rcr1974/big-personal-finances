@@ -138,6 +138,7 @@ export interface HistoricalRangeToolbarRowProps {
   readonly searchLabel: string;
   readonly searchPlaceholder: string;
   readonly searchWidthClassName?: string;
+  readonly showCommonYearsToggle?: boolean | undefined;
 }
 
 export function HistoricalRangeToolbarRow({
@@ -149,6 +150,7 @@ export function HistoricalRangeToolbarRow({
   searchLabel,
   searchPlaceholder,
   searchWidthClassName = "w-64",
+  showCommonYearsToggle = true,
 }: HistoricalRangeToolbarRowProps) {
   const commonSwitchId = useId();
   const searchInputId = useId();
@@ -245,24 +247,26 @@ export function HistoricalRangeToolbarRow({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Switch
-            id={commonSwitchId}
-            checked={filters.onlyCommonYears}
-            onCheckedChange={filters.setOnlyCommonYears}
-          />
-          <label
-            htmlFor={commonSwitchId}
-            className="cursor-pointer select-none text-xs font-medium text-ink-secondary"
-          >
-            Métricas solo en años comunes
-            {filters.onlyCommonYears && commonYearsCount !== undefined && (
-              <span className="ml-1.5 text-ink-muted tabular-nums">
-                ({commonYearsCount})
-              </span>
-            )}
-          </label>
-        </div>
+        {showCommonYearsToggle && (
+          <div className="flex items-center gap-2.5">
+            <Switch
+              id={commonSwitchId}
+              checked={filters.onlyCommonYears}
+              onCheckedChange={filters.setOnlyCommonYears}
+            />
+            <label
+              htmlFor={commonSwitchId}
+              className="cursor-pointer select-none text-xs font-medium text-ink-secondary"
+            >
+              Métricas solo en años comunes
+              {filters.onlyCommonYears && commonYearsCount !== undefined && (
+                <span className="ml-1.5 text-ink-muted tabular-nums">
+                  ({commonYearsCount})
+                </span>
+              )}
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );

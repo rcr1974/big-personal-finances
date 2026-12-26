@@ -1,28 +1,169 @@
-import { Bookmark, CloudDownload, Plus, Upload } from "lucide-react";
+import { Bookmark, CloudDownload, Grid2x2, Plus, Upload } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useWatchlistQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/HistoricalRangeToolbarRow";
+import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
+import { RiskBenchmarkTabPanel } from "@/ui/components/domain/historical/quantitative/RiskBenchmarkTabPanel";
+import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
 import { Button } from "@/ui/components/ui/button";
 import { useWatchlistComparisonData } from "@/ui/features/watchlist/useWatchlistComparisonData";
-import { useWatchlistPageActions } from "@/ui/features/watchlist/useWatchlistPageActions";
+import {
+  useWatchlistPageActions,
+  type WatchlistPageActionsController,
+} from "@/ui/features/watchlist/useWatchlistPageActions";
 import { WatchlistCatalogFiltersRow } from "@/ui/features/watchlist/WatchlistCatalogFiltersRow";
 import { WatchlistDrawersHost } from "@/ui/features/watchlist/WatchlistDrawersHost";
 
-export function WatchlistPage() {
+function WatchlistAnnualContent({
+  data,
+  actions,
+}: {
+  readonly data: ReturnType<typeof useWatchlistComparisonData>;
+  readonly actions: WatchlistPageActionsController;
+}) {
   const navigate = useNavigate();
+
+  return (
+    <>
+      {data.staleRefreshError !== null && (
+        <InlineBanner
+          variant="error"
+          title="No se pudo actualizar la Watchlist"
+          message={data.staleRefreshError}
+          onRetry={() => {
+            void data.comparisonQuery.refetch();
+          }}
+        />
+      )}
+
+      {data.onlyBenchmarkExists && (
+        <InlineBanner
+          variant="info"
+          title="Referencia MSCI World lista en tu Watchlist"
+          message="Añade candidatos de inversión (fondos, ETFs, acciones o índices) con su TER, etiquetas y enlaces para compararlos frente a la referencia."
+          action={
+            <Button
+              type="button"
+              size="sm"
+              onClick={actions.handleOpenCreateInstrument}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo instrumento
+            </Button>
+          }
+        />
+      )}
+
+      <AnnualComparisonBarChart
+        years={data.years}
+        rows={data.allRows}
+        colorByInstrumentId={data.colorByInstrumentId}
+        isLoading={data.isInitialLoading}
+      />
+
+      <AnnualComparisonLineChart
+        years={data.years}
+        rows={data.allRows}
+        colorByInstrumentId={data.colorByInstrumentId}
+        isLoading={data.isInitialLoading}
+      />
+
+      <ComparisonExcelTable
+        years={data.years}
+        rows={data.filteredTableRows}
+        isLoading={data.isInitialLoading}
+        title="Rentabilidades anuales por instrumento"
+        subtitle="Haz clic en cualquier celda de año para editar · Clic en el nombre para ver la ficha completa y el detalle mensual"
+        searchQuery={data.filters.searchQuery}
+        hasActiveFilters={data.hasActiveCatalogFilters}
+        emptyActionLabel={
+          data.hasActiveCatalogFilters ? "Limpiar filtros" : "Limpiar búsqueda"
+        }
+        onClearSearch={data.handleClearAllFilters}
+        getInstrumentDetailPath={(instrument) => `/watchlist/${instrument.id}`}
+        onAddYear={actions.handleOpenBatchDrawer}
+        onSaveCell={actions.handleSaveCell}
+        onDeleteCell={actions.handleDeleteCell}
+        onViewDetail={(instrument) => {
+          void navigate(`/watchlist/${instrument.id}`);
+        }}
+        viewDetailLabel="Ver ficha completa"
+        onCopyToAnalysis={(instrument) => {
+          actions.overlays.setCopyDialogInstrument(instrument);
+        }}
+        onEditAnnualReturns={(instrument) =>
+          actions.handleOpenManualDrawer(instrument, "annual")
+        }
+        onEditMonthlyReturns={(instrument) =>
+          actions.handleOpenManualDrawer(instrument, "monthly")
+        }
+        onImportCsv={(instrument) => actions.handleOpenCsvImport(instrument)}
+        onImportYahoo={(instrument) =>
+          actions.handleOpenYahooImport(instrument)
+        }
+        onEditMetadata={actions.handleOpenEditInstrument}
+        editMetadataLabel="Editar ficha"
+        onDeleteInstrument={(instrument) => {
+          actions.overlays.setDeletingInstrument(instrument);
+        }}
+        deleteLabel="Eliminar de Watchlist"
+        onSelectTag={data.handleToggleTag}
+      />
+    </>
+  );
+}
+
+export function WatchlistPage() {
   const data = useWatchlistComparisonData();
   const actions = useWatchlistPageActions({
     allRows: data.allRows,
     allInstruments: data.allInstruments,
     availableMaxYear: data.comparisonQuery.data?.availableMaxYear,
   });
+  const quant = useQuantitativeTabState();
+
+  const analyticsQuery = useWatchlistQuantitativeAnalytics(
+    {
+      fromYear: data.filters.rangeQueryParams.fromYear,
+      toYear: data.filters.rangeQueryParams.toYear,
+      benchmarkId: quant.selectedBenchmarkId,
+      riskFreeRateBps: quant.riskFreeRateBps,
+      type: data.selectedType,
+      tag: data.selectedTag,
+      portfolioFilter: data.portfolioFilter,
+    },
+    { enabled: quant.isRiskBenchmarkTab },
+  );
+
+  const analyticsError = analyticsQuery.isError
+    ? analyticsQuery.error instanceof Error
+      ? analyticsQuery.error.message
+      : "No se pudo cargar la analítica cuantitativa de Watchlist."
+    : null;
 
   const canImport =
     data.allInstruments.length > 0 || data.hasActiveCatalogFilters;
+
+  function openYahooByInstrumentId(instrumentId?: string) {
+    const target =
+      instrumentId !== undefined
+        ? data.allInstruments.find((item) => item.id === instrumentId)
+        : undefined;
+    actions.handleOpenYahooImport(target);
+  }
+
+  function openCsvByInstrumentId(instrumentId?: string) {
+    const target =
+      instrumentId !== undefined
+        ? data.allInstruments.find((item) => item.id === instrumentId)
+        : undefined;
+    actions.handleOpenCsvImport(target);
+  }
 
   return (
     <div className="space-y-6">
@@ -76,6 +217,7 @@ export function WatchlistPage() {
           searchLabel="Buscar por nombre, ISIN, ticker o Morningstar"
           searchPlaceholder="Buscar por nombre, ISIN, ticker o Morningstar..."
           searchWidthClassName="w-72"
+          showCommonYearsToggle={!quant.isQuantitativeTab}
         />
 
         <WatchlistCatalogFiltersRow
@@ -89,6 +231,13 @@ export function WatchlistPage() {
           hasAnyFilter={data.hasAnyFilter}
           onClearAllFilters={data.handleClearAllFilters}
         />
+
+        <div className="border-t border-border/70 pt-2.5">
+          <HistoricalComparisonViewTabs
+            activeTab={quant.activeTab}
+            onChangeTab={quant.setActiveTab}
+          />
+        </div>
       </section>
 
       {data.pageError !== null ? (
@@ -120,99 +269,35 @@ export function WatchlistPage() {
             onClick: data.handleClearAllFilters,
           }}
         />
+      ) : quant.isRiskBenchmarkTab ? (
+        <RiskBenchmarkTabPanel
+          data={analyticsQuery.data}
+          colorByInstrumentId={data.colorByInstrumentId}
+          isLoading={
+            analyticsQuery.isLoading && analyticsQuery.data === undefined
+          }
+          error={analyticsError}
+          onRetry={() => {
+            void analyticsQuery.refetch();
+          }}
+          selectedBenchmarkId={quant.selectedBenchmarkId}
+          onChangeBenchmarkId={quant.setSelectedBenchmarkId}
+          riskFreeRateBps={quant.riskFreeRateBps}
+          onChangeRiskFreeRateBps={quant.setRiskFreeRateBps}
+          searchQuery={data.filters.searchQuery}
+          onClearSearch={data.handleClearAllFilters}
+          getInstrumentDetailPath={(id) => `/watchlist/${id}`}
+          onImportYahoo={openYahooByInstrumentId}
+          onImportCsv={openCsvByInstrumentId}
+        />
+      ) : quant.isCorrelationRollingTab ? (
+        <EmptyState
+          icon={<Grid2x2 className="h-5 w-5" />}
+          title="Correlación y Rolling Returns"
+          description="La matriz de correlación mensual (-1 a +1) y los retornos móviles 3A/5A estarán disponibles en la sesión S48."
+        />
       ) : (
-        <>
-          {data.staleRefreshError !== null && (
-            <InlineBanner
-              variant="error"
-              title="No se pudo actualizar la Watchlist"
-              message={data.staleRefreshError}
-              onRetry={() => {
-                void data.comparisonQuery.refetch();
-              }}
-            />
-          )}
-
-          {data.onlyBenchmarkExists && (
-            <InlineBanner
-              variant="info"
-              title="Referencia MSCI World lista en tu Watchlist"
-              message="Añade candidatos de inversión (fondos, ETFs, acciones o índices) con su TER, etiquetas y enlaces para compararlos frente a la referencia."
-              action={
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={actions.handleOpenCreateInstrument}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Nuevo instrumento
-                </Button>
-              }
-            />
-          )}
-
-          <AnnualComparisonBarChart
-            years={data.years}
-            rows={data.allRows}
-            colorByInstrumentId={data.colorByInstrumentId}
-            isLoading={data.isInitialLoading}
-          />
-
-          <AnnualComparisonLineChart
-            years={data.years}
-            rows={data.allRows}
-            colorByInstrumentId={data.colorByInstrumentId}
-            isLoading={data.isInitialLoading}
-          />
-
-          <ComparisonExcelTable
-            years={data.years}
-            rows={data.filteredTableRows}
-            isLoading={data.isInitialLoading}
-            title="Rentabilidades anuales por instrumento"
-            subtitle="Haz clic en cualquier celda de año para editar · Clic en el nombre para ver la ficha completa y el detalle mensual"
-            searchQuery={data.filters.searchQuery}
-            hasActiveFilters={data.hasActiveCatalogFilters}
-            emptyActionLabel={
-              data.hasActiveCatalogFilters
-                ? "Limpiar filtros"
-                : "Limpiar búsqueda"
-            }
-            onClearSearch={data.handleClearAllFilters}
-            getInstrumentDetailPath={(instrument) =>
-              `/watchlist/${instrument.id}`
-            }
-            onAddYear={actions.handleOpenBatchDrawer}
-            onSaveCell={actions.handleSaveCell}
-            onDeleteCell={actions.handleDeleteCell}
-            onViewDetail={(instrument) => {
-              void navigate(`/watchlist/${instrument.id}`);
-            }}
-            viewDetailLabel="Ver ficha completa"
-            onCopyToAnalysis={(instrument) => {
-              actions.overlays.setCopyDialogInstrument(instrument);
-            }}
-            onEditAnnualReturns={(instrument) =>
-              actions.handleOpenManualDrawer(instrument, "annual")
-            }
-            onEditMonthlyReturns={(instrument) =>
-              actions.handleOpenManualDrawer(instrument, "monthly")
-            }
-            onImportCsv={(instrument) =>
-              actions.handleOpenCsvImport(instrument)
-            }
-            onImportYahoo={(instrument) =>
-              actions.handleOpenYahooImport(instrument)
-            }
-            onEditMetadata={actions.handleOpenEditInstrument}
-            editMetadataLabel="Editar ficha"
-            onDeleteInstrument={(instrument) => {
-              actions.overlays.setDeletingInstrument(instrument);
-            }}
-            deleteLabel="Eliminar de Watchlist"
-            onSelectTag={data.handleToggleTag}
-          />
-        </>
+        <WatchlistAnnualContent data={data} actions={actions} />
       )}
 
       <WatchlistDrawersHost
