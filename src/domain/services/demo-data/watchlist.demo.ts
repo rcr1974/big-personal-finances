@@ -36,9 +36,11 @@ interface WatchlistInstrumentRefs {
   readonly benchmarkAnnualReturns: readonly WatchlistAnnualReturn[];
 }
 
-function buildWatchlistInstruments(
-  ctx: DemoBuildContext,
-): WatchlistInstrumentRefs {
+function buildWatchlistIndices(ctx: DemoBuildContext): {
+  readonly benchmark: WatchlistInstrument;
+  readonly sp500Index: WatchlistInstrument;
+  readonly benchmarkAnnualReturns: readonly WatchlistAnnualReturn[];
+} {
   const { userId, nowIso, id } = ctx;
 
   let wlBenchmarkSeq = 0;
@@ -77,6 +79,20 @@ function buildWatchlistInstruments(
     nowIso,
   });
 
+  return {
+    benchmark: wlBenchmarkSeed.instrument,
+    sp500Index,
+    benchmarkAnnualReturns: wlBenchmarkSeed.annualReturns,
+  };
+}
+
+function buildWatchlistInstruments(
+  ctx: DemoBuildContext,
+): WatchlistInstrumentRefs {
+  const { userId, nowIso, id } = ctx;
+  const { benchmark, sp500Index, benchmarkAnnualReturns } =
+    buildWatchlistIndices(ctx);
+
   const vanguardGlobal = createWatchlistInstrument({
     id: id("watchlist:instrument:vanguard_global"),
     userId,
@@ -87,8 +103,12 @@ function buildWatchlistInstruments(
     morningstarId: "F0GBR04SKK",
     type: "fund",
     assetManager: "Vanguard",
+    category: "Renta Variable Global",
     terBps: 18,
-    benchmarkInstrumentId: wlBenchmarkSeed.instrument.id,
+    aumMillions: 18900,
+    aumCurrency: "EUR",
+    dividendYieldBps: null,
+    benchmarkInstrumentId: benchmark.id,
     benchmarkLabel: "MSCI World NR EUR",
     linkedVehicleId: null,
     benchmarkKey: null,
@@ -110,7 +130,11 @@ function buildWatchlistInstruments(
     morningstarId: "0P0001I3RL",
     type: "etf",
     assetManager: "Vanguard",
+    category: "Renta Variable EE.UU.",
     terBps: 7,
+    aumMillions: 41800,
+    aumCurrency: "EUR",
+    dividendYieldBps: 132,
     benchmarkInstrumentId: sp500Index.id,
     benchmarkLabel: "S&P 500 NR EUR",
     linkedVehicleId: null,
@@ -132,8 +156,12 @@ function buildWatchlistInstruments(
     morningstarId: "F00000OHB3",
     type: "fund",
     assetManager: "Fundsmith",
+    category: "Renta Variable Global Growth",
     terBps: 104,
-    benchmarkInstrumentId: wlBenchmarkSeed.instrument.id,
+    aumMillions: 12450,
+    aumCurrency: "EUR",
+    dividendYieldBps: null,
+    benchmarkInstrumentId: benchmark.id,
     benchmarkLabel: "MSCI World NR EUR",
     linkedVehicleId: null,
     benchmarkKey: null,
@@ -146,12 +174,12 @@ function buildWatchlistInstruments(
   });
 
   return {
-    benchmark: wlBenchmarkSeed.instrument,
+    benchmark,
     sp500Index,
     vanguardGlobal,
     vanguardSp500Etf,
     fundsmithQuality,
-    benchmarkAnnualReturns: wlBenchmarkSeed.annualReturns,
+    benchmarkAnnualReturns,
   };
 }
 

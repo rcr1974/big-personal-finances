@@ -1,0 +1,123 @@
+import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
+import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+import { DividendAnalyticsCalculator } from "@/domain/services/enrichment/DividendAnalyticsCalculator";
+import {
+  GetInstrumentDividendsResponseSchema,
+  type GetInstrumentDividendsResponseDto,
+} from "@/shared/contracts/dividends.contract";
+import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import {
+  GetInstrumentXRayResponseSchema,
+  InstrumentXRaySnapshotDtoSchema,
+  type GetInstrumentXRayResponseDto,
+  type InstrumentXRaySnapshotDto,
+} from "@/shared/contracts/xray.contract";
+
+export function mapXRaySnapshotToDto(
+  snapshot: InstrumentXRaySnapshot,
+): InstrumentXRaySnapshotDto {
+  const instrumentId =
+    snapshot.scope === "analysis"
+      ? snapshot.analysisInstrumentId
+      : snapshot.watchlistInstrumentId;
+
+  return InstrumentXRaySnapshotDtoSchema.parse({
+    id: snapshot.id,
+    scope: snapshot.scope,
+    instrumentId,
+    yahooTicker: snapshot.yahooTicker,
+    coverageStatus: snapshot.coverageStatus,
+    assetAllocation: {
+      stockBps: snapshot.stockBps,
+      bondBps: snapshot.bondBps,
+      cashBps: snapshot.cashBps,
+      otherBps: snapshot.otherBps,
+    },
+    valuation: {
+      peHundredths: snapshot.peHundredths,
+      pbHundredths: snapshot.pbHundredths,
+      peCategoryHundredths: snapshot.peCategoryHundredths,
+      pbCategoryHundredths: snapshot.pbCategoryHundredths,
+    },
+    topHoldings: [...snapshot.topHoldings],
+    sectorWeights: [...snapshot.sectorWeights],
+    fetchedAt: snapshot.fetchedAt,
+    updatedAt: snapshot.updatedAt,
+  });
+}
+
+export function buildGetInstrumentXRayResponse(params: {
+  readonly scope: MarketDataScope;
+  readonly instrumentId: string;
+  readonly instrumentName: string;
+  readonly yahooTicker: string | null;
+  readonly snapshot: InstrumentXRaySnapshot | null;
+}): GetInstrumentXRayResponseDto {
+  return GetInstrumentXRayResponseSchema.parse({
+    scope: params.scope,
+    instrumentId: params.instrumentId,
+    instrumentName: params.instrumentName,
+    yahooTicker: params.yahooTicker,
+    snapshot:
+      params.snapshot !== null ? mapXRaySnapshotToDto(params.snapshot) : null,
+  });
+}
+
+export function buildGetInstrumentDividendsResponse(params: {
+  readonly scope: MarketDataScope;
+  readonly instrumentId: string;
+  readonly instrumentName: string;
+  readonly yahooTicker: string | null;
+  readonly snapshot: InstrumentDividendSnapshot | null;
+  readonly currentYear: number;
+}): GetInstrumentDividendsResponseDto {
+  const { snapshot, currentYear } = params;
+
+  if (snapshot === null) {
+    return GetInstrumentDividendsResponseSchema.parse({
+      scope: params.scope,
+      instrumentId: params.instrumentId,
+      instrumentName: params.instrumentName,
+      yahooTicker: params.yahooTicker,
+      hasSnapshot: false,
+      fetchedAt: null,
+      fromDate: null,
+      toDate: null,
+      currency: null,
+      isNonEurCurrency: false,
+      summary: {
+        lastFullYear: null,
+        cagr5yBps: null,
+        cagrFromYear: null,
+        cagrToYear: null,
+        totalPaymentsCount: 0,
+        splitsCount: 0,
+        firstEventYear: null,
+      },
+      annualRows: [],
+      splits: [],
+    });
+  }
+
+  const analytics = DividendAnalyticsCalculator.calculate({
+    dividends: snapshot.dividends,
+    splits: snapshot.splits,
+    currentYear,
+  });
+
+  return GetInstrumentDividendsResponseSchema.parse({
+    scope: params.scope,
+    instrumentId: params.instrumentId,
+    instrumentName: params.instrumentName,
+    yahooTicker: params.yahooTicker,
+    hasSnapshot: true,
+    fetchedAt: snapshot.fetchedAt,
+    fromDate: snapshot.fromDate,
+    toDate: snapshot.toDate,
+    currency: snapshot.currency,
+    isNonEurCurrency: snapshot.currency !== null && snapshot.currency !== "EUR",
+    summary: analytics.summary,
+    annualRows: analytics.annualRows,
+    splits: analytics.splits,
+  });
+}

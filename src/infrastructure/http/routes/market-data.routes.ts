@@ -3,6 +3,10 @@ import type { MarketDataUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
+  GetInstrumentDividendsResponseSchema,
+  RefreshInstrumentDividendsInputSchema,
+} from "@/shared/contracts/dividends.contract";
+import {
   ApplyYahooMonthlyBatchInputSchema,
   ApplyYahooMonthlyBatchResponseSchema,
   ApplyYahooRangeInputSchema,
@@ -18,6 +22,12 @@ import {
   PreviewWatchlistYahooProfileInputSchema,
   PreviewWatchlistYahooProfileResponseSchema,
 } from "@/shared/contracts/profile-enrichment.contract";
+import {
+  GetInstrumentXRayResponseSchema,
+  RefreshInstrumentXRayBatchInputSchema,
+  RefreshInstrumentXRayBatchResponseSchema,
+  RefreshInstrumentXRayInputSchema,
+} from "@/shared/contracts/xray.contract";
 
 export function createMarketDataRoutes(
   useCases: MarketDataUseCases,
@@ -78,6 +88,39 @@ export function createMarketDataRoutes(
       PreviewWatchlistYahooProfileResponseSchema.parse(result),
       200,
     );
+  });
+
+  router.post("/yahoo/xray/refresh", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(c, RefreshInstrumentXRayInputSchema);
+    const result = await useCases.refreshInstrumentXRay.execute(userId, input);
+    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+  });
+
+  router.post("/yahoo/xray/refresh-batch", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(
+      c,
+      RefreshInstrumentXRayBatchInputSchema,
+    );
+    const result = await useCases.refreshInstrumentXRayBatch.execute(
+      userId,
+      input,
+    );
+    return c.json(RefreshInstrumentXRayBatchResponseSchema.parse(result), 200);
+  });
+
+  router.post("/yahoo/dividends/refresh", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(
+      c,
+      RefreshInstrumentDividendsInputSchema,
+    );
+    const result = await useCases.refreshInstrumentDividends.execute(
+      userId,
+      input,
+    );
+    return c.json(GetInstrumentDividendsResponseSchema.parse(result), 200);
   });
 
   return router;

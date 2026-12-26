@@ -155,8 +155,8 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
+      instrumentXraySnapshots: 5,
+      instrumentDividendSnapshots: 2,
     });
 
     // 4. GET /api/backup/export devuelve BackupFileV6Schema (schemaVersion: 6) y actualiza lastBackupAt

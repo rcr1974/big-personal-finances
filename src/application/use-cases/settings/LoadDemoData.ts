@@ -81,11 +81,11 @@ export interface LoadDemoDataRepositories {
   >;
   readonly instrumentXraySnapshots: Pick<
     InstrumentXRaySnapshotRepository,
-    "deleteAllByUser"
+    "deleteAllByUser" | "insertMany"
   >;
   readonly instrumentDividendSnapshots: Pick<
     InstrumentDividendSnapshotRepository,
-    "deleteAllByUser"
+    "deleteAllByUser" | "insertMany"
   >;
 }
 
@@ -156,6 +156,14 @@ export class LoadDemoDataUseCase {
         demo.watchlistMonthlyReturns,
       );
       await repos.bucketTargets.insertMany(userId, demo.bucketTargets);
+      await repos.instrumentXraySnapshots.insertMany(
+        userId,
+        demo.instrumentXraySnapshots,
+      );
+      await repos.instrumentDividendSnapshots.insertMany(
+        userId,
+        demo.instrumentDividendSnapshots,
+      );
     });
 
     return LoadDemoDataResponseSchema.parse({
@@ -176,8 +184,8 @@ export class LoadDemoDataUseCase {
         watchlistAnnualReturns: demo.watchlistAnnualReturns.length,
         watchlistMonthlyReturns: demo.watchlistMonthlyReturns.length,
         bucketTargets: demo.bucketTargets.length,
-        instrumentXraySnapshots: 0,
-        instrumentDividendSnapshots: 0,
+        instrumentXraySnapshots: demo.instrumentXraySnapshots.length,
+        instrumentDividendSnapshots: demo.instrumentDividendSnapshots.length,
       },
     });
   }

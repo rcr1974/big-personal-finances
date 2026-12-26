@@ -55,8 +55,8 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
+      instrumentXraySnapshots: 5,
+      instrumentDividendSnapshots: 2,
     });
 
     // Verificar countByUser en los 16 repositorios para USER_A

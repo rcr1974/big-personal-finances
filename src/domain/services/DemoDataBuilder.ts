@@ -8,7 +8,9 @@ import {
 import type { BucketTarget } from "@/domain/entities/BucketTarget";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
+import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
 import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
+import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
@@ -21,6 +23,7 @@ import type { Clock } from "@/domain/ports/Clock";
 import { buildDemoAccountsAndFlows } from "./demo-data/accounts-flows.demo";
 import { buildDemoBucketTargets } from "./demo-data/buckets.demo";
 import { createDemoContext } from "./demo-data/deterministic-ids";
+import { buildDemoEnrichmentData } from "./demo-data/enrichment.demo";
 import { buildDemoAnalysisData } from "./demo-data/instruments.demo";
 import { buildDemoPortfolioAndGoals } from "./demo-data/portfolio-goals.demo";
 import { buildDemoWatchlistData } from "./demo-data/watchlist.demo";
@@ -42,6 +45,8 @@ export interface DemoDataSet {
   readonly watchlistAnnualReturns: readonly WatchlistAnnualReturn[];
   readonly watchlistMonthlyReturns: readonly WatchlistMonthlyReturn[];
   readonly bucketTargets: readonly BucketTarget[];
+  readonly instrumentXraySnapshots: readonly InstrumentXRaySnapshot[];
+  readonly instrumentDividendSnapshots: readonly InstrumentDividendSnapshot[];
 }
 
 export class DemoDataBuilder {
@@ -66,6 +71,12 @@ export class DemoDataBuilder {
       watchlistMonthlyReturns,
     } = buildDemoWatchlistData(ctx);
     const bucketTargets = buildDemoBucketTargets(ctx);
+    const { instrumentXraySnapshots, instrumentDividendSnapshots } =
+      buildDemoEnrichmentData({
+        ctx,
+        analysisInstruments,
+        watchlistInstruments,
+      });
 
     return {
       settings,
@@ -84,6 +95,8 @@ export class DemoDataBuilder {
       watchlistAnnualReturns,
       watchlistMonthlyReturns,
       bucketTargets,
+      instrumentXraySnapshots,
+      instrumentDividendSnapshots,
     };
   }
 }

@@ -7,8 +7,9 @@ import { YearMonth } from "@/domain/value-objects/YearMonth";
 import { createContainer } from "@/infrastructure/di/container";
 import {
   BackupFileSchema,
-  BackupFileV5Schema,
+  BackupFileV6Schema,
 } from "@/shared/contracts/backup.contract";
+import { validateEnrichmentSampleData } from "./validate-enrichment";
 import { validateQuantitativeSampleData } from "./validate-quantitative-analytics";
 
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
@@ -119,49 +120,49 @@ async function main(): Promise<void> {
 
   // 2. Validación Zod real + BackupIntegrityValidator
   const rawPayload: unknown = JSON.parse(dataBuf.toString("utf8"));
-  const parsedV5 = BackupFileV5Schema.safeParse(rawPayload);
-  if (!parsedV5.success) {
+  const parsedV6 = BackupFileV6Schema.safeParse(rawPayload);
+  if (!parsedV6.success) {
     throw new Error(
-      `BackupFileV5Schema falló: ${JSON.stringify(parsedV5.error.issues, null, 2)}`,
+      `BackupFileV6Schema falló: ${JSON.stringify(parsedV6.error.issues, null, 2)}`,
     );
   }
   const parsedUnion = BackupFileSchema.safeParse(rawPayload);
   assert(parsedUnion.success, "BackupFileSchema union debe aceptar el payload");
 
-  const integrityErrors = BackupIntegrityValidator.validate(parsedV5.data);
+  const integrityErrors = BackupIntegrityValidator.validate(parsedV6.data);
   if (integrityErrors.length > 0) {
     throw new Error(
       `BackupIntegrityValidator reportó ${integrityErrors.length} errores:\n${integrityErrors.join("\n")}`,
     );
   }
   assert(
-    parsedV5.data.data.vehicles.some((v) => v.yahooTicker !== null) &&
-      parsedV5.data.data.vehicles.some((v) => v.yahooTicker === null),
+    parsedV6.data.data.vehicles.some((v) => v.yahooTicker !== null) &&
+      parsedV6.data.data.vehicles.some((v) => v.yahooTicker === null),
     "Debe incluir vehículos con yahooTicker definido y con yahooTicker=null",
   );
   assert(
-    parsedV5.data.data.analysisInstruments.some((i) => i.yahooTicker !== null) &&
-      parsedV5.data.data.watchlistInstruments.some((i) => i.yahooTicker !== null),
+    parsedV6.data.data.analysisInstruments.some((i) => i.yahooTicker !== null) &&
+      parsedV6.data.data.watchlistInstruments.some((i) => i.yahooTicker !== null),
     "Debe incluir instrumentos de Análisis y Watchlist con yahooTicker",
   );
   assert(
-    parsedV5.data.data.instrumentMonthlyReturns.some(
+    parsedV6.data.data.instrumentMonthlyReturns.some(
       (r) => r.source === "yahoo_finance",
     ) &&
-      parsedV5.data.data.watchlistMonthlyReturns.some(
+      parsedV6.data.data.watchlistMonthlyReturns.some(
         (r) => r.source === "yahoo_finance",
       ),
     "Debe incluir retornos mensuales con source=yahoo_finance en Análisis y Watchlist",
   );
   console.log(
-    "[OK] Validación Zod (BackupFileV5Schema + BackupFileSchema) e integridad de dominio sin errores",
+    "[OK] Validación Zod (BackupFileV6Schema + BackupFileSchema) e integridad de dominio sin errores",
   );
 
   // Calcular ventana esperada dinámicamente desde el propio JSON
-  const asOfYm = YearMonth.fromIsoDate(parsedV5.data.exportedAt.slice(0, 10));
+  const asOfYm = YearMonth.fromIsoDate(parsedV6.data.exportedAt.slice(0, 10));
   const prevAsOfYm = asOfYm.previous();
   const goldLastValYm = prevAsOfYm.previous();
-  const firstMonthStr = parsedV5.data.data.accounts.reduce(
+  const firstMonthStr = parsedV6.data.data.accounts.reduce(
     (min, acc) => (acc.startMonth < min ? acc.startMonth : min),
     "9999-12",
   );
@@ -170,7 +171,7 @@ async function main(): Promise<void> {
   const expectedCalendarYears = asOfYm.year - firstYm.year + 1;
 
   // 3. Importación real en SQLite :memory: con todas las migraciones Drizzle
-  const clock = new FixedClock(parsedV5.data.exportedAt);
+  const clock = new FixedClock(parsedV6.data.exportedAt);
   const container = await createContainer({
     databaseUrl: ":memory:",
     clock,
@@ -186,7 +187,7 @@ async function main(): Promise<void> {
       preview.isValid && preview.errors.length === 0,
       `PreviewBackupImport falló: ${preview.errors.join("; ")}`,
     );
-    assert(preview.schemaVersion === 5, "Preview debe reportar schemaVersion 5");
+    assert(preview.schemaVersion === 6, "Preview debe reportar schemaVersion 6");
 
     const imported = await container.useCases.backup.importJson.execute(
       TEST_USER_ID,
@@ -194,33 +195,37 @@ async function main(): Promise<void> {
     );
     assert(imported.imported === true, "ImportBackupJson debe devolver imported=true");
     assert(
-      imported.counts.accounts === parsedV5.data.data.accounts.length &&
-        imported.counts.monthlyFlows === parsedV5.data.data.monthlyFlows.length &&
-        imported.counts.vehicles === parsedV5.data.data.vehicles.length &&
-        imported.counts.valuations === parsedV5.data.data.valuations.length &&
-        imported.counts.transactions === parsedV5.data.data.transactions.length &&
-        imported.counts.goals === parsedV5.data.data.goals.length &&
+      imported.counts.accounts === parsedV6.data.data.accounts.length &&
+        imported.counts.monthlyFlows === parsedV6.data.data.monthlyFlows.length &&
+        imported.counts.vehicles === parsedV6.data.data.vehicles.length &&
+        imported.counts.valuations === parsedV6.data.data.valuations.length &&
+        imported.counts.transactions === parsedV6.data.data.transactions.length &&
+        imported.counts.goals === parsedV6.data.data.goals.length &&
         imported.counts.analysisInstruments ===
-          parsedV5.data.data.analysisInstruments.length &&
+          parsedV6.data.data.analysisInstruments.length &&
         imported.counts.instrumentAnnualReturns ===
-          parsedV5.data.data.instrumentAnnualReturns.length &&
+          parsedV6.data.data.instrumentAnnualReturns.length &&
         imported.counts.instrumentMonthlyReturns ===
-          parsedV5.data.data.instrumentMonthlyReturns.length &&
+          parsedV6.data.data.instrumentMonthlyReturns.length &&
         imported.counts.watchlistInstruments ===
-          parsedV5.data.data.watchlistInstruments.length &&
+          parsedV6.data.data.watchlistInstruments.length &&
         imported.counts.watchlistLinks ===
-          parsedV5.data.data.watchlistLinks.length &&
+          parsedV6.data.data.watchlistLinks.length &&
         imported.counts.watchlistTags ===
-          parsedV5.data.data.watchlistTags.length &&
+          parsedV6.data.data.watchlistTags.length &&
         imported.counts.watchlistAnnualReturns ===
-          parsedV5.data.data.watchlistAnnualReturns.length &&
+          parsedV6.data.data.watchlistAnnualReturns.length &&
         imported.counts.watchlistMonthlyReturns ===
-          parsedV5.data.data.watchlistMonthlyReturns.length &&
+          parsedV6.data.data.watchlistMonthlyReturns.length &&
         imported.counts.bucketTargets ===
-          parsedV5.data.data.bucketTargets.length,
+          parsedV6.data.data.bucketTargets.length &&
+        imported.counts.instrumentXraySnapshots ===
+          parsedV6.data.data.instrumentXraySnapshots.length &&
+        imported.counts.instrumentDividendSnapshots ===
+          parsedV6.data.data.instrumentDividendSnapshots.length,
       "Los recuentos importados deben coincidir exactamente con el JSON de entrada",
     );
-    console.log("[OK] ImportBackupJsonUseCase completado sobre SQLite :memory: con 7 migraciones Drizzle");
+    console.log("[OK] ImportBackupJsonUseCase completado sobre SQLite :memory: con 8 migraciones Drizzle");
 
     // 4. PRAGMA integrity_check y foreign_key_check
     const integrityRes = await container.connection.client.execute(
@@ -245,29 +250,33 @@ async function main(): Promise<void> {
     const exported = await container.useCases.backup.exportJson.execute(
       TEST_USER_ID,
     );
-    assert(exported.schemaVersion === 5, "Export debe emitir schemaVersion 5");
+    assert(exported.schemaVersion === 6, "Export debe emitir schemaVersion 6");
     const roundTripErrors = BackupIntegrityValidator.validate(exported);
     assert(
       roundTripErrors.length === 0,
       `Round-trip export falló validación: ${roundTripErrors.join("; ")}`,
     );
     assert(
-      exported.data.accounts.length === parsedV5.data.data.accounts.length &&
-        exported.data.monthlyFlows.length === parsedV5.data.data.monthlyFlows.length &&
-        exported.data.vehicles.length === parsedV5.data.data.vehicles.length &&
-        exported.data.valuations.length === parsedV5.data.data.valuations.length &&
-        exported.data.transactions.length === parsedV5.data.data.transactions.length &&
-        exported.data.goals.length === parsedV5.data.data.goals.length &&
-        exported.data.bucketTargets.length === parsedV5.data.data.bucketTargets.length &&
+      exported.data.accounts.length === parsedV6.data.data.accounts.length &&
+        exported.data.monthlyFlows.length === parsedV6.data.data.monthlyFlows.length &&
+        exported.data.vehicles.length === parsedV6.data.data.vehicles.length &&
+        exported.data.valuations.length === parsedV6.data.data.valuations.length &&
+        exported.data.transactions.length === parsedV6.data.data.transactions.length &&
+        exported.data.goals.length === parsedV6.data.data.goals.length &&
+        exported.data.bucketTargets.length === parsedV6.data.data.bucketTargets.length &&
+        exported.data.instrumentXraySnapshots.length ===
+          parsedV6.data.data.instrumentXraySnapshots.length &&
+        exported.data.instrumentDividendSnapshots.length ===
+          parsedV6.data.data.instrumentDividendSnapshots.length &&
         exported.data.vehicles.filter((v) => v.yahooTicker !== null).length ===
-          parsedV5.data.data.vehicles.filter((v) => v.yahooTicker !== null).length &&
+          parsedV6.data.data.vehicles.filter((v) => v.yahooTicker !== null).length &&
         exported.data.analysisInstruments.filter((i) => i.yahooTicker !== null).length ===
-          parsedV5.data.data.analysisInstruments.filter((i) => i.yahooTicker !== null).length &&
+          parsedV6.data.data.analysisInstruments.filter((i) => i.yahooTicker !== null).length &&
         exported.data.watchlistInstruments.filter((i) => i.yahooTicker !== null).length ===
-          parsedV5.data.data.watchlistInstruments.filter((i) => i.yahooTicker !== null).length,
-      "Round-trip export perdió registros o yahooTicker",
+          parsedV6.data.data.watchlistInstruments.filter((i) => i.yahooTicker !== null).length,
+      "Round-trip export perdió registros, snapshots o yahooTicker",
     );
-    console.log("[OK] Round-trip ExportBackupJsonUseCase (schemaVersion: 5 + yahooTicker) íntegro");
+    console.log("[OK] Round-trip ExportBackupJsonUseCase (schemaVersion: 6 + 18 tablas) íntegro");
 
     // 6. Dashboard (6m, 1y, all)
     const dash6m = await container.useCases.dashboard.getSnapshot.execute(
@@ -465,7 +474,7 @@ async function main(): Promise<void> {
 
     // 10. Objetivos anuales -> los 6 GoalStatus en el año actual + año futuro
     const goalYears = Array.from(
-      new Set(parsedV5.data.data.goals.map((g) => g.year)),
+      new Set(parsedV6.data.data.goals.map((g) => g.year)),
     ).sort((a, b) => a - b);
     const seenGoalStatusesCurrent = new Set<string>();
     const seenGoalTypes = new Set<string>();
@@ -691,6 +700,14 @@ async function main(): Promise<void> {
     await validateQuantitativeSampleData({
       container,
       userId: TEST_USER_ID,
+      assertNoBadNumbers,
+    });
+
+    // 13c. Enriquecimiento X-Ray, solapamiento y dividendos/splits (Spec 19)
+    await validateEnrichmentSampleData({
+      container,
+      userId: TEST_USER_ID,
+      backup: parsedV6.data,
       assertNoBadNumbers,
     });
 

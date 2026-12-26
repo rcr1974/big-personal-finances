@@ -7,7 +7,7 @@ import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV5Schema,
+  BackupFileV6Schema,
 } from "@/shared/contracts/backup.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -329,9 +329,22 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(portfolioMatchingIsin?.yahooTicker).toBe("0P00000RQC.F");
     expect(wlMonthlyInstrument?.yahooTicker).toBe("VUAA.DE");
 
-    // Integridad referencial y cumplimiento total con BackupFileV5Schema + BackupIntegrityValidator
-    const asBackupV5 = BackupFileV5Schema.parse({
-      schemaVersion: 5,
+    // Enriquecimiento Spec 19 (S51): metadatos Watchlist + snapshots X-Ray (solapamiento + UCITS parcial) y dividendos/splits
+    expect(portfolioMatchingIsin?.category).toBe("Renta Variable Global");
+    expect(portfolioMatchingIsin?.aumMillions).toBe(18900);
+    expect(wlMonthlyInstrument?.dividendYieldBps).toBe(132);
+    expect(first.instrumentXraySnapshots).toHaveLength(5);
+    expect(
+      first.instrumentXraySnapshots.some((s) => s.coverageStatus === "full"),
+    ).toBe(true);
+    expect(
+      first.instrumentXraySnapshots.some((s) => s.coverageStatus === "partial"),
+    ).toBe(true);
+    expect(first.instrumentDividendSnapshots).toHaveLength(2);
+
+    // Integridad referencial y cumplimiento total con BackupFileV6Schema + BackupIntegrityValidator
+    const asBackupV6 = BackupFileV6Schema.parse({
+      schemaVersion: 6,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -376,10 +389,16 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
         bucketTargets: first.bucketTargets.map(
           ({ userId: _u, ...rest }) => rest,
         ),
+        instrumentXraySnapshots: first.instrumentXraySnapshots.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        instrumentDividendSnapshots: first.instrumentDividendSnapshots.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV5).schemaVersion).toBe(5);
-    expect(BackupIntegrityValidator.validate(asBackupV5)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV6).schemaVersion).toBe(6);
+    expect(BackupIntegrityValidator.validate(asBackupV6)).toEqual([]);
   });
 
   it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {
@@ -411,6 +430,12 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
       userB.watchlistMonthlyReturns[0]?.id,
     );
     expect(userA.bucketTargets[0]?.id).not.toBe(userB.bucketTargets[0]?.id);
+    expect(userA.instrumentXraySnapshots[0]?.id).not.toBe(
+      userB.instrumentXraySnapshots[0]?.id,
+    );
+    expect(userA.instrumentDividendSnapshots[0]?.id).not.toBe(
+      userB.instrumentDividendSnapshots[0]?.id,
+    );
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02
     expect(userA.accounts[0]?.startMonth).toBe("2025-09");

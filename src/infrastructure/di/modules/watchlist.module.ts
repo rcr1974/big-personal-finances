@@ -1,4 +1,9 @@
 import {
+  GetInstrumentDividendsUseCase,
+  GetInstrumentXRayUseCase,
+  GetXRayOverlapUseCase,
+} from "@/application/use-cases/enrichment";
+import {
   CopyWatchlistToAnalysisUseCase,
   CreateWatchlistInstrumentUseCase,
   DeleteWatchlistAnnualReturnUseCase,
@@ -30,7 +35,9 @@ import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
@@ -58,6 +65,9 @@ export interface WatchlistUseCases {
   readonly previewCsvImport: PreviewWatchlistCsvImportUseCase;
   readonly importCsv: ImportWatchlistCsvUseCase;
   readonly copyToAnalysis: CopyWatchlistToAnalysisUseCase;
+  readonly getXRay: GetInstrumentXRayUseCase;
+  readonly getXRayOverlap: GetXRayOverlapUseCase;
+  readonly getDividends: GetInstrumentDividendsUseCase;
 }
 
 export interface WatchlistModuleDeps {
@@ -65,11 +75,14 @@ export interface WatchlistModuleDeps {
   readonly clock: Clock;
   readonly repos: Pick<
     AppRepositories,
+    | "analysisInstruments"
     | "watchlistInstruments"
     | "watchlistLinks"
     | "watchlistTags"
     | "watchlistAnnualReturns"
     | "watchlistMonthlyReturns"
+    | "instrumentXraySnapshots"
+    | "instrumentDividendSnapshots"
     | "vehicles"
   >;
 }
@@ -97,6 +110,9 @@ function createWatchlistUnitOfWork(
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
+    instrumentDividendSnapshots:
+      new DrizzleInstrumentDividendSnapshotRepository(tx),
   }));
 }
 
@@ -170,5 +186,22 @@ export function createWatchlistModule(
       watchlistUnitOfWork,
       clock,
     ),
+    getXRay: new GetInstrumentXRayUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentXraySnapshots: repos.instrumentXraySnapshots,
+    }),
+    getXRayOverlap: new GetXRayOverlapUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentXraySnapshots: repos.instrumentXraySnapshots,
+      clock,
+    }),
+    getDividends: new GetInstrumentDividendsUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentDividendSnapshots: repos.instrumentDividendSnapshots,
+      clock,
+    }),
   };
 }

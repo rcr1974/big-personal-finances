@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { WatchlistUseCases } from "@/infrastructure/di/container";
+import { parseXRayOverlapQuery } from "@/infrastructure/http/helpers/parse-enrichment-query";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import {
   nonEmptyQueryParam,
@@ -9,6 +10,7 @@ import {
 } from "@/infrastructure/http/helpers/parse-quantitative-query";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
+import { GetInstrumentDividendsResponseSchema } from "@/shared/contracts/dividends.contract";
 import {
   AnalysisYearSchema,
   CsvImportApplyInputSchema,
@@ -38,6 +40,10 @@ import {
   QuantitativeComparisonAnalyticsResponseSchema,
   QuantitativeDetailAnalyticsResponseSchema,
 } from "@/shared/contracts/quantitative-analytics.contract";
+import {
+  GetInstrumentXRayResponseSchema,
+  XRayOverlapResponseSchema,
+} from "@/shared/contracts/xray.contract";
 
 const WatchlistIdParamSchema = z
   .string()
@@ -98,6 +104,17 @@ function registerStaticWatchlistRoutes(
       QuantitativeComparisonAnalyticsResponseSchema.parse(result),
       200,
     );
+  });
+
+  router.get("/xray-overlap", async (c) => {
+    const userId = c.get("userId");
+    const query = parseXRayOverlapQuery(c);
+    const result = await useCases.getXRayOverlap.execute(
+      userId,
+      "watchlist",
+      query,
+    );
+    return c.json(XRayOverlapResponseSchema.parse(result), 200);
   });
 
   router.put("/annual-returns/by-year", async (c) => {
@@ -209,6 +226,28 @@ function registerWatchlistItemRoutes(
       QuantitativeDetailAnalyticsResponseSchema.parse(result),
       200,
     );
+  });
+
+  router.get("/:id/xray", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const result = await useCases.getXRay.execute(
+      userId,
+      "watchlist",
+      instrumentId,
+    );
+    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+  });
+
+  router.get("/:id/dividends", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const result = await useCases.getDividends.execute(
+      userId,
+      "watchlist",
+      instrumentId,
+    );
+    return c.json(GetInstrumentDividendsResponseSchema.parse(result), 200);
   });
 
   registerWatchlistReturnRoutes(router, useCases);

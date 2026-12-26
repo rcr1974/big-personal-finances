@@ -244,11 +244,19 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
               await xrayRepo.deleteAllByUser(u);
               executedSteps.push("delete:instrumentXraySnapshots");
             },
+            insertMany: async (u, items) => {
+              await xrayRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentXraySnapshots");
+            },
           },
           instrumentDividendSnapshots: {
             deleteAllByUser: async (u) => {
               await dividendRepo.deleteAllByUser(u);
               executedSteps.push("delete:instrumentDividendSnapshots");
+            },
+            insertMany: async (u, items) => {
+              await dividendRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentDividendSnapshots");
             },
           },
         };
