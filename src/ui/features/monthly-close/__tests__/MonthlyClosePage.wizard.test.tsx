@@ -505,6 +505,7 @@ describe("MonthlyClosePage (wizard 4 pasos, anclaje de mes y archivados)", () =>
           vehicleId: ARCHIVED_VEHICLE_ID,
           vehicleName: "Fondo Liquidado",
           isinOrTicker: null,
+          yahooTicker: null,
           institution: "MyInvestor",
           isArchived: true,
           previousValueCents: 500_000,

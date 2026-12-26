@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { CentsSchema, YearMonthSchema } from "./common.contract";
+import {
+  CentsSchema,
+  IsoDateSchema,
+  YearMonthSchema,
+} from "./common.contract";
+import { MonthlyCloseSuggestionExclusionReasonSchema } from "./enums.contract";
+import { ClosePriceTextSchema } from "./instruments.contract";
 import {
   MonthlyFlowRowDtoSchema,
   NonNegativeFlowCentsSchema,
@@ -11,6 +17,7 @@ export const DraftVehicleValuationDtoSchema = z.object({
   vehicleId: z.string().uuid(),
   vehicleName: z.string().min(1),
   isinOrTicker: z.string().nullable(),
+  yahooTicker: z.string().max(24).nullable(),
   institution: z.string().min(1),
   isArchived: z.boolean(),
   previousValueCents: NonNegativeCentsSchema,
@@ -152,4 +159,59 @@ export const CloseEmptyMonthResponseSchema = z.object({
 
 export type CloseEmptyMonthResponseDto = z.infer<
   typeof CloseEmptyMonthResponseSchema
+>;
+
+export const SuggestMonthlyCloseValuationsInputSchema = z.object({
+  yearMonth: YearMonthSchema,
+});
+
+export type SuggestMonthlyCloseValuationsInput = z.infer<
+  typeof SuggestMonthlyCloseValuationsInputSchema
+>;
+
+export const SuggestedMonthlyCloseValuationDtoSchema = z.object({
+  vehicleId: z.string().uuid(),
+  vehicleName: z.string().min(1),
+  institution: z.string().min(1),
+  yahooTicker: z.string().min(1).max(24),
+  currency: z.literal("EUR"),
+  lastTradingDate: IsoDateSchema,
+  infoUnits: InfoUnitsSchema,
+  closePrice: ClosePriceTextSchema,
+  suggestedUnitPriceCents: NonNegativeCentsSchema,
+  suggestedTotalValueCents: NonNegativeCentsSchema,
+  previousValueCents: NonNegativeCentsSchema,
+  deltaVsPreviousBps: z.number().int().min(-10_000).nullable(),
+});
+
+export type SuggestedMonthlyCloseValuationDto = z.infer<
+  typeof SuggestedMonthlyCloseValuationDtoSchema
+>;
+
+export const ExcludedMonthlyCloseSuggestionDtoSchema = z.object({
+  vehicleId: z.string().uuid(),
+  vehicleName: z.string().min(1),
+  institution: z.string().min(1),
+  yahooTicker: z.string().max(24).nullable(),
+  currency: z.string().max(12).nullable(),
+  reason: MonthlyCloseSuggestionExclusionReasonSchema,
+  message: z.string().min(1),
+});
+
+export type ExcludedMonthlyCloseSuggestionDto = z.infer<
+  typeof ExcludedMonthlyCloseSuggestionDtoSchema
+>;
+
+export const SuggestMonthlyCloseValuationsResponseSchema = z.object({
+  yearMonth: YearMonthSchema,
+  isPartialMonth: z.boolean(),
+  priceMode: z.literal("raw"),
+  eligibleCount: z.number().int().min(0),
+  excludedCount: z.number().int().min(0),
+  suggestions: z.array(SuggestedMonthlyCloseValuationDtoSchema),
+  excluded: z.array(ExcludedMonthlyCloseSuggestionDtoSchema),
+});
+
+export type SuggestMonthlyCloseValuationsResponseDto = z.infer<
+  typeof SuggestMonthlyCloseValuationsResponseSchema
 >;

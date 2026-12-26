@@ -14,6 +14,10 @@ import {
   SearchYahooSymbolsResponseSchema,
   YahooSearchQuerySchema,
 } from "@/shared/contracts/market-data.contract";
+import {
+  PreviewWatchlistYahooProfileInputSchema,
+  PreviewWatchlistYahooProfileResponseSchema,
+} from "@/shared/contracts/profile-enrichment.contract";
 
 export function createMarketDataRoutes(
   useCases: MarketDataUseCases,
@@ -58,6 +62,22 @@ export function createMarketDataRoutes(
     const input = await parseJsonBody(c, ApplyYahooMonthlyBatchInputSchema);
     const result = await useCases.applyYahooMonthlyBatch.execute(userId, input);
     return c.json(ApplyYahooMonthlyBatchResponseSchema.parse(result), 200);
+  });
+
+  router.post("/yahoo/profile/preview", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(
+      c,
+      PreviewWatchlistYahooProfileInputSchema,
+    );
+    const result = await useCases.previewWatchlistYahooProfile.execute(
+      userId,
+      input,
+    );
+    return c.json(
+      PreviewWatchlistYahooProfileResponseSchema.parse(result),
+      200,
+    );
   });
 
   return router;

@@ -151,7 +151,12 @@ export async function createContainer(
     transactions,
     valuations,
     portfolio,
-    monthlyClose: createMonthlyCloseModule({ db, clock, repos: repositories }),
+    monthlyClose: createMonthlyCloseModule({
+      db,
+      clock,
+      marketDataProvider,
+      repos: repositories,
+    }),
     goals,
     dashboard,
     settings,

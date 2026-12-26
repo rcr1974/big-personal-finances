@@ -1,6 +1,7 @@
 import {
   ApplyYahooHistoricalRangeUseCase,
   ApplyYahooMonthlyBatchUseCase,
+  PreviewWatchlistYahooProfileUseCase,
   PreviewYahooHistoricalRangeUseCase,
   PreviewYahooMonthlyBatchUseCase,
   SearchYahooSymbolsUseCase,
@@ -25,6 +26,7 @@ export interface MarketDataUseCases {
   readonly previewYahooMonthlyBatch: PreviewYahooMonthlyBatchUseCase;
   readonly applyYahooMonthlyBatch: ApplyYahooMonthlyBatchUseCase;
   readonly searchYahooSymbols: SearchYahooSymbolsUseCase;
+  readonly previewWatchlistYahooProfile: PreviewWatchlistYahooProfileUseCase;
 }
 
 export interface MarketDataModuleDeps {
@@ -86,6 +88,10 @@ export function createMarketDataModule(
       clock,
     ),
     searchYahooSymbols: new SearchYahooSymbolsUseCase({
+      marketDataProvider,
+    }),
+    previewWatchlistYahooProfile: new PreviewWatchlistYahooProfileUseCase({
+      watchlistInstruments: repos.watchlistInstruments,
       marketDataProvider,
     }),
   };
