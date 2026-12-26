@@ -12,9 +12,8 @@ import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/Annu
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/HistoricalRangeToolbarRow";
-import { CorrelationRollingTabPanel } from "@/ui/components/domain/historical/quantitative/CorrelationRollingTabPanel";
 import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
-import { RiskBenchmarkTabPanel } from "@/ui/components/domain/historical/quantitative/RiskBenchmarkTabPanel";
+import { QuantitativeComparisonPanels } from "@/ui/components/domain/historical/quantitative/QuantitativeComparisonPanels";
 import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
 import { Button } from "@/ui/components/ui/button";
 import { AnalysisDrawersHost } from "@/ui/features/analysis/AnalysisDrawersHost";
@@ -128,27 +127,10 @@ export function AnalysisPage() {
     { enabled: quant.isQuantitativeTab },
   );
 
-  const analyticsError = analyticsQuery.isError
-    ? analyticsQuery.error instanceof Error
-      ? analyticsQuery.error.message
-      : "No se pudo cargar la analítica cuantitativa."
-    : null;
-
-  function openYahooByInstrumentId(instrumentId?: string) {
-    const target =
-      instrumentId !== undefined
-        ? data.allInstruments.find((item) => item.id === instrumentId)
-        : undefined;
-    actions.handleOpenYahooImport(target);
-  }
-
-  function openCsvByInstrumentId(instrumentId?: string) {
-    const target =
-      instrumentId !== undefined
-        ? data.allInstruments.find((item) => item.id === instrumentId)
-        : undefined;
-    actions.handleOpenCsvImport(target);
-  }
+  const findInstrumentById = (instrumentId?: string) =>
+    instrumentId !== undefined
+      ? data.allInstruments.find((item) => item.id === instrumentId)
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -232,40 +214,27 @@ export function AnalysisPage() {
             onClick: actions.handleOpenCreateInstrument,
           }}
         />
-      ) : quant.isRiskBenchmarkTab ? (
-        <RiskBenchmarkTabPanel
+      ) : quant.isQuantitativeTab ? (
+        <QuantitativeComparisonPanels
+          tabState={quant}
           data={analyticsQuery.data}
-          colorByInstrumentId={data.colorByInstrumentId}
-          isLoading={
-            analyticsQuery.isLoading && analyticsQuery.data === undefined
-          }
-          error={analyticsError}
+          isLoading={analyticsQuery.isLoading}
+          isError={analyticsQuery.isError}
+          error={analyticsQuery.error}
+          fallbackErrorMessage="No se pudo cargar la analítica cuantitativa."
           onRetry={() => {
             void analyticsQuery.refetch();
           }}
-          selectedBenchmarkId={quant.selectedBenchmarkId}
-          onChangeBenchmarkId={quant.setSelectedBenchmarkId}
-          riskFreeRateBps={quant.riskFreeRateBps}
-          onChangeRiskFreeRateBps={quant.setRiskFreeRateBps}
+          colorByInstrumentId={data.colorByInstrumentId}
           searchQuery={data.filters.searchQuery}
           onClearSearch={() => data.filters.setSearchQuery("")}
           getInstrumentDetailPath={(id) => `/analysis/${id}`}
-          onImportYahoo={openYahooByInstrumentId}
-          onImportCsv={openCsvByInstrumentId}
-        />
-      ) : quant.isCorrelationRollingTab ? (
-        <CorrelationRollingTabPanel
-          data={analyticsQuery.data}
-          colorByInstrumentId={data.colorByInstrumentId}
-          isLoading={
-            analyticsQuery.isLoading && analyticsQuery.data === undefined
+          onImportYahoo={(id) =>
+            actions.handleOpenYahooImport(findInstrumentById(id))
           }
-          error={analyticsError}
-          onRetry={() => {
-            void analyticsQuery.refetch();
-          }}
-          selectedBenchmarkId={quant.selectedBenchmarkId}
-          onImportYahoo={() => openYahooByInstrumentId()}
+          onImportCsv={(id) =>
+            actions.handleOpenCsvImport(findInstrumentById(id))
+          }
         />
       ) : (
         <AnalysisAnnualContent data={data} actions={actions} />

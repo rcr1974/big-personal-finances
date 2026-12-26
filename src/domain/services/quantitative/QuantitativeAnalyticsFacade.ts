@@ -30,6 +30,9 @@ interface BaseAnalyticsParams {
 
 export interface BuildComparisonAnalyticsParams extends BaseAnalyticsParams {
   readonly instruments: readonly QuantitativeInstrumentRefDto[];
+  readonly benchmarkOptions?:
+    | readonly QuantitativeInstrumentRefDto[]
+    | undefined;
 }
 
 export interface BuildDetailAnalyticsParams extends BaseAnalyticsParams {
@@ -135,16 +138,23 @@ function buildComparisonAnalytics(
   params: BuildComparisonAnalyticsParams,
 ): QuantitativeComparisonAnalyticsResponseDto {
   const sorted = sortInstrumentDtos(params.instruments);
+  const sortedOptions =
+    params.benchmarkOptions !== undefined
+      ? sortInstrumentDtos(params.benchmarkOptions)
+      : sorted;
   const instrumentIds = sorted.map((inst) => inst.id);
+  const resolveIds = [
+    ...new Set([...instrumentIds, ...sortedOptions.map((opt) => opt.id)]),
+  ];
   const seriesMap = MonthlyReturnSeriesResolver.resolveMany({
-    instrumentIds,
+    instrumentIds: resolveIds,
     monthlyReturns: params.monthlyReturns,
     fromYear: params.fromYear,
     toYear: params.toYear,
   });
   const orderedSeries = sorted.map((i) => MonthlyReturnSeriesResolver.getOrEmpty(seriesMap, i.id));
   const { activeBenchmarkSeries, envelope } = resolveSharedEnvelope({
-    sortedOptions: sorted,
+    sortedOptions,
     seriesMap,
     targetSeries: orderedSeries,
     riskFreeRateBps: params.riskFreeRateBps,

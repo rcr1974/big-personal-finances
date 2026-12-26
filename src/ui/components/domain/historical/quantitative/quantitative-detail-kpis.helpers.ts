@@ -39,28 +39,36 @@ function formatSharpeSortino(
   return s === "N/D" && so === "N/D" ? "N/D" : `${s} / ${so}`;
 }
 
+function buildMaxDrawdownKpi(
+  risk: RiskMetricsDto | undefined,
+): DetailKpiDescriptor {
+  const maxDd = risk?.drawdown.maxDrawdownBps ?? null;
+  return {
+    title: "Máximo Drawdown",
+    value: formatBpsToPercent(maxDd, { decimals: 2 }),
+    subtitle:
+      risk !== undefined ? formatDetailDrawdownSubtitle(risk.drawdown) : undefined,
+    tone: maxDd !== null && maxDd < 0 ? "negative" : "default",
+  };
+}
+
+function buildVolatilitySubtitle(
+  risk: RiskMetricsDto | undefined,
+): string | undefined {
+  if (risk === undefined) return undefined;
+  return `${risk.monthsCount} meses${risk.hasMonthlyGaps ? " · Con huecos" : ""}`;
+}
+
 export function buildDetailRiskKpis(
   risk: RiskMetricsDto | undefined,
   riskFreeRateBps: number,
 ): readonly DetailKpiDescriptor[] {
-  const maxDd = risk?.drawdown.maxDrawdownBps ?? null;
-  const volSubtitle =
-    risk !== undefined
-      ? `${risk.monthsCount} meses${risk.hasMonthlyGaps ? " · Con huecos" : ""}`
-      : undefined;
-
   return [
-    {
-      title: "Máximo Drawdown",
-      value: formatBpsToPercent(maxDd, { decimals: 2 }),
-      subtitle:
-        risk !== undefined ? formatDetailDrawdownSubtitle(risk.drawdown) : undefined,
-      tone: maxDd !== null && maxDd < 0 ? "negative" : "default",
-    },
+    buildMaxDrawdownKpi(risk),
     {
       title: "Volatilidad anualizada",
       value: formatBpsToPercent(risk?.volatilityBps ?? null, { decimals: 2 }),
-      subtitle: volSubtitle,
+      subtitle: buildVolatilitySubtitle(risk),
       tone: "default",
     },
     {
@@ -81,18 +89,43 @@ export function buildDetailRiskKpis(
   ];
 }
 
+function buildCaptureKpi(
+  benchmark: BenchmarkMetricsDto | undefined,
+): DetailKpiDescriptor {
+  const upMonths = benchmark?.upMonthsCount ?? 0;
+  const downMonths = benchmark?.downMonthsCount ?? 0;
+  const subtitle =
+    upMonths + downMonths > 0
+      ? `${upMonths} m alcistas · ${downMonths} m bajistas`
+      : "Requiere ≥ 12 m comunes";
+
+  return {
+    title: "Captura Alcista / Bajista",
+    value: formatCapturePair(
+      benchmark?.upsideCaptureBps ?? null,
+      benchmark?.downsideCaptureBps ?? null,
+    ),
+    subtitle,
+    tone: "default",
+  };
+}
+
+function buildRSquaredKpi(
+  rSquaredBps: number | null,
+): DetailKpiDescriptor {
+  return {
+    title: "R²",
+    value: formatRSquared(rSquaredBps, "percent"),
+    subtitle: interpretRSquaredLabel(rSquaredBps),
+    tone: "default",
+  };
+}
+
 export function buildDetailBenchmarkKpis(
   benchmark: BenchmarkMetricsDto | undefined,
   benchmarkName: string | null,
 ): readonly DetailKpiDescriptor[] {
   const alphaBps = benchmark?.alphaBps ?? null;
-  const upMonths = benchmark?.upMonthsCount ?? 0;
-  const downMonths = benchmark?.downMonthsCount ?? 0;
-  const captureSubtitle =
-    upMonths + downMonths > 0
-      ? `${upMonths} m alcistas · ${downMonths} m bajistas`
-      : "Requiere ≥ 12 m comunes";
-
   return [
     {
       title: "Beta",
@@ -106,21 +139,8 @@ export function buildDetailBenchmarkKpis(
       subtitle: `Sobre ${benchmarkName ?? "Benchmark"}`,
       tone: resolveSignedTone(alphaBps),
     },
-    {
-      title: "R²",
-      value: formatRSquared(benchmark?.rSquaredBps ?? null, "percent"),
-      subtitle: interpretRSquaredLabel(benchmark?.rSquaredBps ?? null),
-      tone: "default",
-    },
-    {
-      title: "Captura Alcista / Bajista",
-      value: formatCapturePair(
-        benchmark?.upsideCaptureBps ?? null,
-        benchmark?.downsideCaptureBps ?? null,
-      ),
-      subtitle: captureSubtitle,
-      tone: "default",
-    },
+    buildRSquaredKpi(benchmark?.rSquaredBps ?? null),
+    buildCaptureKpi(benchmark),
   ];
 }
 

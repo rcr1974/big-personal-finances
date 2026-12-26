@@ -1,14 +1,9 @@
 import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import { ValidationError } from "@/domain/errors/DomainError";
 import {
-  DEFAULT_RISK_FREE_RATE_BPS,
+  QuantitativeAnalyticsQuerySchema,
   type QuantitativeInstrumentRefDto,
 } from "@/shared/contracts/quantitative-analytics.contract";
-
-const MIN_ANALYSIS_YEAR = 1900;
-const MAX_ANALYSIS_YEAR = 2100;
-const MIN_RISK_FREE_RATE_BPS = 0;
-const MAX_RISK_FREE_RATE_BPS = 2000;
 
 export interface QuantitativeAnalyticsQueryInput {
   readonly fromYear?: number | undefined;
@@ -24,56 +19,24 @@ export interface NormalizedQuantitativeAnalyticsQuery {
   readonly riskFreeRateBps: number;
 }
 
-function validateYear(
-  value: number | undefined,
-  field: "fromYear" | "toYear",
-): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (
-    !Number.isSafeInteger(value) ||
-    value < MIN_ANALYSIS_YEAR ||
-    value > MAX_ANALYSIS_YEAR
-  ) {
-    throw new ValidationError(
-      `El año debe ser un entero entre ${MIN_ANALYSIS_YEAR} y ${MAX_ANALYSIS_YEAR}.`,
-      { field, value },
-    );
-  }
-  return value;
-}
-
 export function normalizeQuantitativeAnalyticsQuery(
   query?: QuantitativeAnalyticsQueryInput,
 ): NormalizedQuantitativeAnalyticsQuery {
-  const fromYear = validateYear(query?.fromYear, "fromYear");
-  const toYear = validateYear(query?.toYear, "toYear");
-
-  if (fromYear !== undefined && toYear !== undefined && fromYear > toYear) {
+  const parsed = QuantitativeAnalyticsQuerySchema.safeParse(query ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = issue?.path[0];
     throw new ValidationError(
-      "El año inicial no puede ser mayor que el final.",
-      { field: "fromYear", fromYear, toYear },
-    );
-  }
-
-  const riskFreeRateBps = query?.riskFreeRateBps ?? DEFAULT_RISK_FREE_RATE_BPS;
-  if (
-    !Number.isSafeInteger(riskFreeRateBps) ||
-    riskFreeRateBps < MIN_RISK_FREE_RATE_BPS ||
-    riskFreeRateBps > MAX_RISK_FREE_RATE_BPS
-  ) {
-    throw new ValidationError(
-      `La tasa libre de riesgo debe ser un entero entre ${MIN_RISK_FREE_RATE_BPS} y ${MAX_RISK_FREE_RATE_BPS} bps.`,
-      { field: "riskFreeRateBps", value: riskFreeRateBps },
+      issue?.message ?? "Parámetros de analítica cuantitativa no válidos.",
+      field !== undefined ? { field: String(field) } : undefined,
     );
   }
 
   return {
-    fromYear,
-    toYear,
-    benchmarkId: query?.benchmarkId,
-    riskFreeRateBps,
+    fromYear: parsed.data.fromYear,
+    toYear: parsed.data.toYear,
+    benchmarkId: parsed.data.benchmarkId,
+    riskFreeRateBps: parsed.data.riskFreeRateBps,
   };
 }
 

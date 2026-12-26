@@ -207,4 +207,54 @@ describe("QuantitativeAnalyticsFacade", () => {
     expect(fallbackDetail.benchmark.beta).toBe(1);
     expect(fallbackDetail.benchmark.alphaBps).toBe(0);
   });
+
+  it("permite resolver benchmarkOptions independientes del subconjunto filtrado instruments en buildComparisonAnalytics", () => {
+    const benchReturns = [
+      200, 150, 100, -1200, 500, 900, 100, 120, -80, 150, 130, 110,
+    ];
+    const altReturns = benchReturns.map((r) => Math.round(r * 1.1));
+    const fundReturns = benchReturns.map((r) => r + 20);
+
+    const withDefaultBench = QuantitativeAnalyticsFacade.buildComparisonAnalytics({
+      instruments: [FUND_REF],
+      benchmarkOptions: [BENCH_REF, ALT_BENCH_REF, FUND_REF],
+      monthlyReturns: [
+        ...makeMonthlyRows(BENCH_ID, 2024, 1, benchReturns),
+        ...makeMonthlyRows(ALT_BENCH_ID, 2024, 1, altReturns),
+        ...makeMonthlyRows(FUND_ID, 2024, 1, fundReturns),
+      ],
+      riskFreeRateBps: 200,
+    });
+
+    const parsedDefault =
+      QuantitativeComparisonAnalyticsResponseSchema.parse(withDefaultBench);
+    expect(parsedDefault.rows.map((r) => r.instrument.id)).toEqual([FUND_ID]);
+    expect(parsedDefault.correlationMatrix.instrumentIds).toEqual([FUND_ID]);
+    expect(parsedDefault.benchmarkInstrumentId).toBe(BENCH_ID);
+    expect(parsedDefault.benchmarkHasMonthlyData).toBe(true);
+    expect(parsedDefault.benchmarkOptions.map((o) => o.id)).toContain(BENCH_ID);
+    expect(parsedDefault.rows[0]?.benchmark.beta).toBe(1);
+    expect(parsedDefault.crisisEpisodes).toHaveLength(1);
+
+    const withExplicitBench =
+      QuantitativeAnalyticsFacade.buildComparisonAnalytics({
+        instruments: [FUND_REF],
+        benchmarkOptions: [BENCH_REF, ALT_BENCH_REF, FUND_REF],
+        benchmarkId: ALT_BENCH_ID,
+        monthlyReturns: [
+          ...makeMonthlyRows(BENCH_ID, 2024, 1, benchReturns),
+          ...makeMonthlyRows(ALT_BENCH_ID, 2024, 1, altReturns),
+          ...makeMonthlyRows(FUND_ID, 2024, 1, fundReturns),
+        ],
+        riskFreeRateBps: 200,
+      });
+
+    expect(withExplicitBench.rows.map((r) => r.instrument.id)).toEqual([
+      FUND_ID,
+    ]);
+    expect(withExplicitBench.benchmarkInstrumentId).toBe(ALT_BENCH_ID);
+    expect(withExplicitBench.benchmarkName).toBe("S&P 500 EUR");
+    expect(withExplicitBench.benchmarkHasMonthlyData).toBe(true);
+    expect(withExplicitBench.rows[0]?.benchmark.beta).not.toBeNull();
+  });
 });

@@ -1,9 +1,6 @@
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { useId } from "react";
 import type { QuantitativeInstrumentRefDto } from "@/shared/contracts/quantitative-analytics.contract";
-import {
-  formatRiskFreeRateInput,
-  parseRiskFreeRateInput,
-} from "@/ui/components/domain/historical/quantitative/quantitative-formatters";
+import { useRiskFreeRateInput } from "@/ui/components/domain/historical/quantitative/useRiskFreeRateInput";
 import { Input } from "@/ui/components/ui/input";
 import {
   Select,
@@ -32,35 +29,7 @@ export function DetailQuantitativeControls({
 }: DetailQuantitativeControlsProps) {
   const benchmarkSelectId = useId();
   const rfInputId = useId();
-  const [rfDraft, setRfDraft] = useState<string>(() =>
-    formatRiskFreeRateInput(riskFreeRateBps),
-  );
-  const [rfError, setRfError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setRfDraft(formatRiskFreeRateInput(riskFreeRateBps));
-    setRfError(null);
-  }, [riskFreeRateBps]);
-
-  function commitRfDraft() {
-    const parsed = parseRiskFreeRateInput(rfDraft);
-    if (!parsed.ok) {
-      setRfError(parsed.error);
-      return;
-    }
-    setRfError(null);
-    setRfDraft(formatRiskFreeRateInput(parsed.bps));
-    if (parsed.bps !== riskFreeRateBps) {
-      onChangeRiskFreeRateBps(parsed.bps);
-    }
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commitRfDraft();
-    }
-  }
+  const rf = useRiskFreeRateInput(riskFreeRateBps, onChangeRiskFreeRateBps);
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -104,23 +73,20 @@ export function DetailQuantitativeControls({
             id={rfInputId}
             type="text"
             inputMode="decimal"
-            value={rfDraft}
-            onChange={(event) => {
-              setRfDraft(event.target.value);
-              if (rfError !== null) setRfError(null);
-            }}
-            onBlur={commitRfDraft}
-            onKeyDown={handleKeyDown}
+            value={rf.draft}
+            onChange={(event) => rf.handleDraftChange(event.target.value)}
+            onBlur={rf.commitDraft}
+            onKeyDown={rf.handleKeyDown}
             aria-label="Tasa libre de riesgo"
-            aria-invalid={rfError !== null ? "true" : undefined}
+            aria-invalid={rf.error !== null ? "true" : undefined}
             className="h-8 w-20 text-right text-xs font-medium tabular-nums"
           />
         </div>
       </div>
 
-      {rfError !== null && (
+      {rf.error !== null && (
         <p role="alert" className="text-xs text-negative">
-          {rfError}
+          {rf.error}
         </p>
       )}
     </div>

@@ -141,7 +141,8 @@ describe("Casos de uso cuantitativos de Watchlist (S46 — SQLite :memory:)", ()
     );
     expect(stockRow?.risk.hasSufficientMonthlyData).toBe(false);
 
-    // Filtro por type explícito NO inyecta el índice MSCI World
+    // Filtro por type explícito NO inyecta el índice MSCI World en rows,
+    // pero conserva MSCI World (y cualquier benchmarkId válido del usuario) como referencia comparativa
     const onlyFunds =
       await container.useCases.watchlist.getQuantitativeAnalytics.execute(
         USER_A,
@@ -150,6 +151,36 @@ describe("Casos de uso cuantitativos de Watchlist (S46 — SQLite :memory:)", ()
     expect(onlyFunds.rows.map((r) => r.instrument.id)).toEqual([
       fundInByIsin.id,
     ]);
+    expect(onlyFunds.correlationMatrix.instrumentIds).toEqual([
+      fundInByIsin.id,
+    ]);
+    expect(onlyFunds.benchmarkInstrumentId).toBe(msci.id);
+    expect(onlyFunds.benchmarkHasMonthlyData).toBe(true);
+    expect(onlyFunds.benchmarkOptions.map((o) => o.id)).toContain(msci.id);
+    expect(onlyFunds.rows[0]?.benchmark.beta).not.toBeNull();
+    expect(onlyFunds.crisisEpisodes.length).toBeGreaterThanOrEqual(1);
+
+    // benchmarkId explícito de un instrumento fuera del filtro type sigue siendo respetado
+    const altIndex = await container.useCases.watchlist.create.execute(USER_A, {
+      name: "S&P 500 Filtro",
+      type: "index",
+    });
+    await container.useCases.watchlist.upsertMonthlyReturns.execute(
+      USER_A,
+      altIndex.id,
+      { entries: buildMonthlyEntries(2024, SP500_18M_BPS) },
+    );
+    const fundsVsAlt =
+      await container.useCases.watchlist.getQuantitativeAnalytics.execute(
+        USER_A,
+        { type: "fund", benchmarkId: altIndex.id },
+      );
+    expect(fundsVsAlt.rows.map((r) => r.instrument.id)).toEqual([
+      fundInByIsin.id,
+    ]);
+    expect(fundsVsAlt.benchmarkInstrumentId).toBe(altIndex.id);
+    expect(fundsVsAlt.benchmarkHasMonthlyData).toBe(true);
+    expect(fundsVsAlt.rows[0]?.benchmark.beta).not.toBeNull();
 
     // Filtro not_in_portfolio excluye los dos de cartera pero conserva MSCI World
     const outside =

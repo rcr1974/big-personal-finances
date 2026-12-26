@@ -1,11 +1,11 @@
 import { CloudDownload, HelpCircle, Upload } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { useId } from "react";
 import type { QuantitativeInstrumentRefDto } from "@/shared/contracts/quantitative-analytics.contract";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import {
-  formatRiskFreeRateInput,
-  parseRiskFreeRateInput,
-} from "@/ui/components/domain/historical/quantitative/quantitative-formatters";
+  type RiskFreeRateInputController,
+  useRiskFreeRateInput,
+} from "@/ui/components/domain/historical/quantitative/useRiskFreeRateInput";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -25,44 +25,12 @@ const RF_PRESETS = [
 
 function RiskFreeRateControls({
   riskFreeRateBps,
-  onChangeRiskFreeRateBps,
-  rfError,
-  onRfErrorChange,
+  rf,
 }: {
   readonly riskFreeRateBps: number;
-  readonly onChangeRiskFreeRateBps: (bps: number) => void;
-  readonly rfError: string | null;
-  readonly onRfErrorChange: (error: string | null) => void;
+  readonly rf: RiskFreeRateInputController;
 }) {
   const rfInputId = useId();
-  const [rfDraft, setRfDraft] = useState<string>(() =>
-    formatRiskFreeRateInput(riskFreeRateBps),
-  );
-
-  useEffect(() => {
-    setRfDraft(formatRiskFreeRateInput(riskFreeRateBps));
-    onRfErrorChange(null);
-  }, [riskFreeRateBps, onRfErrorChange]);
-
-  function commitRfDraft() {
-    const parsed = parseRiskFreeRateInput(rfDraft);
-    if (!parsed.ok) {
-      onRfErrorChange(parsed.error);
-      return;
-    }
-    onRfErrorChange(null);
-    setRfDraft(formatRiskFreeRateInput(parsed.bps));
-    if (parsed.bps !== riskFreeRateBps) {
-      onChangeRiskFreeRateBps(parsed.bps);
-    }
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commitRfDraft();
-    }
-  }
 
   return (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -86,11 +54,7 @@ function RiskFreeRateControls({
               key={preset.bps}
               type="button"
               aria-pressed={isActive}
-              onClick={() => {
-                onRfErrorChange(null);
-                setRfDraft(formatRiskFreeRateInput(preset.bps));
-                onChangeRiskFreeRateBps(preset.bps);
-              }}
+              onClick={() => rf.selectPreset(preset.bps)}
               className={cn(
                 "cursor-pointer rounded-[6px] px-2.5 py-1 text-xs font-medium tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40",
                 isActive
@@ -108,17 +72,12 @@ function RiskFreeRateControls({
         id={rfInputId}
         type="text"
         inputMode="decimal"
-        value={rfDraft}
-        onChange={(event) => {
-          setRfDraft(event.target.value);
-          if (rfError !== null) {
-            onRfErrorChange(null);
-          }
-        }}
-        onBlur={commitRfDraft}
-        onKeyDown={handleKeyDown}
+        value={rf.draft}
+        onChange={(event) => rf.handleDraftChange(event.target.value)}
+        onBlur={rf.commitDraft}
+        onKeyDown={rf.handleKeyDown}
         aria-label="Tasa libre de riesgo personalizada"
-        aria-invalid={rfError !== null ? "true" : undefined}
+        aria-invalid={rf.error !== null ? "true" : undefined}
         className="h-8 w-20 text-right text-xs font-medium tabular-nums"
       />
     </div>
@@ -151,7 +110,7 @@ export function QuantitativeToolbarRow({
   onImportCsv,
 }: QuantitativeToolbarRowProps) {
   const benchmarkSelectId = useId();
-  const [rfError, setRfError] = useState<string | null>(null);
+  const rf = useRiskFreeRateInput(riskFreeRateBps, onChangeRiskFreeRateBps);
 
   return (
     <div className="space-y-3">
@@ -185,17 +144,12 @@ export function QuantitativeToolbarRow({
             </Select>
           </div>
 
-          <RiskFreeRateControls
-            riskFreeRateBps={riskFreeRateBps}
-            onChangeRiskFreeRateBps={onChangeRiskFreeRateBps}
-            rfError={rfError}
-            onRfErrorChange={setRfError}
-          />
+          <RiskFreeRateControls riskFreeRateBps={riskFreeRateBps} rf={rf} />
         </div>
 
-        {rfError !== null && (
+        {rf.error !== null && (
           <p role="alert" className="mt-1.5 text-right text-xs text-negative">
-            {rfError}
+            {rf.error}
           </p>
         )}
       </div>

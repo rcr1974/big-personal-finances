@@ -61,14 +61,11 @@ export class GetWatchlistQuantitativeAnalyticsUseCase {
         portfolioFilter: query?.portfolioFilter,
       },
     });
-    const filteredIds = new Set(filteredInstruments.map((inst) => inst.id));
-    const scopedMonthlyReturns = monthlyReturns.filter((entry) =>
-      filteredIds.has(entry.instrumentId),
-    );
 
     return QuantitativeAnalyticsFacade.buildComparisonAnalytics({
       instruments: filteredInstruments.map(toWatchlistQuantitativeRef),
-      monthlyReturns: scopedMonthlyReturns,
+      benchmarkOptions: instruments.map(toWatchlistQuantitativeRef),
+      monthlyReturns,
       benchmarkId: normalized.benchmarkId,
       fromYear: normalized.fromYear,
       toYear: normalized.toYear,

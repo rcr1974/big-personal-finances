@@ -9,27 +9,41 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { TableSkeleton } from "@/ui/components/TableSkeleton";
 import {
   buildCorrelationTooltipCopy,
+  type CorrelationTooltipCopy,
   MAX_CORRELATION_INSTRUMENTS,
   resolveDefaultCorrelationInstrumentIds,
 } from "@/ui/components/domain/historical/quantitative/correlation-heatmap.helpers";
 import { CorrelationInstrumentPicker } from "@/ui/components/domain/historical/quantitative/CorrelationInstrumentPicker";
 import { CorrelationMatrixGrid } from "@/ui/components/domain/historical/quantitative/CorrelationMatrixGrid";
 
-export interface CorrelationHeatmapCardProps {
-  readonly rows: readonly InstrumentQuantitativeRowDto[];
-  readonly matrix: CorrelationMatrixDto;
-  readonly benchmarkInstrumentId: string | null;
-  readonly isLoading: boolean;
-  readonly onImportYahoo?: (() => void) | undefined;
+function resolveActiveCorrelationTooltip(
+  activeKey: string | null,
+  visibleRows: readonly InstrumentQuantitativeRowDto[],
+  cellLookup: ReadonlyMap<string, CorrelationCellDto>,
+): CorrelationTooltipCopy | null {
+  if (activeKey === null) {
+    return null;
+  }
+  const [activeRowId, activeColId] = activeKey.split("::");
+  const activeRow = visibleRows.find((item) => item.instrument.id === activeRowId);
+  const activeCol = visibleRows.find((item) => item.instrument.id === activeColId);
+  if (activeRow === undefined || activeCol === undefined) {
+    return null;
+  }
+  const activeCell = cellLookup.get(activeKey);
+  return buildCorrelationTooltipCopy({
+    rowName: activeRow.instrument.name,
+    colName: activeCol.instrument.name,
+    correlation: activeCell?.correlation ?? null,
+    commonMonthsCount: activeCell?.commonMonthsCount ?? 0,
+    isLowSample: activeCell?.isLowSample ?? false,
+  });
 }
 
-export function CorrelationHeatmapCard({
-  rows,
-  matrix,
-  benchmarkInstrumentId,
-  isLoading,
-  onImportYahoo,
-}: CorrelationHeatmapCardProps) {
+function useCorrelationSelection(
+  rows: readonly InstrumentQuantitativeRowDto[],
+  benchmarkInstrumentId: string | null,
+) {
   const eligibleRows = useMemo(
     () => rows.filter((row) => row.risk.hasSufficientMonthlyData),
     [rows],
@@ -38,7 +52,6 @@ export function CorrelationHeatmapCard({
     resolveDefaultCorrelationInstrumentIds(rows, benchmarkInstrumentId),
   );
   const [isCustomized, setIsCustomized] = useState(false);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
 
   useEffect(() => {
     const eligibleSet = new Set(eligibleRows.map((row) => row.instrument.id));
@@ -57,30 +70,6 @@ export function CorrelationHeatmapCard({
         .filter((row): row is InstrumentQuantitativeRowDto => row !== undefined),
     [eligibleRows, selectedIds],
   );
-  const cellLookup = useMemo(
-    () =>
-      new Map<string, CorrelationCellDto>(
-        matrix.cells.map((c) => [`${c.rowInstrumentId}::${c.colInstrumentId}`, c]),
-      ),
-    [matrix.cells],
-  );
-
-  if (isLoading) return <TableSkeleton rows={4} columns={5} />;
-
-  const [activeRowId, activeColId] = activeKey?.split("::") ?? [];
-  const activeRow = visibleRows.find((item) => item.instrument.id === activeRowId);
-  const activeCol = visibleRows.find((item) => item.instrument.id === activeColId);
-  const activeCell = activeKey !== null ? cellLookup.get(activeKey) : undefined;
-  const activeTooltip =
-    activeRow !== undefined && activeCol !== undefined
-      ? buildCorrelationTooltipCopy({
-          rowName: activeRow.instrument.name,
-          colName: activeCol.instrument.name,
-          correlation: activeCell?.correlation ?? null,
-          commonMonthsCount: activeCell?.commonMonthsCount ?? 0,
-          isLowSample: activeCell?.isLowSample ?? false,
-        })
-      : null;
 
   function handleToggle(id: string) {
     setIsCustomized(true);
@@ -98,6 +87,50 @@ export function CorrelationHeatmapCard({
     setSelectedIds(resolveDefaultCorrelationInstrumentIds(rows, benchmarkInstrumentId));
   }
 
+  return {
+    eligibleRows,
+    selectedSet,
+    visibleRows,
+    isCustomized,
+    handleToggle,
+    handleRestoreDefaults,
+  };
+}
+
+export interface CorrelationHeatmapCardProps {
+  readonly rows: readonly InstrumentQuantitativeRowDto[];
+  readonly matrix: CorrelationMatrixDto;
+  readonly benchmarkInstrumentId: string | null;
+  readonly isLoading: boolean;
+  readonly onImportYahoo?: (() => void) | undefined;
+}
+
+export function CorrelationHeatmapCard({
+  rows,
+  matrix,
+  benchmarkInstrumentId,
+  isLoading,
+  onImportYahoo,
+}: CorrelationHeatmapCardProps) {
+  const selection = useCorrelationSelection(rows, benchmarkInstrumentId);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+
+  const cellLookup = useMemo(
+    () =>
+      new Map<string, CorrelationCellDto>(
+        matrix.cells.map((c) => [`${c.rowInstrumentId}::${c.colInstrumentId}`, c]),
+      ),
+    [matrix.cells],
+  );
+
+  if (isLoading) return <TableSkeleton rows={4} columns={5} />;
+
+  const activeTooltip = resolveActiveCorrelationTooltip(
+    activeKey,
+    selection.visibleRows,
+    cellLookup,
+  );
+
   return (
     <section className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-4">
@@ -110,14 +143,14 @@ export function CorrelationHeatmapCard({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          {eligibleRows.length >= 2 && (
+          {selection.eligibleRows.length >= 2 && (
             <CorrelationInstrumentPicker
-              eligibleRows={eligibleRows}
-              selectedSet={selectedSet}
+              eligibleRows={selection.eligibleRows}
+              selectedSet={selection.selectedSet}
               benchmarkInstrumentId={benchmarkInstrumentId}
-              isCustomized={isCustomized}
-              onToggle={handleToggle}
-              onRestoreDefaults={handleRestoreDefaults}
+              isCustomized={selection.isCustomized}
+              onToggle={selection.handleToggle}
+              onRestoreDefaults={selection.handleRestoreDefaults}
             />
           )}
           <div className="flex items-center gap-2 text-xs text-ink-muted tabular-nums">
@@ -128,7 +161,7 @@ export function CorrelationHeatmapCard({
         </div>
       </div>
 
-      {eligibleRows.length < 2 ? (
+      {selection.eligibleRows.length < 2 ? (
         <EmptyState
           icon={<Grid2x2 className="h-5 w-5" />}
           title="Se necesitan al menos 2 instrumentos con serie mensual"
@@ -136,17 +169,17 @@ export function CorrelationHeatmapCard({
           {...(onImportYahoo !== undefined ? { action: { label: "Importar Yahoo", onClick: onImportYahoo } } : {})}
           className="border-0 py-8 shadow-none"
         />
-      ) : visibleRows.length < 2 ? (
+      ) : selection.visibleRows.length < 2 ? (
         <EmptyState
           icon={<Grid2x2 className="h-5 w-5" />}
           title="Selecciona al menos 2 instrumentos"
           description="Usa el selector superior para mostrar al menos dos instrumentos en la matriz."
-          action={{ label: "Restaurar selección", onClick: handleRestoreDefaults }}
+          action={{ label: "Restaurar selección", onClick: selection.handleRestoreDefaults }}
           className="border-0 py-8 shadow-none"
         />
       ) : (
         <CorrelationMatrixGrid
-          visibleRows={visibleRows}
+          visibleRows={selection.visibleRows}
           cellLookup={cellLookup}
           activeKey={activeKey}
           activeTooltip={activeTooltip}

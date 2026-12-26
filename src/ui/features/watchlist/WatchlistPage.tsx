@@ -7,9 +7,8 @@ import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/Annu
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/HistoricalRangeToolbarRow";
-import { CorrelationRollingTabPanel } from "@/ui/components/domain/historical/quantitative/CorrelationRollingTabPanel";
 import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
-import { RiskBenchmarkTabPanel } from "@/ui/components/domain/historical/quantitative/RiskBenchmarkTabPanel";
+import { QuantitativeComparisonPanels } from "@/ui/components/domain/historical/quantitative/QuantitativeComparisonPanels";
 import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
 import { Button } from "@/ui/components/ui/button";
 import { useWatchlistComparisonData } from "@/ui/features/watchlist/useWatchlistComparisonData";
@@ -119,6 +118,57 @@ function WatchlistAnnualContent({
   );
 }
 
+function WatchlistPageHeader({
+  canImport,
+  onImportCsv,
+  onImportYahoo,
+  onCreateInstrument,
+}: {
+  readonly canImport: boolean;
+  readonly onImportCsv: () => void;
+  readonly onImportYahoo: () => void;
+  readonly onCreateInstrument: () => void;
+}) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="space-y-1">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+          Watchlist de instrumentos
+        </h1>
+        <p className="text-[13px] text-ink-secondary">
+          Seguimiento histórico puro en EUR (acumulación) · Independiente de tu
+          cartera
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canImport}
+          onClick={onImportCsv}
+        >
+          <Upload className="h-4 w-4" />
+          Importar CSV
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canImport}
+          onClick={onImportYahoo}
+        >
+          <CloudDownload className="h-4 w-4" />
+          Importar Yahoo
+        </Button>
+        <Button type="button" onClick={onCreateInstrument}>
+          <Plus className="h-4 w-4" />
+          Nuevo instrumento
+        </Button>
+      </div>
+    </header>
+  );
+}
+
 export function WatchlistPage() {
   const data = useWatchlistComparisonData();
   const actions = useWatchlistPageActions({
@@ -141,69 +191,22 @@ export function WatchlistPage() {
     { enabled: quant.isQuantitativeTab },
   );
 
-  const analyticsError = analyticsQuery.isError
-    ? analyticsQuery.error instanceof Error
-      ? analyticsQuery.error.message
-      : "No se pudo cargar la analítica cuantitativa de Watchlist."
-    : null;
-
   const canImport =
     data.allInstruments.length > 0 || data.hasActiveCatalogFilters;
 
-  function openYahooByInstrumentId(instrumentId?: string) {
-    const target =
-      instrumentId !== undefined
-        ? data.allInstruments.find((item) => item.id === instrumentId)
-        : undefined;
-    actions.handleOpenYahooImport(target);
-  }
-
-  function openCsvByInstrumentId(instrumentId?: string) {
-    const target =
-      instrumentId !== undefined
-        ? data.allInstruments.find((item) => item.id === instrumentId)
-        : undefined;
-    actions.handleOpenCsvImport(target);
-  }
+  const findInstrumentById = (instrumentId?: string) =>
+    instrumentId !== undefined
+      ? data.allInstruments.find((item) => item.id === instrumentId)
+      : undefined;
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Watchlist de instrumentos
-          </h1>
-          <p className="text-[13px] text-ink-secondary">
-            Seguimiento histórico puro en EUR (acumulación) · Independiente de
-            tu cartera
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!canImport}
-            onClick={() => actions.handleOpenCsvImport()}
-          >
-            <Upload className="h-4 w-4" />
-            Importar CSV
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!canImport}
-            onClick={() => actions.handleOpenYahooImport()}
-          >
-            <CloudDownload className="h-4 w-4" />
-            Importar Yahoo
-          </Button>
-          <Button type="button" onClick={actions.handleOpenCreateInstrument}>
-            <Plus className="h-4 w-4" />
-            Nuevo instrumento
-          </Button>
-        </div>
-      </header>
+      <WatchlistPageHeader
+        canImport={canImport}
+        onImportCsv={() => actions.handleOpenCsvImport()}
+        onImportYahoo={() => actions.handleOpenYahooImport()}
+        onCreateInstrument={actions.handleOpenCreateInstrument}
+      />
 
       <section
         aria-label="Filtros de la Watchlist"
@@ -270,40 +273,27 @@ export function WatchlistPage() {
             onClick: data.handleClearAllFilters,
           }}
         />
-      ) : quant.isRiskBenchmarkTab ? (
-        <RiskBenchmarkTabPanel
+      ) : quant.isQuantitativeTab ? (
+        <QuantitativeComparisonPanels
+          tabState={quant}
           data={analyticsQuery.data}
-          colorByInstrumentId={data.colorByInstrumentId}
-          isLoading={
-            analyticsQuery.isLoading && analyticsQuery.data === undefined
-          }
-          error={analyticsError}
+          isLoading={analyticsQuery.isLoading}
+          isError={analyticsQuery.isError}
+          error={analyticsQuery.error}
+          fallbackErrorMessage="No se pudo cargar la analítica cuantitativa de Watchlist."
           onRetry={() => {
             void analyticsQuery.refetch();
           }}
-          selectedBenchmarkId={quant.selectedBenchmarkId}
-          onChangeBenchmarkId={quant.setSelectedBenchmarkId}
-          riskFreeRateBps={quant.riskFreeRateBps}
-          onChangeRiskFreeRateBps={quant.setRiskFreeRateBps}
+          colorByInstrumentId={data.colorByInstrumentId}
           searchQuery={data.filters.searchQuery}
           onClearSearch={data.handleClearAllFilters}
           getInstrumentDetailPath={(id) => `/watchlist/${id}`}
-          onImportYahoo={openYahooByInstrumentId}
-          onImportCsv={openCsvByInstrumentId}
-        />
-      ) : quant.isCorrelationRollingTab ? (
-        <CorrelationRollingTabPanel
-          data={analyticsQuery.data}
-          colorByInstrumentId={data.colorByInstrumentId}
-          isLoading={
-            analyticsQuery.isLoading && analyticsQuery.data === undefined
+          onImportYahoo={(id) =>
+            actions.handleOpenYahooImport(findInstrumentById(id))
           }
-          error={analyticsError}
-          onRetry={() => {
-            void analyticsQuery.refetch();
-          }}
-          selectedBenchmarkId={quant.selectedBenchmarkId}
-          onImportYahoo={() => openYahooByInstrumentId()}
+          onImportCsv={(id) =>
+            actions.handleOpenCsvImport(findInstrumentById(id))
+          }
         />
       ) : (
         <WatchlistAnnualContent data={data} actions={actions} />

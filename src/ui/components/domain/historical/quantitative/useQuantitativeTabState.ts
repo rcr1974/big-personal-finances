@@ -36,6 +36,8 @@ export function useQuantitativeTabState() {
   };
 }
 
+export type QuantitativeTabState = ReturnType<typeof useQuantitativeTabState>;
+
 export function useQuantitativeSeriesSelection(
   rows: readonly InstrumentQuantitativeRowDto[],
   benchmarkInstrumentId: string | null,
