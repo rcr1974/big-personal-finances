@@ -163,3 +163,6 @@ export const YahooSearchQuoteTypeSchema = z.enum([
   "INDEX",
 ]);
 export type YahooSearchQuoteType = z.infer<typeof YahooSearchQuoteTypeSchema>;
+
+export const MarketRegimeSchema = z.enum(["growth", "crisis", "recovery"]);
+export type MarketRegime = z.infer<typeof MarketRegimeSchema>;
