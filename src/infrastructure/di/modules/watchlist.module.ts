@@ -6,7 +6,9 @@ import {
   DeleteWatchlistMonthlyReturnUseCase,
   EnsureWatchlistBenchmarkUseCase,
   GetWatchlistComparisonUseCase,
+  GetWatchlistDetailAnalyticsUseCase,
   GetWatchlistDetailUseCase,
+  GetWatchlistQuantitativeAnalyticsUseCase,
   ImportWatchlistCsvUseCase,
   ListWatchlistInstrumentsUseCase,
   PreviewWatchlistCsvImportUseCase,
@@ -49,6 +51,8 @@ export interface WatchlistUseCases {
   readonly deleteAnnualReturn: DeleteWatchlistAnnualReturnUseCase;
   readonly getComparison: GetWatchlistComparisonUseCase;
   readonly getDetail: GetWatchlistDetailUseCase;
+  readonly getQuantitativeAnalytics: GetWatchlistQuantitativeAnalyticsUseCase;
+  readonly getDetailAnalytics: GetWatchlistDetailAnalyticsUseCase;
   readonly upsertMonthlyReturns: UpsertWatchlistMonthlyReturnsUseCase;
   readonly deleteMonthlyReturn: DeleteWatchlistMonthlyReturnUseCase;
   readonly previewCsvImport: PreviewWatchlistCsvImportUseCase;
@@ -136,6 +140,18 @@ export function createWatchlistModule(
     ),
     getComparison: new GetWatchlistComparisonUseCase(watchlistReadDeps),
     getDetail: new GetWatchlistDetailUseCase(watchlistReadDeps),
+    getQuantitativeAnalytics: new GetWatchlistQuantitativeAnalyticsUseCase({
+      ensureWatchlistBenchmark: ensureBenchmark,
+      instrumentRepository: repos.watchlistInstruments,
+      tagRepository: repos.watchlistTags,
+      monthlyReturnRepository: repos.watchlistMonthlyReturns,
+      vehicleRepository: repos.vehicles,
+    }),
+    getDetailAnalytics: new GetWatchlistDetailAnalyticsUseCase({
+      ensureWatchlistBenchmark: ensureBenchmark,
+      instrumentRepository: repos.watchlistInstruments,
+      monthlyReturnRepository: repos.watchlistMonthlyReturns,
+    }),
     upsertMonthlyReturns: new UpsertWatchlistMonthlyReturnsUseCase(
       watchlistUnitOfWork,
       clock,

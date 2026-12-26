@@ -5,7 +5,9 @@ import {
   DeleteMonthlyReturnUseCase,
   EnsureDefaultBenchmarkUseCase,
   GetInstrumentComparisonUseCase,
+  GetInstrumentDetailAnalyticsUseCase,
   GetInstrumentDetailUseCase,
+  GetInstrumentQuantitativeAnalyticsUseCase,
   ImportInstrumentCsvUseCase,
   ListAnalysisInstrumentsUseCase,
   PreviewInstrumentCsvImportUseCase,
@@ -39,6 +41,8 @@ export interface InstrumentsUseCases {
   readonly deleteAnnualReturn: DeleteAnnualReturnUseCase;
   readonly getComparison: GetInstrumentComparisonUseCase;
   readonly getDetail: GetInstrumentDetailUseCase;
+  readonly getQuantitativeAnalytics: GetInstrumentQuantitativeAnalyticsUseCase;
+  readonly getDetailAnalytics: GetInstrumentDetailAnalyticsUseCase;
   readonly upsertMonthlyReturns: UpsertMonthlyReturnsUseCase;
   readonly deleteMonthlyReturn: DeleteMonthlyReturnUseCase;
   readonly previewCsvImport: PreviewInstrumentCsvImportUseCase;
@@ -132,6 +136,16 @@ export function createInstrumentsModule(
       repos.instrumentMonthlyReturns,
       repos.vehicles,
     ),
+    getQuantitativeAnalytics: new GetInstrumentQuantitativeAnalyticsUseCase({
+      ensureDefaultBenchmark,
+      instrumentRepository: repos.analysisInstruments,
+      monthlyReturnRepository: repos.instrumentMonthlyReturns,
+    }),
+    getDetailAnalytics: new GetInstrumentDetailAnalyticsUseCase({
+      ensureDefaultBenchmark,
+      instrumentRepository: repos.analysisInstruments,
+      monthlyReturnRepository: repos.instrumentMonthlyReturns,
+    }),
     upsertMonthlyReturns: new UpsertMonthlyReturnsUseCase(
       instrumentsUnitOfWork,
       clock,

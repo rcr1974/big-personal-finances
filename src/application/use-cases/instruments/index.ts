@@ -18,6 +18,15 @@ export {
   type GetInstrumentDetailQuery,
 } from "@/application/use-cases/instruments/GetInstrumentDetail";
 export {
+  GetInstrumentDetailAnalyticsUseCase,
+  type GetInstrumentDetailAnalyticsDeps,
+} from "@/application/use-cases/instruments/GetInstrumentDetailAnalytics";
+export {
+  GetInstrumentQuantitativeAnalyticsUseCase,
+  type GetInstrumentQuantitativeAnalyticsDeps,
+} from "@/application/use-cases/instruments/GetInstrumentQuantitativeAnalytics";
+export type { QuantitativeAnalyticsQueryInput } from "@/application/use-cases/instruments/quantitative-analytics.helpers";
+export {
   ImportInstrumentCsvUseCase,
   type ImportInstrumentCsvRepositories,
 } from "@/application/use-cases/instruments/ImportInstrumentCsv";

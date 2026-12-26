@@ -2,6 +2,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { InstrumentsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import {
+  nonEmptyQueryParam,
+  parseQuantitativeAnalyticsQuery,
+} from "@/infrastructure/http/helpers/parse-quantitative-query";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import {
@@ -25,6 +29,10 @@ import {
   UpsertMonthlyReturnsInputSchema,
   UpsertMonthlyReturnsResponseSchema,
 } from "@/shared/contracts/instruments.contract";
+import {
+  QuantitativeComparisonAnalyticsResponseSchema,
+  QuantitativeDetailAnalyticsResponseSchema,
+} from "@/shared/contracts/quantitative-analytics.contract";
 
 const InstrumentIdParamSchema = z
   .string()
@@ -35,14 +43,6 @@ const YearParamSchema = z
   .regex(/^\d{4}$/, "Año no válido")
   .transform((value) => Number(value))
   .pipe(AnalysisYearSchema);
-
-function nonEmptyQueryParam(value: string | undefined): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
 
 function registerStaticInstrumentRoutes(
   router: Hono<AppEnv>,
@@ -76,6 +76,19 @@ function registerStaticInstrumentRoutes(
     return c.json(InstrumentComparisonResponseSchema.parse(result), 200);
   });
 
+  router.get("/analytics", async (c) => {
+    const userId = c.get("userId");
+    const query = parseQuantitativeAnalyticsQuery(c);
+    const result = await useCases.getQuantitativeAnalytics.execute(
+      userId,
+      query,
+    );
+    return c.json(
+      QuantitativeComparisonAnalyticsResponseSchema.parse(result),
+      200,
+    );
+  });
+
   router.put("/annual-returns/by-year", async (c) => {
     const userId = c.get("userId");
     const input = await parseJsonBody(c, UpsertAnnualReturnsByYearInputSchema);
@@ -101,6 +114,21 @@ function registerInstrumentItemRoutes(
       year: query.year,
     });
     return c.json(InstrumentDetailResponseSchema.parse(result), 200);
+  });
+
+  router.get("/:id/analytics", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
+    const query = parseQuantitativeAnalyticsQuery(c);
+    const result = await useCases.getDetailAnalytics.execute(
+      userId,
+      instrumentId,
+      query,
+    );
+    return c.json(
+      QuantitativeDetailAnalyticsResponseSchema.parse(result),
+      200,
+    );
   });
 
   router.put("/:id/annual-returns", async (c) => {

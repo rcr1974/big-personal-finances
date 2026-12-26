@@ -9,6 +9,7 @@ import {
   BackupFileSchema,
   BackupFileV5Schema,
 } from "@/shared/contracts/backup.contract";
+import { validateQuantitativeSampleData } from "./validate-quantitative-analytics";
 
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const TEST_USER_ID = "validation-user-synthetic-5y";
@@ -685,6 +686,13 @@ async function main(): Promise<void> {
     console.log(
       `[OK] Watchlist (${wlAll.rows.length} instrumentos): inPortfolio (ISIN + directo), not_in_portfolio, 5 link providers y etiquetas es-ES OK`,
     );
+
+    // 13b. Analítica cuantitativa mensual (Spec 18)
+    await validateQuantitativeSampleData({
+      container,
+      userId: TEST_USER_ID,
+      assertNoBadNumbers,
+    });
 
     // 14. PreviewMonthlyClose + AnomalyDetector en el mes actual abierto
     const draft = await container.useCases.monthlyClose.getDraft.execute(

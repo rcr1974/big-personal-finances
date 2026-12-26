@@ -1,5 +1,11 @@
 import { ETF_MONTHLY_SERIES } from "./analysis.mjs";
 import {
+  EURO_SHORT_BOND_60M_SERIES,
+  MSCI_WORLD_60M_SERIES,
+  buildCorrelatedMonthlySeries,
+  buildEtfWorldPrefixSeries,
+} from "./quantitative-series.mjs";
+import {
   MSCI_WORLD_BENCHMARK_KEY,
   MSCI_WORLD_EUR_ANNUAL,
   deterministicUuid,
@@ -199,6 +205,27 @@ function buildWatchlistInstruments(timeline, vehIds, wlIds) {
       createdAt: monthStartIso(ymAtIdx(timeline.inactiveStartIdx)),
       updatedAt: exportedAt,
     },
+    {
+      id: wlIds.euroBondEtf,
+      name: "iShares € Govt Bond 1-3yr UCITS ETF",
+      isin: "IE00B14X4Q57",
+      ticker: "IBGS",
+      yahooTicker: "IBGS.DE",
+      morningstarId: null,
+      type: "etf",
+      assetManager: "BlackRock (iShares)",
+      terBps: 15,
+      benchmarkInstrumentId: wlIds.msciWorld,
+      benchmarkLabel: "Bloomberg Euro Aggregate 1-3Y",
+      linkedVehicleId: null,
+      benchmarkKey: null,
+      isBenchmark: false,
+      description:
+        "ETF de deuda soberana europea a corto plazo (baja volatilidad y baja correlación frente a renta variable).",
+      notes: "Candidato defensivo para amortiguar drawdowns.",
+      createdAt: monthStartIso(startYm),
+      updatedAt: exportedAt,
+    },
   ];
 }
 
@@ -324,6 +351,7 @@ function buildWatchlistLinksAndTags(exportedAt, wlIds) {
     "Índice Global",
     "Bajo Coste",
   ]);
+  pushWlTags(wlIds.euroBondEtf, ["Renta Fija", "Bajo Coste"]);
 
   return { watchlistLinks, watchlistTags };
 }
@@ -434,6 +462,35 @@ function buildWatchlistReturns(exportedAt, wlIds) {
     });
   };
 
+  const pushSeries = (instrumentId, series) => {
+    for (const row of series) {
+      pushWlMonthly(instrumentId, row.ym, row.price, row.bps, row.source);
+    }
+  };
+
+  const sp500Series = buildCorrelatedMonthlySeries({
+    baseSeries: MSCI_WORLD_60M_SERIES,
+    seedKey: "watchlist:sp500_eur",
+    beta: 1.12,
+    alphaMonthlyBps: 22,
+    noiseAmpBps: 110,
+    initialPrice: 100,
+  });
+
+  pushSeries(wlIds.msciWorld, MSCI_WORLD_60M_SERIES);
+  pushSeries(wlIds.sp500, sp500Series);
+  pushSeries(
+    wlIds.vanguardGlobal,
+    buildCorrelatedMonthlySeries({
+      baseSeries: MSCI_WORLD_60M_SERIES,
+      seedKey: "watchlist:vanguard_global",
+      beta: 0.995,
+      alphaMonthlyBps: -2,
+      noiseAmpBps: 18,
+      initialPrice: 31.4,
+    }),
+  );
+  pushSeries(wlIds.etfWorld, buildEtfWorldPrefixSeries());
   for (const row of ETF_MONTHLY_SERIES) {
     pushWlMonthly(
       wlIds.etfWorld,
@@ -443,6 +500,40 @@ function buildWatchlistReturns(exportedAt, wlIds) {
       row.ym.startsWith("2026-") ? "yahoo_finance" : "csv",
     );
   }
+  pushSeries(
+    wlIds.ftseAllWorld,
+    buildCorrelatedMonthlySeries({
+      baseSeries: MSCI_WORLD_60M_SERIES,
+      seedKey: "watchlist:vwce_candidate",
+      beta: 0.96,
+      alphaMonthlyBps: -8,
+      noiseAmpBps: 115,
+      initialPrice: 86.2,
+    }),
+  );
+  pushSeries(
+    wlIds.fidelitySp500,
+    buildCorrelatedMonthlySeries({
+      baseSeries: sp500Series,
+      seedKey: "watchlist:fidelity_sp500",
+      beta: 0.998,
+      alphaMonthlyBps: -1,
+      noiseAmpBps: 12,
+      initialPrice: 18.5,
+    }),
+  );
+  pushSeries(
+    wlIds.fundsmith,
+    buildCorrelatedMonthlySeries({
+      baseSeries: MSCI_WORLD_60M_SERIES,
+      seedKey: "watchlist:fundsmith",
+      beta: 0.82,
+      alphaMonthlyBps: -18,
+      noiseAmpBps: 210,
+      initialPrice: 52.0,
+    }),
+  );
+  pushSeries(wlIds.euroBondEtf, EURO_SHORT_BOND_60M_SERIES);
   for (const [ym, price, bps] of [
     ["2026-01", "412.50", null],
     ["2026-02", "424.875", null],
@@ -466,6 +557,7 @@ export function buildSyntheticWatchlist({ timeline, vehIds }) {
     fundsmith: deterministicUuid("watchlist:fundsmith_no_links_tags"),
     microsoft: deterministicUuid("watchlist:microsoft_stock"),
     pensionCandidate: deterministicUuid("watchlist:pension_candidate"),
+    euroBondEtf: deterministicUuid("watchlist:euro_bond_1_3y_etf"),
   };
 
   const watchlistInstruments = buildWatchlistInstruments(
