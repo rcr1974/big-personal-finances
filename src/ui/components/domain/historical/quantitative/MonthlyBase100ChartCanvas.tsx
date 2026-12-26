@@ -89,6 +89,7 @@ export interface MonthlyBase100ChartCanvasProps {
   readonly showRegimeBands: boolean;
   readonly benchmarkInstrumentId: string | null;
   readonly colorByInstrumentId: ReadonlyMap<string, string>;
+  readonly dashedBenchmark?: boolean | undefined;
 }
 
 export function MonthlyBase100ChartCanvas({
@@ -98,6 +99,7 @@ export function MonthlyBase100ChartCanvas({
   showRegimeBands,
   benchmarkInstrumentId,
   colorByInstrumentId,
+  dashedBenchmark = false,
 }: MonthlyBase100ChartCanvasProps) {
   const chartData = useMemo<Base100Datum[]>(() => {
     const seriesLookup = new Map<string, Map<string, number>>();
@@ -206,7 +208,8 @@ export function MonthlyBase100ChartCanvas({
                 dataKey={row.instrument.id}
                 name={row.instrument.name}
                 stroke={color}
-                strokeWidth={isBm ? 2.5 : 1.75}
+                strokeWidth={isBm ? 2.25 : 2}
+                {...(isBm && dashedBenchmark ? { strokeDasharray: "4 4" } : {})}
                 connectNulls={false}
                 dot={false}
                 activeDot={{

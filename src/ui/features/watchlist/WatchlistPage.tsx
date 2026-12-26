@@ -1,4 +1,4 @@
-import { Bookmark, CloudDownload, Grid2x2, Plus, Upload } from "lucide-react";
+import { Bookmark, CloudDownload, Plus, Upload } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useWatchlistQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
@@ -7,6 +7,7 @@ import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/Annu
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
 import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/HistoricalRangeToolbarRow";
+import { CorrelationRollingTabPanel } from "@/ui/components/domain/historical/quantitative/CorrelationRollingTabPanel";
 import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
 import { RiskBenchmarkTabPanel } from "@/ui/components/domain/historical/quantitative/RiskBenchmarkTabPanel";
 import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
@@ -137,7 +138,7 @@ export function WatchlistPage() {
       tag: data.selectedTag,
       portfolioFilter: data.portfolioFilter,
     },
-    { enabled: quant.isRiskBenchmarkTab },
+    { enabled: quant.isQuantitativeTab },
   );
 
   const analyticsError = analyticsQuery.isError
@@ -291,10 +292,18 @@ export function WatchlistPage() {
           onImportCsv={openCsvByInstrumentId}
         />
       ) : quant.isCorrelationRollingTab ? (
-        <EmptyState
-          icon={<Grid2x2 className="h-5 w-5" />}
-          title="Correlación y Rolling Returns"
-          description="La matriz de correlación mensual (-1 a +1) y los retornos móviles 3A/5A estarán disponibles en la sesión S48."
+        <CorrelationRollingTabPanel
+          data={analyticsQuery.data}
+          colorByInstrumentId={data.colorByInstrumentId}
+          isLoading={
+            analyticsQuery.isLoading && analyticsQuery.data === undefined
+          }
+          error={analyticsError}
+          onRetry={() => {
+            void analyticsQuery.refetch();
+          }}
+          selectedBenchmarkId={quant.selectedBenchmarkId}
+          onImportYahoo={() => openYahooByInstrumentId()}
         />
       ) : (
         <WatchlistAnnualContent data={data} actions={actions} />

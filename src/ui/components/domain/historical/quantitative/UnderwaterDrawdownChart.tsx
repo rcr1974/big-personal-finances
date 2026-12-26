@@ -1,5 +1,5 @@
 import { TrendingDown } from "lucide-react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import {
   CartesianGrid,
   Line,
@@ -62,6 +62,10 @@ function UnderwaterTooltipContent({
 }
 
 export interface UnderwaterDrawdownChartProps {
+  readonly title?: string | undefined;
+  readonly subtitle?: string | undefined;
+  readonly headerAction?: ReactNode | undefined;
+  readonly dashedBenchmark?: boolean | undefined;
   readonly monthsTimeline: readonly string[];
   readonly selectedRows: readonly InstrumentQuantitativeRowDto[];
   readonly benchmarkInstrumentId: string | null;
@@ -70,6 +74,10 @@ export interface UnderwaterDrawdownChartProps {
 }
 
 export function UnderwaterDrawdownChart({
+  title,
+  subtitle,
+  headerAction,
+  dashedBenchmark = false,
   monthsTimeline,
   selectedRows,
   benchmarkInstrumentId,
@@ -99,8 +107,12 @@ export function UnderwaterDrawdownChart({
 
   return (
     <ChartCard
-      title="Drawdown comparativo (Underwater)"
-      subtitle="Caída porcentual desde el máximo histórico anterior dentro del periodo seleccionado"
+      title={title ?? "Drawdown comparativo (Underwater)"}
+      subtitle={
+        subtitle ??
+        "Caída porcentual desde el máximo histórico anterior dentro del periodo seleccionado"
+      }
+      {...(headerAction !== undefined ? { headerAction } : {})}
       heightClass="h-64"
       isLoading={isLoading}
       isEmpty={isEmpty}
@@ -173,7 +185,8 @@ export function UnderwaterDrawdownChart({
                 dataKey={row.instrument.id}
                 name={row.instrument.name}
                 stroke={color}
-                strokeWidth={isBm ? 2.25 : 1.75}
+                strokeWidth={isBm ? 2 : 1.75}
+                {...(isBm && dashedBenchmark ? { strokeDasharray: "4 4" } : {})}
                 connectNulls={false}
                 dot={false}
                 activeDot={{

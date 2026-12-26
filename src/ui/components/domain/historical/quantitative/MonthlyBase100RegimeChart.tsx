@@ -1,5 +1,5 @@
 import { LineChart as LineChartIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type {
   InstrumentQuantitativeRowDto,
   RegimeBandDto,
@@ -57,6 +57,8 @@ function RegimeBandsHeaderControls({
 }
 
 export interface MonthlyBase100RegimeChartProps {
+  readonly title?: string | undefined;
+  readonly subtitle?: string | undefined;
   readonly monthsTimeline: readonly string[];
   readonly fromMonth: string | null;
   readonly eligibleRows: readonly InstrumentQuantitativeRowDto[];
@@ -67,13 +69,18 @@ export interface MonthlyBase100RegimeChartProps {
   readonly benchmarkHasMonthlyData: boolean;
   readonly colorByInstrumentId: ReadonlyMap<string, string>;
   readonly isLoading: boolean;
-  readonly onToggleSeries: (instrumentId: string) => void;
-  readonly onRemoveSeries: (instrumentId: string) => void;
-  readonly onRestoreDefaults: () => void;
+  readonly hideSeriesControls?: boolean | undefined;
+  readonly dashedBenchmark?: boolean | undefined;
+  readonly headerAction?: ReactNode | undefined;
+  readonly onToggleSeries?: ((instrumentId: string) => void) | undefined;
+  readonly onRemoveSeries?: ((instrumentId: string) => void) | undefined;
+  readonly onRestoreDefaults?: (() => void) | undefined;
   readonly onImportYahoo?: (() => void) | undefined;
 }
 
 export function MonthlyBase100RegimeChart({
+  title,
+  subtitle: customSubtitle,
   monthsTimeline,
   fromMonth,
   eligibleRows,
@@ -84,6 +91,9 @@ export function MonthlyBase100RegimeChart({
   benchmarkHasMonthlyData,
   colorByInstrumentId,
   isLoading,
+  hideSeriesControls = false,
+  dashedBenchmark = false,
+  headerAction,
   onToggleSeries,
   onRemoveSeries,
   onRestoreDefaults,
@@ -92,9 +102,10 @@ export function MonthlyBase100RegimeChart({
   const [showRegimeBands, setShowRegimeBands] = useState(true);
 
   const subtitle =
-    fromMonth !== null
+    customSubtitle ??
+    (fromMonth !== null
       ? `Rentabilidad acumulada comparada desde inicio del rango (Base 100 = ${formatMonthYearLabel(fromMonth)})`
-      : "Rentabilidad acumulada comparada sobre series mensuales EUR";
+      : "Rentabilidad acumulada comparada sobre series mensuales EUR");
 
   const isEmpty =
     !isLoading && (monthsTimeline.length === 0 || eligibleRows.length === 0);
@@ -102,7 +113,7 @@ export function MonthlyBase100RegimeChart({
 
   return (
     <ChartCard
-      title="Evolución Base 100 mensual y regímenes de mercado"
+      title={title ?? "Evolución Base 100 mensual y regímenes de mercado"}
       subtitle={subtitle}
       heightClass={isLoading ? "h-72" : "h-auto"}
       isLoading={isLoading}
@@ -119,56 +130,64 @@ export function MonthlyBase100RegimeChart({
         />
       }
       headerAction={
-        <RegimeBandsHeaderControls
-          checked={showRegimeBands && canShowBands}
-          disabled={!canShowBands}
-          onCheckedChange={setShowRegimeBands}
-        />
+        headerAction ?? (
+          <RegimeBandsHeaderControls
+            checked={showRegimeBands && canShowBands}
+            disabled={!canShowBands}
+            onCheckedChange={setShowRegimeBands}
+          />
+        )
       }
     >
       <div className="space-y-4">
-        <div
-          className="flex flex-wrap items-center gap-2"
-          aria-label="Series visibles en analítica mensual"
-        >
-          {selectedRows.map((row) => {
-            const isBm = row.instrument.id === benchmarkInstrumentId;
-            return (
-              <HistoricalSeriesChip
-                key={row.instrument.id}
-                name={row.instrument.name}
-                isBenchmark={isBm}
-                color={
-                  colorByInstrumentId.get(row.instrument.id) ??
-                  "var(--color-series-1)"
-                }
-                benchmarkSuffix="(Benchmark)"
-                indicatorVariant={isBm ? "line" : "dot"}
-                removeActionLabel={`Quitar ${row.instrument.name}`}
-                onRemove={() => onRemoveSeries(row.instrument.id)}
-              />
-            );
-          })}
+        {!hideSeriesControls && (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            aria-label="Series visibles en analítica mensual"
+          >
+            {selectedRows.map((row) => {
+              const isBm = row.instrument.id === benchmarkInstrumentId;
+              return (
+                <HistoricalSeriesChip
+                  key={row.instrument.id}
+                  name={row.instrument.name}
+                  isBenchmark={isBm}
+                  color={
+                    colorByInstrumentId.get(row.instrument.id) ??
+                    "var(--color-series-1)"
+                  }
+                  benchmarkSuffix="(Benchmark)"
+                  indicatorVariant={isBm ? "line" : "dot"}
+                  removeActionLabel={`Quitar ${row.instrument.name}`}
+                  onRemove={() => onRemoveSeries?.(row.instrument.id)}
+                />
+              );
+            })}
 
-          <QuantitativeSeriesPickerPopover
-            eligibleRows={eligibleRows}
-            selectedSet={selectedSet}
-            selectedCount={selectedRows.length}
-            benchmarkInstrumentId={benchmarkInstrumentId}
-            colorByInstrumentId={colorByInstrumentId}
-            onToggle={onToggleSeries}
-          />
-        </div>
+            <QuantitativeSeriesPickerPopover
+              eligibleRows={eligibleRows}
+              selectedSet={selectedSet}
+              selectedCount={selectedRows.length}
+              benchmarkInstrumentId={benchmarkInstrumentId}
+              colorByInstrumentId={colorByInstrumentId}
+              onToggle={(id) => onToggleSeries?.(id)}
+            />
+          </div>
+        )}
 
         {selectedRows.length === 0 ? (
           <EmptyState
             icon={<LineChartIcon className="h-5 w-5" />}
             title="Ninguna serie seleccionada"
             description="Selecciona al menos un instrumento con serie mensual para visualizar la evolución."
-            action={{
-              label: "Restaurar selección",
-              onClick: onRestoreDefaults,
-            }}
+            {...(onRestoreDefaults !== undefined
+              ? {
+                  action: {
+                    label: "Restaurar selección",
+                    onClick: onRestoreDefaults,
+                  },
+                }
+              : {})}
             className="border-0 py-8 shadow-none"
           />
         ) : (
@@ -179,6 +198,7 @@ export function MonthlyBase100RegimeChart({
             showRegimeBands={showRegimeBands && canShowBands}
             benchmarkInstrumentId={benchmarkInstrumentId}
             colorByInstrumentId={colorByInstrumentId}
+            dashedBenchmark={dashedBenchmark}
           />
         )}
       </div>

@@ -21,10 +21,10 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 |---|---|
 | `AGENTS.md` | Guardrails obligatorios, árbol de carpetas, fronteras ESLint, TDD y `pnpm verify`. |
 | `docs/architecture.md` | Arquitectura hexagonal, flujo de datos, decisiones técnicas (ADRs) y estrategia de testing. |
-| `docs/blueprint.md` | Roadmap de las 18 Specs / 43 sesiones (`S01`–`S43`), glosario único de las 16 tablas, enums y mapa REST. |
+| `docs/blueprint.md` | Roadmap de las 19 Specs / 48 sesiones (`S01`–`S48`), glosario único de las 16 tablas, enums y mapa REST. |
 | `docs/design/design.md` | Sistema de diseño (*Minimalismo Suave*), tokens Tailwind v4, reglas Recharts y arquitectura UI de 3 niveles. |
-| `docs/design/screens/` | 18 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `18-yahoo-monthly-batch.png`). |
-| `docs/specs/00..17-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
+| `docs/design/screens/` | 22 capturas de referencia visual de Google Stitch (`01-dashboard.png` a `22-yahoo-ticker-search.png`). |
+| `docs/specs/00..18-*.md` | Especificaciones ejecutables por corte vertical con contratos Zod, plan por capas y plan TDD. |
 | `docs/sample-data/synthetic-5y.backup.json` | Copia de seguridad sintética de 5 años (`schemaVersion: 5`) lista para importar y probar toda la app. |
 
 ---
@@ -43,12 +43,13 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 - **Análisis histórico de Cartera (`Specs 12–14`):** seguimiento del *track record* histórico puro de los vehículos presentes en Cartera e índices de referencia (con **MSCI World EUR Acumulación** precargado `2001–2025`), comparador anual tipo Excel con edición inline, gráficas comparativas (barras y líneas), detalle mensual por año y carga manual o desde CSV con ayuda de formato (Investing.com ES y Yahoo Finance `Adj Close`), 100 % aislado del patrimonio personal.
 - **Watchlist de instrumentos (`Specs 14–15`):** catálogo desacoplado para seguimiento histórico de fondos, ETF, acciones, planes de pensiones e índices (estén o no en cartera) con ficha enriquecida (ISIN, ticker, ID Morningstar, gestora, TER, benchmark, descripción, notas, etiquetas personales y enlaces seguros `https://`), mismas gráficas/tablas comparativas que Análisis con filtros por categoría/etiqueta/cartera, importación CSV y copia atómica de históricos hacia Análisis cuando el vehículo forma parte de la Cartera.
 - **Carga histórica y mensual bajo demanda desde Yahoo Finance (`Spec 17`):** consulta explícita en 2 fases (*Consultar y previsualizar → Seleccionar e integrar*) mediante `yahoo-finance2` en el backend para importar históricos por rango (mensual o anual) y actualizaciones mensuales en lote entre Análisis y Watchlist, usando el último día hábil con cierre ajustado (`Adj Close`), detección explícita de conflictos contra BD, aviso no bloqueante ante divisas ≠ `EUR` y separación limpia entre **ISIN** (tablas) y **Ticker Yahoo Finance** (formularios y fichas de detalle), 100 % aislado del patrimonio personal.
+- **Analítica cuantitativa avanzada y buscador asistido de Ticker Yahoo (`Spec 18`):** motor cuantitativo 100 % local en memoria sobre las series mensuales de `/analysis` y `/watchlist` (Drawdown *underwater* y recuperación, detección de regímenes y episodios de crisis `DD ≤ -10%`, Volatilidad, Sharpe, Sortino, Calmar con `Rf` configurable al vuelo, Beta, Alpha de Jensen, `R²`, Upside/Downside Capture Morningstar, Rolling Returns consecutivos `3A / 5A` y Matriz de correlación `-1..+1` hasta 12 instrumentos), junto al buscador asistido bajo demanda por ISIN o nombre priorizando cotizaciones en `EUR` y bolsas europeas (`YahooTickerSearchPopover`), sin alterar el patrimonio personal ni añadir tablas SQLite.
 
 ### Fuera de alcance (Prohibido implementar por iniciativa propia)
 - Categorización granular de gastos ticket a ticket o presupuestos por subcategorías (supermercado, ocio, etc.).
 - Conexión bancaria automática (Open Banking / PSD2) o importación automática de extractos CSV/Excel bancarios (la carga CSV manual de series históricas de instrumentos de Spec 13 sí está soportada de forma offline).
-- Descarga automática en segundo plano / *polling* de cotizaciones en tiempo real, modificación automática de valoraciones patrimoniales, scraping HTML o cálculo fiscal (IRPF, FIFO, plusvalías). (La consulta puntual **bajo demanda** a Yahoo Finance de Spec 17 opera únicamente sobre históricos puros de Análisis y Watchlist).
-- Cálculo financiero personal avanzado de TIR / MWRR / TWRR / Sharpe o drawdown intranual a partir de datos anuales.
+- Descarga automática en segundo plano / *polling* de cotizaciones en tiempo real, búsqueda automática tecla a tecla contra Yahoo Finance, modificación automática de valoraciones patrimoniales, scraping HTML o cálculo fiscal (IRPF, FIFO, plusvalías). (Las consultas puntuales **bajo demanda** a Yahoo Finance de Specs 17–18 operan únicamente sobre históricos puros y búsqueda de tickers en Análisis, Watchlist y formularios).
+- Cálculo de TIR / MWRR / TWRR / Sharpe / Beta / Drawdown sobre el **patrimonio personal** (cuentas, cartera o valoraciones) o aproximaciones intranuales a partir de datos exclusivamente anuales (la analítica cuantitativa de Spec 18 opera estrictamente sobre las series mensuales de `/analysis` y `/watchlist`).
 - Multi-divisa (moneda única `EUR` e interfaz 100% en `es-ES`).
 - Autenticación remota, nube o empaquetado nativo Tauri/Electron (preparado arquitectónicamente vía `userId` y puertos `async`, pero fuera de esta versión).
 

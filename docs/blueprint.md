@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`17` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`18` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S43`)** | Mapa de las 18 Specs, sesiones y capturas Stitch | `L18–L44` |
-| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L45–L60` |
-| **3. Glosario de las 16 Tablas SQLite** | `accounts` (`3.1`) → `bucket_targets` (`3.16`) | `L61–L307` |
-| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L308–L335` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L336–L434` |
-| **6. Contratos de Series Históricas** | Las 8 gráficas Recharts y contratos de series | `L435–fin` |
+| **1. Roadmap de Specs (`S01`–`S48`)** | Mapa de las 19 Specs, sesiones y capturas Stitch | `L18–L45` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L46–L61` |
+| **3. Glosario de las 16 Tablas SQLite** | `accounts` (`3.1`) → `bucket_targets` (`3.16`) | `L62–L308` |
+| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L309–L338` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L339–L442` |
+| **6. Contratos de Series Históricas** | Las 12 gráficas Recharts y contratos de series | `L443–fin` |
 
 ---
 
-## 1. Roadmap de las 18 Specs y Plan de Sesiones Híbridas (`S01`–`S43`)
+## 1. Roadmap de las 19 Specs y Plan de Sesiones Híbridas (`S01`–`S48`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16` y `17` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17` y `18` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -39,6 +39,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **15** | `15-watchlist-monthly-and-sync.md` | `S35` (A1), `S36` (A2), `S37` (B) | **A1:** `watchlist_monthly_returns`, soporte `Adj Close` (Yahoo Finance) en parser CSV, CSV 2 fases y copia atómica `POST /api/watchlist/:id/copy-to-analysis`. **A2:** Backup `schemaVersion: 3` (15 tablas, retrocompatible `v1`/`v2`), Reset y Demo con Watchlist. **B:** Promoción mensual/CSV a `domain/historical/`, `/watchlist/:id`, modal copia a Análisis y E2E Playwright. | `12-watchlist-detail-and-copy.png`, `10-import-csv-instrument-analisis.png`, `09-mensual-instrument-analysis.png` |
 | **16** | `16-patrimonial-buckets.md` | `S38` (A1), `S39` (A2), `S40` (B) | **A1:** `bucket_key` + `kid_risk_level` (`0–7`) en `accounts`/`vehicles`, tabla `bucket_targets`, `UpdateBucketTargets` (`Σ = 100%`) y `BulkAssignBuckets`. **A2:** Motor `BucketsCalculator` (estado, rebalanceo, KID ponderado, tabla anual YTD + histórico Modified Dietz en `BigInt`), `GET /api/buckets`, Backup `schemaVersion: 4` (16 tablas, retrocompatible `v1`/`v2`/`v3`), Reset y Demo. **B:** `KidRiskSelector` Nivel 2a, `/buckets` (4 KPIs, tabla expandible, Gráfica 8, tabla anual, drawers objetivos/asignación), formularios Cuentas/Vehículos y E2E Playwright. | `14-patrimonial-buckets.png`, `15-bucket-targets-drawer.png`, `16-bucket-assign-and-kid-drawer.png` |
 | **17** | `17-yahoo-finance-market-data.md` | `S41` (A1), `S42` (A2), `S43` (B) | **A1:** Columna `yahoo_ticker` en `vehicles`/`analysis_instruments`/`watchlist_instruments`, `ReturnSource += yahoo_finance`, puerto `MarketDataProvider`, `MarketHistoryAggregator` (último día hábil, `BigInt`, conflictos, control EUR) y adaptador `yahoo-finance2` v4.1.0 + `FakeMarketDataProvider`. **A2:** Casos de uso `Preview/Apply` rango y lote mensual, `/api/market-data/yahoo/*`, Backup `schemaVersion: 5` (retrocompatible `v1`–`v4`), Demo y `sample-data`. **B:** Separación ISIN (tablas) vs. Ticker Yahoo (formularios/detalles), modal `YahooMarketDataDialog` Nivel 2b, Doc-Sync y E2E Playwright. | `17-yahoo-range-import.png`, `18-yahoo-monthly-batch.png` |
+| **18** | `18-quantitative-analytics-and-ticker-search.md` | `S44` (A1), `S45` (A2), `S46` (A3), `S47` (B1), `S48` (B2) | **A1:** Buscador asistido `GET /api/market-data/yahoo/search` (`MarketDataProvider.searchSymbols` + `YahooSymbolRanker` priorizando EUR/bolsas europeas). **A2:** Motor cuantitativo puro en memoria (`MonthlyReturnSeriesResolver`, `DrawdownCalculator`, `RiskMetricsCalculator`, `BenchmarkRegressionCalculator`, `RollingReturnsCalculator`, `CorrelationMatrixCalculator`, `QuantitativeAnalyticsFacade`). **A3:** Casos de uso y endpoints `*/analytics` + `sample-data` 5 años con series mensuales y crisis. **B1:** `YahooTickerSearchPopover` Nivel 2b y pestaña «Riesgo y Benchmark» (Gráficas 9 y 10). **B2:** Pestaña «Correlación y Rolling» (Gráficas 11 y 12), pestaña «Análisis cuantitativo» en detalle, Doc-Sync y E2E Playwright. | `19-analysis-risk-benchmark.png`, `20-analysis-correlation-rolling.png`, `21-instrument-detail-quantitative.png`, `22-yahoo-ticker-search.png` |
 
 ---
 
@@ -330,6 +331,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `MarketDataScope` | `analysis`, `watchlist` | Análisis (Cartera), Watchlist |
 | `MarketDataGranularity` | `monthly`, `annual` | Mensual, Anual |
 | `MarketDataPreviewRowStatus` | `new`, `conflict`, `no_data`, `error` | Nuevo, Conflicto, Sin datos, Error |
+| `MarketRegime` | `growth`, `crisis`, `recovery` | Crecimiento, Crisis, Recuperación |
+| `YahooSearchQuoteType` | `EQUITY`, `ETF`, `MUTUALFUND`, `INDEX` | Acción, ETF, Fondo, Índice |
 
 ---
 
@@ -429,10 +432,15 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **17** | `POST /api/market-data/yahoo/range/apply` | `ApplyYahooHistoricalRange` | Integra atómicamente (`UnitOfWork`) solo las filas seleccionadas con `source = "yahoo_finance"`, opción `replaceAll` y guardado opcional de `yahooTicker`. |
 | **17** | `POST /api/market-data/yahoo/monthly-batch/preview` | `PreviewYahooMonthlyBatch` | Consulta en lote (`1..50` ítems entre Análisis y Watchlist) para un `YYYY-MM` con deduplicación por ticker y aislamiento de errores fila a fila. |
 | **17** | `POST /api/market-data/yahoo/monthly-batch/apply` | `ApplyYahooMonthlyBatch` | Persiste atómicamente (`UnitOfWork`) las filas seleccionadas en `instrument_monthly_returns` y `watchlist_monthly_returns` + tickers modificados. |
+| **18** | `GET /api/market-data/yahoo/search` | `SearchYahooSymbols` | `?q=` (`2..80` chars, anti-URL/inyección); consulta bajo demanda Yahoo + batch `quote()` top 8 con degradación elegante y ranking `EUR` / bolsas europeas. |
+| **18** | `GET /api/instruments/analytics` | `GetInstrumentQuantitativeAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; Riesgo, Benchmark, Regímenes, Crisis, Rolling 3A/5A y Correlación en `/analysis`). |
+| **18** | `GET /api/instruments/:id/analytics` | `GetInstrumentDetailAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; detalle cuantitativo individual de `/analysis/:id`). |
+| **18** | `GET /api/watchlist/analytics` | `GetWatchlistQuantitativeAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=&type=&tag=&portfolioFilter=` (100 % local/offline; comparativa cuantitativa en `/watchlist`). |
+| **18** | `GET /api/watchlist/:id/analytics` | `GetWatchlistDetailAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; detalle cuantitativo individual de `/watchlist/:id`, priorizando `benchmarkInstrumentId`). |
 
 ---
 
-## 6. Contratos de Series Históricas (8 Gráficas Recharts)
+## 6. Contratos de Series Históricas (12 Gráficas Recharts)
 
 Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` o `year` ascendente) sin rellenar ceros ni interpolar datos ausentes (`null` → `N/D`). El selector de rango (`6m` / `1y` / `all` en patrimonio; `5A` / `10A` / `Todo` / rango personalizado en análisis) se aplica sobre la serie disponible.
 
@@ -452,3 +460,11 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
    `selectedYearSeries: Array<{ month, yearMonth, closePrice, storedReturnBps, effectiveReturnBps, returnOrigin, source }>` — barras mensuales `% var.` con conmutador a serie de precio `Último` (`EmptyState` si el año carece de precios de cierre) y resumen anual (`summary`: `yearsWithData`, `positiveYearsCount`, `cagrBps`, `bestYear`, `worstYear`, `positiveYearsRatio`).
 8. **Gráfica 8 — Distribución Real vs. Objetivo por Cubo (`Spec 16`, en `GET /api/buckets`):**
    `buckets: Array<{ bucketKey, shortLabel, actualBps, targetBps, toleranceBps, deviationBps, actualValueCents, targetValueCents }>` — barras agrupadas comparando asignación real frente a objetivo para los 4 cubos patrimoniales, con conmutador `Porcentaje (%) | Importe (€)` y tooltip con desviación y banda de tolerancia.
+9. **Gráfica 9 — Evolución Base 100 mensual y regímenes de mercado (`Spec 18`, en `GET /api/instruments/analytics`, `/api/watchlist/analytics` y detalle `/:id/analytics`):**
+   `monthsTimeline` + `rows[].monthlySeries: Array<{ yearMonth, base100, drawdownBps }>` + `regimeBands: Array<{ regime, fromMonth, toMonth }>` — líneas Base 100 mensuales hasta 6 series (2 series en detalle) con bandas de fondo `<ReferenceArea>` (`crisis` / `recovery`, umbral `DD ≤ -10%`).
+10. **Gráfica 10 — Drawdown comparativo (Underwater) (`Spec 18`, mismos endpoints `/analytics`):**
+    Curvas *underwater* `drawdownBps <= 0` desde el máximo acumulado previo para hasta 6 series en comparativa o 2 series (*Instrumento vs. Benchmark*) en detalle individual.
+11. **Gráfica 11 — Matriz de correlación mensual (-1 a +1) (`Spec 18`, en `/analysis` y `/watchlist`):**
+    `correlationMatrix: { instrumentIds, cells: Array<{ rowInstrumentId, colInstrumentId, correlation, commonMonthsCount, isLowSample }> }` — heatmap cuadrado hasta 12 instrumentos (diagonal `1,00`, `N/D` si `< 12` meses comunes, aviso si `< 24` meses comunes).
+12. **Gráfica 12 — Retornos móviles anualizados (Rolling Returns 3A / 5A) (`Spec 18`, en comparativa y detalle):**
+    `rolling3y` (`36` m) y `rolling5y` (`60` m) con `points: Array<{ endMonth, cagrBps }>`, `windowsCount`, `worst`, `medianBps`, `best` y `positiveWindowsRatio`, estrictamente en ventanas consecutivas sin huecos.
