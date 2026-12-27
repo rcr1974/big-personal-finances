@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import type { ProfileEnrichFieldKey } from "@/shared/contracts/enums.contract";
 import type { WatchlistProfileProposedPatchDto } from "@/shared/contracts/profile-enrichment.contract";
@@ -26,6 +26,85 @@ export interface UseWatchlistFormDrawerOptions {
   readonly onSubmit: (
     values: CreateWatchlistInstrumentInput,
   ) => Promise<void> | void;
+}
+
+function useWatchlistFormLifecycle(params: {
+  readonly open: boolean;
+  readonly instrument: WatchlistInstrumentDto | null;
+  readonly defaultBenchmarkId: string | null;
+  readonly isIndexType: boolean;
+  readonly form: UseFormReturn<WatchlistFormValues>;
+  readonly onResetDialogs: () => void;
+}) {
+  const {
+    open,
+    instrument,
+    defaultBenchmarkId,
+    isIndexType,
+    form,
+    onResetDialogs,
+  } = params;
+  const { reset, getValues, setValue, formState } = form;
+
+  const defaultBenchmarkIdRef = useRef<string | null>(defaultBenchmarkId);
+  defaultBenchmarkIdRef.current = defaultBenchmarkId;
+
+  useEffect(() => {
+    if (open) {
+      reset(
+        getWatchlistFormDefaults(instrument, defaultBenchmarkIdRef.current),
+      );
+      onResetDialogs();
+    }
+  }, [open, instrument, reset, onResetDialogs]);
+
+  useEffect(() => {
+    if (
+      open &&
+      instrument === null &&
+      defaultBenchmarkId !== null &&
+      getValues("benchmarkInstrumentId") === NO_SELECTION &&
+      !formState.dirtyFields.benchmarkInstrumentId
+    ) {
+      setValue("benchmarkInstrumentId", defaultBenchmarkId, {
+        shouldValidate: false,
+        shouldDirty: false,
+      });
+    }
+  }, [
+    open,
+    instrument,
+    defaultBenchmarkId,
+    getValues,
+    setValue,
+    formState.dirtyFields.benchmarkInstrumentId,
+  ]);
+
+  useEffect(() => {
+    if (isIndexType) {
+      setValue("linkedVehicleId", NO_SELECTION, { shouldValidate: false });
+    }
+  }, [isIndexType, setValue]);
+}
+
+function applyProfilePatchToForm(
+  setValue: UseFormReturn<WatchlistFormValues>["setValue"],
+  selectedKeys: ReadonlySet<ProfileEnrichFieldKey>,
+  proposedPatch: WatchlistProfileProposedPatchDto,
+): void {
+  const patch = buildSelectedProfileFormPatch(selectedKeys, proposedPatch);
+  const entries = Object.entries(patch) as Array<
+    [keyof typeof patch, string | undefined]
+  >;
+  for (const [key, value] of entries) {
+    if (value !== undefined) {
+      setValue(key, value, { shouldValidate: true, shouldDirty: true });
+    }
+  }
+  const count = selectedKeys.size;
+  toast.success(
+    `${count} ${count === 1 ? "campo aplicado" : "campos aplicados"} al formulario. Revisa y guarda la ficha.`,
+  );
 }
 
 export function useWatchlistFormDrawer({
@@ -59,75 +138,24 @@ export function useWatchlistFormDrawer({
     resolver: zodResolver(WatchlistFormSchema),
     defaultValues: getWatchlistFormDefaults(instrument, defaultBenchmarkId),
   });
-  const { reset, getValues, setValue, formState } = form;
 
-  const defaultBenchmarkIdRef = useRef<string | null>(defaultBenchmarkId);
-  defaultBenchmarkIdRef.current = defaultBenchmarkId;
+  const isIndexType = form.watch("type") === "index";
+  const closeYahooProfile = useMemo(() => () => setYahooProfileOpen(false), []);
 
-  useEffect(() => {
-    if (open) {
-      reset(
-        getWatchlistFormDefaults(instrument, defaultBenchmarkIdRef.current),
-      );
-      setYahooProfileOpen(false);
-    }
-  }, [open, instrument, reset]);
-
-  useEffect(() => {
-    if (
-      open &&
-      instrument === null &&
-      defaultBenchmarkId !== null &&
-      getValues("benchmarkInstrumentId") === NO_SELECTION &&
-      !formState.dirtyFields.benchmarkInstrumentId
-    ) {
-      setValue("benchmarkInstrumentId", defaultBenchmarkId, {
-        shouldValidate: false,
-        shouldDirty: false,
-      });
-    }
-  }, [
+  useWatchlistFormLifecycle({
     open,
     instrument,
     defaultBenchmarkId,
-    getValues,
-    setValue,
-    formState.dirtyFields.benchmarkInstrumentId,
-  ]);
-
-  const watchedType = form.watch("type");
-  const isIndexType = watchedType === "index";
-
-  useEffect(() => {
-    if (isIndexType) {
-      setValue("linkedVehicleId", NO_SELECTION, { shouldValidate: false });
-    }
-  }, [isIndexType, setValue]);
+    isIndexType,
+    form,
+    onResetDialogs: closeYahooProfile,
+  });
 
   async function handleFormSubmit(values: WatchlistFormValues) {
     const payload = buildWatchlistInstrumentPayload(values);
     if (payload !== null) {
       await onSubmit(payload);
     }
-  }
-
-  function handleApplyYahooProfile(
-    selectedKeys: ReadonlySet<ProfileEnrichFieldKey>,
-    proposedPatch: WatchlistProfileProposedPatchDto,
-  ) {
-    const patch = buildSelectedProfileFormPatch(selectedKeys, proposedPatch);
-    const entries = Object.entries(patch) as Array<
-      [keyof typeof patch, string | undefined]
-    >;
-    for (const [key, value] of entries) {
-      if (value !== undefined) {
-        setValue(key, value, { shouldValidate: true, shouldDirty: true });
-      }
-    }
-    const count = selectedKeys.size;
-    toast.success(
-      `${count} ${count === 1 ? "campo aplicado" : "campos aplicados"} al formulario. Revisa y guarda la ficha.`,
-    );
   }
 
   return {
@@ -138,8 +166,11 @@ export function useWatchlistFormDrawer({
     yahooProfileOpen,
     setYahooProfileOpen,
     getCurrentProfileValues: () =>
-      extractCurrentProfileValuesFromForm(getValues()),
+      extractCurrentProfileValuesFromForm(form.getValues()),
     handleFormSubmit,
-    handleApplyYahooProfile,
+    handleApplyYahooProfile: (
+      selectedKeys: ReadonlySet<ProfileEnrichFieldKey>,
+      proposedPatch: WatchlistProfileProposedPatchDto,
+    ) => applyProfilePatchToForm(form.setValue, selectedKeys, proposedPatch),
   };
 }

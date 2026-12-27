@@ -118,7 +118,7 @@ async function replaceAllBackupTables(
   await repos.accounts.deleteAllByUser(userId);
   await repos.vehicles.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (16 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (18 tablas)
   await repos.settings.upsert(userId, restored.settings);
   await repos.accounts.insertMany(userId, restored.accounts);
   await repos.vehicles.insertMany(userId, restored.vehicles);

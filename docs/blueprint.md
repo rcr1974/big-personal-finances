@@ -386,7 +386,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `XRaySector` | `technology`, `financial_services`, `healthcare`, `industrials`, `consumer_cyclical`, `communication_services`, `consumer_defensive`, `energy`, `basic_materials`, `utilities`, `realestate` | Tecnología, Servicios financieros, Salud, Industria, Consumo cíclico, Servicios de comunicación, Consumo defensivo, Energía, Materiales básicos, Suministros públicos, Inmobiliario |
 | `XRayOverlapMode` | `portfolio_weighted`, `equal` | Ponderado por Cartera, Comparativa equitativa |
 | `XRayPairOverlapLevel` | `high`, `medium`, `low` | Solapamiento alto, Solapamiento medio, Solapamiento bajo |
-| `XRayOverlapExclusionReason` | `no_snapshot`, `no_xray_data`, `zero_portfolio_value`, `not_linked_vehicle` | Sin snapshot X-Ray actualizado, Sin desglose en Yahoo, Valor 0,00 € en cartera, Sin vehículo vinculado en cartera |
+| `XRayOverlapExclusionReason` *(en `xray.contract.ts`)* | `no_snapshot`, `no_xray_data`, `zero_portfolio_value`, `not_linked_vehicle` | Sin snapshot X-Ray actualizado, Sin desglose en Yahoo, Valor 0,00 € en cartera, Sin vehículo vinculado en cartera |
 | `ProfileEnrichFieldKey` | `assetManager`, `category`, `terBps`, `aum`, `dividendYieldBps`, `description` | Gestora, Categoría, TER anual, Patrimonio (AUM), Rentabilidad por dividendo, Descripción |
 | `ProfileEnrichFieldStatus` | `new`, `conflict`, `unchanged`, `unavailable` | Nuevo, Conflicto, Sin cambios, Sin dato |
 | `MonthlyCloseSuggestionExclusionReason` | `missing_yahoo_ticker`, `missing_info_units`, `non_eur_currency`, `no_market_data`, `provider_error` | Sin ticker Yahoo, Sin participaciones registradas, Excluido: cotiza en divisa ≠ EUR, Sin cotización en el mes, Error al consultar Yahoo |
@@ -481,7 +481,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **15** | `DELETE /api/watchlist/:id/monthly-returns/:yearMonth` | `DeleteWatchlistMonthlyReturn` | HTTP `204`. |
 | **15** | `POST /api/watchlist/:id/import-csv/preview` | `PreviewWatchlistCsvImport` | Autodetección CSV (incl. Investing.com y Yahoo Finance `Adj Close`) sin escribir en BD. |
 | **15** | `POST /api/watchlist/:id/import-csv/apply` | `ImportWatchlistCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
-| **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist). |
+| **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist); desde Spec 19 propaga también snapshots X-Ray y de dividendos/splits si el origen tiene `fetchedAt` más reciente. |
 | **16** | `GET /api/buckets` | `GetBucketsOverview` | Estado de los 4 cubos + `unassigned`, KPIs (patrimonio, alertas, KID medio ponderado, YTD), activos por cubo y tabla anual YTD + histórico (Gráfica 8). |
 | **16** | `PUT /api/buckets/targets` | `UpdateBucketTargets` | Reemplazo atómico (`UnitOfWork`) de los 4 objetivos y tolerancias absolutas (`Σ targetBps === 10000`). |
 | **16** | `PATCH /api/buckets/assignments` | `BulkAssignBuckets` | Asignación masiva atómica (`UnitOfWork`) de `bucketKey` y/o `kidRiskLevel` (`0–7`) sobre cuentas y vehículos. |
@@ -539,4 +539,4 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
 13. **Gráfica 13 — Pesos por sector X-Ray (`Spec 19`, en `GET /api/instruments/:id/xray` y `GET /api/watchlist/:id/xray`):**
     `snapshot.sectorWeights: Array<{ sector: XRaySector, weightBps }>` ordenado descendentemente — `BarChart` horizontal (`layout="vertical"`) con etiquetas `es-ES` y porcentajes `tabular-nums` a la derecha.
 14. **Gráfica 14 — Evolución anual de dividendos por participación (`Spec 19`, en `GET /api/instruments/:id/dividends` y `GET /api/watchlist/:id/dividends`):**
-    `annualSeries: Array<{ year, isCurrentPartialYear, paymentsCount, totalAmountText, yoyChangeBps, payments }>` — `BarChart` vertical en divisa nativa reportada por Yahoo (importes brutos estrictamente analíticos sin IRPF) con diferenciación visual del año parcial `En curso`.
+    `annualRows: Array<{ year, isCurrentPartialYear, paymentsCount, totalAmountText, yoyChangeBps, payments }>` (entregado en orden descendente por año para la tabla expandible y representado cronológicamente ascendente en la gráfica) — `BarChart` vertical en divisa nativa reportada por Yahoo (importes brutos estrictamente analíticos sin IRPF) con diferenciación visual del año parcial `En curso`.

@@ -91,6 +91,88 @@ function WatchlistYahooProfileControlsBar({
   );
 }
 
+type WatchlistYahooProfileController = ReturnType<
+  typeof useWatchlistYahooProfileDialog
+>;
+
+function WatchlistYahooProfileBody({
+  controller,
+}: {
+  readonly controller: WatchlistYahooProfileController;
+}) {
+  const { preview, isLoading, errorMessage, selectedCount, isApplying } =
+    controller;
+
+  if (isLoading) {
+    return (
+      <div role="status" aria-label="Consultando datos en Yahoo Finance">
+        <TableSkeleton rows={6} columns={4} />
+      </div>
+    );
+  }
+  if (errorMessage !== null) {
+    return (
+      <InlineBanner
+        variant="error"
+        title="No se pudo consultar Yahoo Finance"
+        message={errorMessage}
+        onRetry={controller.retry}
+      />
+    );
+  }
+  if (preview === null) {
+    return null;
+  }
+  if (preview.availableCount === 0) {
+    return (
+      <EmptyState
+        icon={<SearchX className="h-5 w-5" />}
+        title="Yahoo no tiene metadatos disponibles para este ticker"
+        description="No se encontraron datos de gestora, categoría, TER, patrimonio, dividendo ni descripción para este símbolo. Puedes completar la ficha manualmente."
+      />
+    );
+  }
+
+  return (
+    <>
+      <div
+        role="status"
+        className="flex items-start gap-2.5 rounded-card border border-border bg-surface-subtle/60 px-4 py-3 text-[13px] leading-5 text-ink-secondary"
+      >
+        <Info
+          className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
+          aria-hidden="true"
+        />
+        <p>
+          Solo se premarcan los campos vacíos. Los campos con datos manuales
+          aparecen desmarcados para evitar sobrescrituras accidentales.
+        </p>
+      </div>
+
+      {controller.applyError !== null && (
+        <InlineBanner variant="error" message={controller.applyError} />
+      )}
+
+      <WatchlistYahooProfileControlsBar
+        availableCount={preview.availableCount}
+        totalCount={preview.totalCount}
+        selectedCount={selectedCount}
+        disabled={isApplying}
+        onSelectOnlyEmpty={controller.selectOnlyEmpty}
+        onSelectAllAvailable={controller.selectAllAvailable}
+        onClearSelection={controller.clearSelection}
+      />
+
+      <WatchlistYahooProfileTable
+        fields={preview.fields}
+        selectedKeys={controller.selectedKeys}
+        disabled={isApplying}
+        onToggleField={controller.toggleField}
+      />
+    </>
+  );
+}
+
 export function WatchlistYahooProfileDialog({
   open,
   onOpenChange,
@@ -109,8 +191,7 @@ export function WatchlistYahooProfileDialog({
     onClose: () => onOpenChange(false),
   });
 
-  const { preview, isLoading, errorMessage, selectedCount, isApplying } =
-    controller;
+  const { preview, isLoading, selectedCount, isApplying } = controller;
   const displayTicker = preview?.yahooTicker ?? yahooTicker.trim().toUpperCase();
   const displayName = instrumentName.trim() || preview?.shortName || displayTicker;
 
@@ -138,62 +219,7 @@ export function WatchlistYahooProfileDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
-          {isLoading ? (
-            <div role="status" aria-label="Consultando datos en Yahoo Finance">
-              <TableSkeleton rows={6} columns={4} />
-            </div>
-          ) : errorMessage !== null ? (
-            <InlineBanner
-              variant="error"
-              title="No se pudo consultar Yahoo Finance"
-              message={errorMessage}
-              onRetry={controller.retry}
-            />
-          ) : preview === null ? null : preview.availableCount === 0 ? (
-            <EmptyState
-              icon={<SearchX className="h-5 w-5" />}
-              title="Yahoo no tiene metadatos disponibles para este ticker"
-              description="No se encontraron datos de gestora, categoría, TER, patrimonio, dividendo ni descripción para este símbolo. Puedes completar la ficha manualmente."
-            />
-          ) : (
-            <>
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-card border border-border bg-surface-subtle/60 px-4 py-3 text-[13px] leading-5 text-ink-secondary"
-              >
-                <Info
-                  className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <p>
-                  Solo se premarcan los campos vacíos. Los campos con datos
-                  manuales aparecen desmarcados para evitar sobrescrituras
-                  accidentales.
-                </p>
-              </div>
-
-              {controller.applyError !== null && (
-                <InlineBanner variant="error" message={controller.applyError} />
-              )}
-
-              <WatchlistYahooProfileControlsBar
-                availableCount={preview.availableCount}
-                totalCount={preview.totalCount}
-                selectedCount={selectedCount}
-                disabled={isApplying}
-                onSelectOnlyEmpty={controller.selectOnlyEmpty}
-                onSelectAllAvailable={controller.selectAllAvailable}
-                onClearSelection={controller.clearSelection}
-              />
-
-              <WatchlistYahooProfileTable
-                fields={preview.fields}
-                selectedKeys={controller.selectedKeys}
-                disabled={isApplying}
-                onToggleField={controller.toggleField}
-              />
-            </>
-          )}
+          <WatchlistYahooProfileBody controller={controller} />
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface px-6 py-4">

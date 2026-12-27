@@ -150,6 +150,32 @@ function classifyVehiclePreFetch(
   };
 }
 
+function buildSuggestedItem(
+  vehicle: FetchableVehicleCandidate,
+  latestQuote: MarketDailyQuote,
+): SuggestedMonthlyCloseValuationDto {
+  const calculated = calculateSuggestedValuationExact({
+    infoUnits: vehicle.infoUnits,
+    closePrice: latestQuote.closePrice,
+    previousValueCents: vehicle.previousValueCents,
+  });
+
+  return {
+    vehicleId: vehicle.vehicleId,
+    vehicleName: vehicle.vehicleName,
+    institution: vehicle.institution,
+    yahooTicker: vehicle.yahooTicker,
+    currency: "EUR",
+    lastTradingDate: latestQuote.date,
+    infoUnits: vehicle.infoUnits,
+    closePrice: latestQuote.closePrice,
+    suggestedUnitPriceCents: calculated.suggestedUnitPriceCents,
+    suggestedTotalValueCents: calculated.suggestedTotalValueCents,
+    previousValueCents: vehicle.previousValueCents,
+    deltaVsPreviousBps: calculated.deltaVsPreviousBps,
+  };
+}
+
 function evaluateVehicleOutcome(params: {
   readonly vehicle: FetchableVehicleCandidate;
   readonly outcome: VehicleTickerFetchOutcome | undefined;
@@ -217,28 +243,9 @@ function evaluateVehicleOutcome(params: {
     };
   }
 
-  const calculated = calculateSuggestedValuationExact({
-    infoUnits: vehicle.infoUnits,
-    closePrice: latestQuote.closePrice,
-    previousValueCents: vehicle.previousValueCents,
-  });
-
   return {
     kind: "suggestion",
-    item: {
-      vehicleId: vehicle.vehicleId,
-      vehicleName: vehicle.vehicleName,
-      institution: vehicle.institution,
-      yahooTicker: vehicle.yahooTicker,
-      currency: "EUR",
-      lastTradingDate: latestQuote.date,
-      infoUnits: vehicle.infoUnits,
-      closePrice: latestQuote.closePrice,
-      suggestedUnitPriceCents: calculated.suggestedUnitPriceCents,
-      suggestedTotalValueCents: calculated.suggestedTotalValueCents,
-      previousValueCents: vehicle.previousValueCents,
-      deltaVsPreviousBps: calculated.deltaVsPreviousBps,
-    },
+    item: buildSuggestedItem(vehicle, latestQuote),
   };
 }
 

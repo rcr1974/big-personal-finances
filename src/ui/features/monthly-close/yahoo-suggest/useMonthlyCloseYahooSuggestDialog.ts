@@ -10,6 +10,22 @@ export interface UseMonthlyCloseYahooSuggestDialogOptions {
   readonly yearMonth: string;
 }
 
+function toggleSetValue(prev: ReadonlySet<string>, value: string): Set<string> {
+  const next = new Set(prev);
+  if (next.has(value)) {
+    next.delete(value);
+  } else {
+    next.add(value);
+  }
+  return next;
+}
+
+function resolveSuggestError(err: unknown): string {
+  return err instanceof Error && err.message.length > 0
+    ? err.message
+    : "No se pudieron obtener valoraciones sugeridas desde Yahoo Finance.";
+}
+
 export function useMonthlyCloseYahooSuggestDialog({
   open,
   yearMonth,
@@ -45,14 +61,9 @@ export function useMonthlyCloseYahooSuggestDialog({
         new Set(response.suggestions.map((item) => item.vehicleId)),
       );
     } catch (err) {
-      if (requestSeqRef.current !== requestId) {
-        return;
+      if (requestSeqRef.current === requestId) {
+        setErrorMessage(resolveSuggestError(err));
       }
-      setErrorMessage(
-        err instanceof Error && err.message.length > 0
-          ? err.message
-          : "No se pudieron obtener valoraciones sugeridas desde Yahoo Finance.",
-      );
     } finally {
       if (requestSeqRef.current === requestId) {
         setIsLoading(false);
@@ -69,25 +80,18 @@ export function useMonthlyCloseYahooSuggestDialog({
   }, [open, runSuggest]);
 
   const toggleVehicle = useCallback((vehicleId: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(vehicleId)) {
-        next.delete(vehicleId);
-      } else {
-        next.add(vehicleId);
-      }
-      return next;
-    });
+    setSelectedIds((prev) => toggleSetValue(prev, vehicleId));
   }, []);
 
   const selectedSuggestions = useMemo<
     readonly SuggestedMonthlyCloseValuationDto[]
-  >(() => {
-    if (data === null) {
-      return [];
-    }
-    return data.suggestions.filter((item) => selectedIds.has(item.vehicleId));
-  }, [data, selectedIds]);
+  >(
+    () =>
+      data === null
+        ? []
+        : data.suggestions.filter((item) => selectedIds.has(item.vehicleId)),
+    [data, selectedIds],
+  );
 
   return {
     data,

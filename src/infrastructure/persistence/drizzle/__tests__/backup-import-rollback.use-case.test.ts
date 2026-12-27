@@ -53,7 +53,7 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
     await container.close();
   });
 
-  it("ImportBackupJson lanza ValidationError con details.errors ante v6 o FK rota en v4 sin alterar los datos existentes", async () => {
+  it("ImportBackupJson lanza ValidationError con details.errors ante v7 o FK rota en v4 sin alterar los datos existentes", async () => {
     const seeded = await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "broken-import-v4");
     const firstWlAnnual = validV4.data.watchlistAnnualReturns[0];
@@ -62,11 +62,11 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 6)
+    // 1. Fallo de esquema (schemaVersion: 7 no soportado)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
         ...validV4,
-        schemaVersion: 6,
+        schemaVersion: 7,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);
@@ -341,7 +341,7 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       "Fallo controlado de inserción en bucket_targets en backup v4",
     );
 
-    // Confirmar orden estricto de FKs sobre las 16 tablas antes del fallo
+    // Confirmar orden estricto de FKs sobre las 18 tablas antes del fallo
     expect(executedSteps).toEqual([
       "delete:instrumentDividendSnapshots",
       "delete:instrumentXraySnapshots",

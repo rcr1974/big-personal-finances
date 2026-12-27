@@ -96,6 +96,82 @@ function evaluatePortfolioValue(
   return { ok: true, valueCents: value };
 }
 
+interface PendingCoveredCandidate {
+  readonly instrument: XRayOverlapCandidateInstrument;
+  readonly snapshot: InstrumentXRaySnapshot;
+  readonly portfolioValueCents: number | null;
+  readonly rawWeight: bigint;
+}
+
+type EvaluatedCandidate =
+  | {
+      readonly kind: "covered";
+      readonly entry: PendingCoveredCandidate;
+      readonly portfolioValueCents: number | null;
+    }
+  | {
+      readonly kind: "excluded";
+      readonly entry: ExcludedInstrumentEntry;
+      readonly portfolioValueCents: number | null;
+    };
+
+function evaluateCandidateEntry(params: {
+  readonly instrument: XRayOverlapCandidateInstrument;
+  readonly mode: XRayOverlapMode;
+  readonly snapshotsByInstrumentId: ReadonlyMap<string, InstrumentXRaySnapshot>;
+  readonly portfolioValuesByVehicleId: ReadonlyMap<string, number>;
+}): EvaluatedCandidate {
+  const {
+    instrument,
+    mode,
+    snapshotsByInstrumentId,
+    portfolioValuesByVehicleId,
+  } = params;
+
+  let portfolioValueCents: number | null = null;
+  if (mode === "portfolio_weighted") {
+    const valueCheck = evaluatePortfolioValue(
+      instrument,
+      portfolioValuesByVehicleId,
+    );
+    if (!valueCheck.ok) {
+      return {
+        kind: "excluded",
+        entry: valueCheck.excluded,
+        portfolioValueCents: null,
+      };
+    }
+    portfolioValueCents = valueCheck.valueCents;
+  }
+
+  const snapshot = snapshotsByInstrumentId.get(instrument.id);
+  if (snapshot === undefined || !hasUsableXRayData(snapshot)) {
+    return {
+      kind: "excluded",
+      portfolioValueCents,
+      entry: {
+        instrumentId: instrument.id,
+        instrumentName: instrument.name,
+        yahooTicker: instrument.yahooTicker,
+        reason: snapshot === undefined ? "no_snapshot" : "no_xray_data",
+        portfolioValueCents,
+      },
+    };
+  }
+
+  return {
+    kind: "covered",
+    portfolioValueCents,
+    entry: {
+      instrument,
+      snapshot,
+      portfolioValueCents,
+      rawWeight:
+        portfolioValueCents !== null ? BigInt(portfolioValueCents) : 1n,
+    },
+  };
+}
+
 function classifyCandidates(params: {
   readonly candidates: readonly XRayOverlapCandidateInstrument[];
   readonly mode: XRayOverlapMode;
@@ -115,66 +191,29 @@ function classifyCandidates(params: {
     portfolioValuesByVehicleId,
   } = params;
 
-  const pendingCovered: {
-    readonly instrument: XRayOverlapCandidateInstrument;
-    readonly snapshot: InstrumentXRaySnapshot;
-    readonly portfolioValueCents: number | null;
-    readonly rawWeight: bigint;
-  }[] = [];
+  const pendingCovered: PendingCoveredCandidate[] = [];
   const excluded: ExcludedInstrumentEntry[] = [];
-
   let totalPortfolioBigInt = 0n;
   let coveredPortfolioBigInt = 0n;
 
   for (const instrument of candidates) {
-    let portfolioValueCents: number | null = null;
-    if (mode === "portfolio_weighted") {
-      const valueCheck = evaluatePortfolioValue(
-        instrument,
-        portfolioValuesByVehicleId,
-      );
-      if (!valueCheck.ok) {
-        excluded.push(valueCheck.excluded);
-        continue;
-      }
-      portfolioValueCents = valueCheck.valueCents;
-      totalPortfolioBigInt += BigInt(portfolioValueCents);
-    }
-
-    const snapshot = snapshotsByInstrumentId.get(instrument.id);
-    if (snapshot === undefined) {
-      excluded.push({
-        instrumentId: instrument.id,
-        instrumentName: instrument.name,
-        yahooTicker: instrument.yahooTicker,
-        reason: "no_snapshot",
-        portfolioValueCents,
-      });
-      continue;
-    }
-
-    if (!hasUsableXRayData(snapshot)) {
-      excluded.push({
-        instrumentId: instrument.id,
-        instrumentName: instrument.name,
-        yahooTicker: instrument.yahooTicker,
-        reason: "no_xray_data",
-        portfolioValueCents,
-      });
-      continue;
-    }
-
-    if (portfolioValueCents !== null) {
-      coveredPortfolioBigInt += BigInt(portfolioValueCents);
-    }
-
-    pendingCovered.push({
+    const evaluated = evaluateCandidateEntry({
       instrument,
-      snapshot,
-      portfolioValueCents,
-      rawWeight:
-        portfolioValueCents !== null ? BigInt(portfolioValueCents) : 1n,
+      mode,
+      snapshotsByInstrumentId,
+      portfolioValuesByVehicleId,
     });
+    if (evaluated.portfolioValueCents !== null) {
+      totalPortfolioBigInt += BigInt(evaluated.portfolioValueCents);
+    }
+    if (evaluated.kind === "excluded") {
+      excluded.push(evaluated.entry);
+      continue;
+    }
+    if (evaluated.portfolioValueCents !== null) {
+      coveredPortfolioBigInt += BigInt(evaluated.portfolioValueCents);
+    }
+    pendingCovered.push(evaluated.entry);
   }
 
   const weightsMap = distributeWeightsBpsExact(

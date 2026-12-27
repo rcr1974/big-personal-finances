@@ -77,7 +77,7 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     }
   });
 
-  it("POST /api/backup/preview valida v5 y v1/v2/v3/v4 retrocompatibles, rechaza v6, URLs no-https y FKs rotas sin modificar BD, y devuelve 400 si el cuerpo no es JSON", async () => {
+  it("POST /api/backup/preview valida v6 y v1/v2/v3/v4/v5 retrocompatibles, rechaza v7, URLs no-https y FKs rotas sin modificar BD, y devuelve 400 si el cuerpo no es JSON", async () => {
     await app.request("/api/settings/demo-data", {
       method: "POST",
       headers: authHeaders(),

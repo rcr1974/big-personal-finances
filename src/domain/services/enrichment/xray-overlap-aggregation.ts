@@ -65,6 +65,36 @@ function buildCanonicalHoldingMap(
   return byKey;
 }
 
+function formatCombinedHoldingRows(
+  accumulators: ReadonlyMap<string, HoldingAccumulator>,
+): XRayOverlapResponseDto["holdings"] {
+  return Array.from(accumulators.values())
+    .map((acc) => {
+      const rounded = Number(
+        (acc.weightedProductSum + HALF_BPS_SCALE) / BPS_SCALE,
+      );
+      const breakdown = [...acc.breakdown].sort(
+        (a, b) =>
+          b.instrumentWeightBps - a.instrumentWeightBps ||
+          a.instrumentName.localeCompare(b.instrumentName, "es-ES"),
+      );
+      return {
+        canonicalKey: acc.canonicalKey,
+        symbol: acc.symbol,
+        name: acc.name,
+        instrumentsCount: breakdown.length,
+        combinedWeightBps: Math.min(10_000, rounded),
+        breakdown,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.combinedWeightBps - a.combinedWeightBps ||
+        b.instrumentsCount - a.instrumentsCount ||
+        a.name.localeCompare(b.name, "es-ES"),
+    );
+}
+
 export function aggregateOverlapHoldings(
   covered: readonly CoveredInstrumentSummary[],
 ): {
@@ -112,32 +142,7 @@ export function aggregateOverlapHoldings(
     }
   }
 
-  const allRows = Array.from(accumulators.values())
-    .map((acc) => {
-      const rounded = Number(
-        (acc.weightedProductSum + HALF_BPS_SCALE) / BPS_SCALE,
-      );
-      const breakdown = [...acc.breakdown].sort(
-        (a, b) =>
-          b.instrumentWeightBps - a.instrumentWeightBps ||
-          a.instrumentName.localeCompare(b.instrumentName, "es-ES"),
-      );
-      return {
-        canonicalKey: acc.canonicalKey,
-        symbol: acc.symbol,
-        name: acc.name,
-        instrumentsCount: breakdown.length,
-        combinedWeightBps: Math.min(10_000, rounded),
-        breakdown,
-      };
-    })
-    .sort(
-      (a, b) =>
-        b.combinedWeightBps - a.combinedWeightBps ||
-        b.instrumentsCount - a.instrumentsCount ||
-        a.name.localeCompare(b.name, "es-ES"),
-    );
-
+  const allRows = formatCombinedHoldingRows(accumulators);
   const overlappingCompaniesCount = allRows.filter(
     (row) => row.instrumentsCount >= 2,
   ).length;

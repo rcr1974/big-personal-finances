@@ -142,22 +142,25 @@ async function maybeUpdateBatchTicker(params: {
   }
 }
 
-async function persistBatchResults(params: {
-  readonly repos: RefreshInstrumentXRayBatchRepositories;
-  readonly userId: string;
-  readonly parsed: ParsedRefreshInstrumentXRayBatchInput;
-  readonly outcomesByTicker: ReadonlyMap<string, SummaryFetchOutcome>;
-  readonly nowIso: string;
-}): Promise<RefreshInstrumentXRayBatchResponseDto> {
-  const { repos, userId, parsed, outcomesByTicker, nowIso } = params;
-  const instrumentIds = parsed.items.map((item) => item.instrumentId);
+interface BatchPersistenceContext {
+  readonly snapshotByInstrumentId: ReadonlyMap<string, InstrumentXRaySnapshot>;
+  readonly analysisMap: ReadonlyMap<string, AnalysisInstrument> | null;
+  readonly watchlistMap: ReadonlyMap<string, WatchlistInstrument> | null;
+}
 
+async function loadBatchPersistenceContext(
+  repos: RefreshInstrumentXRayBatchRepositories,
+  userId: string,
+  parsed: ParsedRefreshInstrumentXRayBatchInput,
+): Promise<BatchPersistenceContext> {
+  const instrumentIds = parsed.items.map((item) => item.instrumentId);
   const existingSnapshots =
     await repos.instrumentXraySnapshots.findByScopeAndInstrumentIds(
       userId,
       parsed.scope,
       instrumentIds,
     );
+
   const snapshotByInstrumentId = new Map<string, InstrumentXRaySnapshot>();
   for (const snap of existingSnapshots) {
     const key =
@@ -188,69 +191,109 @@ async function persistBatchResults(params: {
         )
       : null;
 
+  return { snapshotByInstrumentId, analysisMap, watchlistMap };
+}
+
+async function persistSingleBatchItem(params: {
+  readonly repos: RefreshInstrumentXRayBatchRepositories;
+  readonly context: BatchPersistenceContext;
+  readonly userId: string;
+  readonly scope: MarketDataScope;
+  readonly saveYahooTickers: boolean;
+  readonly item: ParsedRefreshInstrumentXRayBatchInput["items"][number];
+  readonly outcome: SummaryFetchOutcome | undefined;
+  readonly nowIso: string;
+}): Promise<BatchResultItem> {
+  const {
+    repos,
+    context,
+    userId,
+    scope,
+    saveYahooTickers,
+    item,
+    outcome,
+    nowIso,
+  } = params;
+
+  if (outcome === undefined || !outcome.ok) {
+    return {
+      instrumentId: item.instrumentId,
+      yahooTicker: item.yahooTicker,
+      status: "error",
+      coverageStatus: null,
+      errorMessage:
+        outcome?.errorMessage ??
+        "No se ha podido consultar este ticker en Yahoo Finance.",
+    };
+  }
+
+  const existingSnap = context.snapshotByInstrumentId.get(item.instrumentId);
+  const snapshot = buildXRaySnapshotFromSummary({
+    id: existingSnap?.id ?? crypto.randomUUID(),
+    userId,
+    scope,
+    instrumentId: item.instrumentId,
+    yahooTicker: item.yahooTicker,
+    summary: outcome.summary,
+    nowIso,
+  });
+  await repos.instrumentXraySnapshots.upsert(userId, snapshot);
+
+  if (saveYahooTickers) {
+    await maybeUpdateBatchTicker({
+      repos,
+      userId,
+      instrumentId: item.instrumentId,
+      yahooTicker: item.yahooTicker,
+      nowIso,
+      analysisMap: context.analysisMap,
+      watchlistMap: context.watchlistMap,
+    });
+  }
+
+  return {
+    instrumentId: item.instrumentId,
+    yahooTicker: item.yahooTicker,
+    status:
+      snapshot.coverageStatus === "unavailable" ? "unavailable" : "refreshed",
+    coverageStatus: snapshot.coverageStatus,
+    errorMessage: null,
+  };
+}
+
+async function persistBatchResults(params: {
+  readonly repos: RefreshInstrumentXRayBatchRepositories;
+  readonly userId: string;
+  readonly parsed: ParsedRefreshInstrumentXRayBatchInput;
+  readonly outcomesByTicker: ReadonlyMap<string, SummaryFetchOutcome>;
+  readonly nowIso: string;
+}): Promise<RefreshInstrumentXRayBatchResponseDto> {
+  const { repos, userId, parsed, outcomesByTicker, nowIso } = params;
+  const context = await loadBatchPersistenceContext(repos, userId, parsed);
+
   let refreshedCount = 0;
   let unavailableCount = 0;
   let errorCount = 0;
   const results: BatchResultItem[] = [];
 
   for (const item of parsed.items) {
-    const outcome = outcomesByTicker.get(item.yahooTicker);
-    if (outcome === undefined || !outcome.ok) {
-      errorCount += 1;
-      results.push({
-        instrumentId: item.instrumentId,
-        yahooTicker: item.yahooTicker,
-        status: "error",
-        coverageStatus: null,
-        errorMessage:
-          outcome?.errorMessage ??
-          "No se ha podido consultar este ticker en Yahoo Finance.",
-      });
-      continue;
-    }
-
-    const existingSnap = snapshotByInstrumentId.get(item.instrumentId);
-    const snapshot = buildXRaySnapshotFromSummary({
-      id: existingSnap?.id ?? crypto.randomUUID(),
+    const result = await persistSingleBatchItem({
+      repos,
+      context,
       userId,
       scope: parsed.scope,
-      instrumentId: item.instrumentId,
-      yahooTicker: item.yahooTicker,
-      summary: outcome.summary,
+      saveYahooTickers: parsed.saveYahooTickers,
+      item,
+      outcome: outcomesByTicker.get(item.yahooTicker),
       nowIso,
     });
-    await repos.instrumentXraySnapshots.upsert(userId, snapshot);
-
-    if (parsed.saveYahooTickers) {
-      await maybeUpdateBatchTicker({
-        repos,
-        userId,
-        instrumentId: item.instrumentId,
-        yahooTicker: item.yahooTicker,
-        nowIso,
-        analysisMap,
-        watchlistMap,
-      });
-    }
-
-    if (snapshot.coverageStatus === "unavailable") {
-      unavailableCount += 1;
-      results.push({
-        instrumentId: item.instrumentId,
-        yahooTicker: item.yahooTicker,
-        status: "unavailable",
-        coverageStatus: snapshot.coverageStatus,
-        errorMessage: null,
-      });
-    } else {
+    results.push(result);
+    if (result.status === "refreshed") {
       refreshedCount += 1;
-      results.push({
-        instrumentId: item.instrumentId,
-        yahooTicker: item.yahooTicker,
-        status: "refreshed",
-        coverageStatus: snapshot.coverageStatus,
-        errorMessage: null,
-      });
+    } else if (result.status === "unavailable") {
+      unavailableCount += 1;
+    } else {
+      errorCount += 1;
     }
   }
 

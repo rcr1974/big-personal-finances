@@ -29,6 +29,12 @@ function getDefaultSelection(
   );
 }
 
+function resolveErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message.length > 0
+    ? err.message
+    : fallback;
+}
+
 function useProfileSelectionState(
   preview: PreviewWatchlistYahooProfileResponseDto | null,
 ) {
@@ -107,14 +113,17 @@ function useProfileSelectionState(
   };
 }
 
-export function useWatchlistYahooProfileDialog({
-  open,
-  yahooTicker,
-  instrumentId,
-  currentValues,
-  onApplySelected,
-  onClose,
-}: UseWatchlistYahooProfileDialogOptions) {
+function useProfilePreviewRequest(params: {
+  readonly open: boolean;
+  readonly yahooTicker: string;
+  readonly instrumentId?: string | undefined;
+  readonly currentValues?: WatchlistProfileCurrentValues | undefined;
+  readonly onResetPreview: (
+    next: PreviewWatchlistYahooProfileResponseDto | null,
+  ) => void;
+}) {
+  const { open, yahooTicker, instrumentId, currentValues, onResetPreview } =
+    params;
   const previewMutation = usePreviewWatchlistYahooProfile();
   const mutateAsyncRef = useRef(previewMutation.mutateAsync);
   mutateAsyncRef.current = previewMutation.mutateAsync;
@@ -126,11 +135,6 @@ export function useWatchlistYahooProfileDialog({
     useState<PreviewWatchlistYahooProfileResponseDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isApplying, setIsApplying] = useState(false);
-  const [applyError, setApplyError] = useState<string | null>(null);
-
-  const selection = useProfileSelectionState(preview);
-  const { resetSelection } = selection;
 
   const runPreview = useCallback(async () => {
     const trimmedTicker = yahooTicker.trim().toUpperCase();
@@ -145,9 +149,8 @@ export function useWatchlistYahooProfileDialog({
     requestSeqRef.current = requestId;
     setIsLoading(true);
     setErrorMessage(null);
-    setApplyError(null);
     setPreview(null);
-    resetSelection(null);
+    onResetPreview(null);
 
     try {
       const response = await mutateAsyncRef.current({
@@ -161,58 +164,31 @@ export function useWatchlistYahooProfileDialog({
         return;
       }
       setPreview(response);
-      resetSelection(response);
+      onResetPreview(response);
     } catch (err) {
       if (requestSeqRef.current !== requestId) {
         return;
       }
       setErrorMessage(
-        err instanceof Error && err.message.length > 0
-          ? err.message
-          : "No se pudo consultar la ficha en Yahoo Finance.",
+        resolveErrorMessage(
+          err,
+          "No se pudo consultar la ficha en Yahoo Finance.",
+        ),
       );
     } finally {
       if (requestSeqRef.current === requestId) {
         setIsLoading(false);
       }
     }
-  }, [yahooTicker, instrumentId, resetSelection]);
+  }, [yahooTicker, instrumentId, onResetPreview]);
 
   useEffect(() => {
     if (open) {
       void runPreview();
     } else {
       requestSeqRef.current += 1;
-      setApplyError(null);
     }
   }, [open, runPreview]);
-
-  const handleConfirmApply = useCallback(async () => {
-    if (preview === null || selection.selectedCount === 0 || isApplying) {
-      return;
-    }
-    setIsApplying(true);
-    setApplyError(null);
-    try {
-      await onApplySelected(selection.selectedKeys, preview.proposedPatch);
-      onClose();
-    } catch (err) {
-      setApplyError(
-        err instanceof Error && err.message.length > 0
-          ? err.message
-          : "No se pudieron aplicar los campos seleccionados.",
-      );
-    } finally {
-      setIsApplying(false);
-    }
-  }, [
-    preview,
-    selection.selectedCount,
-    selection.selectedKeys,
-    isApplying,
-    onApplySelected,
-    onClose,
-  ]);
 
   return {
     preview,
@@ -221,6 +197,82 @@ export function useWatchlistYahooProfileDialog({
     retry: () => {
       void runPreview();
     },
+  };
+}
+
+export function useWatchlistYahooProfileDialog({
+  open,
+  yahooTicker,
+  instrumentId,
+  currentValues,
+  onApplySelected,
+  onClose,
+}: UseWatchlistYahooProfileDialogOptions) {
+  const [isApplying, setIsApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const [previewState, setPreviewState] =
+    useState<PreviewWatchlistYahooProfileResponseDto | null>(null);
+
+  const selection = useProfileSelectionState(previewState);
+  const { resetSelection } = selection;
+
+  const handleResetPreview = useCallback(
+    (next: PreviewWatchlistYahooProfileResponseDto | null) => {
+      setPreviewState(next);
+      resetSelection(next);
+      setApplyError(null);
+    },
+    [resetSelection],
+  );
+
+  const request = useProfilePreviewRequest({
+    open,
+    yahooTicker,
+    instrumentId,
+    currentValues,
+    onResetPreview: handleResetPreview,
+  });
+
+  const handleConfirmApply = useCallback(async () => {
+    if (
+      request.preview === null ||
+      selection.selectedCount === 0 ||
+      isApplying
+    ) {
+      return;
+    }
+    setIsApplying(true);
+    setApplyError(null);
+    try {
+      await onApplySelected(
+        selection.selectedKeys,
+        request.preview.proposedPatch,
+      );
+      onClose();
+    } catch (err) {
+      setApplyError(
+        resolveErrorMessage(
+          err,
+          "No se pudieron aplicar los campos seleccionados.",
+        ),
+      );
+    } finally {
+      setIsApplying(false);
+    }
+  }, [
+    request.preview,
+    selection.selectedCount,
+    selection.selectedKeys,
+    isApplying,
+    onApplySelected,
+    onClose,
+  ]);
+
+  return {
+    preview: request.preview,
+    isLoading: request.isLoading,
+    errorMessage: request.errorMessage,
+    retry: request.retry,
     isApplying,
     applyError,
     handleConfirmApply,

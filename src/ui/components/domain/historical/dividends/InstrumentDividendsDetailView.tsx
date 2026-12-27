@@ -110,6 +110,81 @@ function DividendsNoSnapshotState({
   );
 }
 
+function resolveSignedTone(
+  value: number | null,
+): "default" | "positive" | "negative" {
+  if (value === null || value === 0) {
+    return "default";
+  }
+  return value > 0 ? "positive" : "negative";
+}
+
+function resolveSignedBadgeVariant(
+  value: number | null | undefined,
+): "neutral" | "positive" | "negative" {
+  if (value === null || value === undefined || value === 0) {
+    return "neutral";
+  }
+  return value > 0 ? "positive" : "negative";
+}
+
+function resolveCurrencyBadgeVariant(
+  currency: string | null,
+  isNonEurCurrency: boolean,
+): "neutral" | "warning" | "positive" {
+  if (currency === null) {
+    return "neutral";
+  }
+  return isNonEurCurrency ? "warning" : "positive";
+}
+
+function DividendsToolbar({
+  currency,
+  isNonEurCurrency,
+  fetchedAt,
+  yahooTicker,
+  isRefreshing,
+  onRefresh,
+}: {
+  readonly currency: string | null;
+  readonly isNonEurCurrency: boolean;
+  readonly fetchedAt: string | null;
+  readonly yahooTicker: string | null;
+  readonly isRefreshing: boolean;
+  readonly onRefresh: (ticker: string) => void;
+}) {
+  const updatedLabel = formatUpdatedAtDateEs(fetchedAt);
+  const currencyVariant = resolveCurrencyBadgeVariant(
+    currency,
+    isNonEurCurrency,
+  );
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface px-4 py-3 shadow-card">
+      <Badge variant={currencyVariant}>Divisa: {currency ?? "N/D"}</Badge>
+      {updatedLabel !== null && (
+        <span className="text-xs text-ink-secondary tabular-nums">
+          Actualizado el {updatedLabel}
+        </span>
+      )}
+      {yahooTicker !== null && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={isRefreshing}
+          onClick={() => onRefresh(yahooTicker)}
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+          />
+          {isRefreshing ? "Consultando..." : "Consultar dividendos en Yahoo"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function DividendsKpiRow({
   data,
 }: {
@@ -117,29 +192,19 @@ function DividendsKpiRow({
 }) {
   const { summary, currency } = data;
   const lastFull = summary.lastFullYear;
-  const cagrTone =
-    summary.cagr5yBps === null
-      ? "default"
-      : summary.cagr5yBps > 0
-        ? "positive"
-        : summary.cagr5yBps < 0
-          ? "negative"
-          : "default";
-
-  const yoyVariant =
-    lastFull === null || lastFull.yoyChangeBps === null
-      ? "neutral"
-      : lastFull.yoyChangeBps > 0
-        ? "positive"
-        : lastFull.yoyChangeBps < 0
-          ? "negative"
-          : "neutral";
+  const cagrTone = resolveSignedTone(summary.cagr5yBps);
+  const yoyVariant = resolveSignedBadgeVariant(lastFull?.yoyChangeBps);
 
   const splitsText = `${summary.splitsCount} ${summary.splitsCount === 1 ? "split registrado" : "splits registrados"}`;
   const splitsSubtitle =
     summary.firstEventYear !== null
       ? `${splitsText} desde ${summary.firstEventYear}`
       : splitsText;
+
+  const cagrSubtitle =
+    summary.cagrFromYear !== null && summary.cagrToYear !== null
+      ? `Período ${summary.cagrFromYear}–${summary.cagrToYear} (años completos)`
+      : "Requiere al menos 2 años completos";
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -173,11 +238,7 @@ function DividendsKpiRow({
         title="Crecimiento anual compuesto (5A)"
         value={formatBpsToPercent(summary.cagr5yBps, { showSign: true })}
         tone={cagrTone}
-        subtitle={
-          summary.cagrFromYear !== null && summary.cagrToYear !== null
-            ? `Período ${summary.cagrFromYear}–${summary.cagrToYear} (años completos)`
-            : "Requiere al menos 2 años completos"
-        }
+        subtitle={cagrSubtitle}
       />
 
       <KpiCard
@@ -231,41 +292,22 @@ export function InstrumentDividendsDetailView({
     );
   }
 
-  const activeTicker = data.yahooTicker;
-  const updatedLabel = formatUpdatedAtDateEs(data.fetchedAt);
-  const currencyLabel = data.currency ?? "N/D";
-  const currencyVariant =
-    data.currency === null
-      ? "neutral"
-      : data.isNonEurCurrency
-        ? "warning"
-        : "positive";
   const hasEvents = data.annualRows.length > 0 || data.splits.length > 0;
+  const nonEurNote =
+    data.isNonEurCurrency && data.currency !== null
+      ? ` Los importes se muestran en su divisa nativa (${data.currency}) sin conversión a EUR.`
+      : "";
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface px-4 py-3 shadow-card">
-        <Badge variant={currencyVariant}>Divisa: {currencyLabel}</Badge>
-        {updatedLabel !== null && (
-          <span className="text-xs text-ink-secondary tabular-nums">
-            Actualizado el {updatedLabel}
-          </span>
-        )}
-        {activeTicker !== null && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isRefreshing}
-            onClick={() => onRefresh(activeTicker)}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-            />
-            {isRefreshing ? "Consultando..." : "Consultar dividendos en Yahoo"}
-          </Button>
-        )}
-      </div>
+      <DividendsToolbar
+        currency={data.currency}
+        isNonEurCurrency={data.isNonEurCurrency}
+        fetchedAt={data.fetchedAt}
+        yahooTicker={data.yahooTicker}
+        isRefreshing={isRefreshing}
+        onRefresh={onRefresh}
+      />
 
       {refreshError !== null && (
         <InlineBanner
@@ -280,9 +322,7 @@ export function InstrumentDividendsDetailView({
         <p>
           Importes brutos por participación reportados por Yahoo Finance con fin
           estrictamente analítico (sin retenciones ni cálculo de IRPF).
-          {data.isNonEurCurrency && data.currency !== null
-            ? ` Los importes se muestran en su divisa nativa (${data.currency}) sin conversión a EUR.`
-            : ""}
+          {nonEurNote}
         </p>
       </div>
 
