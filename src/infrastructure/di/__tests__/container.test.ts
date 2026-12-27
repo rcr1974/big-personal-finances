@@ -64,6 +64,7 @@ describe("DI Container (createContainer)", () => {
       "monthlyClose",
       "monthlyFlows",
       "portfolio",
+      "reports",
       "settings",
       "transactions",
       "valuations",
