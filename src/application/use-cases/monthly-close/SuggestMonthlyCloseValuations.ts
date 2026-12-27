@@ -30,6 +30,8 @@ import {
   resolvePreviousVehicleValueCents,
 } from "./monthly-close-helpers";
 
+export const MAX_SUGGEST_TICKERS = 50;
+
 export interface SuggestMonthlyCloseValuationsDeps {
   readonly vehicleRepository: Pick<VehicleRepository, "findAll">;
   readonly valuationRepository: Pick<ValuationRepository, "findAll">;
@@ -92,8 +94,20 @@ async function fetchRawSeriesByTicker(params: {
   readonly marketDataProvider: Pick<MarketDataProvider, "fetchDailySeries">;
 }): Promise<Map<string, VehicleTickerFetchOutcome>> {
   const outcomes = new Map<string, VehicleTickerFetchOutcome>();
+  const cappedTickers = params.uniqueTickers.slice(0, MAX_SUGGEST_TICKERS);
 
-  for (const symbol of params.uniqueTickers) {
+  for (const overflowTicker of params.uniqueTickers.slice(MAX_SUGGEST_TICKERS)) {
+    outcomes.set(overflowTicker, {
+      ok: false,
+      errorMessage: `Se ha superado el límite máximo de ${MAX_SUGGEST_TICKERS} tickers por consulta de sugerencias.`,
+    });
+  }
+
+  for (let i = 0; i < cappedTickers.length; i += 1) {
+    const symbol = cappedTickers[i];
+    if (symbol === undefined) {
+      continue;
+    }
     try {
       const series = await params.marketDataProvider.fetchDailySeries({
         symbol,
@@ -108,6 +122,19 @@ async function fetchRawSeriesByTicker(params: {
           ? err.message
           : "No se ha podido consultar este ticker en Yahoo Finance.";
       outcomes.set(symbol, { ok: false, errorMessage });
+
+      if (
+        err instanceof ExternalMarketDataError &&
+        err.code === "MARKET_DATA_RATE_LIMITED"
+      ) {
+        for (let j = i + 1; j < cappedTickers.length; j += 1) {
+          const remaining = cappedTickers[j];
+          if (remaining !== undefined) {
+            outcomes.set(remaining, { ok: false, errorMessage });
+          }
+        }
+        break;
+      }
     }
   }
 

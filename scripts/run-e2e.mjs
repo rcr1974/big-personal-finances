@@ -166,6 +166,7 @@ async function main() {
       SERVE_STATIC: "true",
       DATABASE_URL: "file:data/e2e-test.db",
       CIERRE_FAKE_MARKET_DATA: "true",
+      CIERRE_ALLOW_FAKE_IN_PROD: "true",
     },
   });
 

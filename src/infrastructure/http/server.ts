@@ -8,6 +8,12 @@ import {
   errorHandler,
 } from "@/infrastructure/http/error-handler";
 import {
+  DEFAULT_RATE_LIMIT_RULES,
+  createRateLimitMiddleware,
+  type RateLimitBucket,
+  type RateLimitConfig,
+} from "@/infrastructure/http/middleware/rate-limit";
+import {
   createApiBodyLimitMiddleware,
   createHostValidationMiddleware,
   createNoStoreCacheMiddleware,
@@ -46,9 +52,46 @@ export interface CreateAppOptions {
   allowedPort?: number;
   allowTestHost?: boolean;
   allowDevOrigins?: boolean;
+  rateLimit?: RateLimitConfig;
   onShutdown?: () => void | Promise<void>;
   shutdownDelayMs?: number;
   staticDir?: string;
+}
+
+function buildBucketRateLimiter(
+  bucket: RateLimitBucket,
+  config?: RateLimitConfig,
+) {
+  const rule = config?.overrides?.[bucket] ?? DEFAULT_RATE_LIMIT_RULES[bucket];
+  return createRateLimitMiddleware({
+    bucket,
+    maxRequests: rule.maxRequests,
+    windowMs: rule.windowMs,
+    ...(config?.now !== undefined ? { now: config.now } : {}),
+  });
+}
+
+function registerPostAuthRateLimits(
+  app: Hono<AppEnv>,
+  config?: RateLimitConfig,
+): void {
+  if (config?.enabled === false) {
+    return;
+  }
+
+  app.use("/api/market-data/*", buildBucketRateLimiter("market_data", config));
+  app.use(
+    "/api/monthly-close/suggest-valuations",
+    buildBucketRateLimiter("suggest_valuations", config),
+  );
+  app.use("/api/backup/*", buildBucketRateLimiter("backup", config));
+  const settingsDestructiveLimiter = buildBucketRateLimiter(
+    "settings_destructive",
+    config,
+  );
+  app.use("/api/settings/reset", settingsDestructiveLimiter);
+  app.use("/api/settings/demo-data", settingsDestructiveLimiter);
+  app.use("/api/shutdown", buildBucketRateLimiter("shutdown", config));
 }
 
 const DEFAULT_PORT = 3456;
@@ -220,11 +263,18 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     "/api/*",
     createPreAuthCsrfMiddleware({ allowedPort, allowDevOrigins }),
   );
+  if (options.rateLimit?.enabled !== false) {
+    app.use(
+      "/api/auth/bootstrap",
+      buildBucketRateLimiter("auth_bootstrap", options.rateLimit),
+    );
+  }
   app.use("/api/*", createSessionAuthMiddleware(sessionManager));
   app.use(
     "/api/*",
     createPostAuthCsrfMiddleware({ allowedPort, allowDevOrigins }),
   );
+  registerPostAuthRateLimits(app, options.rateLimit);
   app.use("/api/*", createApiBodyLimitMiddleware());
 
   app.route("/api/health", createHealthRoutes());

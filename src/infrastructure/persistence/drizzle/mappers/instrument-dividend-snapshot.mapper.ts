@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
+import { httpLogger } from "@/infrastructure/http/logger";
 import type { instrumentDividendSnapshots } from "@/infrastructure/persistence/drizzle/schema";
 import {
   DividendEventSchema,
@@ -16,22 +17,52 @@ export type NewInstrumentDividendSnapshotRow =
 const DividendsArraySchema = z.array(DividendEventSchema);
 const SplitsArraySchema = z.array(SplitEventSchema);
 
-function parseDividendsJson(raw: string): DividendEvent[] {
+function parseDividendsJson(raw: string, snapshotId: string): DividendEvent[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     const validated = DividendsArraySchema.safeParse(parsed);
-    return validated.success ? validated.data : [];
+    if (!validated.success) {
+      httpLogger.warn("corrupted_snapshot_json", {
+        mapper: "instrument_dividend",
+        field: "dividendsJson",
+        snapshotId,
+        reason: "schema_validation_error",
+      });
+      return [];
+    }
+    return validated.data;
   } catch {
+    httpLogger.warn("corrupted_snapshot_json", {
+      mapper: "instrument_dividend",
+      field: "dividendsJson",
+      snapshotId,
+      reason: "json_parse_error",
+    });
     return [];
   }
 }
 
-function parseSplitsJson(raw: string): SplitEvent[] {
+function parseSplitsJson(raw: string, snapshotId: string): SplitEvent[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     const validated = SplitsArraySchema.safeParse(parsed);
-    return validated.success ? validated.data : [];
+    if (!validated.success) {
+      httpLogger.warn("corrupted_snapshot_json", {
+        mapper: "instrument_dividend",
+        field: "splitsJson",
+        snapshotId,
+        reason: "schema_validation_error",
+      });
+      return [];
+    }
+    return validated.data;
   } catch {
+    httpLogger.warn("corrupted_snapshot_json", {
+      mapper: "instrument_dividend",
+      field: "splitsJson",
+      snapshotId,
+      reason: "json_parse_error",
+    });
     return [];
   }
 }
@@ -49,8 +80,8 @@ export function mapRowToInstrumentDividendSnapshot(
     currency: row.currency,
     fromDate: row.fromDate,
     toDate: row.toDate,
-    dividends: parseDividendsJson(row.dividendsJson),
-    splits: parseSplitsJson(row.splitsJson),
+    dividends: parseDividendsJson(row.dividendsJson, row.id),
+    splits: parseSplitsJson(row.splitsJson, row.id),
     fetchedAt: row.fetchedAt,
     updatedAt: row.updatedAt,
   };

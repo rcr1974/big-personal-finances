@@ -16,6 +16,8 @@ import {
 const MAX_HOLDING_NAME_LENGTH = 120;
 const MAX_HOLDING_SYMBOL_LENGTH = 24;
 const MAX_TOP_HOLDINGS = 10;
+export const MAX_RAW_HOLDINGS = 100;
+export const MAX_RAW_SECTORS = 50;
 
 type TopHoldingsPayload = NonNullable<YahooQuoteSummaryResponse["topHoldings"]>;
 
@@ -90,7 +92,7 @@ function mapSectorWeights(
 ): XRaySectorWeight[] {
   const bySector = new Map<XRaySector, number>();
 
-  for (const entry of rawWeightings ?? []) {
+  for (const entry of (rawWeightings ?? []).slice(0, MAX_RAW_SECTORS)) {
     if (typeof entry !== "object" || entry === null) {
       continue;
     }
@@ -118,7 +120,7 @@ function mapTopHoldings(
 ): XRayHolding[] {
   const mapped: XRayHolding[] = [];
 
-  for (const item of rawHoldings ?? []) {
+  for (const item of (rawHoldings ?? []).slice(0, MAX_RAW_HOLDINGS)) {
     const name = normalizeOptionalString(
       item.holdingName,
       MAX_HOLDING_NAME_LENGTH,

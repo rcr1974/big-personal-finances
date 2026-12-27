@@ -1,6 +1,7 @@
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
+import { httpLogger } from "@/infrastructure/http/logger";
 import { FakeMarketDataProvider } from "@/infrastructure/market-data/FakeMarketDataProvider";
 import { YahooFinanceMarketDataProvider } from "@/infrastructure/market-data/YahooFinanceMarketDataProvider";
 import {
@@ -109,16 +110,35 @@ export interface AppContainer {
   close(): Promise<void>;
 }
 
+export function resolveDefaultMarketDataProvider(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): MarketDataProvider {
+  if (env["CIERRE_FAKE_MARKET_DATA"] === "true") {
+    const nodeEnv = env["NODE_ENV"] ?? "unset";
+    if (
+      nodeEnv === "production" &&
+      env["CIERRE_ALLOW_FAKE_IN_PROD"] !== "true"
+    ) {
+      httpLogger.error("fake_market_data_blocked_in_production", { nodeEnv });
+      throw new Error(
+        "CIERRE_FAKE_MARKET_DATA=true no está permitido cuando NODE_ENV=production (salvo CIERRE_ALLOW_FAKE_IN_PROD=true).",
+      );
+    }
+
+    httpLogger.warn("fake_market_data_enabled", { nodeEnv });
+    return new FakeMarketDataProvider();
+  }
+
+  return new YahooFinanceMarketDataProvider();
+}
+
 export async function createContainer(
   options: CreateContainerOptions = {},
 ): Promise<AppContainer> {
   const databaseUrl = options.databaseUrl ?? "file:data/finanzas.db";
   const clock = options.clock ?? new SystemClock();
   const marketDataProvider: MarketDataProvider =
-    options.marketDataProvider ??
-    (process.env.CIERRE_FAKE_MARKET_DATA === "true"
-      ? new FakeMarketDataProvider()
-      : new YahooFinanceMarketDataProvider());
+    options.marketDataProvider ?? resolveDefaultMarketDataProvider();
   const connection = await createDatabase(databaseUrl);
 
   if (options.migrate ?? true) {

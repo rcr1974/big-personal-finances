@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+import { httpLogger } from "@/infrastructure/http/logger";
 import type { instrumentXraySnapshots } from "@/infrastructure/persistence/drizzle/schema";
 import {
   XRayHoldingSchema,
@@ -16,22 +17,55 @@ export type NewInstrumentXRaySnapshotRow =
 const HoldingsArraySchema = z.array(XRayHoldingSchema);
 const SectorWeightsArraySchema = z.array(XRaySectorWeightSchema);
 
-function parseHoldingsJson(raw: string): XRayHolding[] {
+function parseHoldingsJson(raw: string, snapshotId: string): XRayHolding[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     const validated = HoldingsArraySchema.safeParse(parsed);
-    return validated.success ? validated.data : [];
+    if (!validated.success) {
+      httpLogger.warn("corrupted_snapshot_json", {
+        mapper: "instrument_xray",
+        field: "topHoldingsJson",
+        snapshotId,
+        reason: "schema_validation_error",
+      });
+      return [];
+    }
+    return validated.data;
   } catch {
+    httpLogger.warn("corrupted_snapshot_json", {
+      mapper: "instrument_xray",
+      field: "topHoldingsJson",
+      snapshotId,
+      reason: "json_parse_error",
+    });
     return [];
   }
 }
 
-function parseSectorWeightsJson(raw: string): XRaySectorWeight[] {
+function parseSectorWeightsJson(
+  raw: string,
+  snapshotId: string,
+): XRaySectorWeight[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     const validated = SectorWeightsArraySchema.safeParse(parsed);
-    return validated.success ? validated.data : [];
+    if (!validated.success) {
+      httpLogger.warn("corrupted_snapshot_json", {
+        mapper: "instrument_xray",
+        field: "sectorWeightsJson",
+        snapshotId,
+        reason: "schema_validation_error",
+      });
+      return [];
+    }
+    return validated.data;
   } catch {
+    httpLogger.warn("corrupted_snapshot_json", {
+      mapper: "instrument_xray",
+      field: "sectorWeightsJson",
+      snapshotId,
+      reason: "json_parse_error",
+    });
     return [];
   }
 }
@@ -55,8 +89,8 @@ export function mapRowToInstrumentXRaySnapshot(
     pbHundredths: row.pbHundredths,
     peCategoryHundredths: row.peCategoryHundredths,
     pbCategoryHundredths: row.pbCategoryHundredths,
-    topHoldings: parseHoldingsJson(row.topHoldingsJson),
-    sectorWeights: parseSectorWeightsJson(row.sectorWeightsJson),
+    topHoldings: parseHoldingsJson(row.topHoldingsJson, row.id),
+    sectorWeights: parseSectorWeightsJson(row.sectorWeightsJson, row.id),
     fetchedAt: row.fetchedAt,
     updatedAt: row.updatedAt,
   };
