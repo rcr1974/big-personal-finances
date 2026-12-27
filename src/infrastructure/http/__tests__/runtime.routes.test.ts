@@ -154,4 +154,36 @@ describe("Runtime local único: POST /api/shutdown, 404 API y SPA fallback", () 
     });
     expect(missingAssetRes.status).toBe(404);
   });
+
+  it("bloquea dotfiles (/.env, /.git/config, /assets/.secret) con 404 sin devolver SPA fallback", async () => {
+    const staticDir = createTempStaticDir();
+    fs.writeFileSync(path.join(staticDir, ".env"), "SECRET=123", "utf8");
+    fs.writeFileSync(
+      path.join(staticDir, "assets", ".secret"),
+      "TOP_SECRET",
+      "utf8",
+    );
+
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      staticDir,
+    });
+
+    const envRes = await app.request("/.env", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(envRes.status).toBe(404);
+    expect(await envRes.text()).not.toContain("SECRET=123");
+
+    const hiddenAssetRes = await app.request("/assets/.secret", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(hiddenAssetRes.status).toBe(404);
+    expect(await hiddenAssetRes.text()).not.toContain("TOP_SECRET");
+
+    const gitConfigRes = await app.request("/.git/config", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(gitConfigRes.status).toBe(404);
+  });
 });

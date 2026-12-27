@@ -1,6 +1,9 @@
 import type { ZodType } from "zod";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 
+const BOOTSTRAP_HASH_PREFIX = "#bootstrap=";
+const BOOTSTRAP_NONCE_HEADER = "X-Cierre-Bootstrap-Nonce";
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -23,19 +26,54 @@ export class ApiClientError extends Error {
 }
 
 let inFlightBootstrap: Promise<void> | null = null;
+let pendingBootstrapNonce: string | null = null;
+let hashChecked = false;
+
+export function resetClientBootstrapStateForTests(): void {
+  inFlightBootstrap = null;
+  pendingBootstrapNonce = null;
+  hashChecked = false;
+}
+
+function consumeBootstrapNonceFromLocation(): string | null {
+  if (!hashChecked && typeof window !== "undefined") {
+    hashChecked = true;
+    const rawHash = window.location.hash;
+    if (rawHash.startsWith(BOOTSTRAP_HASH_PREFIX)) {
+      const candidate = decodeURIComponent(
+        rawHash.slice(BOOTSTRAP_HASH_PREFIX.length),
+      ).trim();
+      if (candidate.length > 0) {
+        pendingBootstrapNonce = candidate;
+      }
+      const cleanUrl = `${window.location.pathname}${window.location.search}`;
+      window.history.replaceState(null, "", cleanUrl);
+    }
+  }
+
+  const nonce = pendingBootstrapNonce;
+  pendingBootstrapNonce = null;
+  return nonce;
+}
 
 export async function bootstrapSession(): Promise<void> {
   if (inFlightBootstrap !== null) {
     return inFlightBootstrap;
   }
 
+  const nonce = consumeBootstrapNonceFromLocation();
+  const headers: Record<string, string> = {
+    "X-Cierre-Client": "web",
+  };
+  if (nonce !== null) {
+    headers[BOOTSTRAP_NONCE_HEADER] = nonce;
+  }
+
   inFlightBootstrap = (async () => {
     const response = await fetch("/api/auth/bootstrap", {
       method: "POST",
       credentials: "same-origin",
-      headers: {
-        "X-Cierre-Client": "web",
-      },
+      headers,
     });
 
     if (!response.ok) {
@@ -46,6 +84,20 @@ export async function bootstrapSession(): Promise<void> {
   });
 
   return inFlightBootstrap;
+}
+
+export async function logoutSession(): Promise<void> {
+  const response = await fetch("/api/auth/logout", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "X-Cierre-Client": "web",
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseApiError(response);
+  }
 }
 
 async function parseApiError(response: Response): Promise<ApiClientError> {
@@ -80,6 +132,22 @@ function buildHeaders(init?: RequestInit): Headers {
   return headers;
 }
 
+function parseValidatedResponse<T>(
+  schema: ZodType<T>,
+  data: unknown,
+  status: number,
+): T {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    throw new ApiClientError(
+      status,
+      "INVALID_RESPONSE",
+      "La respuesta del servidor local no tiene el formato esperado.",
+    );
+  }
+  return parsed.data;
+}
+
 export async function apiFetch<T>(
   url: string,
   schema: ZodType<T>,
@@ -102,9 +170,9 @@ export async function apiFetch<T>(
   }
 
   if (response.status === 204) {
-    return schema.parse(undefined);
+    return parseValidatedResponse(schema, undefined, response.status);
   }
 
   const data: unknown = await response.json();
-  return schema.parse(data);
+  return parseValidatedResponse(schema, data, response.status);
 }

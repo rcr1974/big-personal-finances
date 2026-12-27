@@ -6,8 +6,10 @@ import {
 } from "@/infrastructure/http/__tests__/test-auth";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 
+const TEST_BOOTSTRAP_NONCE = "b".repeat(64);
+
 describe("Seguridad OWASP y sesión local efímera", () => {
-  it("añade cabeceras OWASP obligatorias en GET /api/health", async () => {
+  it("añade cabeceras OWASP, no-store, object-src 'none', Permissions-Policy y sin HSTS en HTTP", async () => {
     const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
     const response = await app.request("/api/health", {
       headers: { Host: "127.0.0.1:3456" },
@@ -17,37 +19,92 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("strict-transport-security")).toBeNull();
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("pragma")).toBe("no-cache");
+    const permissions = response.headers.get("permissions-policy") ?? "";
+    expect(permissions).toContain("camera=()");
+    expect(permissions).toContain("microphone=()");
     const csp = response.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("fonts.googleapis.com");
     expect(csp).toContain("fonts.gstatic.com");
   });
 
-  it("bloquea DNS Rebinding rechazando Host externo con 403 FORBIDDEN", async () => {
-    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
-    const response = await app.request("/api/health", {
+  it("rechaza arrancar createApp con sessionToken o bootstrapNonce menor de 32 caracteres", () => {
+    expect(() => createApp({ sessionToken: "corto" })).toThrow(/sessionToken/i);
+    expect(() =>
+      createApp({
+        sessionToken: TEST_SESSION_TOKEN,
+        bootstrapNonce: "corto",
+      }),
+    ).toThrow(/bootstrapNonce/i);
+  });
+
+  it("bloquea DNS Rebinding rechazando Host externo o ausente (cuando allowTestHost=false) con 403", async () => {
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      allowTestHost: false,
+    });
+    const evilHost = await app.request("/api/health", {
       headers: { Host: "evil.com" },
     });
+    expect(evilHost.status).toBe(403);
+    expect(ApiErrorSchema.parse(await evilHost.json()).code).toBe("FORBIDDEN");
 
-    expect(response.status).toBe(403);
-    const parsed = ApiErrorSchema.parse(await response.json());
-    expect(parsed.code).toBe("FORBIDDEN");
+    const missingHost = await app.request("/api/health");
+    expect(missingHost.status).toBe(403);
+    expect(ApiErrorSchema.parse(await missingHost.json()).code).toBe(
+      "FORBIDDEN",
+    );
   });
 
-  it("bloquea mutaciones sin cabecera X-Cierre-Client: web con 403 FORBIDDEN", async () => {
+  it("bloquea mutaciones sin cabecera X-Cierre-Client: web o sin Origin con 403 FORBIDDEN", async () => {
     const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
-    const response = await app.request("/api/auth/bootstrap", {
+    app.post("/api/_test/write", (c) => c.json({ ok: true }));
+
+    const noClientHeader = await app.request("/api/auth/bootstrap", {
       method: "POST",
-      headers: { Host: "127.0.0.1:3456" },
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+      },
     });
+    expect(noClientHeader.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noClientHeader.json()).code).toBe(
+      "FORBIDDEN",
+    );
 
-    expect(response.status).toBe(403);
-    const parsed = ApiErrorSchema.parse(await response.json());
-    expect(parsed.code).toBe("FORBIDDEN");
+    const noOriginBootstrap = await app.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+      },
+    });
+    expect(noOriginBootstrap.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noOriginBootstrap.json()).code).toBe(
+      "FORBIDDEN",
+    );
+
+    const noOriginWrite = await app.request("/api/_test/write", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+        "X-Cierre-Client": "web",
+      },
+    });
+    expect(noOriginWrite.status).toBe(403);
+    expect(ApiErrorSchema.parse(await noOriginWrite.json()).code).toBe(
+      "FORBIDDEN",
+    );
   });
 
-  it("bloquea mutaciones con Origin externo malicioso con 403 FORBIDDEN", async () => {
-    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
-    const response = await app.request("/api/auth/bootstrap", {
+  it("rechaza Origin externo, Sec-Fetch-Site cross-site y :5173 salvo allowDevOrigins=true", async () => {
+    const prodApp = createApp({ sessionToken: TEST_SESSION_TOKEN });
+
+    const evilOrigin = await prodApp.request("/api/auth/bootstrap", {
       method: "POST",
       headers: {
         Host: "127.0.0.1:3456",
@@ -55,10 +112,61 @@ describe("Seguridad OWASP y sesión local efímera", () => {
         Origin: "https://evil.com",
       },
     });
+    expect(evilOrigin.status).toBe(403);
 
-    expect(response.status).toBe(403);
-    const parsed = ApiErrorSchema.parse(await response.json());
-    expect(parsed.code).toBe("FORBIDDEN");
+    const viteOriginInProd = await prodApp.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Origin: "http://127.0.0.1:5173",
+      },
+    });
+    expect(viteOriginInProd.status).toBe(403);
+
+    const crossSiteFetch = await prodApp.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Origin: "http://127.0.0.1:3456",
+        "Sec-Fetch-Site": "cross-site",
+      },
+    });
+    expect(crossSiteFetch.status).toBe(403);
+
+    const devApp = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      allowDevOrigins: true,
+    });
+    const viteOriginInDev = await devApp.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Origin: "http://127.0.0.1:5173",
+      },
+    });
+    expect(viteOriginInDev.status).toBe(204);
+  });
+
+  it("exige X-Cierre-Client: web también en lecturas GET autenticadas (anti XS-Leaks)", async () => {
+    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+    app.get("/api/_test/protected", (c) => c.json({ userId: c.get("userId") }));
+
+    const missingClientOnGet = await app.request("/api/_test/protected", {
+      headers: {
+        Host: "127.0.0.1:3456",
+        Cookie: `cierre_session=${TEST_SESSION_TOKEN}`,
+      },
+    });
+    expect(missingClientOnGet.status).toBe(403);
+
+    const validGet = await app.request("/api/_test/protected", {
+      headers: authHeaders(),
+    });
+    expect(validGet.status).toBe(200);
+    expect(validGet.headers.get("cache-control")).toContain("no-store");
   });
 
   it("rechaza rutas protegidas sin cookie o con cookie inválida (401 UNAUTHORIZED)", async () => {
@@ -96,40 +204,103 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     );
   });
 
-  it("emite cookie HttpOnly SameSite=Strict en POST /api/auth/bootstrap e inyecta userId local-user", async () => {
-    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+  it("emite cookie HttpOnly SameSite=Strict con nonce de un solo uso, soporta recarga y revoca en logout", async () => {
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      bootstrapNonce: TEST_BOOTSTRAP_NONCE,
+    });
     app.get("/api/_test/protected", (c) => c.json({ userId: c.get("userId") }));
 
+    // Sin nonce -> 401
+    const withoutNonce = await app.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+      },
+    });
+    expect(withoutNonce.status).toBe(401);
+
+    // Con nonce válido -> 204 + cookie
     const bootstrapRes = await app.request("/api/auth/bootstrap", {
       method: "POST",
       headers: {
         Host: "127.0.0.1:3456",
-        Origin: "http://127.0.0.1:5173",
+        Origin: "http://127.0.0.1:3456",
         "X-Cierre-Client": "web",
+        "X-Cierre-Bootstrap-Nonce": TEST_BOOTSTRAP_NONCE,
       },
     });
-
     expect(bootstrapRes.status).toBe(204);
     const setCookie = bootstrapRes.headers.get("set-cookie") ?? "";
-    expect(setCookie).toContain(`cierre_session=${TEST_SESSION_TOKEN}`);
+    expect(setCookie).toContain("cierre_session=");
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Strict");
     expect(setCookie).toContain("Path=/");
 
-    const cookiePair = setCookie.split(";")[0] ?? "";
-    const protectedRes = await app.request("/api/_test/protected", {
+    // Reutilizar nonce sin cookie -> 401 (one-time)
+    const replayNonce = await app.request("/api/auth/bootstrap", {
+      method: "POST",
       headers: {
         Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        "X-Cierre-Bootstrap-Nonce": TEST_BOOTSTRAP_NONCE,
+      },
+    });
+    expect(replayNonce.status).toBe(401);
+
+    // Recarga F5 con la cookie activa -> 204 idempotente
+    const cookiePair = setCookie.split(";")[0] ?? "";
+    const reloadRes = await app.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
         Cookie: cookiePair,
       },
     });
+    expect(reloadRes.status).toBe(204);
 
+    // Ruta protegida funciona con la cookie
+    const protectedRes = await app.request("/api/_test/protected", {
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Cookie: cookiePair,
+      },
+    });
     expect(protectedRes.status).toBe(200);
     const body = (await protectedRes.json()) as { userId: string };
     expect(body.userId).toBe("local-user");
+
+    // POST /api/auth/logout revoca la cookie inmediatamente
+    const logoutRes = await app.request("/api/auth/logout", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Cookie: cookiePair,
+      },
+    });
+    expect(logoutRes.status).toBe(204);
+    expect(logoutRes.headers.get("set-cookie") ?? "").toContain("Max-Age=0");
+
+    // La cookie revocada ya no sirve -> 401
+    const afterLogoutRes = await app.request("/api/_test/protected", {
+      headers: {
+        Host: "127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        Cookie: cookiePair,
+      },
+    });
+    expect(afterLogoutRes.status).toBe(401);
   });
 
-  it("rechaza payloads mayores a 1 MB en /api/* con 413 PAYLOAD_TOO_LARGE", async () => {
+  it("rechaza payloads grandes sin autenticar con 401 antes de bodyLimit y autenticados con 413", async () => {
     const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
     app.post("/api/_test/upload", async (c) => {
       await c.req.text();
@@ -137,14 +308,26 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     });
 
     const oversizedBody = "x".repeat(1024 * 1024 + 64);
-    const response = await app.request("/api/_test/upload", {
+
+    const unauthOversized = await app.request("/api/_test/upload", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        "Content-Type": "text/plain",
+      },
+      body: oversizedBody,
+    });
+    expect(unauthOversized.status).toBe(401);
+
+    const authOversized = await app.request("/api/_test/upload", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "text/plain" }),
       body: oversizedBody,
     });
-
-    expect(response.status).toBe(413);
-    const parsed = ApiErrorSchema.parse(await response.json());
+    expect(authOversized.status).toBe(413);
+    const parsed = ApiErrorSchema.parse(await authOversized.json());
     expect(parsed.code).toBe("PAYLOAD_TOO_LARGE");
   });
 });

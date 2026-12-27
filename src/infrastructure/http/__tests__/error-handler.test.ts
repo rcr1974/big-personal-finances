@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { HTTPException } from "hono/http-exception";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   ConflictError,
   ExternalMarketDataError,
@@ -7,6 +9,9 @@ import {
   ValidationError,
   ZeroBalanceRequiredError,
 } from "@/domain/errors/DomainError";
+import { createApiErrorPayload } from "@/infrastructure/http/error-handler";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
+import { redactLogMeta } from "@/infrastructure/http/logger";
 import { createApp } from "@/infrastructure/http/server";
 import {
   TEST_SESSION_TOKEN,
@@ -188,5 +193,56 @@ describe("errorHandler — mapeo DomainError a HTTP", () => {
       code: "INTERNAL_ERROR",
       message: "Error interno del servidor.",
     });
+  });
+
+  it("sanitiza mensajes de HTTPException 4xx, aplica fallback seguro en createApiErrorPayload y devuelve 500 en sendValidatedJson", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const fallback = createApiErrorPayload("", "");
+    expect(fallback).toEqual({
+      code: "INTERNAL_ERROR",
+      message: "Error interno del servidor.",
+    });
+
+    const redacted = redactLogMeta({
+      cookie: "cierre_session=secret",
+      authorization: "Bearer xyz",
+      "X-Cierre-Bootstrap-Nonce": "nonce123",
+      nested: { sessionToken: "tok", path: "/api/test\r\ninjected" },
+    });
+    expect(redacted.cookie).toBe("[REDACTED]");
+    expect(redacted.authorization).toBe("[REDACTED]");
+    expect(redacted["X-Cierre-Bootstrap-Nonce"]).toBe("[REDACTED]");
+    expect(redacted.nested).toEqual({
+      sessionToken: "[REDACTED]",
+      path: "/api/test injected",
+    });
+
+    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+    app.get("/api/_test/http-400", () => {
+      throw new HTTPException(400, {
+        message: "raw internal parser trace detail",
+      });
+    });
+    app.get("/api/_test/broken-dto", (c) =>
+      sendValidatedJson(c, z.object({ id: z.string().uuid() }), { id: 123 }),
+    );
+
+    const http400Res = await app.request("/api/_test/http-400", {
+      headers: authHeaders(),
+    });
+    expect(http400Res.status).toBe(400);
+    const http400Body = ApiErrorSchema.parse(await http400Res.json());
+    expect(http400Body.message).not.toContain("raw internal parser");
+
+    const brokenDtoRes = await app.request("/api/_test/broken-dto", {
+      headers: authHeaders(),
+    });
+    expect(brokenDtoRes.status).toBe(500);
+    const brokenDtoBody = ApiErrorSchema.parse(await brokenDtoRes.json());
+    expect(brokenDtoBody.code).toBe("INTERNAL_ERROR");
+    expect(errorSpy).toHaveBeenCalled();
+
+    errorSpy.mockRestore();
   });
 });

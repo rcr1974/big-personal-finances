@@ -9,11 +9,16 @@ import {
 } from "@/infrastructure/http/error-handler";
 import {
   createApiBodyLimitMiddleware,
-  createCsrfMiddleware,
   createHostValidationMiddleware,
+  createNoStoreCacheMiddleware,
+  createPostAuthCsrfMiddleware,
+  createPreAuthCsrfMiddleware,
   createSecureHeadersMiddleware,
 } from "@/infrastructure/http/middleware/security";
-import { createSessionAuthMiddleware } from "@/infrastructure/http/middleware/session-auth";
+import {
+  createSessionAuthMiddleware,
+  createSessionManager,
+} from "@/infrastructure/http/middleware/session-auth";
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createBackupRoutes } from "@/infrastructure/http/routes/backup.routes";
@@ -36,9 +41,11 @@ import type { AppEnv } from "@/infrastructure/http/types";
 
 export interface CreateAppOptions {
   sessionToken: string;
+  bootstrapNonce?: string;
   container?: AppContainer;
   allowedPort?: number;
   allowTestHost?: boolean;
+  allowDevOrigins?: boolean;
   onShutdown?: () => void | Promise<void>;
   shutdownDelayMs?: number;
   staticDir?: string;
@@ -94,10 +101,60 @@ function registerContainerApiRoutes(
   );
 }
 
+function decodeSafeStaticPath(reqPath: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(reqPath);
+  } catch {
+    return null;
+  }
+
+  if (decoded.includes("\0") || decoded.includes("\\")) {
+    return null;
+  }
+
+  const segments = decoded.split("/").filter((segment) => segment.length > 0);
+  if (segments.some((segment) => segment.startsWith("."))) {
+    return null;
+  }
+
+  return decoded;
+}
+
+function isRealPathInsideRoot(
+  realStaticDir: string,
+  decodedPath: string,
+): boolean {
+  const candidatePath = path.resolve(realStaticDir, `.${decodedPath}`);
+  const rootPrefix = realStaticDir.endsWith(path.sep)
+    ? realStaticDir
+    : `${realStaticDir}${path.sep}`;
+
+  if (candidatePath !== realStaticDir && !candidatePath.startsWith(rootPrefix)) {
+    return false;
+  }
+
+  if (!fs.existsSync(candidatePath)) {
+    return true;
+  }
+
+  try {
+    const resolvedReal = fs.realpathSync(candidatePath);
+    return (
+      resolvedReal === realStaticDir || resolvedReal.startsWith(rootPrefix)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
   const resolvedStaticDir = path.resolve(staticDir);
-  const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
-  const staticMiddleware = serveStatic({ root: resolvedStaticDir });
+  const realStaticDir = fs.existsSync(resolvedStaticDir)
+    ? fs.realpathSync(resolvedStaticDir)
+    : resolvedStaticDir;
+  const indexHtmlPath = path.join(realStaticDir, "index.html");
+  const staticMiddleware = serveStatic({ root: realStaticDir });
 
   app.use("*", async (c, next) => {
     if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
@@ -108,6 +165,12 @@ function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
       await next();
       return undefined;
     }
+
+    const decodedPath = decodeSafeStaticPath(c.req.path);
+    if (decodedPath === null || !isRealPathInsideRoot(realStaticDir, decodedPath)) {
+      return c.text("Not Found", 404);
+    }
+
     return staticMiddleware(c, next);
   });
 
@@ -119,6 +182,10 @@ function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
     ) {
       await next();
       return undefined;
+    }
+
+    if (decodeSafeStaticPath(c.req.path) === null) {
+      return c.text("Not Found", 404);
     }
 
     try {
@@ -135,18 +202,33 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   const allowedPort = options.allowedPort ?? DEFAULT_PORT;
   const allowTestHost =
     options.allowTestHost ?? process.env.NODE_ENV === "test";
+  const allowDevOrigins = options.allowDevOrigins ?? false;
+  const sessionManager = createSessionManager({
+    sessionToken: options.sessionToken,
+    ...(options.bootstrapNonce !== undefined
+      ? { bootstrapNonce: options.bootstrapNonce }
+      : {}),
+  });
 
   const app = new Hono<AppEnv>();
 
   app.onError(errorHandler);
   app.use("*", createSecureHeadersMiddleware());
   app.use("*", createHostValidationMiddleware({ allowedPort, allowTestHost }));
+  app.use("/api/*", createNoStoreCacheMiddleware());
+  app.use(
+    "/api/*",
+    createPreAuthCsrfMiddleware({ allowedPort, allowDevOrigins }),
+  );
+  app.use("/api/*", createSessionAuthMiddleware(sessionManager));
+  app.use(
+    "/api/*",
+    createPostAuthCsrfMiddleware({ allowedPort, allowDevOrigins }),
+  );
   app.use("/api/*", createApiBodyLimitMiddleware());
-  app.use("/api/*", createCsrfMiddleware(allowedPort));
-  app.use("/api/*", createSessionAuthMiddleware(options.sessionToken));
 
   app.route("/api/health", createHealthRoutes());
-  app.route("/api/auth", createAuthRoutes(options.sessionToken));
+  app.route("/api/auth", createAuthRoutes(sessionManager));
   app.route(
     "/api/shutdown",
     createShutdownRoutes({
