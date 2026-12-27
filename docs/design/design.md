@@ -22,6 +22,12 @@ Este documento es la **fuente única de verdad visual y técnica** para el front
 Copiar este bloque exacto en `src/ui/styles/globals.css` en la Spec 00:
 
 ```css
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
 @import "tailwindcss";
 
 @theme {
@@ -94,7 +100,7 @@ Copiar este bloque exacto en `src/ui/styles/globals.css` en la Spec 00:
 
 ## 3. Tipografía, Números y Localización (`es-ES`)
 
-Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `700`) en `index.html`.
+Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `700`) de forma **100 % autoalojada (offline)** vía `@fontsource/plus-jakarta-sans` y `@fontsource/inter` importados en `src/ui/styles/globals.css` (sin dependencias de Google Fonts CDN en `index.html` ni en la CSP).
 
 | Rol tipográfico | Familia | Tamaño / Peso | Altura de línea / Tracking | Uso en Cierre |
 |---|---|---|---|---|

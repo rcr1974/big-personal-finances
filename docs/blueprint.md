@@ -403,7 +403,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 - `404` → `NOT_FOUND` (`NotFoundError` o ruta `/api/*` inexistente) | `MARKET_DATA_NOT_FOUND` (ticker inexistente en Yahoo Finance).
 - `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `CONFLICT`.
 - `413` → `PAYLOAD_TOO_LARGE` (body superior al `bodyLimit` permitido).
-- `429` → `MARKET_DATA_RATE_LIMITED` (límite de peticiones de proveedor externo).
+- `429` → `TOO_MANY_REQUESTS` (rate limit local con `Retry-After`) | `MARKET_DATA_RATE_LIMITED` (límite de peticiones de proveedor externo).
 - `500` → `INTERNAL_ERROR`.
 - `502` → `MARKET_DATA_UNAVAILABLE` (error de red o respuesta no válida de Yahoo Finance).
 - `504` → `MARKET_DATA_TIMEOUT` (tiempo de espera agotado al consultar Yahoo Finance).
@@ -412,8 +412,9 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 
 | Spec | Método y Ruta | Caso de uso / Acción | Notas / Query params |
 |---|---|---|---|
-| **00** | `GET /api/health` | Infraestructura | Exenta de cookie; devuelve estado, versión y timestamp. |
-| **00** | `POST /api/auth/bootstrap` | Infraestructura | Exenta de cookie (exige `Host`/`Origin` locales + `X-Cierre-Client: web`); responde `204` y emite cookie `cierre_session` (`HttpOnly; SameSite=Strict`). |
+| **00** | `GET /api/health` | Infraestructura | Exenta de cookie; devuelve identidad (`app: "cierre-personal-finances"`), estado, versión y timestamp. |
+| **00** | `POST /api/auth/bootstrap` | Infraestructura | Exenta de cookie (exige `Host`/`Origin` locales, `Sec-Fetch-Site` no cross-site, `X-Cierre-Client: web` y nonce one-time `X-Cierre-Bootstrap-Nonce` en producción estática); responde `204` y emite cookie `cierre_session` (`HttpOnly; SameSite=Strict`). |
+| **00** | `POST /api/auth/logout` | Infraestructura | Revoca la sesión activa en memoria y limpia la cookie `cierre_session` (`Max-Age=0`), respondiendo `204`. |
 | **02** | `GET /api/accounts` | `ListAccounts` | `?includeArchived=true\|false` |
 | **02** | `POST /api/accounts` | `CreateAccount` | HTTP `201`. |
 | **02** | `PATCH /api/accounts/:id` | `UpdateAccount` | — |
@@ -452,8 +453,8 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 6` (18 tablas con columnas Watchlist enriquecidas y snapshots X-Ray/dividendos desde Spec 19) y actualiza `lastBackupAt`. |
 | **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4`, `5` y `6`). |
 | **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v5` y `v6`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos demo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico de las 18 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos demo (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 18 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |

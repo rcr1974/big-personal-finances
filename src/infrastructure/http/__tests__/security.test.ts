@@ -27,8 +27,9 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     expect(permissions).toContain("microphone=()");
     const csp = response.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("fonts.googleapis.com");
-    expect(csp).toContain("fonts.gstatic.com");
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).not.toContain("fonts.googleapis.com");
+    expect(csp).not.toContain("fonts.gstatic.com");
   });
 
   it("rechaza arrancar createApp con sessionToken o bootstrapNonce menor de 32 caracteres", () => {

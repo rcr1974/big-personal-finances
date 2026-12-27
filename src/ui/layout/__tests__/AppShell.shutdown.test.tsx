@@ -44,6 +44,7 @@ describe("AppShell — flujo de apagado seguro", () => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/api/health") {
         return createJsonResponse({
+          app: "cierre-personal-finances",
           status: "ok",
           version: "1.0.0",
           timestamp: "2026-12-19T19:00:00.000Z",
@@ -87,6 +88,7 @@ describe("AppShell — flujo de apagado seguro", () => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/api/health") {
         return createJsonResponse({
+          app: "cierre-personal-finances",
           status: "ok",
           version: "1.0.0",
           timestamp: "2026-12-19T19:00:00.000Z",
@@ -129,6 +131,7 @@ describe("AppShell — flujo de apagado seguro", () => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/api/health") {
         return createJsonResponse({
+          app: "cierre-personal-finances",
           status: "ok",
           version: "1.0.0",
           timestamp: "2026-12-19T19:00:00.000Z",

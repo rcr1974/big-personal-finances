@@ -19,6 +19,7 @@ describe("GET /api/health y error-handler", () => {
     expect(response.status).toBe(200);
     const body: unknown = await response.json();
     const parsed = HealthResponseSchema.parse(body);
+    expect(parsed.app).toBe("cierre-personal-finances");
     expect(parsed.status).toBe("ok");
     expect(parsed.version.length).toBeGreaterThan(0);
   });

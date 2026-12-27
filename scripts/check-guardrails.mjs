@@ -10,6 +10,25 @@ const ALLOWED_LOCAL_USER_FILES = new Set([
   "src/infrastructure/persistence/drizzle/schema.ts",
 ]);
 
+const IGNORED_SCAN_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "dist",
+  "data",
+  "test-results",
+  "playwright-report",
+]);
+
+const ALLOWED_SENSITIVE_FILES = new Set([
+  "docs/sample-data/synthetic-5y.backup.json",
+]);
+
+const SENSITIVE_FILE_REGEX =
+  /(?:\.(?:db|db-wal|db-shm|sqlite|sqlite3|backup\.json)$)|(?:^finanzas-backup-.*\.json$)/i;
+
+const NETWORK_POSTINSTALL_REGEX =
+  /\b(?:playwright|curl|wget)\b|https?:\/\//i;
+
 const RULES = [
   {
     id: "NO_ESLINT_DISABLE",
@@ -51,8 +70,8 @@ const RULES = [
   {
     id: "NO_STACK_TRACE_LEAK",
     message:
-      "Prohibido exponer err.stack o error.stack en respuestas HTTP (OWASP API8)",
-    regex: /\b(?:err|error)\.stack\b/,
+      "Prohibido exponer .stack en respuestas HTTP o capa de transporte (OWASP API8)",
+    regex: /\.\bstack\b/,
     appliesTo: (relPath, isTest) =>
       !isTest && relPath.startsWith("src/infrastructure/http/"),
   },
@@ -107,6 +126,57 @@ function isTestFile(relPath) {
   );
 }
 
+function checkUnexpectedSensitiveFiles(dir, outViolations) {
+  if (!fs.existsSync(dir)) return;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (!IGNORED_SCAN_DIRS.has(entry.name)) {
+        checkUnexpectedSensitiveFiles(
+          path.join(dir, entry.name),
+          outViolations,
+        );
+      }
+      continue;
+    }
+    if (!SENSITIVE_FILE_REGEX.test(entry.name)) {
+      continue;
+    }
+    const fullPath = path.join(dir, entry.name);
+    const relPath = path.relative(ROOT, fullPath).split(path.sep).join("/");
+    if (!ALLOWED_SENSITIVE_FILES.has(relPath)) {
+      outViolations.push({
+        file: relPath,
+        line: 1,
+        rule: "NO_SENSITIVE_DATA_OUTSIDE_DATA",
+        message:
+          "Archivo SQLite o copia de seguridad detectado fuera de data/ (riesgo de fuga a Git)",
+        snippet: relPath,
+      });
+    }
+  }
+}
+
+function checkPackagePostinstall(outViolations) {
+  const pkgPath = path.join(ROOT, "package.json");
+  if (!fs.existsSync(pkgPath)) return;
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  const postinstall = pkg?.scripts?.postinstall;
+  if (
+    typeof postinstall === "string" &&
+    NETWORK_POSTINSTALL_REGEX.test(postinstall)
+  ) {
+    outViolations.push({
+      file: "package.json",
+      line: 1,
+      rule: "NO_NETWORK_POSTINSTALL",
+      message:
+        "Prohibido ejecutar descargas de red o binarios de navegador en scripts.postinstall (supply-chain)",
+      snippet: `"postinstall": "${postinstall}"`,
+    });
+  }
+}
+
 const violations = [];
 
 for (const filePath of collectFiles(SRC_DIR)) {
@@ -129,6 +199,9 @@ for (const filePath of collectFiles(SRC_DIR)) {
     }
   }
 }
+
+checkUnexpectedSensitiveFiles(ROOT, violations);
+checkPackagePostinstall(violations);
 
 if (violations.length > 0) {
   console.error(

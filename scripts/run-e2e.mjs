@@ -5,6 +5,7 @@ import path from "node:path";
 const ROOT = process.cwd();
 const E2E_PORT = 3457;
 const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
+const APP_IDENTITY = "cierre-personal-finances";
 const E2E_DB_BASE = path.resolve(ROOT, "data", "e2e-test.db");
 const E2E_DB_FILES = [
   E2E_DB_BASE,
@@ -38,13 +39,37 @@ async function cleanupE2eDatabase() {
   }
 }
 
-async function waitForHealth(timeoutMs = 15_000) {
+async function assertE2ePortFree() {
+  try {
+    const res = await fetch(`${E2E_BASE_URL}/api/health`, {
+      signal: AbortSignal.timeout(1_500),
+    });
+    throw new Error(
+      `[e2e] El puerto ${E2E_PORT} ya está ocupado (HTTP ${res.status}). Detén cualquier servidor activo en ${E2E_BASE_URL} antes de ejecutar E2E.`,
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("[e2e]")) {
+      throw error;
+    }
+    // Puerto libre (ECONNREFUSED esperado)
+  }
+}
+
+async function waitForHealth(serverProc, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (serverProc.exitCode !== null) {
+      throw new Error(
+        `[e2e] El servidor E2E terminó prematuramente con código ${serverProc.exitCode}.`,
+      );
+    }
     try {
       const res = await fetch(`${E2E_BASE_URL}/api/health`);
       if (res.ok) {
-        return;
+        const body = await res.json();
+        if (body?.status === "ok" && body?.app === APP_IDENTITY) {
+          return;
+        }
       }
     } catch {
       // Aún arrancando
@@ -155,6 +180,7 @@ async function main() {
     process.exit(1);
   }
 
+  await assertE2ePortFree();
   await cleanupE2eDatabase();
 
   const serverProc = spawn(process.execPath, [serverEntry], {
@@ -180,7 +206,7 @@ async function main() {
 
   let exitCode = 1;
   try {
-    await waitForHealth();
+    await waitForHealth(serverProc);
     exitCode = await runPlaywright(playwrightCli, process.argv.slice(2));
   } catch (error) {
     console.error(error);
@@ -190,7 +216,8 @@ async function main() {
     exitCode = 1;
   } finally {
     await stopServerProcess(serverProc);
-    await cleanupE2eDatabase();
+    await assertE2ePortFree();
+  await cleanupE2eDatabase();
   }
 
   process.exit(exitCode);

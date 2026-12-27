@@ -14,7 +14,6 @@
     "test:run": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
     "e2e:install": "playwright install chromium",
-    "postinstall": "playwright install chromium",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/infrastructure/persistence/drizzle/migrate.ts",
     "sample-data:generate": "node scripts/generate-test-backup-5y.mjs",
@@ -22,10 +21,12 @@
     "build:web": "vite build",
     "build:server": "tsup src/infrastructure/http/entry.ts --format esm --platform node --target node22 --out-dir dist/server --clean",
     "build": "pnpm run build:web && pnpm run build:server",
-    "start": "cross-env SERVE_STATIC=true node dist/server/entry.js",
+    "start": "node scripts/start-prod.mjs",
     "verify": "pnpm guardrails && pnpm lint && pnpm typecheck && pnpm test:run && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.0",
+    "@fontsource/plus-jakarta-sans": "^6.0.0",
     "@hono/node-server": "^2.1.6",
     "@hookform/resolvers": "^7.0.22",
     "@libsql/client": "^0.18.0",
