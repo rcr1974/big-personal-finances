@@ -197,6 +197,7 @@ export function WatchlistDetailPage() {
           <HistoricalDetailViewTabsShell
             scope="watchlist"
             instrumentId={id}
+            isin={controller.instrument?.isin}
             summary={detail?.summary}
             availableYears={controller.availableYears}
             selectedYear={controller.activeYear}

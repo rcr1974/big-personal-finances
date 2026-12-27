@@ -171,6 +171,7 @@ export function InstrumentDetailPage() {
           <HistoricalDetailViewTabsShell
             scope="analysis"
             instrumentId={id}
+            isin={controller.instrument?.isinOrTicker}
             summary={detail?.summary}
             availableYears={controller.availableYears}
             selectedYear={controller.activeYear}

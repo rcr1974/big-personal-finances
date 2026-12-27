@@ -14,20 +14,25 @@ import {
 } from "@/ui/components/domain/historical/HistoricalDetailPrimitives";
 import { MonthlyMatrixTable } from "@/ui/components/domain/historical/MonthlyMatrixTable";
 import { MonthlyYearChart } from "@/ui/components/domain/historical/MonthlyYearChart";
+import { InstrumentDividendsTabPanel } from "@/ui/components/domain/historical/dividends/InstrumentDividendsTabPanel";
 import { DetailQuantitativeControls } from "@/ui/components/domain/historical/quantitative/DetailQuantitativeControls";
 import { InstrumentQuantitativeDetailView } from "@/ui/components/domain/historical/quantitative/InstrumentQuantitativeDetailView";
+import { InstrumentXRayTabPanel } from "@/ui/components/domain/historical/xray/InstrumentXRayTabPanel";
 import { cn } from "@/ui/lib/utils";
 
-type DetailViewTab = "history" | "quantitative";
+type DetailViewTab = "history" | "quantitative" | "xray" | "dividends";
 
 const DETAIL_TABS: readonly { readonly id: DetailViewTab; readonly label: string }[] = [
   { id: "history", label: "Histórico y matriz mensual" },
   { id: "quantitative", label: "Análisis cuantitativo" },
+  { id: "xray", label: "Radiografía (X-Ray)" },
+  { id: "dividends", label: "Dividendos y splits" },
 ];
 
 export interface HistoricalDetailViewTabsShellProps {
   readonly scope: "analysis" | "watchlist";
   readonly instrumentId: string | undefined;
+  readonly isin?: string | null | undefined;
   readonly summary: HistoricalDetailSummaryLike | undefined;
   readonly availableYears: readonly number[];
   readonly selectedYear: number | null;
@@ -43,6 +48,7 @@ export interface HistoricalDetailViewTabsShellProps {
 export function HistoricalDetailViewTabsShell({
   scope,
   instrumentId,
+  isin,
   summary,
   availableYears,
   selectedYear,
@@ -81,7 +87,7 @@ export function HistoricalDetailViewTabsShell({
         <div
           role="tablist"
           aria-label="Vistas del detalle de instrumento"
-          className="inline-flex items-center gap-0.5 rounded-control border border-border bg-surface-subtle p-0.5"
+          className="inline-flex flex-wrap items-center gap-0.5 rounded-control border border-border bg-surface-subtle p-0.5"
         >
           {DETAIL_TABS.map((tab) => (
             <button
@@ -114,7 +120,7 @@ export function HistoricalDetailViewTabsShell({
         )}
       </div>
 
-      {isQuantitativeTab ? (
+      {activeTab === "quantitative" ? (
         <InstrumentQuantitativeDetailView
           data={activeQuery.data}
           isLoading={activeQuery.isLoading && activeQuery.data === undefined}
@@ -124,6 +130,18 @@ export function HistoricalDetailViewTabsShell({
           }}
           onImportYahoo={onImportYahoo}
           onImportCsv={onImportCsv}
+        />
+      ) : activeTab === "xray" ? (
+        <InstrumentXRayTabPanel
+          scope={scope}
+          instrumentId={instrumentId}
+          isin={isin}
+        />
+      ) : activeTab === "dividends" ? (
+        <InstrumentDividendsTabPanel
+          scope={scope}
+          instrumentId={instrumentId}
+          isin={isin}
         />
       ) : (
         <>
