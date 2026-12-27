@@ -21,6 +21,7 @@ import {
 } from "@/shared/contracts/monthly-close.contract";
 import {
   assertNoDuplicatePayloadIds,
+  assertNotFutureMonth,
   buildMonthlyCloseSummary,
   validateMonthlyClosePayloadTargets,
 } from "./monthly-close-helpers";
@@ -128,6 +129,7 @@ export class PreviewMonthlyCloseUseCase {
     assertNoDuplicatePayloadIds(parsed);
 
     const targetMonth = YearMonth.parse(parsed.yearMonth);
+    assertNotFutureMonth(targetMonth, this.deps.clock.currentYearMonth());
     const targetMonthStr = targetMonth.toString();
     const nowIso = this.deps.clock.nowIso();
 

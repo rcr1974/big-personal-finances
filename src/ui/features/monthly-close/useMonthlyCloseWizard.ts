@@ -184,10 +184,15 @@ export function useMonthlyCloseWizard() {
   );
 
   const preview = useMonthlyClosePreviewAction(state);
+  const isMonthAlreadyClosed = useCallback(
+    () => (draft?.isMonthClosed ?? false) || state.closedMonthLabel !== null,
+    [draft?.isMonthClosed, state.closedMonthLabel],
+  );
   const commit = useMonthlyCloseCommitActions(
     state,
     buildPayload,
     pinActiveDraftMonth,
+    isMonthAlreadyClosed,
   );
 
   function goToStep(nextStep: WizardStep) {

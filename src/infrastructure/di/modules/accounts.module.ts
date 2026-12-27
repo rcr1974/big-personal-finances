@@ -10,11 +10,13 @@ import {
   UpsertMonthlyFlowUseCase,
   type ArchiveAccountRepositories,
   type DeleteAccountRepositories,
+  type UpdateAccountRepositories,
   type UpsertMonthlyFlowRepositories,
 } from "@/application/use-cases/accounts";
 import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -53,9 +55,11 @@ export function createAccountsModule(deps: AccountsModuleDeps): {
   const accountUnitOfWork = new DrizzleUnitOfWork<
     ArchiveAccountRepositories &
       DeleteAccountRepositories &
+      UpdateAccountRepositories &
       UpsertMonthlyFlowRepositories
   >(db, (tx) => ({
     accounts: new DrizzleAccountRepository(tx),
+    annualGoals: new DrizzleAnnualGoalRepository(tx),
     monthlyFlows: new DrizzleMonthlyFlowRepository(tx),
     transactions: new DrizzleCapitalTransactionRepository(tx),
   }));
@@ -64,7 +68,7 @@ export function createAccountsModule(deps: AccountsModuleDeps): {
     accounts: {
       list: new ListAccountsUseCase(repos.accounts),
       create: new CreateAccountUseCase(repos.accounts, clock),
-      update: new UpdateAccountUseCase(repos.accounts, clock),
+      update: new UpdateAccountUseCase(accountUnitOfWork, clock),
       archive: new ArchiveAccountUseCase(accountUnitOfWork, clock),
       unarchive: new UnarchiveAccountUseCase(repos.accounts, clock),
       remove: new DeleteAccountUseCase(accountUnitOfWork),

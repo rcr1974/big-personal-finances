@@ -1,5 +1,12 @@
-import { HistoryExistsError, NotFoundError } from "@/domain/errors/DomainError";
-import type { VehicleRepository } from "@/domain/ports/repositories";
+import {
+  ConflictError,
+  HistoryExistsError,
+  NotFoundError,
+} from "@/domain/errors/DomainError";
+import type {
+  AnnualGoalRepository,
+  VehicleRepository,
+} from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 
 export interface DeleteVehicleRepositories {
@@ -7,6 +14,7 @@ export interface DeleteVehicleRepositories {
     VehicleRepository,
     "findById" | "hasHistory" | "delete"
   >;
+  readonly annualGoals: Pick<AnnualGoalRepository, "findAll">;
 }
 
 export class DeleteVehicleUseCase {
@@ -30,6 +38,17 @@ export class DeleteVehicleUseCase {
         throw new HistoryExistsError(
           "No se puede eliminar un vehículo con historial. Lleva su valor a 0,00 € y archívalo.",
           { vehicleId },
+        );
+      }
+
+      const goals = await repos.annualGoals.findAll(userId);
+      const referencingGoal = goals.find((goal) =>
+        goal.scopeIds.includes(vehicleId),
+      );
+      if (referencingGoal !== undefined) {
+        throw new ConflictError(
+          "No se puede eliminar el vehículo porque está vinculado a un objetivo anual. Edita o elimina el objetivo primero.",
+          { vehicleId, goalId: referencingGoal.id },
         );
       }
 

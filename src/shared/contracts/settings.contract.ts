@@ -48,12 +48,29 @@ export const DataCountsSchema = z.object({
 
 export type DataCountsDto = z.infer<typeof DataCountsSchema>;
 
+export const LoadDemoDataInputSchema = z.object({
+  confirmOverwrite: z.literal(true, {
+    message:
+      "Debes confirmar la sobrescritura de datos enviando confirmOverwrite: true.",
+  }),
+});
+
+export type LoadDemoDataInput = z.infer<typeof LoadDemoDataInputSchema>;
+
 export const LoadDemoDataResponseSchema = z.object({
   loaded: z.literal(true),
   counts: DataCountsSchema,
 });
 
 export type LoadDemoDataResponseDto = z.infer<typeof LoadDemoDataResponseSchema>;
+
+export const ResetAppDataInputSchema = z.object({
+  confirmation: z.literal("BORRAR", {
+    message: 'Debes confirmar el borrado enviando confirmation: "BORRAR".',
+  }),
+});
+
+export type ResetAppDataInput = z.infer<typeof ResetAppDataInputSchema>;
 
 export const ResetAppDataResponseSchema = z.object({
   reset: z.literal(true),

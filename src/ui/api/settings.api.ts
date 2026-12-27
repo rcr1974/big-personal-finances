@@ -10,8 +10,10 @@ import {
 import {
   type AppSettingsDto,
   AppSettingsDtoSchema,
+  type LoadDemoDataInput,
   type LoadDemoDataResponseDto,
   LoadDemoDataResponseSchema,
+  type ResetAppDataInput,
   type ResetAppDataResponseDto,
   ResetAppDataResponseSchema,
   type UpdateSettingsInput,
@@ -86,10 +88,11 @@ export function useImportBackup() {
 export function useLoadDemoData() {
   const queryClient = useQueryClient();
 
-  return useMutation<LoadDemoDataResponseDto, Error, void>({
-    mutationFn: () =>
+  return useMutation<LoadDemoDataResponseDto, Error, LoadDemoDataInput>({
+    mutationFn: (input) =>
       apiFetch("/api/settings/demo-data", LoadDemoDataResponseSchema, {
         method: "POST",
+        body: JSON.stringify(input),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
@@ -100,10 +103,11 @@ export function useLoadDemoData() {
 export function useResetAppData() {
   const queryClient = useQueryClient();
 
-  return useMutation<ResetAppDataResponseDto, Error, void>({
-    mutationFn: () =>
+  return useMutation<ResetAppDataResponseDto, Error, ResetAppDataInput>({
+    mutationFn: (input) =>
       apiFetch("/api/settings/reset", ResetAppDataResponseSchema, {
         method: "POST",
+        body: JSON.stringify(input),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries();

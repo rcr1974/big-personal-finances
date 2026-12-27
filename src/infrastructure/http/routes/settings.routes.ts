@@ -4,7 +4,9 @@ import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
   AppSettingsDtoSchema,
+  LoadDemoDataInputSchema,
   LoadDemoDataResponseSchema,
+  ResetAppDataInputSchema,
   ResetAppDataResponseSchema,
   UpdateSettingsInputSchema,
 } from "@/shared/contracts/settings.contract";
@@ -27,12 +29,14 @@ export function createSettingsRoutes(useCases: SettingsUseCases): Hono<AppEnv> {
 
   router.post("/demo-data", async (c) => {
     const userId = c.get("userId");
+    await parseJsonBody(c, LoadDemoDataInputSchema);
     const result = await useCases.loadDemoData.execute(userId);
     return c.json(LoadDemoDataResponseSchema.parse(result), 200);
   });
 
   router.post("/reset", async (c) => {
     const userId = c.get("userId");
+    await parseJsonBody(c, ResetAppDataInputSchema);
     const result = await useCases.resetAppData.execute(userId);
     return c.json(ResetAppDataResponseSchema.parse(result), 200);
   });

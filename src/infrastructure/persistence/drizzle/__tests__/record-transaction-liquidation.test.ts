@@ -226,6 +226,8 @@ describe("RecordTransactionUseCase — Venta Total atómica y Rollback real (SQL
               },
             },
             valuations: {
+              findLatestByVehicle: (uid, vid) =>
+                valRepo.findLatestByVehicle(uid, vid),
               upsert: async (uid, valuation) => {
                 await valRepo.upsert(uid, valuation);
                 upsertCalled = true;

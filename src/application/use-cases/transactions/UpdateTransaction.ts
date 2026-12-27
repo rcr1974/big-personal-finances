@@ -1,8 +1,16 @@
 import {
+  toTransactionDto,
+  type TransactionParticipantNames,
+} from "@/application/use-cases/transactions/transaction-dto.mapper";
+import {
   updateCapitalTransaction,
   type CapitalTransaction,
 } from "@/domain/entities/CapitalTransaction";
-import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import type {
   AccountRepository,
   CapitalTransactionRepository,
@@ -14,10 +22,6 @@ import {
   type TransactionDto,
   type UpdateTransactionInput,
 } from "@/shared/contracts/transactions.contract";
-import {
-  toTransactionDto,
-  type TransactionParticipantNames,
-} from "@/application/use-cases/transactions/transaction-dto.mapper";
 
 export interface UpdateTransactionRepositories {
   readonly transactions: Pick<
@@ -28,13 +32,34 @@ export interface UpdateTransactionRepositories {
   readonly vehicles: Pick<VehicleRepository, "findById">;
 }
 
-async function resolveAccountName(
+async function assertExistingAccountsNotArchived(
   repos: UpdateTransactionRepositories,
   userId: string,
-  accountId: string | null,
-  previousAccountId: string | null,
-  roleLabel: "origen" | "destino",
-): Promise<string | null> {
+  existing: CapitalTransaction,
+): Promise<void> {
+  const accountIds = [existing.sourceAccountId, existing.targetAccountId];
+  for (const accountId of accountIds) {
+    if (accountId === null) {
+      continue;
+    }
+    const account = await repos.accounts.findById(userId, accountId);
+    if (account !== null && account.archivedAt !== null) {
+      throw new ConflictError(
+        "No se puede editar un movimiento vinculado a una cuenta archivada. Reactívala primero.",
+        { accountId: account.id },
+      );
+    }
+  }
+}
+
+async function resolveAccountName(params: {
+  readonly repos: UpdateTransactionRepositories;
+  readonly userId: string;
+  readonly accountId: string | null;
+  readonly transactionYearMonth: string;
+  readonly roleLabel: "origen" | "destino";
+}): Promise<string | null> {
+  const { repos, userId, accountId, transactionYearMonth, roleLabel } = params;
   if (accountId === null) {
     return null;
   }
@@ -44,22 +69,41 @@ async function resolveAccountName(
       accountId,
     });
   }
-  if (accountId !== previousAccountId && account.archivedAt !== null) {
+  if (account.archivedAt !== null) {
     throw new ConflictError(
-      `La cuenta ${roleLabel} está archivada; debe reactivarse antes de asignarla a un movimiento.`,
+      `La cuenta ${roleLabel} está archivada; debe reactivarse antes de modificar el movimiento.`,
       { accountId: account.id },
+    );
+  }
+  if (transactionYearMonth < account.startMonth) {
+    throw new ValidationError(
+      `La fecha del movimiento no puede ser anterior al mes de inicio de la cuenta ${roleLabel}.`,
+      {
+        accountId: account.id,
+        yearMonth: transactionYearMonth,
+        startMonth: account.startMonth,
+      },
     );
   }
   return account.name;
 }
 
-async function resolveVehicleName(
-  repos: UpdateTransactionRepositories,
-  userId: string,
-  vehicleId: string | null,
-  previousVehicleId: string | null,
-  roleLabel: "origen" | "destino",
-): Promise<string | null> {
+async function resolveVehicleName(params: {
+  readonly repos: UpdateTransactionRepositories;
+  readonly userId: string;
+  readonly vehicleId: string | null;
+  readonly previousVehicleId: string | null;
+  readonly transactionYearMonth: string;
+  readonly roleLabel: "origen" | "destino";
+}): Promise<string | null> {
+  const {
+    repos,
+    userId,
+    vehicleId,
+    previousVehicleId,
+    transactionYearMonth,
+    roleLabel,
+  } = params;
   if (vehicleId === null) {
     return null;
   }
@@ -75,6 +119,16 @@ async function resolveVehicleName(
       { vehicleId: vehicle.id },
     );
   }
+  if (transactionYearMonth < vehicle.startMonth) {
+    throw new ValidationError(
+      `La fecha del movimiento no puede ser anterior al mes de inicio del vehículo ${roleLabel}.`,
+      {
+        vehicleId: vehicle.id,
+        yearMonth: transactionYearMonth,
+        startMonth: vehicle.startMonth,
+      },
+    );
+  }
   return vehicle.name;
 }
 
@@ -84,34 +138,36 @@ async function resolveParticipantNames(
   existing: CapitalTransaction,
   updated: CapitalTransaction,
 ): Promise<TransactionParticipantNames> {
-  const sourceAccountName = await resolveAccountName(
+  const sourceAccountName = await resolveAccountName({
     repos,
     userId,
-    updated.sourceAccountId,
-    existing.sourceAccountId,
-    "origen",
-  );
-  const targetAccountName = await resolveAccountName(
+    accountId: updated.sourceAccountId,
+    transactionYearMonth: updated.yearMonth,
+    roleLabel: "origen",
+  });
+  const targetAccountName = await resolveAccountName({
     repos,
     userId,
-    updated.targetAccountId,
-    existing.targetAccountId,
-    "destino",
-  );
-  const sourceVehicleName = await resolveVehicleName(
+    accountId: updated.targetAccountId,
+    transactionYearMonth: updated.yearMonth,
+    roleLabel: "destino",
+  });
+  const sourceVehicleName = await resolveVehicleName({
     repos,
     userId,
-    updated.sourceVehicleId,
-    existing.sourceVehicleId,
-    "origen",
-  );
-  const targetVehicleName = await resolveVehicleName(
+    vehicleId: updated.sourceVehicleId,
+    previousVehicleId: existing.sourceVehicleId,
+    transactionYearMonth: updated.yearMonth,
+    roleLabel: "origen",
+  });
+  const targetVehicleName = await resolveVehicleName({
     repos,
     userId,
-    updated.targetVehicleId,
-    existing.targetVehicleId,
-    "destino",
-  );
+    vehicleId: updated.targetVehicleId,
+    previousVehicleId: existing.targetVehicleId,
+    transactionYearMonth: updated.yearMonth,
+    roleLabel: "destino",
+  });
 
   return {
     sourceAccountName,
@@ -143,6 +199,8 @@ export class UpdateTransactionUseCase {
           transactionId,
         });
       }
+
+      await assertExistingAccountsNotArchived(repos, userId, existing);
 
       const updated = updateCapitalTransaction(existing, parsed);
       const participants = await resolveParticipantNames(

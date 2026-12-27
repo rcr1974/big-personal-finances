@@ -338,7 +338,8 @@ describe("Rutas HTTP /api/instruments Rentabilidades Anuales y Comparador (S27)"
   it("aislamiento patrimonial absoluto S27: cargas anuales batch, borrados y /comparison no alteran /api/dashboard ni /api/portfolio", async () => {
     const demoRes = await app.request("/api/settings/demo-data", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmOverwrite: true }),
     });
     expect(demoRes.status).toBe(200);
 

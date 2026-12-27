@@ -17,4 +17,7 @@ export {
 } from "@/application/use-cases/vehicles/GetVehicleDetail";
 export { ListVehiclesUseCase } from "@/application/use-cases/vehicles/ListVehicles";
 export { UnarchiveVehicleUseCase } from "@/application/use-cases/vehicles/UnarchiveVehicle";
-export { UpdateVehicleUseCase } from "@/application/use-cases/vehicles/UpdateVehicle";
+export {
+  UpdateVehicleUseCase,
+  type UpdateVehicleRepositories,
+} from "@/application/use-cases/vehicles/UpdateVehicle";

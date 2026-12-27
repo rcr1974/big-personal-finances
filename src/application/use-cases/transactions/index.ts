@@ -1,4 +1,7 @@
-export { DeleteTransactionUseCase } from "@/application/use-cases/transactions/DeleteTransaction";
+export {
+  DeleteTransactionUseCase,
+  type DeleteTransactionRepositories,
+} from "@/application/use-cases/transactions/DeleteTransaction";
 export { ListTransactionsUseCase } from "@/application/use-cases/transactions/ListTransactions";
 export {
   RecordTransactionUseCase,

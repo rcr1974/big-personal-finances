@@ -3,6 +3,7 @@ import {
   ListTransactionsUseCase,
   RecordTransactionUseCase,
   UpdateTransactionUseCase,
+  type DeleteTransactionRepositories,
   type RecordTransactionRepositories,
   type UpdateTransactionRepositories,
 } from "@/application/use-cases/transactions";
@@ -23,10 +24,12 @@ import {
   UpdateVehicleUseCase,
   type ArchiveVehicleRepositories,
   type DeleteVehicleRepositories,
+  type UpdateVehicleRepositories,
 } from "@/application/use-cases/vehicles";
 import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
+import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -79,10 +82,13 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
   const portfolioUnitOfWork = new DrizzleUnitOfWork<
     ArchiveVehicleRepositories &
       DeleteVehicleRepositories &
+      UpdateVehicleRepositories &
       RecordTransactionRepositories &
-      UpdateTransactionRepositories
+      UpdateTransactionRepositories &
+      DeleteTransactionRepositories
   >(db, (tx) => ({
     accounts: new DrizzleAccountRepository(tx),
+    annualGoals: new DrizzleAnnualGoalRepository(tx),
     vehicles: new DrizzleVehicleRepository(tx),
     transactions: new DrizzleCapitalTransactionRepository(tx),
     valuations: new DrizzleValuationRepository(tx),
@@ -99,7 +105,7 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
     vehicles: {
       list: new ListVehiclesUseCase(repos.vehicles),
       create: new CreateVehicleUseCase(repos.vehicles, clock),
-      update: new UpdateVehicleUseCase(repos.vehicles, clock),
+      update: new UpdateVehicleUseCase(portfolioUnitOfWork, clock),
       archive: new ArchiveVehicleUseCase(portfolioUnitOfWork, clock),
       unarchive: new UnarchiveVehicleUseCase(repos.vehicles, clock),
       remove: new DeleteVehicleUseCase(portfolioUnitOfWork),
@@ -108,7 +114,7 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
       list: new ListTransactionsUseCase(repos.transactions),
       record: new RecordTransactionUseCase(portfolioUnitOfWork, clock),
       update: new UpdateTransactionUseCase(portfolioUnitOfWork),
-      remove: new DeleteTransactionUseCase(repos.transactions),
+      remove: new DeleteTransactionUseCase(portfolioUnitOfWork),
     },
     valuations: {
       upsert: new UpsertValuationUseCase(valuationUnitOfWork, clock),

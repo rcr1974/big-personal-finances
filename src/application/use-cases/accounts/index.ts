@@ -14,7 +14,10 @@ export {
   type ListAccountsOptions,
 } from "@/application/use-cases/accounts/ListAccounts";
 export { UnarchiveAccountUseCase } from "@/application/use-cases/accounts/UnarchiveAccount";
-export { UpdateAccountUseCase } from "@/application/use-cases/accounts/UpdateAccount";
+export {
+  UpdateAccountUseCase,
+  type UpdateAccountRepositories,
+} from "@/application/use-cases/accounts/UpdateAccount";
 export {
   UpsertMonthlyFlowUseCase,
   type UpsertMonthlyFlowRepositories,

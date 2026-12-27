@@ -348,13 +348,18 @@ describe("settings.api", () => {
     });
 
     await act(async () => {
-      const response = await result.current.mutateAsync();
+      const response = await result.current.mutateAsync({
+        confirmOverwrite: true,
+      });
       expect(response.loaded).toBe(true);
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/settings/demo-data",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ confirmOverwrite: true }),
+      }),
     );
     expect(invalidateSpy).toHaveBeenCalledWith();
     expect(queryClient.getQueryState(["dashboard"])?.isInvalidated).toBe(true);
@@ -377,13 +382,18 @@ describe("settings.api", () => {
     });
 
     await act(async () => {
-      const response = await result.current.mutateAsync();
+      const response = await result.current.mutateAsync({
+        confirmation: "BORRAR",
+      });
       expect(response.reset).toBe(true);
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/settings/reset",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ confirmation: "BORRAR" }),
+      }),
     );
     expect(invalidateSpy).toHaveBeenCalledWith();
     expect(queryClient.getQueryState(["dashboard"])?.isInvalidated).toBe(true);

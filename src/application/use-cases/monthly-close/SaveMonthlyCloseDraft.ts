@@ -19,6 +19,7 @@ import {
 import {
   assertAccountAllowedForMonth,
   assertNoDuplicatePayloadIds,
+  assertNotFutureMonth,
   assertVehicleAllowedForValuation,
 } from "./monthly-close-helpers";
 
@@ -55,6 +56,7 @@ export class SaveMonthlyCloseDraftUseCase {
     assertNoDuplicatePayloadIds(parsed);
 
     const targetMonth = YearMonth.parse(parsed.yearMonth);
+    assertNotFutureMonth(targetMonth, this.clock.currentYearMonth());
     const targetMonthStr = targetMonth.toString();
     const nowIso = this.clock.nowIso();
 

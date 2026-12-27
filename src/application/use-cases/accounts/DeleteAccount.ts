@@ -1,5 +1,12 @@
-import { HistoryExistsError, NotFoundError } from "@/domain/errors/DomainError";
-import type { AccountRepository } from "@/domain/ports/repositories";
+import {
+  ConflictError,
+  HistoryExistsError,
+  NotFoundError,
+} from "@/domain/errors/DomainError";
+import type {
+  AccountRepository,
+  AnnualGoalRepository,
+} from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 
 export interface DeleteAccountRepositories {
@@ -7,6 +14,7 @@ export interface DeleteAccountRepositories {
     AccountRepository,
     "findById" | "hasHistory" | "delete"
   >;
+  readonly annualGoals: Pick<AnnualGoalRepository, "findAll">;
 }
 
 export class DeleteAccountUseCase {
@@ -30,6 +38,17 @@ export class DeleteAccountUseCase {
         throw new HistoryExistsError(
           "No se puede eliminar una cuenta con historial. Lleva su saldo a 0,00 € y archívala.",
           { accountId },
+        );
+      }
+
+      const goals = await repos.annualGoals.findAll(userId);
+      const referencingGoal = goals.find((goal) =>
+        goal.scopeIds.includes(accountId),
+      );
+      if (referencingGoal !== undefined) {
+        throw new ConflictError(
+          "No se puede eliminar la cuenta porque está vinculada a un objetivo anual. Edita o elimina el objetivo primero.",
+          { accountId, goalId: referencingGoal.id },
         );
       }
 

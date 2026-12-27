@@ -20,7 +20,7 @@ export function DangerZoneCard() {
   async function handleConfirmLoadDemo() {
     setActionError(null);
     try {
-      await loadDemoMutation.mutateAsync();
+      await loadDemoMutation.mutateAsync({ confirmOverwrite: true });
       setDemoConfirmOpen(false);
       toast.success("Datos de demostración cargados correctamente");
     } catch (error) {
@@ -37,7 +37,7 @@ export function DangerZoneCard() {
   async function handleConfirmReset() {
     setActionError(null);
     try {
-      await resetMutation.mutateAsync();
+      await resetMutation.mutateAsync({ confirmation: "BORRAR" });
       setResetConfirmOpen(false);
       toast.success("Todos los datos locales han sido borrados");
     } catch (error) {

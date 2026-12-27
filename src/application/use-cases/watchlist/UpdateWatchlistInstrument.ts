@@ -61,6 +61,35 @@ type ParsedUpdateInput = ReturnType<
   typeof UpdateWatchlistInstrumentInputSchema.parse
 >;
 
+async function assertNoBenchmarkCycle(params: {
+  readonly watchlistRepo: UpdateWatchlistInstrumentRepositories["watchlistInstruments"];
+  readonly userId: string;
+  readonly instrumentId: string;
+  readonly benchmark: WatchlistInstrument;
+}): Promise<void> {
+  const { watchlistRepo, userId, instrumentId, benchmark } = params;
+  const visited = new Set<string>([instrumentId, benchmark.id]);
+  let cursorId = benchmark.benchmarkInstrumentId;
+
+  while (cursorId !== null) {
+    if (cursorId === instrumentId) {
+      throw new ValidationError(
+        "La asignación de benchmark genera una referencia circular entre instrumentos.",
+        {
+          field: "benchmarkInstrumentId",
+          benchmarkInstrumentId: benchmark.id,
+        },
+      );
+    }
+    if (visited.has(cursorId)) {
+      break;
+    }
+    visited.add(cursorId);
+    const ancestor = await watchlistRepo.findById(userId, cursorId);
+    cursorId = ancestor?.benchmarkInstrumentId ?? null;
+  }
+}
+
 async function validateWatchlistUpdateConstraints(params: {
   readonly repos: UpdateWatchlistInstrumentRepositories;
   readonly userId: string;
@@ -145,6 +174,13 @@ async function validateWatchlistUpdateConstraints(params: {
       },
     );
   }
+
+  await assertNoBenchmarkCycle({
+    watchlistRepo: repos.watchlistInstruments,
+    userId,
+    instrumentId: existing.id,
+    benchmark,
+  });
 
   return benchmark.name;
 }

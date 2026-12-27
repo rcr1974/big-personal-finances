@@ -119,6 +119,7 @@ function useExecuteCloseAction(
   state: WizardActionsState,
   buildPayload: () => MonthlyClosePayloadInput | null,
   pinActiveDraftMonth: () => void,
+  isMonthAlreadyClosed: () => boolean,
 ) {
   const executeMutation = useExecuteMonthlyClose();
 
@@ -135,11 +136,15 @@ function useExecuteCloseAction(
       return;
     }
 
+    const executePayload: MonthlyClosePayloadInput = isMonthAlreadyClosed()
+      ? { ...parsed.data, allowReclose: true }
+      : parsed.data;
+
     state.setExecuteError(null);
     state.setActionError(null);
     pinActiveDraftMonth();
     try {
-      const result = await executeMutation.mutateAsync(parsed.data);
+      const result = await executeMutation.mutateAsync(executePayload);
       state.setSelectedYearMonth(result.yearMonth);
       state.setFlowOverrides({});
       state.setValuationOverrides({});
@@ -169,12 +174,14 @@ export function useMonthlyCloseCommitActions(
   state: WizardActionsState,
   buildPayload: () => MonthlyClosePayloadInput | null,
   pinActiveDraftMonth: () => void,
+  isMonthAlreadyClosed: () => boolean,
 ) {
   const saveDraft = useSaveDraftAction(state, buildPayload, pinActiveDraftMonth);
   const executeClose = useExecuteCloseAction(
     state,
     buildPayload,
     pinActiveDraftMonth,
+    isMonthAlreadyClosed,
   );
   const closeEmptyMutation = useCloseEmptyMonth();
 
