@@ -4,6 +4,7 @@ import {
   RecordTransactionUseCase,
   UpdateTransactionUseCase,
   type RecordTransactionRepositories,
+  type UpdateTransactionRepositories,
 } from "@/application/use-cases/transactions";
 import {
   DeleteValuationUseCase,
@@ -20,6 +21,8 @@ import {
   ListVehiclesUseCase,
   UnarchiveVehicleUseCase,
   UpdateVehicleUseCase,
+  type ArchiveVehicleRepositories,
+  type DeleteVehicleRepositories,
 } from "@/application/use-cases/vehicles";
 import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
@@ -73,13 +76,17 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
 } {
   const { db, clock, repos } = deps;
 
-  const transactionUnitOfWork =
-    new DrizzleUnitOfWork<RecordTransactionRepositories>(db, (tx) => ({
-      accounts: new DrizzleAccountRepository(tx),
-      vehicles: new DrizzleVehicleRepository(tx),
-      transactions: new DrizzleCapitalTransactionRepository(tx),
-      valuations: new DrizzleValuationRepository(tx),
-    }));
+  const portfolioUnitOfWork = new DrizzleUnitOfWork<
+    ArchiveVehicleRepositories &
+      DeleteVehicleRepositories &
+      RecordTransactionRepositories &
+      UpdateTransactionRepositories
+  >(db, (tx) => ({
+    accounts: new DrizzleAccountRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
+    transactions: new DrizzleCapitalTransactionRepository(tx),
+    valuations: new DrizzleValuationRepository(tx),
+  }));
 
   const valuationUnitOfWork = new DrizzleUnitOfWork<
     UpsertValuationRepositories & DeleteValuationRepositories
@@ -93,18 +100,14 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
       list: new ListVehiclesUseCase(repos.vehicles),
       create: new CreateVehicleUseCase(repos.vehicles, clock),
       update: new UpdateVehicleUseCase(repos.vehicles, clock),
-      archive: new ArchiveVehicleUseCase(repos.vehicles, clock),
+      archive: new ArchiveVehicleUseCase(portfolioUnitOfWork, clock),
       unarchive: new UnarchiveVehicleUseCase(repos.vehicles, clock),
-      remove: new DeleteVehicleUseCase(repos.vehicles),
+      remove: new DeleteVehicleUseCase(portfolioUnitOfWork),
     },
     transactions: {
       list: new ListTransactionsUseCase(repos.transactions),
-      record: new RecordTransactionUseCase(transactionUnitOfWork, clock),
-      update: new UpdateTransactionUseCase(
-        repos.transactions,
-        repos.accounts,
-        repos.vehicles,
-      ),
+      record: new RecordTransactionUseCase(portfolioUnitOfWork, clock),
+      update: new UpdateTransactionUseCase(portfolioUnitOfWork),
       remove: new DeleteTransactionUseCase(repos.transactions),
     },
     valuations: {

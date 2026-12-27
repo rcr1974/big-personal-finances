@@ -9,6 +9,7 @@ import type {
   AnalysisInstrumentRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
   CreateAnalysisInstrumentInputSchema,
   type AnalysisInstrumentDto,
@@ -16,18 +17,77 @@ import {
 } from "@/shared/contracts/instruments.contract";
 import { toAnalysisInstrumentDto } from "@/application/use-cases/instruments/instrument-dto.mapper";
 
+export interface CreateAnalysisInstrumentRepositories {
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "findByLinkedVehicleId" | "save"
+  >;
+  readonly vehicles: Pick<VehicleRepository, "findById">;
+}
+
+async function resolveLinkedVehicleForCreate(
+  repos: CreateAnalysisInstrumentRepositories,
+  userId: string,
+  type: string,
+  linkedVehicleId: string | null,
+): Promise<{
+  readonly linkedVehicleName: string | null;
+  readonly linkedVehicleYahooTicker: string | null;
+}> {
+  if (type === "index") {
+    if (linkedVehicleId !== null) {
+      throw new ValidationError(
+        "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
+        { field: "linkedVehicleId" },
+      );
+    }
+    return { linkedVehicleName: null, linkedVehicleYahooTicker: null };
+  }
+
+  if (linkedVehicleId === null) {
+    throw new ValidationError(
+      "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
+      { field: "linkedVehicleId" },
+    );
+  }
+
+  const vehicle = await repos.vehicles.findById(userId, linkedVehicleId);
+  if (vehicle === null) {
+    throw new NotFoundError("Vehículo vinculado no encontrado.", {
+      linkedVehicleId,
+    });
+  }
+
+  const existingForVehicle =
+    await repos.analysisInstruments.findByLinkedVehicleId(
+      userId,
+      linkedVehicleId,
+    );
+  if (existingForVehicle !== null) {
+    throw new ConflictError(
+      "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
+      {
+        linkedVehicleId,
+        existingInstrumentId: existingForVehicle.id,
+      },
+    );
+  }
+
+  return {
+    linkedVehicleName: vehicle.name,
+    linkedVehicleYahooTicker: vehicle.yahooTicker,
+  };
+}
+
 export class CreateAnalysisInstrumentUseCase {
-  private readonly instrumentRepository: AnalysisInstrumentRepository;
-  private readonly vehicleRepository: VehicleRepository;
+  private readonly unitOfWork: UnitOfWork<CreateAnalysisInstrumentRepositories>;
   private readonly clock: Clock;
 
   constructor(
-    instrumentRepository: AnalysisInstrumentRepository,
-    vehicleRepository: VehicleRepository,
+    unitOfWork: UnitOfWork<CreateAnalysisInstrumentRepositories>,
     clock: Clock,
   ) {
-    this.instrumentRepository = instrumentRepository;
-    this.vehicleRepository = vehicleRepository;
+    this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
 
@@ -36,76 +96,40 @@ export class CreateAnalysisInstrumentUseCase {
     input: CreateAnalysisInstrumentInput,
   ): Promise<AnalysisInstrumentDto> {
     const parsed = CreateAnalysisInstrumentInputSchema.parse(input);
-    let linkedVehicleName: string | null = null;
-    let linkedVehicleYahooTicker: string | null = null;
 
-    if (parsed.type === "index") {
-      if (parsed.linkedVehicleId !== null) {
-        throw new ValidationError(
-          "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
-          { field: "linkedVehicleId" },
-        );
-      }
-    } else {
-      if (parsed.linkedVehicleId === null) {
-        throw new ValidationError(
-          "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
-          { field: "linkedVehicleId" },
-        );
-      }
-
-      const vehicle = await this.vehicleRepository.findById(
-        userId,
-        parsed.linkedVehicleId,
-      );
-      if (vehicle === null) {
-        throw new NotFoundError("Vehículo vinculado no encontrado.", {
-          linkedVehicleId: parsed.linkedVehicleId,
-        });
-      }
-
-      const existingForVehicle =
-        await this.instrumentRepository.findByLinkedVehicleId(
+    return this.unitOfWork.run(async (repos) => {
+      const { linkedVehicleName, linkedVehicleYahooTicker } =
+        await resolveLinkedVehicleForCreate(
+          repos,
           userId,
+          parsed.type,
           parsed.linkedVehicleId,
         );
-      if (existingForVehicle !== null) {
-        throw new ConflictError(
-          "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
-          {
-            linkedVehicleId: parsed.linkedVehicleId,
-            existingInstrumentId: existingForVehicle.id,
-          },
-        );
-      }
 
-      linkedVehicleName = vehicle.name;
-      linkedVehicleYahooTicker = vehicle.yahooTicker;
-    }
+      const effectiveYahooTicker =
+        parsed.yahooTicker !== undefined
+          ? parsed.yahooTicker
+          : linkedVehicleYahooTicker;
 
-    const effectiveYahooTicker =
-      parsed.yahooTicker !== undefined
-        ? parsed.yahooTicker
-        : linkedVehicleYahooTicker;
+      const instrument = createAnalysisInstrument({
+        id: crypto.randomUUID(),
+        userId,
+        name: parsed.name,
+        isinOrTicker: parsed.isinOrTicker,
+        yahooTicker: effectiveYahooTicker,
+        type: parsed.type,
+        linkedVehicleId: parsed.linkedVehicleId,
+        benchmarkKey: null,
+        isBenchmark: false,
+        notes: parsed.notes,
+        nowIso: this.clock.nowIso(),
+      });
 
-    const instrument = createAnalysisInstrument({
-      id: crypto.randomUUID(),
-      userId,
-      name: parsed.name,
-      isinOrTicker: parsed.isinOrTicker,
-      yahooTicker: effectiveYahooTicker,
-      type: parsed.type,
-      linkedVehicleId: parsed.linkedVehicleId,
-      benchmarkKey: null,
-      isBenchmark: false,
-      notes: parsed.notes,
-      nowIso: this.clock.nowIso(),
-    });
+      await repos.analysisInstruments.save(userId, instrument);
 
-    await this.instrumentRepository.save(userId, instrument);
-
-    return toAnalysisInstrumentDto(instrument, {
-      linkedVehicleName,
+      return toAnalysisInstrumentDto(instrument, {
+        linkedVehicleName,
+      });
     });
   }
 }

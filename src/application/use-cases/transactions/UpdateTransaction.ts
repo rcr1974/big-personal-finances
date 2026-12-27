@@ -1,36 +1,131 @@
-import { updateCapitalTransaction } from "@/domain/entities/CapitalTransaction";
+import {
+  updateCapitalTransaction,
+  type CapitalTransaction,
+} from "@/domain/entities/CapitalTransaction";
 import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type {
   AccountRepository,
   CapitalTransactionRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
   UpdateTransactionInputSchema,
   type TransactionDto,
   type UpdateTransactionInput,
 } from "@/shared/contracts/transactions.contract";
-import { toTransactionDto } from "@/application/use-cases/transactions/transaction-dto.mapper";
+import {
+  toTransactionDto,
+  type TransactionParticipantNames,
+} from "@/application/use-cases/transactions/transaction-dto.mapper";
 
-export class UpdateTransactionUseCase {
-  private readonly transactionRepository: Pick<
+export interface UpdateTransactionRepositories {
+  readonly transactions: Pick<
     CapitalTransactionRepository,
     "findById" | "update"
   >;
-  private readonly accountRepository: Pick<AccountRepository, "findById">;
-  private readonly vehicleRepository: Pick<VehicleRepository, "findById">;
+  readonly accounts: Pick<AccountRepository, "findById">;
+  readonly vehicles: Pick<VehicleRepository, "findById">;
+}
 
-  constructor(
-    transactionRepository: Pick<
-      CapitalTransactionRepository,
-      "findById" | "update"
-    >,
-    accountRepository: Pick<AccountRepository, "findById">,
-    vehicleRepository: Pick<VehicleRepository, "findById">,
-  ) {
-    this.transactionRepository = transactionRepository;
-    this.accountRepository = accountRepository;
-    this.vehicleRepository = vehicleRepository;
+async function resolveAccountName(
+  repos: UpdateTransactionRepositories,
+  userId: string,
+  accountId: string | null,
+  previousAccountId: string | null,
+  roleLabel: "origen" | "destino",
+): Promise<string | null> {
+  if (accountId === null) {
+    return null;
+  }
+  const account = await repos.accounts.findById(userId, accountId);
+  if (account === null) {
+    throw new NotFoundError(`Cuenta ${roleLabel} no encontrada.`, {
+      accountId,
+    });
+  }
+  if (accountId !== previousAccountId && account.archivedAt !== null) {
+    throw new ConflictError(
+      `La cuenta ${roleLabel} está archivada; debe reactivarse antes de asignarla a un movimiento.`,
+      { accountId: account.id },
+    );
+  }
+  return account.name;
+}
+
+async function resolveVehicleName(
+  repos: UpdateTransactionRepositories,
+  userId: string,
+  vehicleId: string | null,
+  previousVehicleId: string | null,
+  roleLabel: "origen" | "destino",
+): Promise<string | null> {
+  if (vehicleId === null) {
+    return null;
+  }
+  const vehicle = await repos.vehicles.findById(userId, vehicleId);
+  if (vehicle === null) {
+    throw new NotFoundError(`Vehículo ${roleLabel} no encontrado.`, {
+      vehicleId,
+    });
+  }
+  if (vehicleId !== previousVehicleId && vehicle.archivedAt !== null) {
+    throw new ConflictError(
+      `El vehículo ${roleLabel} está archivado; debe reactivarse antes de asignarlo a un movimiento.`,
+      { vehicleId: vehicle.id },
+    );
+  }
+  return vehicle.name;
+}
+
+async function resolveParticipantNames(
+  repos: UpdateTransactionRepositories,
+  userId: string,
+  existing: CapitalTransaction,
+  updated: CapitalTransaction,
+): Promise<TransactionParticipantNames> {
+  const sourceAccountName = await resolveAccountName(
+    repos,
+    userId,
+    updated.sourceAccountId,
+    existing.sourceAccountId,
+    "origen",
+  );
+  const targetAccountName = await resolveAccountName(
+    repos,
+    userId,
+    updated.targetAccountId,
+    existing.targetAccountId,
+    "destino",
+  );
+  const sourceVehicleName = await resolveVehicleName(
+    repos,
+    userId,
+    updated.sourceVehicleId,
+    existing.sourceVehicleId,
+    "origen",
+  );
+  const targetVehicleName = await resolveVehicleName(
+    repos,
+    userId,
+    updated.targetVehicleId,
+    existing.targetVehicleId,
+    "destino",
+  );
+
+  return {
+    sourceAccountName,
+    targetAccountName,
+    sourceVehicleName,
+    targetVehicleName,
+  };
+}
+
+export class UpdateTransactionUseCase {
+  private readonly unitOfWork: UnitOfWork<UpdateTransactionRepositories>;
+
+  constructor(unitOfWork: UnitOfWork<UpdateTransactionRepositories>) {
+    this.unitOfWork = unitOfWork;
   }
 
   async execute(
@@ -39,116 +134,27 @@ export class UpdateTransactionUseCase {
     input: UpdateTransactionInput,
   ): Promise<TransactionDto> {
     const parsed = UpdateTransactionInputSchema.parse(input);
-    const existing = await this.transactionRepository.findById(
-      userId,
-      transactionId,
-    );
 
-    if (existing === null) {
-      throw new NotFoundError("Transacción no encontrada.", { transactionId });
-    }
+    return this.unitOfWork.run(async (repos) => {
+      const existing = await repos.transactions.findById(userId, transactionId);
 
-    const updated = updateCapitalTransaction(existing, parsed);
-
-    let sourceAccountName: string | null = null;
-    if (updated.sourceAccountId !== null) {
-      const account = await this.accountRepository.findById(
-        userId,
-        updated.sourceAccountId,
-      );
-      if (account === null) {
-        throw new NotFoundError("Cuenta origen no encontrada.", {
-          accountId: updated.sourceAccountId,
+      if (existing === null) {
+        throw new NotFoundError("Transacción no encontrada.", {
+          transactionId,
         });
       }
-      if (
-        updated.sourceAccountId !== existing.sourceAccountId &&
-        account.archivedAt !== null
-      ) {
-        throw new ConflictError(
-          "La cuenta origen está archivada; debe reactivarse antes de asignarla a un movimiento.",
-          { accountId: account.id },
-        );
-      }
-      sourceAccountName = account.name;
-    }
 
-    let targetAccountName: string | null = null;
-    if (updated.targetAccountId !== null) {
-      const account = await this.accountRepository.findById(
+      const updated = updateCapitalTransaction(existing, parsed);
+      const participants = await resolveParticipantNames(
+        repos,
         userId,
-        updated.targetAccountId,
+        existing,
+        updated,
       );
-      if (account === null) {
-        throw new NotFoundError("Cuenta destino no encontrada.", {
-          accountId: updated.targetAccountId,
-        });
-      }
-      if (
-        updated.targetAccountId !== existing.targetAccountId &&
-        account.archivedAt !== null
-      ) {
-        throw new ConflictError(
-          "La cuenta destino está archivada; debe reactivarse antes de asignarla a un movimiento.",
-          { accountId: account.id },
-        );
-      }
-      targetAccountName = account.name;
-    }
 
-    let sourceVehicleName: string | null = null;
-    if (updated.sourceVehicleId !== null) {
-      const vehicle = await this.vehicleRepository.findById(
-        userId,
-        updated.sourceVehicleId,
-      );
-      if (vehicle === null) {
-        throw new NotFoundError("Vehículo origen no encontrado.", {
-          vehicleId: updated.sourceVehicleId,
-        });
-      }
-      if (
-        updated.sourceVehicleId !== existing.sourceVehicleId &&
-        vehicle.archivedAt !== null
-      ) {
-        throw new ConflictError(
-          "El vehículo origen está archivado; debe reactivarse antes de asignarlo a un movimiento.",
-          { vehicleId: vehicle.id },
-        );
-      }
-      sourceVehicleName = vehicle.name;
-    }
+      await repos.transactions.update(userId, updated);
 
-    let targetVehicleName: string | null = null;
-    if (updated.targetVehicleId !== null) {
-      const vehicle = await this.vehicleRepository.findById(
-        userId,
-        updated.targetVehicleId,
-      );
-      if (vehicle === null) {
-        throw new NotFoundError("Vehículo destino no encontrado.", {
-          vehicleId: updated.targetVehicleId,
-        });
-      }
-      if (
-        updated.targetVehicleId !== existing.targetVehicleId &&
-        vehicle.archivedAt !== null
-      ) {
-        throw new ConflictError(
-          "El vehículo destino está archivado; debe reactivarse antes de asignarlo a un movimiento.",
-          { vehicleId: vehicle.id },
-        );
-      }
-      targetVehicleName = vehicle.name;
-    }
-
-    await this.transactionRepository.update(userId, updated);
-
-    return toTransactionDto(updated, {
-      sourceAccountName,
-      targetAccountName,
-      sourceVehicleName,
-      targetVehicleName,
+      return toTransactionDto(updated, participants);
     });
   }
 }

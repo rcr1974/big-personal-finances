@@ -1,4 +1,7 @@
-export { CreateAnalysisInstrumentUseCase } from "@/application/use-cases/instruments/CreateAnalysisInstrument";
+export {
+  CreateAnalysisInstrumentUseCase,
+  type CreateAnalysisInstrumentRepositories,
+} from "@/application/use-cases/instruments/CreateAnalysisInstrument";
 export {
   DeleteAnalysisInstrumentUseCase,
   type DeleteAnalysisInstrumentRepositories,
@@ -32,7 +35,10 @@ export {
 } from "@/application/use-cases/instruments/ImportInstrumentCsv";
 export { ListAnalysisInstrumentsUseCase } from "@/application/use-cases/instruments/ListAnalysisInstruments";
 export { PreviewInstrumentCsvImportUseCase } from "@/application/use-cases/instruments/PreviewInstrumentCsvImport";
-export { UpdateAnalysisInstrumentUseCase } from "@/application/use-cases/instruments/UpdateAnalysisInstrument";
+export {
+  UpdateAnalysisInstrumentUseCase,
+  type UpdateAnalysisInstrumentRepositories,
+} from "@/application/use-cases/instruments/UpdateAnalysisInstrument";
 export {
   UpsertAnnualReturnsUseCase,
   type UpsertAnnualReturnsRepositories,

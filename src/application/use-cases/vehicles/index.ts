@@ -1,6 +1,12 @@
-export { ArchiveVehicleUseCase } from "@/application/use-cases/vehicles/ArchiveVehicle";
+export {
+  ArchiveVehicleUseCase,
+  type ArchiveVehicleRepositories,
+} from "@/application/use-cases/vehicles/ArchiveVehicle";
 export { CreateVehicleUseCase } from "@/application/use-cases/vehicles/CreateVehicle";
-export { DeleteVehicleUseCase } from "@/application/use-cases/vehicles/DeleteVehicle";
+export {
+  DeleteVehicleUseCase,
+  type DeleteVehicleRepositories,
+} from "@/application/use-cases/vehicles/DeleteVehicle";
 export {
   GetPortfolioOverviewUseCase,
   type GetPortfolioOverviewOptions,

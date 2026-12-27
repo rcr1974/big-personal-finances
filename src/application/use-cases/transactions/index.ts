@@ -4,7 +4,10 @@ export {
   RecordTransactionUseCase,
   type RecordTransactionRepositories,
 } from "@/application/use-cases/transactions/RecordTransaction";
-export { UpdateTransactionUseCase } from "@/application/use-cases/transactions/UpdateTransaction";
+export {
+  UpdateTransactionUseCase,
+  type UpdateTransactionRepositories,
+} from "@/application/use-cases/transactions/UpdateTransaction";
 export {
   toTransactionDto,
   type TransactionParticipantNames,

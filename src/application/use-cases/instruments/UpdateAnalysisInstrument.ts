@@ -11,6 +11,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   UpdateAnalysisInstrumentInputSchema,
@@ -19,24 +20,91 @@ import {
 } from "@/shared/contracts/instruments.contract";
 import { toAnalysisInstrumentDto } from "@/application/use-cases/instruments/instrument-dto.mapper";
 
+export interface UpdateAnalysisInstrumentRepositories {
+  readonly analysisInstruments: Pick<
+    AnalysisInstrumentRepository,
+    "findById" | "findByLinkedVehicleId" | "update"
+  >;
+  readonly instrumentAnnualReturns: Pick<
+    InstrumentAnnualReturnRepository,
+    "getStatsByInstrument"
+  >;
+  readonly instrumentMonthlyReturns: Pick<
+    InstrumentMonthlyReturnRepository,
+    "getStatsByInstrument"
+  >;
+  readonly vehicles: Pick<VehicleRepository, "findById">;
+}
+
+async function resolveLinkedVehicleNameForUpdate(params: {
+  repos: UpdateAnalysisInstrumentRepositories;
+  userId: string;
+  instrumentId: string;
+  effectiveType: string;
+  effectiveLinkedVehicleId: string | null;
+}): Promise<string | null> {
+  const {
+    repos,
+    userId,
+    instrumentId,
+    effectiveType,
+    effectiveLinkedVehicleId,
+  } = params;
+
+  if (effectiveType === "index") {
+    if (effectiveLinkedVehicleId !== null) {
+      throw new ValidationError(
+        "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
+        { field: "linkedVehicleId" },
+      );
+    }
+    return null;
+  }
+
+  if (effectiveLinkedVehicleId === null) {
+    throw new ValidationError(
+      "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
+      { field: "linkedVehicleId" },
+    );
+  }
+
+  const vehicle = await repos.vehicles.findById(
+    userId,
+    effectiveLinkedVehicleId,
+  );
+  if (vehicle === null) {
+    throw new NotFoundError("Vehículo vinculado no encontrado.", {
+      linkedVehicleId: effectiveLinkedVehicleId,
+    });
+  }
+
+  const existingForVehicle =
+    await repos.analysisInstruments.findByLinkedVehicleId(
+      userId,
+      effectiveLinkedVehicleId,
+    );
+  if (existingForVehicle !== null && existingForVehicle.id !== instrumentId) {
+    throw new ConflictError(
+      "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
+      {
+        linkedVehicleId: effectiveLinkedVehicleId,
+        existingInstrumentId: existingForVehicle.id,
+      },
+    );
+  }
+
+  return vehicle.name;
+}
+
 export class UpdateAnalysisInstrumentUseCase {
-  private readonly instrumentRepository: AnalysisInstrumentRepository;
-  private readonly annualReturnRepository: InstrumentAnnualReturnRepository;
-  private readonly monthlyReturnRepository: InstrumentMonthlyReturnRepository;
-  private readonly vehicleRepository: VehicleRepository;
+  private readonly unitOfWork: UnitOfWork<UpdateAnalysisInstrumentRepositories>;
   private readonly clock: Clock;
 
   constructor(
-    instrumentRepository: AnalysisInstrumentRepository,
-    annualReturnRepository: InstrumentAnnualReturnRepository,
-    monthlyReturnRepository: InstrumentMonthlyReturnRepository,
-    vehicleRepository: VehicleRepository,
+    unitOfWork: UnitOfWork<UpdateAnalysisInstrumentRepositories>,
     clock: Clock,
   ) {
-    this.instrumentRepository = instrumentRepository;
-    this.annualReturnRepository = annualReturnRepository;
-    this.monthlyReturnRepository = monthlyReturnRepository;
-    this.vehicleRepository = vehicleRepository;
+    this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
 
@@ -46,97 +114,60 @@ export class UpdateAnalysisInstrumentUseCase {
     input: UpdateAnalysisInstrumentInput,
   ): Promise<AnalysisInstrumentDto> {
     const parsed = UpdateAnalysisInstrumentInputSchema.parse(input);
-    const existing = await this.instrumentRepository.findById(
-      userId,
-      instrumentId,
-    );
 
-    if (existing === null) {
-      throw new NotFoundError("Instrumento de análisis no encontrado.", {
-        instrumentId,
-      });
-    }
-
-    const effectiveType = parsed.type ?? existing.type;
-    const effectiveLinkedVehicleId =
-      parsed.linkedVehicleId !== undefined
-        ? parsed.linkedVehicleId
-        : existing.linkedVehicleId;
-
-    const isSystemBenchmark =
-      existing.isBenchmark ||
-      existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY;
-    if (isSystemBenchmark && effectiveType !== "index") {
-      throw new ValidationError(
-        "No se puede cambiar el tipo del índice de referencia del sistema.",
-        { field: "type" },
-      );
-    }
-
-    let linkedVehicleName: string | null = null;
-
-    if (effectiveType === "index") {
-      if (effectiveLinkedVehicleId !== null) {
-        throw new ValidationError(
-          "Un índice de referencia no puede vincularse a un vehículo de Cartera.",
-          { field: "linkedVehicleId" },
-        );
-      }
-    } else {
-      if (effectiveLinkedVehicleId === null) {
-        throw new ValidationError(
-          "Los instrumentos de análisis deben vincularse a un vehículo de tu Cartera (salvo los índices de referencia).",
-          { field: "linkedVehicleId" },
-        );
-      }
-
-      const vehicle = await this.vehicleRepository.findById(
+    return this.unitOfWork.run(async (repos) => {
+      const existing = await repos.analysisInstruments.findById(
         userId,
-        effectiveLinkedVehicleId,
+        instrumentId,
       );
-      if (vehicle === null) {
-        throw new NotFoundError("Vehículo vinculado no encontrado.", {
-          linkedVehicleId: effectiveLinkedVehicleId,
+
+      if (existing === null) {
+        throw new NotFoundError("Instrumento de análisis no encontrado.", {
+          instrumentId,
         });
       }
 
-      const existingForVehicle =
-        await this.instrumentRepository.findByLinkedVehicleId(
-          userId,
-          effectiveLinkedVehicleId,
-        );
-      if (
-        existingForVehicle !== null &&
-        existingForVehicle.id !== existing.id
-      ) {
-        throw new ConflictError(
-          "Este vehículo de Cartera ya tiene un registro de análisis vinculado.",
-          {
-            linkedVehicleId: effectiveLinkedVehicleId,
-            existingInstrumentId: existingForVehicle.id,
-          },
+      const effectiveType = parsed.type ?? existing.type;
+      const effectiveLinkedVehicleId =
+        parsed.linkedVehicleId !== undefined
+          ? parsed.linkedVehicleId
+          : existing.linkedVehicleId;
+
+      const isSystemBenchmark =
+        existing.isBenchmark ||
+        existing.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY;
+      if (isSystemBenchmark && effectiveType !== "index") {
+        throw new ValidationError(
+          "No se puede cambiar el tipo del índice de referencia del sistema.",
+          { field: "type" },
         );
       }
 
-      linkedVehicleName = vehicle.name;
-    }
+      const linkedVehicleName = await resolveLinkedVehicleNameForUpdate({
+        repos,
+        userId,
+        instrumentId: existing.id,
+        effectiveType,
+        effectiveLinkedVehicleId,
+      });
 
-    const updated = updateAnalysisInstrument(
-      existing,
-      parsed,
-      this.clock.nowIso(),
-    );
-    await this.instrumentRepository.update(userId, updated);
+      const updated = updateAnalysisInstrument(
+        existing,
+        parsed,
+        this.clock.nowIso(),
+      );
+      await repos.analysisInstruments.update(userId, updated);
 
-    const [statsByInstrument, monthlyStatsByInstrument] = await Promise.all([
-      this.annualReturnRepository.getStatsByInstrument(userId),
-      this.monthlyReturnRepository.getStatsByInstrument(userId),
-    ]);
+      const [statsByInstrument, monthlyStatsByInstrument] = await Promise.all([
+        repos.instrumentAnnualReturns.getStatsByInstrument(userId),
+        repos.instrumentMonthlyReturns.getStatsByInstrument(userId),
+      ]);
 
-    return toAnalysisInstrumentDto(updated, {
-      linkedVehicleName,
-      stats: statsByInstrument.get(updated.id),
-      monthlyStats: monthlyStatsByInstrument.get(updated.id),
+      return toAnalysisInstrumentDto(updated, {
+        linkedVehicleName,
+        stats: statsByInstrument.get(updated.id),
+        monthlyStats: monthlyStatsByInstrument.get(updated.id),
+      });
     });
   }
 }

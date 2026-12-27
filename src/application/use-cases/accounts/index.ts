@@ -1,6 +1,12 @@
-export { ArchiveAccountUseCase } from "@/application/use-cases/accounts/ArchiveAccount";
+export {
+  ArchiveAccountUseCase,
+  type ArchiveAccountRepositories,
+} from "@/application/use-cases/accounts/ArchiveAccount";
 export { CreateAccountUseCase } from "@/application/use-cases/accounts/CreateAccount";
-export { DeleteAccountUseCase } from "@/application/use-cases/accounts/DeleteAccount";
+export {
+  DeleteAccountUseCase,
+  type DeleteAccountRepositories,
+} from "@/application/use-cases/accounts/DeleteAccount";
 export { GetMonthlyFlowsUseCase } from "@/application/use-cases/accounts/GetMonthlyFlows";
 export { GetMonthlyFlowsHistoryUseCase } from "@/application/use-cases/accounts/GetMonthlyFlowsHistory";
 export {
