@@ -14,7 +14,7 @@ import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   BackupFileSchema,
-  BackupFileV5Schema,
+  BackupFileV6Schema,
 } from "@/shared/contracts/backup.contract";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import {
@@ -155,17 +155,19 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
+      instrumentXraySnapshots: 5,
+      instrumentDividendSnapshots: 2,
     });
 
-    // 4. GET /api/backup/export devuelve BackupFileV5Schema (schemaVersion: 5) y actualiza lastBackupAt
+    // 4. GET /api/backup/export devuelve BackupFileV6Schema (schemaVersion: 6) y actualiza lastBackupAt
     clock.setIso("2026-11-18T14:20:00.000Z");
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
     expect(exportRes.status).toBe(200);
-    const backup = BackupFileV5Schema.parse(await exportRes.json());
-    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(5);
-    expect(backup.schemaVersion).toBe(5);
+    const backup = BackupFileV6Schema.parse(await exportRes.json());
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(6);
+    expect(backup.schemaVersion).toBe(6);
     expect(backup.exportedAt).toBe("2026-11-18T14:20:00.000Z");
     expect(backup.data.accounts).toHaveLength(3);
     expect(backup.data.vehicles).toHaveLength(4);
@@ -207,7 +209,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       headers: authHeaders(),
     });
     expect(afterResetExportRes.status).toBe(200);
-    const afterResetBackup = BackupFileV5Schema.parse(
+    const afterResetBackup = BackupFileV6Schema.parse(
       await afterResetExportRes.json(),
     );
     expect(afterResetBackup.data.accounts).toEqual([]);

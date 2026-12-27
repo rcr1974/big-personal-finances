@@ -166,3 +166,62 @@ export type YahooSearchQuoteType = z.infer<typeof YahooSearchQuoteTypeSchema>;
 
 export const MarketRegimeSchema = z.enum(["growth", "crisis", "recovery"]);
 export type MarketRegime = z.infer<typeof MarketRegimeSchema>;
+
+export const XRayCoverageStatusSchema = z.enum([
+  "full",
+  "partial",
+  "unavailable",
+]);
+export type XRayCoverageStatus = z.infer<typeof XRayCoverageStatusSchema>;
+
+export const XRaySectorSchema = z.enum([
+  "technology",
+  "financial_services",
+  "healthcare",
+  "industrials",
+  "consumer_cyclical",
+  "communication_services",
+  "consumer_defensive",
+  "energy",
+  "basic_materials",
+  "utilities",
+  "realestate",
+]);
+export type XRaySector = z.infer<typeof XRaySectorSchema>;
+
+export const XRayOverlapModeSchema = z.enum(["portfolio_weighted", "equal"]);
+export type XRayOverlapMode = z.infer<typeof XRayOverlapModeSchema>;
+
+export const XRayPairOverlapLevelSchema = z.enum(["high", "medium", "low"]);
+export type XRayPairOverlapLevel = z.infer<typeof XRayPairOverlapLevelSchema>;
+
+export const ProfileEnrichFieldKeySchema = z.enum([
+  "assetManager",
+  "category",
+  "terBps",
+  "aum",
+  "dividendYieldBps",
+  "description",
+]);
+export type ProfileEnrichFieldKey = z.infer<typeof ProfileEnrichFieldKeySchema>;
+
+export const ProfileEnrichFieldStatusSchema = z.enum([
+  "new",
+  "conflict",
+  "unchanged",
+  "unavailable",
+]);
+export type ProfileEnrichFieldStatus = z.infer<
+  typeof ProfileEnrichFieldStatusSchema
+>;
+
+export const MonthlyCloseSuggestionExclusionReasonSchema = z.enum([
+  "missing_yahoo_ticker",
+  "missing_info_units",
+  "non_eur_currency",
+  "no_market_data",
+  "provider_error",
+]);
+export type MonthlyCloseSuggestionExclusionReason = z.infer<
+  typeof MonthlyCloseSuggestionExclusionReasonSchema
+>;

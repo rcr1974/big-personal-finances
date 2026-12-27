@@ -2,6 +2,7 @@ import {
   ArrowRightLeft,
   CloudDownload,
   MoreHorizontal,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -25,6 +26,9 @@ function buildHeaderSubtitle(instrument: WatchlistInstrumentDto): string {
   } else if (instrument.ticker !== null) {
     parts.push(instrument.ticker);
   }
+  if (instrument.yahooTicker !== null) {
+    parts.push(instrument.yahooTicker);
+  }
   parts.push("EUR (Acumulación)");
   if (instrument.morningstarId !== null) {
     parts.push(`Morningstar: ${instrument.morningstarId}`);
@@ -37,6 +41,7 @@ export interface WatchlistDetailHeaderProps {
   isInitialLoading: boolean;
   canCopyToAnalysis: boolean;
   onCopyToAnalysis: () => void;
+  onEnrichFromYahoo: () => void;
   onEditForm: () => void;
   onEditHistory: () => void;
   onImportCsv: () => void;
@@ -49,12 +54,15 @@ export function WatchlistDetailHeader({
   isInitialLoading,
   canCopyToAnalysis,
   onCopyToAnalysis,
+  onEnrichFromYahoo,
   onEditForm,
   onEditHistory,
   onImportCsv,
   onImportYahoo,
   onRequestDelete,
 }: WatchlistDetailHeaderProps) {
+  const canEnrichFromYahoo =
+    instrument !== null && instrument.yahooTicker !== null;
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       {isInitialLoading || instrument === null ? (
@@ -106,6 +114,21 @@ export function WatchlistDetailHeader({
             Copiar a Análisis
           </Button>
         )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canEnrichFromYahoo}
+          title={
+            canEnrichFromYahoo
+              ? "Completar metadatos de la ficha desde Yahoo Finance"
+              : "Añade primero un ticker de Yahoo en «Editar ficha»"
+          }
+          onClick={onEnrichFromYahoo}
+        >
+          <Sparkles className="h-4 w-4" />
+          Completar desde Yahoo
+        </Button>
 
         <Button
           type="button"

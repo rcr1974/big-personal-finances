@@ -4,6 +4,10 @@ import type {
   MarketDailySeries,
   MarketDailySeriesQuery,
   MarketDataProvider,
+  MarketDividendAndSplitEvents,
+  MarketDividendAndSplitQuery,
+  MarketInstrumentSummary,
+  MarketInstrumentSummaryQuery,
   MarketSymbolSearchOutput,
   MarketSymbolSearchQuery,
 } from "@/domain/ports/MarketDataProvider";
@@ -21,6 +25,14 @@ import {
   type YahooModuleOptions,
 } from "./yahoo-chart.helpers";
 import {
+  mapChartDividends,
+  mapChartSplits,
+  validateDividendEventsQuery,
+  type YahooChartDividendLike,
+  type YahooChartEventsLike,
+  type YahooChartSplitLike,
+} from "./yahoo-events.helpers";
+import {
   DEFAULT_SEARCH_TIMEOUT_MS,
   SEARCH_QUOTES_COUNT,
   enrichCandidatesWithQuoteCurrencies,
@@ -31,15 +43,29 @@ import {
   type YahooSearchQuoteLike,
   type YahooSearchResponse,
 } from "./yahoo-search.helpers";
+import {
+  QUOTE_SUMMARY_MODULES,
+  mapQuoteSummaryResponse,
+  validateSummarySymbol,
+  type YahooQuoteSummaryCallOptions,
+  type YahooQuoteSummaryModule,
+  type YahooQuoteSummaryResponse,
+} from "./yahoo-summary.helpers";
 
 export type {
   YahooChartCallOptions,
+  YahooChartDividendLike,
+  YahooChartEventsLike,
   YahooChartMetaLike,
   YahooChartModuleOptions,
   YahooChartQuoteLike,
   YahooChartResponse,
+  YahooChartSplitLike,
   YahooModuleOptions,
   YahooQuoteItemLike,
+  YahooQuoteSummaryCallOptions,
+  YahooQuoteSummaryModule,
+  YahooQuoteSummaryResponse,
   YahooSearchCallOptions,
   YahooSearchQuoteLike,
   YahooSearchResponse,
@@ -66,6 +92,13 @@ export interface YahooFinanceClient {
         moduleOptions?: YahooModuleOptions,
       ) => Promise<readonly YahooQuoteItemLike[]>)
     | undefined;
+  quoteSummary?:
+    | ((
+        symbol: string,
+        queryOptions: YahooQuoteSummaryCallOptions,
+        moduleOptions?: YahooModuleOptions,
+      ) => Promise<YahooQuoteSummaryResponse>)
+    | undefined;
 }
 
 export type YahooChartClient = YahooFinanceClient;
@@ -79,12 +112,21 @@ export interface YahooFinanceMarketDataProviderOptions {
 function createDefaultYahooFinanceClient(): YahooFinanceClient {
   const client = new YahooFinance();
   return {
-    chart: (symbol, queryOptions, moduleOptions) =>
-      moduleOptions?.fetchOptions !== undefined
-        ? client.chart(symbol, queryOptions, {
+    chart: (symbol, queryOptions, moduleOptions) => {
+      const options = {
+        period1: queryOptions.period1,
+        period2: queryOptions.period2,
+        interval: queryOptions.interval,
+        ...(queryOptions.events !== undefined
+          ? { events: queryOptions.events }
+          : {}),
+      };
+      return moduleOptions?.fetchOptions !== undefined
+        ? client.chart(symbol, options, {
             fetchOptions: moduleOptions.fetchOptions,
           })
-        : client.chart(symbol, queryOptions),
+        : client.chart(symbol, options);
+    },
     search: (query, queryOptions, moduleOptions) =>
       moduleOptions?.fetchOptions !== undefined
         ? client.search(query, queryOptions, {
@@ -105,6 +147,12 @@ function createDefaultYahooFinanceClient(): YahooFinanceClient {
         currency: typeof item.currency === "string" ? item.currency : null,
       }));
     },
+    quoteSummary: (symbol, queryOptions, moduleOptions) =>
+      moduleOptions?.fetchOptions !== undefined
+        ? client.quoteSummary(symbol, queryOptions, {
+            fetchOptions: moduleOptions.fetchOptions,
+          })
+        : client.quoteSummary(symbol, queryOptions),
   };
 }
 
@@ -135,7 +183,7 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
 
       return {
         meta: mapChartMeta(response?.meta, symbol),
-        quotes: mapChartQuotes(response?.quotes),
+        quotes: mapChartQuotes(response?.quotes, query.priceMode),
       };
     } catch (error) {
       throw mapProviderError({ error, mode: "chart", details: { symbol } });
@@ -186,5 +234,65 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
       currencyEnriched: enriched.currencyEnriched,
       candidates: enriched.candidates,
     };
+  }
+
+  async fetchInstrumentSummary(
+    query: MarketInstrumentSummaryQuery,
+  ): Promise<MarketInstrumentSummary> {
+    const symbol = validateSummarySymbol(query.symbol);
+    const summaryFn = this.client.quoteSummary;
+
+    if (summaryFn === undefined) {
+      throw new ExternalMarketDataError(
+        "MARKET_DATA_UNAVAILABLE",
+        "No se ha podido obtener la ficha enriquecida desde Yahoo Finance en este momento.",
+        502,
+        { symbol },
+      );
+    }
+
+    try {
+      const response = await runWithTimeout(this.timeoutMs, (signal) =>
+        summaryFn(
+          symbol,
+          { modules: [...QUOTE_SUMMARY_MODULES] },
+          { fetchOptions: { signal } },
+        ),
+      );
+      return mapQuoteSummaryResponse(symbol, response);
+    } catch (error) {
+      throw mapProviderError({ error, mode: "summary", details: { symbol } });
+    }
+  }
+
+  async fetchDividendAndSplitEvents(
+    query: MarketDividendAndSplitQuery,
+  ): Promise<MarketDividendAndSplitEvents> {
+    const { symbol, fromDate, toDate, period1, period2 } =
+      validateDividendEventsQuery(query);
+
+    try {
+      const response = await runWithTimeout(this.timeoutMs, (signal) =>
+        this.client.chart(
+          symbol,
+          { period1, period2, interval: "1d", events: "div|split" },
+          { fetchOptions: { signal } },
+        ),
+      );
+
+      return {
+        meta: mapChartMeta(response?.meta, symbol),
+        fromDate,
+        toDate,
+        dividends: mapChartDividends(
+          response?.events?.dividends,
+          fromDate,
+          toDate,
+        ),
+        splits: mapChartSplits(response?.events?.splits, fromDate, toDate),
+      };
+    } catch (error) {
+      throw mapProviderError({ error, mode: "events", details: { symbol } });
+    }
   }
 }

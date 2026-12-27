@@ -37,6 +37,7 @@ describe("GetMonthlyCloseDraftUseCase sobre SQLite :memory:", () => {
     const vehicle = await container.useCases.vehicles.create.execute(USER_A, {
       name: "MSCI World",
       isinOrTicker: "IE00B03HD191",
+      yahooTicker: "IWDA.AS",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 1_000_000,
@@ -102,6 +103,7 @@ describe("GetMonthlyCloseDraftUseCase sobre SQLite :memory:", () => {
     expect(suggestedDraft.vehicleValuations).toHaveLength(1);
     expect(suggestedDraft.vehicleValuations[0]).toMatchObject({
       vehicleId: vehicle.id,
+      yahooTicker: "IWDA.AS",
       previousValueCents: 1_050_000,
       netVehicleFlowsInMonthCents: 0,
       totalValueCents: 1_050_000,

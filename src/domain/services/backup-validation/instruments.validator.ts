@@ -79,7 +79,7 @@ export function validateAnalysisInstrumentsSection(
   errors: string[],
   data: AnalysisBackupData,
   vehicleIds: ReadonlySet<string>,
-): void {
+): Set<string> {
   const state: AnalysisInstrumentsState = {
     instrumentIds: new Set<string>(),
     benchmarkKeys: new Set<string>(),
@@ -103,4 +103,6 @@ export function validateAnalysisInstrumentsSection(
     state.instrumentIds,
     "Rentabilidad mensual",
   );
+
+  return state.instrumentIds;
 }

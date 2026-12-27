@@ -1,4 +1,9 @@
 import {
+  GetInstrumentDividendsUseCase,
+  GetInstrumentXRayUseCase,
+  GetXRayOverlapUseCase,
+} from "@/application/use-cases/enrichment";
+import {
   CreateAnalysisInstrumentUseCase,
   DeleteAnalysisInstrumentUseCase,
   DeleteAnnualReturnUseCase,
@@ -47,6 +52,9 @@ export interface InstrumentsUseCases {
   readonly deleteMonthlyReturn: DeleteMonthlyReturnUseCase;
   readonly previewCsvImport: PreviewInstrumentCsvImportUseCase;
   readonly importCsv: ImportInstrumentCsvUseCase;
+  readonly getXRay: GetInstrumentXRayUseCase;
+  readonly getXRayOverlap: GetXRayOverlapUseCase;
+  readonly getDividends: GetInstrumentDividendsUseCase;
 }
 
 export interface InstrumentsModuleDeps {
@@ -57,7 +65,11 @@ export interface InstrumentsModuleDeps {
     | "analysisInstruments"
     | "instrumentAnnualReturns"
     | "instrumentMonthlyReturns"
+    | "watchlistInstruments"
+    | "instrumentXraySnapshots"
+    | "instrumentDividendSnapshots"
     | "vehicles"
+    | "valuations"
   >;
 }
 
@@ -160,5 +172,24 @@ export function createInstrumentsModule(
       repos.instrumentMonthlyReturns,
     ),
     importCsv: new ImportInstrumentCsvUseCase(instrumentsUnitOfWork, clock),
+    getXRay: new GetInstrumentXRayUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentXraySnapshots: repos.instrumentXraySnapshots,
+    }),
+    getXRayOverlap: new GetXRayOverlapUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentXraySnapshots: repos.instrumentXraySnapshots,
+      vehicles: repos.vehicles,
+      valuations: repos.valuations,
+      clock,
+    }),
+    getDividends: new GetInstrumentDividendsUseCase({
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+      instrumentDividendSnapshots: repos.instrumentDividendSnapshots,
+      clock,
+    }),
   };
 }

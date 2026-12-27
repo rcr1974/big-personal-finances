@@ -324,6 +324,7 @@ export function buildSyntheticAnalysis({ timeline, vehIds }) {
   pushAiMonthly(aiIds.inditex, "2026-01", null, -145, "manual");
 
   return {
+    aiIds,
     analysisInstruments,
     instrumentAnnualReturns,
     instrumentMonthlyReturns,

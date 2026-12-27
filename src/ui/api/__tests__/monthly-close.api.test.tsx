@@ -9,6 +9,7 @@ import type {
   MonthlyClosePayloadInput,
   PreviewMonthlyCloseResponseDto,
   SaveMonthlyCloseDraftResponseDto,
+  SuggestMonthlyCloseValuationsResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
 import { accountsKeys } from "@/ui/api/accounts.api";
 import {
@@ -18,6 +19,7 @@ import {
   useMonthlyCloseDraft,
   usePreviewMonthlyClose,
   useSaveMonthlyCloseDraft,
+  useSuggestMonthlyCloseValuations,
 } from "@/ui/api/monthly-close.api";
 import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
 import { portfolioKeys } from "@/ui/api/portfolio.api";
@@ -58,6 +60,7 @@ const SAMPLE_DRAFT: GetMonthlyCloseDraftResponseDto = {
       vehicleId: VEHICLE_ID,
       vehicleName: "MSCI World ETF",
       isinOrTicker: "IE00B4L5Y983",
+      yahooTicker: null,
       institution: "MyInvestor",
       isArchived: false,
       previousValueCents: 1000000,
@@ -318,5 +321,69 @@ describe("monthly-close.api", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: vehiclesKeys.all,
     });
+  });
+
+  it("useSuggestMonthlyCloseValuations invoca POST /api/monthly-close/suggest-valuations sin invalidar cachés", async () => {
+    const suggestResponse: SuggestMonthlyCloseValuationsResponseDto = {
+      yearMonth: "2026-11",
+      isPartialMonth: false,
+      priceMode: "raw",
+      eligibleCount: 1,
+      excludedCount: 1,
+      suggestions: [
+        {
+          vehicleId: VEHICLE_ID,
+          vehicleName: "Vanguard FTSE All-World UCITS ETF",
+          institution: "MyInvestor",
+          yahooTicker: "VWCE.DE",
+          currency: "EUR",
+          lastTradingDate: "2026-11-30",
+          infoUnits: "45.2000",
+          closePrice: "136.42",
+          suggestedUnitPriceCents: 13642,
+          suggestedTotalValueCents: 616618,
+          previousValueCents: 598000,
+          deltaVsPreviousBps: 311,
+        },
+      ],
+      excluded: [
+        {
+          vehicleId: "33333333-3333-4333-8333-333333333333",
+          vehicleName: "Apple Inc.",
+          institution: "IBKR",
+          yahooTicker: "AAPL",
+          currency: "USD",
+          reason: "non_eur_currency",
+          message: "Excluido: cotiza en USD",
+        },
+      ],
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(suggestResponse),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const { result } = renderHook(() => useSuggestMonthlyCloseValuations(), {
+      wrapper: Wrapper,
+    });
+
+    let response: SuggestMonthlyCloseValuationsResponseDto | undefined;
+    await act(async () => {
+      response = await result.current.mutateAsync({ yearMonth: "2026-11" });
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/monthly-close/suggest-valuations",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ yearMonth: "2026-11" }),
+      }),
+    );
+    expect(response?.eligibleCount).toBe(1);
+    expect(response?.suggestions[0]?.suggestedTotalValueCents).toBe(616618);
+    expect(invalidateSpy).not.toHaveBeenCalled();
   });
 });

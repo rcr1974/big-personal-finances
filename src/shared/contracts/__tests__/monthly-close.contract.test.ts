@@ -10,6 +10,8 @@ import {
   MonthlyClosePayloadSchema,
   PreviewMonthlyCloseResponseSchema,
   SaveMonthlyCloseDraftResponseSchema,
+  SuggestMonthlyCloseValuationsInputSchema,
+  SuggestMonthlyCloseValuationsResponseSchema,
 } from "@/shared/contracts/monthly-close.contract";
 
 const VALID_UUID_1 = "11111111-1111-4111-8111-111111111111";
@@ -118,6 +120,7 @@ describe("monthly-close.contract (Spec 07)", () => {
       vehicleId: VALID_UUID_2,
       vehicleName: "MSCI World",
       isinOrTicker: "IE00B03HD191",
+      yahooTicker: "IWDA.AS",
       institution: "MyInvestor",
       isArchived: false,
       previousValueCents: 1_000_000,
@@ -129,6 +132,7 @@ describe("monthly-close.contract (Spec 07)", () => {
     });
     expect(draftVehicle.hasExplicitValuation).toBe(false);
     expect(draftVehicle.isArchived).toBe(false);
+    expect(draftVehicle.yahooTicker).toBe("IWDA.AS");
 
     const draftResponse = GetMonthlyCloseDraftResponseSchema.parse({
       yearMonth: "2026-11",
@@ -192,5 +196,64 @@ describe("monthly-close.contract (Spec 07)", () => {
         carriedValuationsCount: 1,
       }).carriedValuationsCount,
     ).toBe(1);
+  });
+
+  it("valida SuggestMonthlyCloseValuationsInputSchema y SuggestMonthlyCloseValuationsResponseSchema (Spec 19 — S50)", () => {
+    expect(
+      SuggestMonthlyCloseValuationsInputSchema.parse({ yearMonth: "2026-11" }),
+    ).toEqual({ yearMonth: "2026-11" });
+    expect(() =>
+      SuggestMonthlyCloseValuationsInputSchema.parse({ yearMonth: "2026-13" }),
+    ).toThrow();
+
+    const response = SuggestMonthlyCloseValuationsResponseSchema.parse({
+      yearMonth: "2026-11",
+      isPartialMonth: false,
+      priceMode: "raw",
+      eligibleCount: 1,
+      excludedCount: 1,
+      suggestions: [
+        {
+          vehicleId: VALID_UUID_1,
+          vehicleName: "Vanguard FTSE All-World",
+          institution: "DEGIRO",
+          yahooTicker: "VWCE.DE",
+          currency: "EUR",
+          lastTradingDate: "2026-11-30",
+          infoUnits: "45.2000",
+          closePrice: "136.42",
+          suggestedUnitPriceCents: 13_642,
+          suggestedTotalValueCents: 616_618,
+          previousValueCents: 600_000,
+          deltaVsPreviousBps: 277,
+        },
+      ],
+      excluded: [
+        {
+          vehicleId: VALID_UUID_2,
+          vehicleName: "SPDR S&P 500",
+          institution: "IBKR",
+          yahooTicker: "SPY",
+          currency: "USD",
+          reason: "non_eur_currency",
+          message: "Excluido: cotiza en USD",
+        },
+      ],
+    });
+    expect(response.suggestions[0]?.suggestedTotalValueCents).toBe(616_618);
+    expect(response.excluded[0]?.reason).toBe("non_eur_currency");
+
+    // Rechaza divisa distinta de EUR en sugerencias elegibles
+    expect(() =>
+      SuggestMonthlyCloseValuationsResponseSchema.parse({
+        ...response,
+        suggestions: [
+          {
+            ...response.suggestions[0],
+            currency: "USD",
+          },
+        ],
+      }),
+    ).toThrow();
   });
 });

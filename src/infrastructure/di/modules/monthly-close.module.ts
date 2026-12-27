@@ -4,11 +4,13 @@ import {
   GetMonthlyCloseDraftUseCase,
   PreviewMonthlyCloseUseCase,
   SaveMonthlyCloseDraftUseCase,
+  SuggestMonthlyCloseValuationsUseCase,
   type CloseEmptyMonthRepositories,
   type ExecuteMonthlyCloseRepositories,
   type SaveMonthlyCloseDraftRepositories,
 } from "@/application/use-cases/monthly-close";
 import type { Clock } from "@/domain/ports/Clock";
+import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
@@ -25,11 +27,13 @@ export interface MonthlyCloseUseCases {
   readonly saveDraft: SaveMonthlyCloseDraftUseCase;
   readonly execute: ExecuteMonthlyCloseUseCase;
   readonly closeEmpty: CloseEmptyMonthUseCase;
+  readonly suggestValuations: SuggestMonthlyCloseValuationsUseCase;
 }
 
 export interface MonthlyCloseModuleDeps {
   readonly db: AppDatabase;
   readonly clock: Clock;
+  readonly marketDataProvider: Pick<MarketDataProvider, "fetchDailySeries">;
   readonly repos: Pick<
     AppRepositories,
     | "accounts"
@@ -44,7 +48,7 @@ export interface MonthlyCloseModuleDeps {
 export function createMonthlyCloseModule(
   deps: MonthlyCloseModuleDeps,
 ): MonthlyCloseUseCases {
-  const { db, clock, repos } = deps;
+  const { db, clock, marketDataProvider, repos } = deps;
 
   const monthlyCloseUnitOfWork = new DrizzleUnitOfWork<
     SaveMonthlyCloseDraftRepositories &
@@ -80,5 +84,11 @@ export function createMonthlyCloseModule(
     saveDraft: new SaveMonthlyCloseDraftUseCase(monthlyCloseUnitOfWork, clock),
     execute: new ExecuteMonthlyCloseUseCase(monthlyCloseUnitOfWork, clock),
     closeEmpty: new CloseEmptyMonthUseCase(monthlyCloseUnitOfWork, clock),
+    suggestValuations: new SuggestMonthlyCloseValuationsUseCase({
+      vehicleRepository: repos.vehicles,
+      valuationRepository: repos.valuations,
+      marketDataProvider,
+      clock,
+    }),
   };
 }

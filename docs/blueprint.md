@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`18` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`19` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S48`)** | Mapa de las 19 Specs, sesiones y capturas Stitch | `L18–L45` |
-| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L46–L61` |
-| **3. Glosario de las 16 Tablas SQLite** | `accounts` (`3.1`) → `bucket_targets` (`3.16`) | `L62–L308` |
-| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L309–L338` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L339–L442` |
-| **6. Contratos de Series Históricas** | Las 12 gráficas Recharts y contratos de series | `L443–fin` |
+| **1. Roadmap de Specs (`S01`–`S54`)** | Mapa de las 20 Specs, sesiones y capturas Stitch | `L18–L46` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L47–L62` |
+| **3. Glosario de las 18 Tablas SQLite** | `accounts` (`3.1`) → `instrument_dividend_snapshots` (`3.18`) | `L63–L360` |
+| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L361–L398` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L399–L515` |
+| **6. Contratos de Series Históricas** | Las 14 gráficas Recharts y contratos de series | `L516–fin` |
 
 ---
 
-## 1. Roadmap de las 19 Specs y Plan de Sesiones Híbridas (`S01`–`S48`)
+## 1. Roadmap de las 20 Specs y Plan de Sesiones Híbridas (`S01`–`S54`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17` y `18` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18` y `19` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -40,13 +40,14 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **16** | `16-patrimonial-buckets.md` | `S38` (A1), `S39` (A2), `S40` (B) | **A1:** `bucket_key` + `kid_risk_level` (`0–7`) en `accounts`/`vehicles`, tabla `bucket_targets`, `UpdateBucketTargets` (`Σ = 100%`) y `BulkAssignBuckets`. **A2:** Motor `BucketsCalculator` (estado, rebalanceo, KID ponderado, tabla anual YTD + histórico Modified Dietz en `BigInt`), `GET /api/buckets`, Backup `schemaVersion: 4` (16 tablas, retrocompatible `v1`/`v2`/`v3`), Reset y Demo. **B:** `KidRiskSelector` Nivel 2a, `/buckets` (4 KPIs, tabla expandible, Gráfica 8, tabla anual, drawers objetivos/asignación), formularios Cuentas/Vehículos y E2E Playwright. | `14-patrimonial-buckets.png`, `15-bucket-targets-drawer.png`, `16-bucket-assign-and-kid-drawer.png` |
 | **17** | `17-yahoo-finance-market-data.md` | `S41` (A1), `S42` (A2), `S43` (B) | **A1:** Columna `yahoo_ticker` en `vehicles`/`analysis_instruments`/`watchlist_instruments`, `ReturnSource += yahoo_finance`, puerto `MarketDataProvider`, `MarketHistoryAggregator` (último día hábil, `BigInt`, conflictos, control EUR) y adaptador `yahoo-finance2` v4.1.0 + `FakeMarketDataProvider`. **A2:** Casos de uso `Preview/Apply` rango y lote mensual, `/api/market-data/yahoo/*`, Backup `schemaVersion: 5` (retrocompatible `v1`–`v4`), Demo y `sample-data`. **B:** Separación ISIN (tablas) vs. Ticker Yahoo (formularios/detalles), modal `YahooMarketDataDialog` Nivel 2b, Doc-Sync y E2E Playwright. | `17-yahoo-range-import.png`, `18-yahoo-monthly-batch.png` |
 | **18** | `18-quantitative-analytics-and-ticker-search.md` | `S44` (A1), `S45` (A2), `S46` (A3), `S47` (B1), `S48` (B2) | **A1:** Buscador asistido `GET /api/market-data/yahoo/search` (`MarketDataProvider.searchSymbols` + `YahooSymbolRanker` priorizando EUR/bolsas europeas). **A2:** Motor cuantitativo puro en memoria (`MonthlyReturnSeriesResolver`, `DrawdownCalculator`, `MarketRegimeDetector`, `RiskMetricsCalculator`, `BenchmarkRegressionCalculator`, `RollingReturnsCalculator`, `CorrelationMatrixCalculator`, `QuantitativeAnalyticsFacade`). **A3:** Casos de uso y endpoints `*/analytics` + `sample-data` 5 años con series mensuales y crisis. **B1:** `YahooTickerSearchPopover` Nivel 2b y pestaña «Riesgo y Benchmark» (Gráficas 9 y 10). **B2:** Pestaña «Correlación y Rolling» (Gráficas 11 y 12), pestaña «Análisis cuantitativo» en detalle, Doc-Sync y E2E Playwright. | `19-analysis-risk-benchmark.png`, `20-analysis-correlation-rolling.png`, `21-instrument-detail-quantitative.png`, `22-yahoo-ticker-search.png` |
+| **19** | `19-yahoo-enrichment-xray-dividends.md` | `S49` (A1), `S50` (A2), `S51` (A3), `S52` (B1), `S53` (B2), `S54` (B3) | **A1:** Migración `0007_*` (4 columnas enriquecidas en `watchlist_instruments` + tablas `instrument_xray_snapshots` y `instrument_dividend_snapshots`), Backup `schemaVersion: 6` (18 tablas, retrocompatible `v1`–`v5`) y ampliación de `MarketDataProvider` (`fetchInstrumentSummary`, `fetchDividendAndSplitEvents`, `priceMode: "raw"`). **A2:** Autocompletado Watchlist en 2 fases (`WatchlistProfileEnricher`) y sugerencias solo-lectura en `/monthly-close` (`MonthlyCloseValuationSuggester` en `BigInt`, filtro estricto `EUR`, precio `close`). **A3:** X-Ray individual (`XRayCoverageEvaluator`), Detector de solapamiento (`XRayOverlapCalculator` ponderado/equitativo), Dividendos/Splits (`DividendAnalyticsCalculator`), `CopyWatchlistToAnalysis`, Demo y `sample-data` `v6`. **B1:** `WatchlistYahooProfileDialog` + `MonthlyCloseYahooSuggestDialog` en Paso 3. **B2:** Detalle 4 pestañas «Radiografía (X-Ray)» (Gráfica 13) + «Dividendos y splits» (Gráfica 14). **B3:** 4.ª pestaña «Solapamiento (X-Ray)» en `/analysis` y `/watchlist`, Doc-Sync y E2E Playwright. | `23-watchlist-yahoo-profile-enrich.png`, `24-instrument-xray.png`, `25-instrument-dividends-splits.png`, `26-xray-overlap-detector.png`, `27-monthly-close-yahoo-suggest.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 16 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 18 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
 - **Porcentajes exactos, rentabilidades, TER y cubos (Specs 12–16):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
@@ -59,7 +60,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 16 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 18 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -227,7 +228,11 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `morningstar_id` | `morningstarId` | `TEXT` | `NULL` (uppercase, máx. 32) |
 | `type` | `type` | `TEXT` | `NOT NULL` (`InstrumentType`) |
 | `asset_manager` | `assetManager` | `TEXT` | `NULL` (gestora/emisor, máx. 100) |
+| `category` | `category` | `TEXT` | `NULL` (categoría de fondo/ETF o sector, máx. 100, Spec 19) |
 | `ter_bps` | `terBps` | `INTEGER` | `NULL` (`0`–`10000`, puntos básicos enteros) |
+| `aum_millions` | `aumMillions` | `INTEGER` | `NULL` (patrimonio del fondo/ETF en millones enteros, `>= 0`, Spec 19) |
+| `aum_currency` | `aumCurrency` | `TEXT` | `NULL` (divisa del patrimonio en mayúsculas, máx. 12, Spec 19) |
+| `dividend_yield_bps` | `dividendYieldBps` | `INTEGER` | `NULL` (`0`–`100000`, rentabilidad por dividendo en `bps`, Spec 19) |
 | `benchmark_instrument_id` | `benchmarkInstrumentId` | `TEXT` | `NULL`, `FK -> watchlist_instruments(id) ON DELETE SET NULL` |
 | `benchmark_label` | `benchmarkLabel` | `TEXT` | `NULL` (máx. 120) |
 | `linked_vehicle_id` | `linkedVehicleId` | `TEXT` | `NULL`, `FK -> vehicles(id) ON DELETE SET NULL` |
@@ -304,6 +309,50 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 - **Índice único obligatorio:** `UNIQUE(user_id, bucket_key)`.
 
+### 3.17 `instrument_xray_snapshots` (Snapshots X-Ray persistidos bajo demanda — Spec 19)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `scope` | `scope` | `TEXT` | `NOT NULL` (`MarketDataScope`) |
+| `analysis_instrument_id` | `analysisInstrumentId` | `TEXT` | `NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` |
+| `watchlist_instrument_id` | `watchlistInstrumentId` | `TEXT` | `NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NOT NULL` (`YahooTickerSchema`) |
+| `coverage_status` | `coverageStatus` | `TEXT` | `NOT NULL` (`XRayCoverageStatus`) |
+| `stock_bps` | `stockBps` | `INTEGER` | `NULL` (`0`–`10000`) |
+| `bond_bps` | `bondBps` | `INTEGER` | `NULL` (`0`–`10000`) |
+| `cash_bps` | `cashBps` | `INTEGER` | `NULL` (`0`–`10000`) |
+| `other_bps` | `otherBps` | `INTEGER` | `NULL` (`0`–`10000`) |
+| `pe_hundredths` | `peHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
+| `pb_hundredths` | `pbHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
+| `pe_category_hundredths` | `peCategoryHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
+| `pb_category_hundredths` | `pbCategoryHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
+| `top_holdings_json` | `topHoldings` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 10` posiciones en `bps`) |
+| `sector_weights_json` | `sectorWeights` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 11` sectores `XRaySector` en `bps`) |
+| `fetched_at` | `fetchedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+- **Índices únicos obligatorios:** `UNIQUE(user_id, analysis_instrument_id)` y `UNIQUE(user_id, watchlist_instrument_id)` (invariante XOR por `scope`).
+
+### 3.18 `instrument_dividend_snapshots` (Snapshots de dividendos y splits bajo demanda — Spec 19)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `scope` | `scope` | `TEXT` | `NOT NULL` (`MarketDataScope`) |
+| `analysis_instrument_id` | `analysisInstrumentId` | `TEXT` | `NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` |
+| `watchlist_instrument_id` | `watchlistInstrumentId` | `TEXT` | `NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NOT NULL` (`YahooTickerSchema`) |
+| `currency` | `currency` | `TEXT` | `NULL` (divisa nativa en mayúsculas) |
+| `from_date` | `fromDate` | `TEXT` | `NOT NULL` (`YYYY-MM-DD`) |
+| `to_date` | `toDate` | `TEXT` | `NOT NULL` (`YYYY-MM-DD`) |
+| `dividends_json` | `dividends` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `{ date, amount }` decimal exacto `<= 6` dec.) |
+| `splits_json` | `splits` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `{ date, numerator, denominator, splitRatio }`) |
+| `fetched_at` | `fetchedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+- **Índices únicos obligatorios:** `UNIQUE(user_id, analysis_instrument_id)` y `UNIQUE(user_id, watchlist_instrument_id)` (invariante XOR por `scope`).
+
 ---
 
 ## 4. Enums Cerrados y Etiquetas UI (`es-ES`)
@@ -333,6 +382,14 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `MarketDataPreviewRowStatus` | `new`, `conflict`, `no_data`, `error` | Nuevo, Conflicto, Sin datos, Error |
 | `MarketRegime` | `growth`, `crisis`, `recovery` | Crecimiento, Crisis, Recuperación |
 | `YahooSearchQuoteType` | `EQUITY`, `ETF`, `MUTUALFUND`, `INDEX` | Acción, ETF, Fondo, Índice |
+| `XRayCoverageStatus` | `full`, `partial`, `unavailable` | Cobertura completa, Cobertura parcial, Sin desglose |
+| `XRaySector` | `technology`, `financial_services`, `healthcare`, `industrials`, `consumer_cyclical`, `communication_services`, `consumer_defensive`, `energy`, `basic_materials`, `utilities`, `realestate` | Tecnología, Servicios financieros, Salud, Industria, Consumo cíclico, Servicios de comunicación, Consumo defensivo, Energía, Materiales básicos, Suministros públicos, Inmobiliario |
+| `XRayOverlapMode` | `portfolio_weighted`, `equal` | Ponderado por Cartera, Comparativa equitativa |
+| `XRayPairOverlapLevel` | `high`, `medium`, `low` | Solapamiento alto, Solapamiento medio, Solapamiento bajo |
+| `XRayOverlapExclusionReason` *(en `xray.contract.ts`)* | `no_snapshot`, `no_xray_data`, `zero_portfolio_value`, `not_linked_vehicle` | Sin snapshot X-Ray actualizado, Sin desglose en Yahoo, Valor 0,00 € en cartera, Sin vehículo vinculado en cartera |
+| `ProfileEnrichFieldKey` | `assetManager`, `category`, `terBps`, `aum`, `dividendYieldBps`, `description` | Gestora, Categoría, TER anual, Patrimonio (AUM), Rentabilidad por dividendo, Descripción |
+| `ProfileEnrichFieldStatus` | `new`, `conflict`, `unchanged`, `unavailable` | Nuevo, Conflicto, Sin cambios, Sin dato |
+| `MonthlyCloseSuggestionExclusionReason` | `missing_yahoo_ticker`, `missing_info_units`, `non_eur_currency`, `no_market_data`, `provider_error` | Sin ticker Yahoo, Sin participaciones registradas, Excluido: cotiza en divisa ≠ EUR, Sin cotización en el mes, Error al consultar Yahoo |
 
 ---
 
@@ -392,11 +449,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 5` (16 tablas con `yahooTicker` desde Spec 17; `v4` en Spec 16) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4` y `5`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`/`v2`/`v3`/`v4`/`v5`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Cubos/KID + Análisis (vinculado a Cartera) + Watchlist demo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico de las 16 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 6` (18 tablas con columnas Watchlist enriquecidas y snapshots X-Ray/dividendos desde Spec 19) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4`, `5` y `6`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v5` y `v6`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos demo (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Borrado total atómico de las 18 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |
@@ -424,7 +481,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **15** | `DELETE /api/watchlist/:id/monthly-returns/:yearMonth` | `DeleteWatchlistMonthlyReturn` | HTTP `204`. |
 | **15** | `POST /api/watchlist/:id/import-csv/preview` | `PreviewWatchlistCsvImport` | Autodetección CSV (incl. Investing.com y Yahoo Finance `Adj Close`) sin escribir en BD. |
 | **15** | `POST /api/watchlist/:id/import-csv/apply` | `ImportWatchlistCsv` | Importación atómica en `UnitOfWork` con `conflictPolicy`. |
-| **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist). |
+| **15** | `POST /api/watchlist/:id/copy-to-analysis` | `CopyWatchlistToAnalysis` | Copia atómica de histórico anual/mensual hacia `/analysis` de un vehículo de Cartera (sin borrar de Watchlist); desde Spec 19 propaga también snapshots X-Ray y de dividendos/splits si el origen tiene `fetchedAt` más reciente. |
 | **16** | `GET /api/buckets` | `GetBucketsOverview` | Estado de los 4 cubos + `unassigned`, KPIs (patrimonio, alertas, KID medio ponderado, YTD), activos por cubo y tabla anual YTD + histórico (Gráfica 8). |
 | **16** | `PUT /api/buckets/targets` | `UpdateBucketTargets` | Reemplazo atómico (`UnitOfWork`) de los 4 objetivos y tolerancias absolutas (`Σ targetBps === 10000`). |
 | **16** | `PATCH /api/buckets/assignments` | `BulkAssignBuckets` | Asignación masiva atómica (`UnitOfWork`) de `bucketKey` y/o `kidRiskLevel` (`0–7`) sobre cuentas y vehículos. |
@@ -437,10 +494,21 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **18** | `GET /api/instruments/:id/analytics` | `GetInstrumentDetailAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; detalle cuantitativo individual de `/analysis/:id`). |
 | **18** | `GET /api/watchlist/analytics` | `GetWatchlistQuantitativeAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=&type=&tag=&portfolioFilter=` (100 % local/offline; comparativa cuantitativa en `/watchlist`). |
 | **18** | `GET /api/watchlist/:id/analytics` | `GetWatchlistDetailAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; detalle cuantitativo individual de `/watchlist/:id`, priorizando `benchmarkInstrumentId`). |
+| **19** | `POST /api/market-data/yahoo/profile/preview` | `PreviewWatchlistYahooProfile` | Consulta bajo demanda `quoteSummary` sin escribir en BD; devuelve diff campo a campo (`6` campos) premarcando solo vacíos y protegiendo valores manuales (`conflict`). |
+| **19** | `POST /api/market-data/yahoo/xray/refresh` | `RefreshInstrumentXRay` | Consulta bajo demanda `quoteSummary` y realiza upsert atómico (`UnitOfWork`) en `instrument_xray_snapshots` (degradación elegante `unavailable` en UCITS sin desglose). |
+| **19** | `POST /api/market-data/yahoo/xray/refresh-batch` | `RefreshInstrumentXRayBatch` | Refresco en lote (`1..25` ítems) deduplicando peticiones por `yahooTicker`, aislando errores por ticker y persistiendo snapshots en `UnitOfWork`. |
+| **19** | `POST /api/market-data/yahoo/dividends/refresh` | `RefreshInstrumentDividends` | Consulta bajo demanda `chart(..., { events: "div|split" })` y realiza upsert atómico (`UnitOfWork`) en `instrument_dividend_snapshots`. |
+| **19** | `GET /api/instruments/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/analysis/:id` (Gráfica 13). |
+| **19** | `GET /api/watchlist/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/watchlist/:id` (Gráfica 13). |
+| **19** | `GET /api/instruments/xray-overlap` | `GetXRayOverlap` | `?mode=portfolio_weighted\|equal&instrumentIds=` (100 % local/offline; solapamiento ponderado por valor en Cartera o equitativo, cobertura `%`, empresas repetidas, sectores y pares). |
+| **19** | `GET /api/watchlist/xray-overlap` | `GetXRayOverlap` | `?instrumentIds=` (100 % local/offline; solapamiento equitativo en Watchlist). |
+| **19** | `GET /api/instruments/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; agregación anual en `BigInt`, `YoY`, CAGR 5A años completos, pagos ex-dividendo y splits en `/analysis/:id` (Gráfica 14). |
+| **19** | `GET /api/watchlist/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; historial analítico de dividendos y splits en `/watchlist/:id` (Gráfica 14). |
+| **19** | `POST /api/monthly-close/suggest-valuations` | `SuggestMonthlyCloseValuations` | **Solo lectura** (cero escrituras en BD); consulta precio real `close` (`priceMode: "raw"`) del último día hábil en `EUR`, multiplica `infoUnits × close` en `BigInt` y devuelve elegibles + excluidos con motivo explícito. |
 
 ---
 
-## 6. Contratos de Series Históricas (12 Gráficas Recharts)
+## 6. Contratos de Series Históricas (14 Gráficas Recharts)
 
 Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` o `year` ascendente) sin rellenar ceros ni interpolar datos ausentes (`null` → `N/D`). El selector de rango (`6m` / `1y` / `all` en patrimonio; `5A` / `10A` / `Todo` / rango personalizado en análisis) se aplica sobre la serie disponible.
 
@@ -468,3 +536,7 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
     `correlationMatrix: { instrumentIds, cells: Array<{ rowInstrumentId, colInstrumentId, correlation, commonMonthsCount, isLowSample }> }` — heatmap cuadrado hasta 12 instrumentos (diagonal `1,00`, `N/D` si `< 12` meses comunes, aviso si `< 24` meses comunes).
 12. **Gráfica 12 — Retornos móviles anualizados (Rolling Returns 3A / 5A) (`Spec 18`, en comparativa y detalle):**
     `rolling3y` (`36` m) y `rolling5y` (`60` m) con `points: Array<{ endMonth, cagrBps }>`, `windowsCount`, `worst`, `medianBps`, `best` y `positiveWindowsRatio`, estrictamente en ventanas consecutivas sin huecos.
+13. **Gráfica 13 — Pesos por sector X-Ray (`Spec 19`, en `GET /api/instruments/:id/xray` y `GET /api/watchlist/:id/xray`):**
+    `snapshot.sectorWeights: Array<{ sector: XRaySector, weightBps }>` ordenado descendentemente — `BarChart` horizontal (`layout="vertical"`) con etiquetas `es-ES` y porcentajes `tabular-nums` a la derecha.
+14. **Gráfica 14 — Evolución anual de dividendos por participación (`Spec 19`, en `GET /api/instruments/:id/dividends` y `GET /api/watchlist/:id/dividends`):**
+    `annualRows: Array<{ year, isCurrentPartialYear, paymentsCount, totalAmountText, yoyChangeBps, payments }>` (entregado en orden descendente por año para la tabla expandible y representado cronológicamente ascendente en la gráfica) — `BarChart` vertical en divisa nativa reportada por Yahoo (importes brutos estrictamente analíticos sin IRPF) con diferenciación visual del año parcial `En curso`.

@@ -6,6 +6,7 @@ import {
   buildSyntheticVehicles,
 } from "./sample-data/accounts-vehicles.mjs";
 import { buildSyntheticAnalysis } from "./sample-data/analysis.mjs";
+import { buildSyntheticEnrichment } from "./sample-data/enrichment.mjs";
 import {
   buildSyntheticBucketTargets,
   buildSyntheticGoals,
@@ -22,10 +23,11 @@ import { buildSyntheticValuations } from "./sample-data/valuations.mjs";
 import { buildSyntheticWatchlist } from "./sample-data/watchlist.mjs";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 5)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 6)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
- * cerrados completos + mes en curso abierto) cubriendo las 16 tablas, todos
- * los enums persistidos/calculados (incluido yahooTicker y source=yahoo_finance)
+ * cerrados completos + mes en curso abierto) cubriendo las 18 tablas, todos
+ * los enums persistidos/calculados (incluidos yahooTicker, metadatos Watchlist v6,
+ * snapshots X-Ray, dividendos/splits y source=yahoo_finance)
  * y los casos borde de dominio.
  *
  * Uso:
@@ -135,12 +137,14 @@ function buildSyntheticBackup(asOfDate, years) {
   });
 
   const {
+    aiIds,
     analysisInstruments,
     instrumentAnnualReturns,
     instrumentMonthlyReturns,
   } = buildSyntheticAnalysis({ timeline, vehIds });
 
   const {
+    wlIds,
     watchlistInstruments,
     watchlistLinks,
     watchlistTags,
@@ -148,8 +152,11 @@ function buildSyntheticBackup(asOfDate, years) {
     watchlistMonthlyReturns,
   } = buildSyntheticWatchlist({ timeline, vehIds });
 
+  const { instrumentXraySnapshots, instrumentDividendSnapshots } =
+    buildSyntheticEnrichment({ timeline, aiIds, wlIds });
+
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     exportedAt: timeline.exportedAt,
     appVersion: APP_VERSION,
     data: {
@@ -169,6 +176,8 @@ function buildSyntheticBackup(asOfDate, years) {
       watchlistAnnualReturns,
       watchlistMonthlyReturns,
       bucketTargets,
+      instrumentXraySnapshots,
+      instrumentDividendSnapshots,
     },
   };
 }
@@ -237,6 +246,8 @@ function printSummary(rootDir, backup, asOfDate, years, outputs, jsonText) {
   console.log(`  watchlistAnnualReturns:    ${data.watchlistAnnualReturns.length}`);
   console.log(`  watchlistMonthlyReturns:   ${data.watchlistMonthlyReturns.length}`);
   console.log(`  bucketTargets:             ${data.bucketTargets.length}`);
+  console.log(`  instrumentXraySnapshots:   ${data.instrumentXraySnapshots.length}`);
+  console.log(`  instrumentDividendSnaps:   ${data.instrumentDividendSnapshots.length}`);
 }
 
 function main() {

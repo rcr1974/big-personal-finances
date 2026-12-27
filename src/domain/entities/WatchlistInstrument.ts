@@ -1,21 +1,24 @@
 import { ValidationError } from "@/domain/errors/DomainError";
-import { YAHOO_TICKER_REGEX } from "@/shared/contracts/common.contract";
+import type { InstrumentType } from "@/shared/contracts/enums.contract";
 import {
-  InstrumentTypeSchema,
-  type InstrumentType,
-} from "@/shared/contracts/enums.contract";
-
-const MAX_NAME_LENGTH = 120;
-const MAX_ISIN_LENGTH = 20;
-const MAX_TICKER_LENGTH = 24;
-const MAX_YAHOO_TICKER_LENGTH = 24;
-const MAX_MORNINGSTAR_ID_LENGTH = 32;
-const MAX_ASSET_MANAGER_LENGTH = 100;
-const MAX_BENCHMARK_LABEL_LENGTH = 120;
-const MAX_BENCHMARK_KEY_LENGTH = 40;
-const MAX_LONG_TEXT_LENGTH = 2000;
-const MIN_TER_BPS = 0;
-const MAX_TER_BPS = 10000;
+  MAX_ASSET_MANAGER_LENGTH,
+  MAX_AUM_CURRENCY_LENGTH,
+  MAX_BENCHMARK_KEY_LENGTH,
+  MAX_BENCHMARK_LABEL_LENGTH,
+  MAX_CATEGORY_LENGTH,
+  MAX_ISIN_LENGTH,
+  MAX_LONG_TEXT_LENGTH,
+  MAX_MORNINGSTAR_ID_LENGTH,
+  MAX_TICKER_LENGTH,
+  normalizeOptionalText,
+  normalizeRequiredName,
+  normalizeYahooTicker,
+  validateAumMillions,
+  validateBenchmarkReference,
+  validateDividendYieldBps,
+  validateInstrumentType,
+  validateTerBps,
+} from "./watchlist-instrument.validators";
 
 export interface WatchlistInstrument {
   readonly id: string;
@@ -27,6 +30,10 @@ export interface WatchlistInstrument {
   readonly morningstarId: string | null;
   readonly type: InstrumentType;
   readonly assetManager: string | null;
+  readonly category: string | null;
+  readonly aumMillions: number | null;
+  readonly aumCurrency: string | null;
+  readonly dividendYieldBps: number | null;
   readonly terBps: number | null;
   readonly benchmarkInstrumentId: string | null;
   readonly benchmarkLabel: string | null;
@@ -49,6 +56,10 @@ export interface CreateWatchlistInstrumentParams {
   readonly morningstarId?: string | null | undefined;
   readonly type: InstrumentType;
   readonly assetManager?: string | null | undefined;
+  readonly category?: string | null | undefined;
+  readonly aumMillions?: number | null | undefined;
+  readonly aumCurrency?: string | null | undefined;
+  readonly dividendYieldBps?: number | null | undefined;
   readonly terBps?: number | null | undefined;
   readonly benchmarkInstrumentId?: string | null | undefined;
   readonly benchmarkLabel?: string | null | undefined;
@@ -68,6 +79,10 @@ export interface UpdateWatchlistInstrumentChanges {
   readonly morningstarId?: string | null | undefined;
   readonly type?: InstrumentType | undefined;
   readonly assetManager?: string | null | undefined;
+  readonly category?: string | null | undefined;
+  readonly aumMillions?: number | null | undefined;
+  readonly aumCurrency?: string | null | undefined;
+  readonly dividendYieldBps?: number | null | undefined;
   readonly terBps?: number | null | undefined;
   readonly benchmarkInstrumentId?: string | null | undefined;
   readonly benchmarkLabel?: string | null | undefined;
@@ -80,184 +95,69 @@ export interface UpdateWatchlistInstrumentOptions {
   readonly allowNoScalarChanges?: boolean | undefined;
 }
 
-function normalizeRequiredName(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    throw new ValidationError("El nombre es obligatorio.", { field: "name" });
-  }
-  if (trimmed.length > MAX_NAME_LENGTH) {
-    throw new ValidationError(`Máximo ${MAX_NAME_LENGTH} caracteres.`, {
-      field: "name",
-      maxLength: MAX_NAME_LENGTH,
-    });
-  }
-  return trimmed;
-}
-
-function normalizeOptionalText(
-  raw: string | null | undefined,
-  field: string,
-  maxLength: number,
-  uppercase = false,
-): string | null {
-  if (raw === undefined || raw === null) {
-    return null;
-  }
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  if (trimmed.length > maxLength) {
-    throw new ValidationError(`Máximo ${maxLength} caracteres.`, {
-      field,
-      maxLength,
-    });
-  }
-  return uppercase ? trimmed.toUpperCase() : trimmed;
-}
-
-function normalizeYahooTicker(raw: string | null | undefined): string | null {
-  if (raw === undefined || raw === null) {
-    return null;
-  }
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  if (trimmed.length > MAX_YAHOO_TICKER_LENGTH) {
-    throw new ValidationError(`Máximo ${MAX_YAHOO_TICKER_LENGTH} caracteres.`, {
-      field: "yahooTicker",
-      maxLength: MAX_YAHOO_TICKER_LENGTH,
-    });
-  }
-  const normalized = trimmed.toUpperCase();
-  if (!YAHOO_TICKER_REGEX.test(normalized)) {
-    throw new ValidationError(
-      "Formato de ticker Yahoo no válido (ej. VWCE.DE o 0P00000RQC.F).",
-      { field: "yahooTicker", value: raw },
-    );
-  }
-  return normalized;
-}
-
-function validateInstrumentType(type: InstrumentType): InstrumentType {
-  const parsed = InstrumentTypeSchema.safeParse(type);
-  if (!parsed.success) {
-    throw new ValidationError("Tipo de instrumento no válido.", {
-      field: "type",
-      value: type,
-    });
-  }
-  return parsed.data;
-}
-
-function validateTerBps(terBps: number | null | undefined): number | null {
-  if (terBps === undefined || terBps === null) {
-    return null;
-  }
-  if (
-    !Number.isSafeInteger(terBps) ||
-    terBps < MIN_TER_BPS ||
-    terBps > MAX_TER_BPS
-  ) {
-    throw new ValidationError(
-      `El TER en puntos básicos debe ser un entero entre ${MIN_TER_BPS} y ${MAX_TER_BPS}.`,
-      { field: "terBps", value: terBps },
-    );
-  }
-  return terBps;
-}
-
-function validateBenchmarkReference(
-  instrumentId: string,
-  benchmarkInstrumentId: string | null | undefined,
-): string | null {
-  if (benchmarkInstrumentId === undefined || benchmarkInstrumentId === null) {
-    return null;
-  }
-  const trimmed = benchmarkInstrumentId.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  if (trimmed === instrumentId) {
-    throw new ValidationError(
-      "Un instrumento no puede apuntar a sí mismo como benchmark de referencia.",
-      { field: "benchmarkInstrumentId", value: trimmed },
-    );
-  }
-  return trimmed;
-}
-
 export function createWatchlistInstrument(
   params: CreateWatchlistInstrumentParams,
 ): WatchlistInstrument {
-  const name = normalizeRequiredName(params.name);
-  const isin = normalizeOptionalText(params.isin, "isin", MAX_ISIN_LENGTH, true);
-  const ticker = normalizeOptionalText(
-    params.ticker,
-    "ticker",
-    MAX_TICKER_LENGTH,
-    true,
-  );
-  const yahooTicker = normalizeYahooTicker(params.yahooTicker);
-  const morningstarId = normalizeOptionalText(
-    params.morningstarId,
-    "morningstarId",
-    MAX_MORNINGSTAR_ID_LENGTH,
-    true,
-  );
-  const type = validateInstrumentType(params.type);
-  const assetManager = normalizeOptionalText(
-    params.assetManager,
-    "assetManager",
-    MAX_ASSET_MANAGER_LENGTH,
-  );
-  const terBps = validateTerBps(params.terBps);
-  const benchmarkInstrumentId = validateBenchmarkReference(
-    params.id,
-    params.benchmarkInstrumentId,
-  );
-  const benchmarkLabel = normalizeOptionalText(
-    params.benchmarkLabel,
-    "benchmarkLabel",
-    MAX_BENCHMARK_LABEL_LENGTH,
-  );
-  const linkedVehicleId = params.linkedVehicleId ?? null;
-  const benchmarkKey = normalizeOptionalText(
-    params.benchmarkKey,
-    "benchmarkKey",
-    MAX_BENCHMARK_KEY_LENGTH,
-  );
-  const isBenchmark = params.isBenchmark ?? false;
-  const description = normalizeOptionalText(
-    params.description,
-    "description",
-    MAX_LONG_TEXT_LENGTH,
-  );
-  const notes = normalizeOptionalText(
-    params.notes,
-    "notes",
-    MAX_LONG_TEXT_LENGTH,
-  );
-
   return {
     id: params.id,
     userId: params.userId,
-    name,
-    isin,
-    ticker,
-    yahooTicker,
-    morningstarId,
-    type,
-    assetManager,
-    terBps,
-    benchmarkInstrumentId,
-    benchmarkLabel,
-    linkedVehicleId,
-    benchmarkKey,
-    isBenchmark,
-    description,
-    notes,
+    name: normalizeRequiredName(params.name),
+    isin: normalizeOptionalText(params.isin, "isin", MAX_ISIN_LENGTH, true),
+    ticker: normalizeOptionalText(
+      params.ticker,
+      "ticker",
+      MAX_TICKER_LENGTH,
+      true,
+    ),
+    yahooTicker: normalizeYahooTicker(params.yahooTicker),
+    morningstarId: normalizeOptionalText(
+      params.morningstarId,
+      "morningstarId",
+      MAX_MORNINGSTAR_ID_LENGTH,
+      true,
+    ),
+    type: validateInstrumentType(params.type),
+    assetManager: normalizeOptionalText(
+      params.assetManager,
+      "assetManager",
+      MAX_ASSET_MANAGER_LENGTH,
+    ),
+    category: normalizeOptionalText(
+      params.category,
+      "category",
+      MAX_CATEGORY_LENGTH,
+    ),
+    aumMillions: validateAumMillions(params.aumMillions),
+    aumCurrency: normalizeOptionalText(
+      params.aumCurrency,
+      "aumCurrency",
+      MAX_AUM_CURRENCY_LENGTH,
+      true,
+    ),
+    dividendYieldBps: validateDividendYieldBps(params.dividendYieldBps),
+    terBps: validateTerBps(params.terBps),
+    benchmarkInstrumentId: validateBenchmarkReference(
+      params.id,
+      params.benchmarkInstrumentId,
+    ),
+    benchmarkLabel: normalizeOptionalText(
+      params.benchmarkLabel,
+      "benchmarkLabel",
+      MAX_BENCHMARK_LABEL_LENGTH,
+    ),
+    linkedVehicleId: params.linkedVehicleId ?? null,
+    benchmarkKey: normalizeOptionalText(
+      params.benchmarkKey,
+      "benchmarkKey",
+      MAX_BENCHMARK_KEY_LENGTH,
+    ),
+    isBenchmark: params.isBenchmark ?? false,
+    description: normalizeOptionalText(
+      params.description,
+      "description",
+      MAX_LONG_TEXT_LENGTH,
+    ),
+    notes: normalizeOptionalText(params.notes, "notes", MAX_LONG_TEXT_LENGTH),
     createdAt: params.nowIso,
     updatedAt: params.nowIso,
   };
@@ -314,18 +214,12 @@ function resolveUpdatedWatchlistIdentity(
   };
 }
 
-function resolveUpdatedWatchlistMetadata(
+function resolveUpdatedWatchlistEnrichment(
   instrument: WatchlistInstrument,
   changes: UpdateWatchlistInstrumentChanges,
 ): Pick<
   WatchlistInstrument,
-  | "assetManager"
-  | "terBps"
-  | "benchmarkInstrumentId"
-  | "benchmarkLabel"
-  | "linkedVehicleId"
-  | "description"
-  | "notes"
+  "assetManager" | "category" | "aumMillions" | "aumCurrency" | "dividendYieldBps" | "terBps"
 > {
   return {
     assetManager:
@@ -336,10 +230,46 @@ function resolveUpdatedWatchlistMetadata(
             MAX_ASSET_MANAGER_LENGTH,
           )
         : instrument.assetManager,
+    category:
+      changes.category !== undefined
+        ? normalizeOptionalText(
+            changes.category,
+            "category",
+            MAX_CATEGORY_LENGTH,
+          )
+        : instrument.category,
+    aumMillions:
+      changes.aumMillions !== undefined
+        ? validateAumMillions(changes.aumMillions)
+        : instrument.aumMillions,
+    aumCurrency:
+      changes.aumCurrency !== undefined
+        ? normalizeOptionalText(
+            changes.aumCurrency,
+            "aumCurrency",
+            MAX_AUM_CURRENCY_LENGTH,
+            true,
+          )
+        : instrument.aumCurrency,
+    dividendYieldBps:
+      changes.dividendYieldBps !== undefined
+        ? validateDividendYieldBps(changes.dividendYieldBps)
+        : instrument.dividendYieldBps,
     terBps:
       changes.terBps !== undefined
         ? validateTerBps(changes.terBps)
         : instrument.terBps,
+  };
+}
+
+function resolveUpdatedWatchlistRelationsAndNotes(
+  instrument: WatchlistInstrument,
+  changes: UpdateWatchlistInstrumentChanges,
+): Pick<
+  WatchlistInstrument,
+  "benchmarkInstrumentId" | "benchmarkLabel" | "linkedVehicleId" | "description" | "notes"
+> {
+  return {
     benchmarkInstrumentId:
       changes.benchmarkInstrumentId !== undefined
         ? validateBenchmarkReference(
@@ -390,7 +320,8 @@ export function updateWatchlistInstrument(
   return {
     ...instrument,
     ...resolveUpdatedWatchlistIdentity(instrument, changes),
-    ...resolveUpdatedWatchlistMetadata(instrument, changes),
+    ...resolveUpdatedWatchlistEnrichment(instrument, changes),
+    ...resolveUpdatedWatchlistRelationsAndNotes(instrument, changes),
     updatedAt: nowIso,
   };
 }

@@ -1,42 +1,49 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import {
-  type MonthlyClosePayloadInput,
-  MonthlyClosePayloadSchema,
-  type PreviewMonthlyCloseResponseDto,
+import type {
+  PreviewMonthlyCloseResponseDto,
+  SuggestedMonthlyCloseValuationDto,
 } from "@/shared/contracts/monthly-close.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
 import {
-  useCloseEmptyMonth,
-  useExecuteMonthlyClose,
   useMonthlyCloseDraft,
   usePinMonthlyCloseDraftCache,
-  usePreviewMonthlyClose,
-  useSaveMonthlyCloseDraft,
 } from "@/ui/api/monthly-close.api";
 import type { EditableFlowDraft } from "@/ui/features/monthly-close/Step2AccountFlows";
 import type { EditableValuationDraft } from "@/ui/features/monthly-close/Step3Valuations";
 import {
+  useMonthlyCloseCommitActions,
+  useMonthlyClosePreviewAction,
+} from "@/ui/features/monthly-close/useMonthlyCloseWizardActions";
+import {
   buildMonthlyClosePayload,
-  formatTimeHHmm,
-  getErrorMessage,
   validateMonthlyCloseStep,
   WIZARD_STEPS,
   type WizardStep,
 } from "@/ui/features/monthly-close/utils";
 
-function useWizardLocalState() {
-  const [selectedYearMonth, setSelectedYearMonth] = useState<
-    string | undefined
-  >(undefined);
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
-  const [maxVisitedStep, setMaxVisitedStep] = useState<WizardStep>(1);
-  const [flowOverrides, setFlowOverrides] = useState<
-    Record<string, EditableFlowDraft>
-  >({});
-  const [valuationOverrides, setValuationOverrides] = useState<
-    Record<string, EditableValuationDraft>
-  >({});
+function mergeYahooSuggestionsIntoOverrides(
+  prev: Readonly<Record<string, EditableValuationDraft>>,
+  suggestions: readonly SuggestedMonthlyCloseValuationDto[],
+): Record<string, EditableValuationDraft> {
+  const next = { ...prev };
+  for (const item of suggestions) {
+    next[item.vehicleId] = {
+      totalValueCents: item.suggestedTotalValueCents,
+      infoUnits: item.infoUnits,
+      infoUnitPriceCents: item.suggestedUnitPriceCents,
+      yahooSuggestionMeta: {
+        yahooTicker: item.yahooTicker,
+        closePrice: item.closePrice,
+        lastTradingDate: item.lastTradingDate,
+        infoUnits: item.infoUnits,
+      },
+    };
+  }
+  return next;
+}
+
+function useWizardFormStatusState() {
   const [previewData, setPreviewData] =
     useState<PreviewMonthlyCloseResponseDto | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -46,21 +53,6 @@ function useWizardLocalState() {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [closedMonthLabel, setClosedMonthLabel] = useState<string | null>(null);
 
-  function resetWizardStateForMonth(nextYearMonth: string) {
-    setSelectedYearMonth(nextYearMonth);
-    setCurrentStep(1);
-    setMaxVisitedStep(1);
-    setFlowOverrides({});
-    setValuationOverrides({});
-    setPreviewData(null);
-    setPreviewError(null);
-    setValidationError(null);
-    setActionError(null);
-    setExecuteError(null);
-    setLastSavedAt(null);
-    setClosedMonthLabel(null);
-  }
-
   function clearEditErrors() {
     setValidationError(null);
     setActionError(null);
@@ -68,30 +60,14 @@ function useWizardLocalState() {
     setClosedMonthLabel(null);
   }
 
-  function handleUpdateFlow(accountId: string, next: EditableFlowDraft) {
+  function resetStatus() {
+    setPreviewData(null);
+    setPreviewError(null);
+    setLastSavedAt(null);
     clearEditErrors();
-    setFlowOverrides((prev) => ({ ...prev, [accountId]: next }));
-  }
-
-  function handleUpdateValuation(
-    vehicleId: string,
-    next: EditableValuationDraft,
-  ) {
-    clearEditErrors();
-    setValuationOverrides((prev) => ({ ...prev, [vehicleId]: next }));
   }
 
   return {
-    selectedYearMonth,
-    setSelectedYearMonth,
-    currentStep,
-    setCurrentStep,
-    maxVisitedStep,
-    setMaxVisitedStep,
-    flowOverrides,
-    setFlowOverrides,
-    valuationOverrides,
-    setValuationOverrides,
     previewData,
     setPreviewData,
     previewError,
@@ -106,156 +82,81 @@ function useWizardLocalState() {
     setLastSavedAt,
     closedMonthLabel,
     setClosedMonthLabel,
-    resetWizardStateForMonth,
-    handleUpdateFlow,
-    handleUpdateValuation,
+    clearEditErrors,
+    resetStatus,
   };
 }
 
-type WizardLocalState = ReturnType<typeof useWizardLocalState>;
+function useWizardLocalState() {
+  const [selectedYearMonth, setSelectedYearMonth] = useState<
+    string | undefined
+  >(undefined);
+  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
+  const [maxVisitedStep, setMaxVisitedStep] = useState<WizardStep>(1);
+  const [flowOverrides, setFlowOverrides] = useState<
+    Record<string, EditableFlowDraft>
+  >({});
+  const [valuationOverrides, setValuationOverrides] = useState<
+    Record<string, EditableValuationDraft>
+  >({});
+  const status = useWizardFormStatusState();
 
-function useMonthlyClosePreviewAction(state: WizardLocalState) {
-  const previewMutation = usePreviewMonthlyClose();
-
-  const triggerPreview = useCallback(
-    async (payload: MonthlyClosePayloadInput) => {
-      const parsed = MonthlyClosePayloadSchema.safeParse(payload);
-      if (!parsed.success) {
-        state.setPreviewError(
-          "Los importes del borrador no son válidos. Revisa los pasos anteriores antes de continuar.",
-        );
-        return;
-      }
-
-      state.setPreviewError(null);
-      state.setExecuteError(null);
-      try {
-        const result = await previewMutation.mutateAsync(parsed.data);
-        state.setPreviewData(result);
-      } catch (err) {
-        state.setPreviewData(null);
-        state.setPreviewError(
-          getErrorMessage(
-            err,
-            "No se pudo calcular la previsualización del cierre mensual.",
-          ),
-        );
-      }
-    },
-    [previewMutation, state],
-  );
-
-  return { isPreviewPending: previewMutation.isPending, triggerPreview };
-}
-
-function useMonthlyCloseCommitActions(
-  state: WizardLocalState,
-  buildPayload: () => MonthlyClosePayloadInput | null,
-  pinActiveDraftMonth: () => void,
-) {
-  const saveDraftMutation = useSaveMonthlyCloseDraft();
-  const executeMutation = useExecuteMonthlyClose();
-  const closeEmptyMutation = useCloseEmptyMonth();
-
-  async function handleSaveDraft() {
-    const payload = buildPayload();
-    if (payload === null) {
-      return;
-    }
-    const parsed = MonthlyClosePayloadSchema.safeParse(payload);
-    if (!parsed.success) {
-      state.setValidationError(
-        "Revisa los importes introducidos antes de guardar el borrador.",
-      );
-      return;
-    }
-
-    state.setValidationError(null);
-    state.setActionError(null);
-    pinActiveDraftMonth();
-    try {
-      await saveDraftMutation.mutateAsync(parsed.data);
-      state.setLastSavedAt(formatTimeHHmm(new Date()));
-      toast.success("Borrador guardado correctamente.");
-    } catch (err) {
-      const message = getErrorMessage(
-        err,
-        "No se pudo guardar el borrador. Inténtalo de nuevo.",
-      );
-      state.setActionError(message);
-      toast.error(message);
-    }
+  function resetWizardStateForMonth(nextYearMonth: string) {
+    setSelectedYearMonth(nextYearMonth);
+    setCurrentStep(1);
+    setMaxVisitedStep(1);
+    setFlowOverrides({});
+    setValuationOverrides({});
+    status.resetStatus();
   }
 
-  async function handleCloseEmptyMonth(skippedYm: string) {
-    if (closeEmptyMutation.isPending) {
-      return;
-    }
-    state.setActionError(null);
-    pinActiveDraftMonth();
-    try {
-      await closeEmptyMutation.mutateAsync({ yearMonth: skippedYm });
-      toast.success(
-        `${formatYearMonthLong(skippedYm)} cerrado sin actividad correctamente.`,
-      );
-    } catch (err) {
-      const message = getErrorMessage(
-        err,
-        `No se pudo cerrar ${formatYearMonthLong(skippedYm)} sin actividad.`,
-      );
-      state.setActionError(message);
-      toast.error(message);
-    }
+  function handleUpdateFlow(accountId: string, next: EditableFlowDraft) {
+    status.clearEditErrors();
+    setFlowOverrides((prev) => ({ ...prev, [accountId]: next }));
   }
 
-  async function handleConfirmClose() {
-    const payload = buildPayload();
-    if (payload === null) {
-      return;
-    }
-    const parsed = MonthlyClosePayloadSchema.safeParse(payload);
-    if (!parsed.success) {
-      state.setExecuteError(
-        "Los datos del cierre no superaron la validación. Revisa los pasos anteriores.",
-      );
-      return;
-    }
+  function handleUpdateValuation(
+    vehicleId: string,
+    next: EditableValuationDraft,
+  ) {
+    status.clearEditErrors();
+    status.setPreviewData(null);
+    setValuationOverrides((prev) => ({ ...prev, [vehicleId]: next }));
+  }
 
-    state.setExecuteError(null);
-    state.setActionError(null);
-    pinActiveDraftMonth();
-    try {
-      const result = await executeMutation.mutateAsync(parsed.data);
-      state.setSelectedYearMonth(result.yearMonth);
-      state.setFlowOverrides({});
-      state.setValuationOverrides({});
-      state.setPreviewData(result.summary);
-      state.setClosedMonthLabel(formatYearMonthLong(result.yearMonth));
-      state.setLastSavedAt(null);
-      toast.success(
-        `Mes ${formatYearMonthLong(result.yearMonth)} cerrado correctamente.`,
-      );
-    } catch (err) {
-      const message = getErrorMessage(
-        err,
-        "No se pudo confirmar el cierre mensual. Tus cambios siguen intactos.",
-      );
-      state.setExecuteError(message);
-      toast.error(message);
+  function handleApplyYahooSuggestions(
+    suggestions: readonly SuggestedMonthlyCloseValuationDto[],
+  ) {
+    if (suggestions.length === 0) {
+      return;
     }
+    status.clearEditErrors();
+    status.setPreviewData(null);
+    setValuationOverrides((prev) =>
+      mergeYahooSuggestionsIntoOverrides(prev, suggestions),
+    );
+    const count = suggestions.length;
+    toast.success(
+      `${count} ${count === 1 ? "sugerencia cargada" : "sugerencias cargadas"} al borrador editable.`,
+    );
   }
 
   return {
-    isSavingDraft: saveDraftMutation.isPending,
-    isExecuting: executeMutation.isPending,
-    isClosingEmpty: closeEmptyMutation.isPending,
-    isBusy:
-      saveDraftMutation.isPending ||
-      executeMutation.isPending ||
-      closeEmptyMutation.isPending,
-    handleSaveDraft,
-    handleCloseEmptyMonth,
-    handleConfirmClose,
+    selectedYearMonth,
+    setSelectedYearMonth,
+    currentStep,
+    setCurrentStep,
+    maxVisitedStep,
+    setMaxVisitedStep,
+    flowOverrides,
+    setFlowOverrides,
+    valuationOverrides,
+    setValuationOverrides,
+    ...status,
+    resetWizardStateForMonth,
+    handleUpdateFlow,
+    handleUpdateValuation,
+    handleApplyYahooSuggestions,
   };
 }
 
@@ -353,6 +254,7 @@ export function useMonthlyCloseWizard() {
     },
     handleUpdateFlow: state.handleUpdateFlow,
     handleUpdateValuation: state.handleUpdateValuation,
+    handleApplyYahooSuggestions: state.handleApplyYahooSuggestions,
     retryPreview: () => {
       const payload = buildPayload();
       if (payload !== null) {

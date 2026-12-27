@@ -6,7 +6,9 @@ import type {
   BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -28,7 +30,9 @@ import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizz
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -55,6 +59,8 @@ export interface AppRepositories {
   readonly watchlistAnnualReturns: WatchlistAnnualReturnRepository;
   readonly watchlistMonthlyReturns: WatchlistMonthlyReturnRepository;
   readonly bucketTargets: BucketTargetRepository;
+  readonly instrumentXraySnapshots: InstrumentXRaySnapshotRepository;
+  readonly instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
 }
 
 export function createRepositories(db: AppDatabase): AppRepositories {
@@ -75,6 +81,9 @@ export function createRepositories(db: AppDatabase): AppRepositories {
     watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(db),
     watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(db),
     bucketTargets: new DrizzleBucketTargetRepository(db),
+    instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(db),
+    instrumentDividendSnapshots:
+      new DrizzleInstrumentDividendSnapshotRepository(db),
   };
 }
 
@@ -98,5 +107,8 @@ export function createTransactionalRepositories(
     watchlistAnnualReturns: new DrizzleWatchlistAnnualReturnRepository(tx),
     watchlistMonthlyReturns: new DrizzleWatchlistMonthlyReturnRepository(tx),
     bucketTargets: new DrizzleBucketTargetRepository(tx),
+    instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
+    instrumentDividendSnapshots:
+      new DrizzleInstrumentDividendSnapshotRepository(tx),
   };
 }

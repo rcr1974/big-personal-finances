@@ -21,6 +21,7 @@ export function useQuantitativeTabState() {
 
   const isRiskBenchmarkTab = activeTab === "risk_benchmark";
   const isCorrelationRollingTab = activeTab === "correlation_rolling";
+  const isXRayOverlapTab = activeTab === "xray_overlap";
   const isQuantitativeTab = isRiskBenchmarkTab || isCorrelationRollingTab;
 
   return {
@@ -28,6 +29,7 @@ export function useQuantitativeTabState() {
     setActiveTab,
     isRiskBenchmarkTab,
     isCorrelationRollingTab,
+    isXRayOverlapTab,
     isQuantitativeTab,
     selectedBenchmarkId,
     setSelectedBenchmarkId,

@@ -65,6 +65,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 34,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -82,6 +84,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [],
 };
@@ -106,6 +110,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 0,
     watchlistMonthlyReturns: 0,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -123,6 +129,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [],
 };
@@ -147,6 +155,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 0,
     watchlistMonthlyReturns: 0,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -164,6 +174,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [],
 };
@@ -188,6 +200,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -205,6 +219,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [],
 };
@@ -230,6 +246,8 @@ export const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     watchlistAnnualReturns: 25,
     watchlistMonthlyReturns: 0,
     bucketTargets: 0,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -255,6 +273,8 @@ export const IMPORT_RESPONSE: ImportBackupResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 34,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
 };
 
@@ -276,6 +296,8 @@ export const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     watchlistAnnualReturns: 49,
     watchlistMonthlyReturns: 33,
     bucketTargets: 4,
+    instrumentXraySnapshots: 0,
+    instrumentDividendSnapshots: 0,
   },
 };
 

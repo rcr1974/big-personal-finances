@@ -13,7 +13,9 @@ import type {
   BucketTargetRepository,
   CapitalTransactionRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -82,6 +84,14 @@ export interface ImportBackupRepositories {
     BucketTargetRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly instrumentXraySnapshots: Pick<
+    InstrumentXRaySnapshotRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly instrumentDividendSnapshots: Pick<
+    InstrumentDividendSnapshotRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 async function replaceAllBackupTables(
@@ -89,7 +99,9 @@ async function replaceAllBackupTables(
   userId: string,
   restored: RestoredBackupData,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (15 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (17 tablas de datos)
+  await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
+  await repos.instrumentXraySnapshots.deleteAllByUser(userId);
   await repos.bucketTargets.deleteAllByUser(userId);
   await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
   await repos.watchlistAnnualReturns.deleteAllByUser(userId);
@@ -106,7 +118,7 @@ async function replaceAllBackupTables(
   await repos.accounts.deleteAllByUser(userId);
   await repos.vehicles.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (16 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (18 tablas)
   await repos.settings.upsert(userId, restored.settings);
   await repos.accounts.insertMany(userId, restored.accounts);
   await repos.vehicles.insertMany(userId, restored.vehicles);
@@ -141,6 +153,14 @@ async function replaceAllBackupTables(
     restored.watchlistMonthlyReturns,
   );
   await repos.bucketTargets.insertMany(userId, restored.bucketTargets);
+  await repos.instrumentXraySnapshots.insertMany(
+    userId,
+    restored.instrumentXraySnapshots,
+  );
+  await repos.instrumentDividendSnapshots.insertMany(
+    userId,
+    restored.instrumentDividendSnapshots,
+  );
 }
 
 export class ImportBackupJsonUseCase {

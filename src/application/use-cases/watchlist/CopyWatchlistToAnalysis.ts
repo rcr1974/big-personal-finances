@@ -14,7 +14,9 @@ import type { Clock } from "@/domain/ports/Clock";
 import type {
   AnalysisInstrumentRepository,
   InstrumentAnnualReturnRepository,
+  InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
+  InstrumentXRaySnapshotRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
   WatchlistInstrumentRepository,
@@ -28,6 +30,7 @@ import {
   type CopyWatchlistToAnalysisInput,
   type CopyWatchlistToAnalysisResponseDto,
 } from "@/shared/contracts/watchlist.contract";
+import { copyWatchlistSnapshotsToAnalysis } from "./copy-watchlist-snapshots";
 
 export interface CopyWatchlistToAnalysisRepositories {
   readonly watchlistInstruments: Pick<
@@ -54,6 +57,14 @@ export interface CopyWatchlistToAnalysisRepositories {
   readonly instrumentMonthlyReturns: Pick<
     InstrumentMonthlyReturnRepository,
     "findByInstrument" | "upsertMany" | "deleteByInstrument"
+  >;
+  readonly instrumentXraySnapshots: Pick<
+    InstrumentXRaySnapshotRepository,
+    "findByScopeAndInstrumentId" | "upsert"
+  >;
+  readonly instrumentDividendSnapshots: Pick<
+    InstrumentDividendSnapshotRepository,
+    "findByScopeAndInstrumentId" | "upsert"
   >;
 }
 
@@ -273,6 +284,14 @@ export class CopyWatchlistToAnalysisUseCase {
         watchlistId: watchlist.id,
         analysisInstrumentId: analysisInstrument.id,
         conflictPolicy: parsed.conflictPolicy,
+        nowIso,
+      });
+
+      await copyWatchlistSnapshotsToAnalysis({
+        repos,
+        userId,
+        watchlistId: watchlist.id,
+        analysisInstrumentId: analysisInstrument.id,
         nowIso,
       });
 

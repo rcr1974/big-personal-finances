@@ -6,7 +6,9 @@ import type {
   MarketDailyQuote,
   MarketDailySeries,
   MarketDailySeriesQuery,
+  MarketPriceMode,
 } from "@/domain/ports/MarketDataProvider";
+import type { YahooChartEventsLike } from "./yahoo-events.helpers";
 import {
   IsoDateSchema,
   YahooTickerSchema,
@@ -36,12 +38,14 @@ export interface YahooChartMetaLike {
 export interface YahooChartResponse {
   readonly meta?: YahooChartMetaLike | null | undefined;
   readonly quotes?: readonly YahooChartQuoteLike[] | null | undefined;
+  readonly events?: YahooChartEventsLike | null | undefined;
 }
 
 export interface YahooChartCallOptions {
   readonly period1: Date;
   readonly period2: Date;
   readonly interval: "1d";
+  readonly events?: string | undefined;
 }
 
 export interface YahooModuleOptions {
@@ -152,9 +156,11 @@ function isNotFoundError(status: number | null, rawMessage: string): boolean {
   );
 }
 
+export type YahooProviderErrorMode = "chart" | "search" | "summary" | "events";
+
 export function mapProviderError(params: {
   readonly error: unknown;
-  readonly mode: "chart" | "search";
+  readonly mode: YahooProviderErrorMode;
   readonly details: Readonly<Record<string, string>>;
 }): ExternalMarketDataError {
   if (params.error instanceof ExternalMarketDataError) {
@@ -184,7 +190,7 @@ export function mapProviderError(params: {
     );
   }
 
-  if (params.mode === "chart" && isNotFoundError(status, rawMessage)) {
+  if (params.mode !== "search" && isNotFoundError(status, rawMessage)) {
     return new ExternalMarketDataError(
       "MARKET_DATA_NOT_FOUND",
       "No se ha encontrado el ticker indicado en Yahoo Finance.",
@@ -193,14 +199,20 @@ export function mapProviderError(params: {
     );
   }
 
-  const unavailableMessage =
-    params.mode === "search"
-      ? "No se ha podido realizar la búsqueda en Yahoo Finance en este momento."
-      : "No se ha podido obtener la serie histórica desde Yahoo Finance en este momento.";
+  const unavailableByMode: Record<YahooProviderErrorMode, string> = {
+    search:
+      "No se ha podido realizar la búsqueda en Yahoo Finance en este momento.",
+    chart:
+      "No se ha podido obtener la serie histórica desde Yahoo Finance en este momento.",
+    summary:
+      "No se ha podido obtener la ficha enriquecida desde Yahoo Finance en este momento.",
+    events:
+      "No se ha podido obtener el historial de dividendos y splits desde Yahoo Finance en este momento.",
+  };
 
   return new ExternalMarketDataError(
     "MARKET_DATA_UNAVAILABLE",
-    unavailableMessage,
+    unavailableByMode[params.mode],
     502,
     params.details,
   );
@@ -239,7 +251,7 @@ export function validateDailySeriesQuery(query: MarketDailySeriesQuery): {
   return { symbol: parsedSymbol.data, period1, period2 };
 }
 
-function normalizePositivePriceToText(
+export function normalizePositivePriceToText(
   raw: number | null | undefined,
 ): string | null {
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
@@ -251,7 +263,7 @@ function normalizePositivePriceToText(
   return ClosePriceTextSchema.safeParse(trimmed).success ? trimmed : null;
 }
 
-function formatUtcIsoDate(date: unknown): string | null {
+export function formatUtcIsoDate(date: unknown): string | null {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return null;
   }
@@ -296,6 +308,7 @@ export function mapChartMeta(
 
 export function mapChartQuotes(
   rawQuotes: readonly YahooChartQuoteLike[] | null | undefined,
+  priceMode: MarketPriceMode = "adjusted",
 ): MarketDailyQuote[] {
   const quotes: MarketDailyQuote[] = [];
   for (const rawQuote of rawQuotes ?? []) {
@@ -304,8 +317,11 @@ export function mapChartQuotes(
       continue;
     }
     const closePrice =
-      normalizePositivePriceToText(rawQuote.adjclose) ??
-      normalizePositivePriceToText(rawQuote.close);
+      priceMode === "raw"
+        ? (normalizePositivePriceToText(rawQuote.close) ??
+          normalizePositivePriceToText(rawQuote.adjclose))
+        : (normalizePositivePriceToText(rawQuote.adjclose) ??
+          normalizePositivePriceToText(rawQuote.close));
     if (closePrice === null) {
       continue;
     }

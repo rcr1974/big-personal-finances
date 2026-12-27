@@ -15,7 +15,9 @@ import {
 } from "@/domain/errors/DomainError";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
@@ -377,6 +379,11 @@ describe("Casos de uso Watchlist: Copia Atómica a Análisis (Spec 15 — S35)",
               throw new Error("Fallo controlado al copiar mensuales");
             },
           },
+          instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(
+            tx,
+          ),
+          instrumentDividendSnapshots:
+            new DrizzleInstrumentDividendSnapshotRepository(tx),
         }),
       );
     const failingCopy = new CopyWatchlistToAnalysisUseCase(

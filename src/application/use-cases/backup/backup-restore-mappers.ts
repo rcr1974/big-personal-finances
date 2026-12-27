@@ -6,7 +6,9 @@ import type {
   BucketTarget,
   CapitalTransaction,
   InstrumentAnnualReturn,
+  InstrumentDividendSnapshot,
   InstrumentMonthlyReturn,
+  InstrumentXRaySnapshot,
   MonthlyFlow,
   Valuation,
   Vehicle,
@@ -18,12 +20,15 @@ import type {
 } from "@/domain/entities";
 import { DEFAULT_CURRENCY } from "@/domain/entities/AppSettings";
 import { sortBucketTargetsCanonical } from "@/domain/entities/BucketTarget";
-import { normalizeWatchlistTag } from "@/domain/entities/WatchlistTag";
 import {
   DefaultBenchmarkSeed,
   MSCI_WORLD_BENCHMARK_KEY,
 } from "@/domain/services/DefaultBenchmarkSeed";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
+import {
+  mapEnrichmentBackupSnapshots,
+  mapWatchlistBackupEntities,
+} from "./backup-restore-enrichment.mapper";
 
 export interface RestoredBackupData {
   readonly settings: AppSettings;
@@ -42,6 +47,8 @@ export interface RestoredBackupData {
   readonly watchlistAnnualReturns: WatchlistAnnualReturn[];
   readonly watchlistMonthlyReturns: WatchlistMonthlyReturn[];
   readonly bucketTargets: BucketTarget[];
+  readonly instrumentXraySnapshots: InstrumentXRaySnapshot[];
+  readonly instrumentDividendSnapshots: InstrumentDividendSnapshot[];
 }
 
 function normalizeOptionalTrimmed(value: string | null): string | null {
@@ -59,38 +66,6 @@ function normalizeOptionalUppercase(value: string | null): string | null {
 
 function normalizeZeroBps(value: number): number {
   return Object.is(value, -0) || value === 0 ? 0 : value;
-}
-
-function orderWatchlistInstrumentsForInsert(
-  instruments: readonly WatchlistInstrument[],
-): WatchlistInstrument[] {
-  const byId = new Map<string, WatchlistInstrument>();
-  for (const item of instruments) {
-    byId.set(item.id, item);
-  }
-
-  const ordered: WatchlistInstrument[] = [];
-  const visited = new Set<string>();
-
-  const visit = (item: WatchlistInstrument): void => {
-    if (visited.has(item.id)) {
-      return;
-    }
-    visited.add(item.id);
-    if (item.benchmarkInstrumentId !== null) {
-      const parent = byId.get(item.benchmarkInstrumentId);
-      if (parent !== undefined) {
-        visit(parent);
-      }
-    }
-    ordered.push(item);
-  };
-
-  for (const item of instruments) {
-    visit(item);
-  }
-
-  return ordered;
 }
 
 function mapCoreBackupEntities(
@@ -118,7 +93,9 @@ function mapCoreBackupEntities(
   };
 
   const accounts: Account[] =
-    backup.schemaVersion === 4 || backup.schemaVersion === 5
+    backup.schemaVersion === 4 ||
+    backup.schemaVersion === 5 ||
+    backup.schemaVersion === 6
       ? backup.data.accounts.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -137,7 +114,7 @@ function mapCoreBackupEntities(
         }));
 
   const vehicles: Vehicle[] =
-    backup.schemaVersion === 5
+    backup.schemaVersion === 5 || backup.schemaVersion === 6
       ? backup.data.vehicles.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -192,7 +169,9 @@ function mapCoreBackupEntities(
     scopeIds: Array.from(new Set(item.scopeIds)),
   }));
   const bucketTargets: BucketTarget[] =
-    backup.schemaVersion === 4 || backup.schemaVersion === 5
+    backup.schemaVersion === 4 ||
+    backup.schemaVersion === 5 ||
+    backup.schemaVersion === 6
       ? sortBucketTargetsCanonical(
           backup.data.bucketTargets.map((item) => ({ ...item, userId })),
         )
@@ -234,7 +213,7 @@ function mapAnalysisBackupEntities(
   }
 
   const analysisInstruments: AnalysisInstrument[] =
-    backup.schemaVersion === 5
+    backup.schemaVersion === 5 || backup.schemaVersion === 6
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -289,123 +268,6 @@ function mapAnalysisBackupEntities(
   };
 }
 
-function mapWatchlistBackupEntities(
-  backup: BackupFileDto,
-  userId: string,
-  nowIso: string,
-): Pick<
-  RestoredBackupData,
-  | "watchlistInstruments"
-  | "watchlistLinks"
-  | "watchlistTags"
-  | "watchlistAnnualReturns"
-  | "watchlistMonthlyReturns"
-> {
-  if (backup.schemaVersion === 1 || backup.schemaVersion === 2) {
-    const wlBenchmarkSeed = DefaultBenchmarkSeed.buildWatchlist({
-      userId,
-      nowIso,
-      generateId: () => crypto.randomUUID(),
-    });
-    return {
-      watchlistInstruments: [wlBenchmarkSeed.instrument],
-      watchlistLinks: [],
-      watchlistTags: [],
-      watchlistAnnualReturns: [...wlBenchmarkSeed.annualReturns],
-      watchlistMonthlyReturns: [],
-    };
-  }
-
-  const mappedWlInstruments: WatchlistInstrument[] =
-    backup.schemaVersion === 5
-      ? backup.data.watchlistInstruments.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          isin: normalizeOptionalUppercase(item.isin),
-          ticker: normalizeOptionalUppercase(item.ticker),
-          yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
-          morningstarId: normalizeOptionalUppercase(item.morningstarId),
-          assetManager: normalizeOptionalTrimmed(item.assetManager),
-          benchmarkLabel: normalizeOptionalTrimmed(item.benchmarkLabel),
-          benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
-          description: normalizeOptionalTrimmed(item.description),
-          notes: normalizeOptionalTrimmed(item.notes),
-          userId,
-        }))
-      : backup.data.watchlistInstruments.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          isin: normalizeOptionalUppercase(item.isin),
-          ticker: normalizeOptionalUppercase(item.ticker),
-          yahooTicker: null,
-          morningstarId: normalizeOptionalUppercase(item.morningstarId),
-          assetManager: normalizeOptionalTrimmed(item.assetManager),
-          benchmarkLabel: normalizeOptionalTrimmed(item.benchmarkLabel),
-          benchmarkKey: normalizeOptionalTrimmed(item.benchmarkKey),
-          description: normalizeOptionalTrimmed(item.description),
-          notes: normalizeOptionalTrimmed(item.notes),
-          userId,
-        }));
-
-  const watchlistLinks: WatchlistLink[] = backup.data.watchlistLinks.map(
-    (item) => ({
-      ...item,
-      label: item.label.trim(),
-      url: item.url.trim(),
-      userId,
-    }),
-  );
-
-  const watchlistTags: WatchlistTag[] = backup.data.watchlistTags.map(
-    (item) => {
-      const normalized = normalizeWatchlistTag(item.tag);
-      return {
-        ...item,
-        tag: normalized.tag,
-        normalizedTag: normalized.normalizedTag,
-        userId,
-      };
-    },
-  );
-
-  const watchlistAnnualReturns: WatchlistAnnualReturn[] =
-    backup.data.watchlistAnnualReturns.map((item) => ({
-      ...item,
-      returnBps: normalizeZeroBps(item.returnBps),
-      userId,
-    }));
-
-  const watchlistMonthlyReturns: WatchlistMonthlyReturn[] =
-    backup.data.watchlistMonthlyReturns.map((item) => ({
-      ...item,
-      returnBps:
-        item.returnBps === null ? null : normalizeZeroBps(item.returnBps),
-      userId,
-    }));
-
-  const hasDefaultWatchlistBenchmark = mappedWlInstruments.some(
-    (item) => item.benchmarkKey === MSCI_WORLD_BENCHMARK_KEY,
-  );
-  if (!hasDefaultWatchlistBenchmark) {
-    const wlBenchmarkSeed = DefaultBenchmarkSeed.buildWatchlist({
-      userId,
-      nowIso,
-      generateId: () => crypto.randomUUID(),
-    });
-    mappedWlInstruments.push(wlBenchmarkSeed.instrument);
-    watchlistAnnualReturns.push(...wlBenchmarkSeed.annualReturns);
-  }
-
-  return {
-    watchlistInstruments:
-      orderWatchlistInstrumentsForInsert(mappedWlInstruments),
-    watchlistLinks,
-    watchlistTags,
-    watchlistAnnualReturns,
-    watchlistMonthlyReturns,
-  };
-}
-
 export function buildRestoredBackupData(
   backup: BackupFileDto,
   userId: string,
@@ -415,5 +277,6 @@ export function buildRestoredBackupData(
     ...mapCoreBackupEntities(backup, userId, nowIso),
     ...mapAnalysisBackupEntities(backup, userId, nowIso),
     ...mapWatchlistBackupEntities(backup, userId, nowIso),
+    ...mapEnrichmentBackupSnapshots(backup, userId),
   };
 }

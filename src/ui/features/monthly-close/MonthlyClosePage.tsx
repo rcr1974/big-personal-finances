@@ -336,10 +336,12 @@ export function MonthlyClosePage() {
 
           {wizard.currentStep === 3 && (
             <Step3Valuations
+              yearMonth={draft.yearMonth}
               valuations={draft.vehicleValuations}
               draftsByVehicleId={wizard.valuationOverrides}
               disabled={wizard.isBusy}
               onUpdateValuation={wizard.handleUpdateValuation}
+              onApplyYahooSuggestions={wizard.handleApplyYahooSuggestions}
             />
           )}
 

@@ -11,6 +11,8 @@ import {
   MonthlyClosePayloadSchema,
   PreviewMonthlyCloseResponseSchema,
   SaveMonthlyCloseDraftResponseSchema,
+  SuggestMonthlyCloseValuationsInputSchema,
+  SuggestMonthlyCloseValuationsResponseSchema,
 } from "@/shared/contracts/monthly-close.contract";
 
 function nonEmptyQueryParam(value: string | undefined): string | undefined {
@@ -71,6 +73,21 @@ export function createMonthlyCloseRoutes(
     const result = await useCases.closeEmpty.execute(userId, payload);
 
     return c.json(CloseEmptyMonthResponseSchema.parse(result), 200);
+  });
+
+  router.post("/suggest-valuations", async (c) => {
+    const userId = c.get("userId");
+    const payload = await parseJsonBody(
+      c,
+      SuggestMonthlyCloseValuationsInputSchema,
+    );
+
+    const result = await useCases.suggestValuations.execute(userId, payload);
+
+    return c.json(
+      SuggestMonthlyCloseValuationsResponseSchema.parse(result),
+      200,
+    );
   });
 
   return router;

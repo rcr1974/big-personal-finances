@@ -4,6 +4,10 @@ export {
   MONTHS_SHORT,
 } from "./date";
 export {
+  formatAumMillions,
+  formatHundredthsRatio,
+} from "./enrichment";
+export {
   ACCOUNT_TYPE_LABELS,
   GOAL_STATUS_LABELS,
   PATRIMONIAL_BUCKET_LABELS,

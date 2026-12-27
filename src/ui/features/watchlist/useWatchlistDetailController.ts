@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import type { ProfileEnrichFieldKey } from "@/shared/contracts/enums.contract";
 import type {
   UpsertAnnualReturnsInput,
   UpsertMonthlyReturnsInput,
 } from "@/shared/contracts/instruments.contract";
+import type { WatchlistProfileProposedPatchDto } from "@/shared/contracts/profile-enrichment.contract";
 import type {
   CreateWatchlistInstrumentInput,
   WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
+import { buildSelectedProfileUpdatePatch } from "@/ui/features/watchlist/yahoo-profile/watchlist-yahoo-profile.helpers";
 import { ApiClientError } from "@/ui/api/http-client";
 import {
   useDeleteWatchlistInstrument,
@@ -127,6 +130,21 @@ function useWatchlistDetailMutations(
     }
   }
 
+  async function handleApplyYahooProfile(
+    selectedKeys: ReadonlySet<ProfileEnrichFieldKey>,
+    proposedPatch: WatchlistProfileProposedPatchDto,
+  ) {
+    if (instrument === null || selectedKeys.size === 0) {
+      return;
+    }
+    const patch = buildSelectedProfileUpdatePatch(selectedKeys, proposedPatch);
+    await updateMutation.mutateAsync({ id: instrument.id, input: patch });
+    const count = selectedKeys.size;
+    toast.success(
+      `Ficha actualizada con ${count} ${count === 1 ? "campo" : "campos"} desde Yahoo Finance.`,
+    );
+  }
+
   return {
     previewCsvMutation,
     importCsvMutation,
@@ -135,6 +153,7 @@ function useWatchlistDetailMutations(
       upsertAnnualMutation.isPending || upsertMonthlyMutation.isPending,
     isDeleting: deleteMutation.isPending,
     handleSubmitForm,
+    handleApplyYahooProfile,
     handleSubmitAnnual,
     handleSubmitMonthly,
     handleConfirmDelete,
@@ -157,6 +176,7 @@ export function useWatchlistDetailController(id: string | undefined) {
   );
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
   const [yahooDialogOpen, setYahooDialogOpen] = useState(false);
+  const [yahooProfileDialogOpen, setYahooProfileDialogOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -259,6 +279,8 @@ export function useWatchlistDetailController(id: string | undefined) {
     setCsvDialogOpen,
     yahooDialogOpen,
     setYahooDialogOpen,
+    yahooProfileDialogOpen,
+    setYahooProfileDialogOpen,
     deleteConfirmOpen,
     setDeleteConfirmOpen,
     openManualDrawer,

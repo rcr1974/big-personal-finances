@@ -1,26 +1,17 @@
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useRef } from "react";
-import { useForm } from "react-hook-form";
 import type {
   CreateWatchlistInstrumentInput,
   WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
-import { useVehicles } from "@/ui/api/vehicles.api";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
-import {
-  buildWatchlistInstrumentPayload,
-  getWatchlistFormDefaults,
-  NO_SELECTION,
-  WATCHLIST_FORM_ID,
-  WatchlistFormSchema,
-  type WatchlistFormValues,
-} from "@/ui/features/watchlist/watchlist-form/watchlist-form.schema";
+import { useWatchlistFormDrawer } from "@/ui/features/watchlist/watchlist-form/useWatchlistFormDrawer";
+import { WATCHLIST_FORM_ID } from "@/ui/features/watchlist/watchlist-form/watchlist-form.schema";
 import { WatchlistIdentityFields } from "@/ui/features/watchlist/watchlist-form/WatchlistIdentityFields";
 import { WatchlistLinksEditor } from "@/ui/features/watchlist/watchlist-form/WatchlistLinksEditor";
 import { WatchlistMetadataFields } from "@/ui/features/watchlist/watchlist-form/WatchlistMetadataFields";
 import { WatchlistTagsEditor } from "@/ui/features/watchlist/watchlist-form/WatchlistTagsEditor";
+import { WatchlistYahooProfileDialog } from "@/ui/features/watchlist/yahoo-profile/WatchlistYahooProfileDialog";
 
 export interface WatchlistFormDrawerProps {
   open: boolean;
@@ -46,82 +37,26 @@ export function WatchlistFormDrawer({
   const isEditing = instrument !== null;
   const isSystemBenchmark = instrument?.isBenchmark === true;
 
-  const vehiclesQuery = useVehicles(
-    { includeArchived: true },
-    { enabled: open },
-  );
-
-  const selectableBenchmarks = useMemo(
-    () =>
-      benchmarkOptions.filter(
-        (candidate) =>
-          candidate.type === "index" && candidate.id !== instrument?.id,
-      ),
-    [benchmarkOptions, instrument?.id],
-  );
-
-  const defaultBenchmarkId = useMemo(() => {
-    const msci = selectableBenchmarks.find((b) => b.isBenchmark);
-    return msci?.id ?? null;
-  }, [selectableBenchmarks]);
+  const controller = useWatchlistFormDrawer({
+    open,
+    instrument,
+    benchmarkOptions,
+    onSubmit,
+  });
 
   const {
     register,
     control,
     handleSubmit,
-    reset,
     watch,
-    getValues,
     setValue,
-    formState: { errors, dirtyFields },
-  } = useForm<WatchlistFormValues>({
-    resolver: zodResolver(WatchlistFormSchema),
-    defaultValues: getWatchlistFormDefaults(instrument, defaultBenchmarkId),
-  });
+    formState: { errors },
+  } = controller.form;
 
-  const defaultBenchmarkIdRef = useRef<string | null>(defaultBenchmarkId);
-  defaultBenchmarkIdRef.current = defaultBenchmarkId;
-
-  useEffect(() => {
-    if (open) {
-      reset(
-        getWatchlistFormDefaults(instrument, defaultBenchmarkIdRef.current),
-      );
-    }
-  }, [open, instrument, reset]);
-
-  useEffect(() => {
-    if (
-      open &&
-      instrument === null &&
-      defaultBenchmarkId !== null &&
-      getValues("benchmarkInstrumentId") === NO_SELECTION &&
-      !dirtyFields.benchmarkInstrumentId
-    ) {
-      setValue("benchmarkInstrumentId", defaultBenchmarkId, {
-        shouldValidate: false,
-        shouldDirty: false,
-      });
-    }
-  }, [
-    open,
-    instrument,
-    defaultBenchmarkId,
-    getValues,
-    setValue,
-    dirtyFields.benchmarkInstrumentId,
-  ]);
-
-  const watchedType = watch("type");
   const watchedTags = watch("tags");
   const watchedLinks = watch("links");
-  const isIndexType = watchedType === "index";
-
-  useEffect(() => {
-    if (isIndexType) {
-      setValue("linkedVehicleId", NO_SELECTION, { shouldValidate: false });
-    }
-  }, [isIndexType, setValue]);
+  const watchedName = watch("name");
+  const watchedYahooTicker = watch("yahooTicker");
 
   function handleOpenChange(nextOpen: boolean) {
     if (isSubmitting && !nextOpen) {
@@ -130,97 +65,109 @@ export function WatchlistFormDrawer({
     onOpenChange(nextOpen);
   }
 
-  async function handleFormSubmit(values: WatchlistFormValues) {
-    const payload = buildWatchlistInstrumentPayload(values);
-    if (payload !== null) {
-      await onSubmit(payload);
-    }
-  }
-
-  const vehicles = vehiclesQuery.data?.vehicles ?? [];
-
   return (
-    <DrawerShell
-      open={open}
-      onOpenChange={handleOpenChange}
-      contentClassName="sm:max-w-[540px]"
-      title={
-        isEditing
-          ? "Editar instrumento en Watchlist"
-          : "Nuevo instrumento en Watchlist"
-      }
-      description="Ficha descriptiva y referencias externas · Moneda EUR (acumulación)"
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={isSubmitting}
-            onClick={() => handleOpenChange(false)}
-          >
-            Cancelar
-          </Button>
-          <Button type="submit" form={WATCHLIST_FORM_ID} disabled={isSubmitting}>
-            {isSubmitting
-              ? "Guardando..."
-              : isEditing
-                ? "Guardar instrumento"
-                : "Crear instrumento"}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={WATCHLIST_FORM_ID}
-        noValidate
-        onSubmit={(event) => {
-          void handleSubmit(handleFormSubmit)(event);
-        }}
-        className="space-y-6"
+    <>
+      <DrawerShell
+        open={open}
+        onOpenChange={handleOpenChange}
+        contentClassName="sm:max-w-[540px]"
+        title={
+          isEditing
+            ? "Editar instrumento en Watchlist"
+            : "Nuevo instrumento en Watchlist"
+        }
+        description="Ficha descriptiva y referencias externas · Moneda EUR (acumulación)"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSubmitting}
+              onClick={() => handleOpenChange(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form={WATCHLIST_FORM_ID}
+              disabled={isSubmitting}
+            >
+              {isSubmitting
+                ? "Guardando..."
+                : isEditing
+                  ? "Guardar instrumento"
+                  : "Crear instrumento"}
+            </Button>
+          </>
+        }
       >
-        {submitError !== null && submitError.length > 0 && (
-          <InlineBanner variant="error" message={submitError} />
-        )}
-
-        <WatchlistIdentityFields
-          register={register}
-          control={control}
-          errors={errors}
-          isSystemBenchmark={isSystemBenchmark}
-          isIndexType={isIndexType}
-          vehicles={vehicles}
-          onSelectYahooTicker={(symbol) =>
-            setValue("yahooTicker", symbol, {
-              shouldValidate: true,
-              shouldDirty: true,
-            })
-          }
-        />
-
-        <WatchlistMetadataFields
-          register={register}
-          control={control}
-          errors={errors}
-          selectableBenchmarks={selectableBenchmarks}
+        <form
+          id={WATCHLIST_FORM_ID}
+          noValidate
+          onSubmit={(event) => {
+            void handleSubmit(controller.handleFormSubmit)(event);
+          }}
+          className="space-y-6"
         >
-          <WatchlistTagsEditor
-            open={open}
-            instrumentId={instrument?.id ?? null}
-            tags={watchedTags}
-            availableTags={availableTags}
-            onChangeTags={(nextTags) =>
-              setValue("tags", nextTags, { shouldValidate: true })
-            }
-          />
-        </WatchlistMetadataFields>
+          {submitError !== null && submitError.length > 0 && (
+            <InlineBanner variant="error" message={submitError} />
+          )}
 
-        <WatchlistLinksEditor
-          control={control}
-          register={register}
-          errors={errors}
-          watchedLinks={watchedLinks}
-        />
-      </form>
-    </DrawerShell>
+          <WatchlistIdentityFields
+            register={register}
+            control={control}
+            errors={errors}
+            isSystemBenchmark={isSystemBenchmark}
+            isIndexType={controller.isIndexType}
+            vehicles={controller.vehicles}
+            onSelectYahooTicker={(symbol) =>
+              setValue("yahooTicker", symbol, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+            onOpenYahooProfile={() => controller.setYahooProfileOpen(true)}
+          />
+
+          <WatchlistMetadataFields
+            register={register}
+            control={control}
+            errors={errors}
+            selectableBenchmarks={controller.selectableBenchmarks}
+          >
+            <WatchlistTagsEditor
+              open={open}
+              instrumentId={instrument?.id ?? null}
+              tags={watchedTags}
+              availableTags={availableTags}
+              onChangeTags={(nextTags) =>
+                setValue("tags", nextTags, { shouldValidate: true })
+              }
+            />
+          </WatchlistMetadataFields>
+
+          <WatchlistLinksEditor
+            control={control}
+            register={register}
+            errors={errors}
+            watchedLinks={watchedLinks}
+          />
+        </form>
+      </DrawerShell>
+
+      <WatchlistYahooProfileDialog
+        open={controller.yahooProfileOpen}
+        onOpenChange={controller.setYahooProfileOpen}
+        yahooTicker={watchedYahooTicker}
+        instrumentName={watchedName || instrument?.name || watchedYahooTicker}
+        instrumentId={instrument?.id}
+        currentValues={
+          controller.yahooProfileOpen
+            ? controller.getCurrentProfileValues()
+            : undefined
+        }
+        onApplySelected={controller.handleApplyYahooProfile}
+      />
+    </>
   );
 }

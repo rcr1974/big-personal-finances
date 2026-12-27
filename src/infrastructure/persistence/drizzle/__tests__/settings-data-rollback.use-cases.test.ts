@@ -17,7 +17,9 @@ import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizz
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
+import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -74,6 +76,10 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
         const wlAnnualsRepo = new DrizzleWatchlistAnnualReturnRepository(tx);
         const wlMonthliesRepo = new DrizzleWatchlistMonthlyReturnRepository(tx);
         const bucketTargetsRepo = new DrizzleBucketTargetRepository(tx);
+        const xrayRepo = new DrizzleInstrumentXRaySnapshotRepository(tx);
+        const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
+          tx,
+        );
 
         return {
           accounts: {
@@ -233,6 +239,26 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
               );
             },
           },
+          instrumentXraySnapshots: {
+            deleteAllByUser: async (u) => {
+              await xrayRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentXraySnapshots");
+            },
+            insertMany: async (u, items) => {
+              await xrayRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentXraySnapshots");
+            },
+          },
+          instrumentDividendSnapshots: {
+            deleteAllByUser: async (u) => {
+              await dividendRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentDividendSnapshots");
+            },
+            insertMany: async (u, items) => {
+              await dividendRepo.insertMany(u, items);
+              executedSteps.push("insert:instrumentDividendSnapshots");
+            },
+          },
         };
       },
     );
@@ -245,6 +271,8 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
 
     // Confirmar orden estricto de FKs sobre las 16 tablas
     expect(executedSteps).toEqual([
+      "delete:instrumentDividendSnapshots",
+      "delete:instrumentXraySnapshots",
       "delete:bucketTargets",
       "delete:watchlistMonthlyReturns",
       "delete:watchlistAnnualReturns",
@@ -345,6 +373,10 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
         const wlAnnualsRepo = new DrizzleWatchlistAnnualReturnRepository(tx);
         const wlMonthliesRepo = new DrizzleWatchlistMonthlyReturnRepository(tx);
         const bucketTargetsRepo = new DrizzleBucketTargetRepository(tx);
+        const xrayRepo = new DrizzleInstrumentXRaySnapshotRepository(tx);
+        const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
+          tx,
+        );
 
         return {
           accounts: {
@@ -460,6 +492,18 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
               executedSteps.push("delete:bucketTargets");
             },
           },
+          instrumentXraySnapshots: {
+            deleteAllByUser: async (u) => {
+              await xrayRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentXraySnapshots");
+            },
+          },
+          instrumentDividendSnapshots: {
+            deleteAllByUser: async (u) => {
+              await dividendRepo.deleteAllByUser(u);
+              executedSteps.push("delete:instrumentDividendSnapshots");
+            },
+          },
         };
       });
 
@@ -470,6 +514,8 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     );
 
     expect(executedSteps).toEqual([
+      "delete:instrumentDividendSnapshots",
+      "delete:instrumentXraySnapshots",
       "delete:bucketTargets",
       "delete:watchlistMonthlyReturns",
       "delete:watchlistAnnualReturns",

@@ -18,3 +18,7 @@ export {
   SaveMonthlyCloseDraftUseCase,
   type SaveMonthlyCloseDraftRepositories,
 } from "./SaveMonthlyCloseDraft";
+export {
+  SuggestMonthlyCloseValuationsUseCase,
+  type SuggestMonthlyCloseValuationsDeps,
+} from "./SuggestMonthlyCloseValuations";

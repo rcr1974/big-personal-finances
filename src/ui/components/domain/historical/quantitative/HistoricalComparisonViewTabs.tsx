@@ -3,7 +3,8 @@ import { cn } from "@/ui/lib/utils";
 export type HistoricalComparisonTab =
   | "annual"
   | "risk_benchmark"
-  | "correlation_rolling";
+  | "correlation_rolling"
+  | "xray_overlap";
 
 const VIEW_TABS: readonly {
   readonly id: HistoricalComparisonTab;
@@ -12,6 +13,7 @@ const VIEW_TABS: readonly {
   { id: "annual", label: "Resumen anual" },
   { id: "risk_benchmark", label: "Riesgo y Benchmark" },
   { id: "correlation_rolling", label: "Correlación y Rolling" },
+  { id: "xray_overlap", label: "Solapamiento (X-Ray)" },
 ];
 
 export interface HistoricalComparisonViewTabsProps {

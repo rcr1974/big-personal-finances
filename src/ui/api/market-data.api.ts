@@ -19,6 +19,11 @@ import {
   type SearchYahooSymbolsResponseDto,
   SearchYahooSymbolsResponseSchema,
 } from "@/shared/contracts/market-data.contract";
+import {
+  type PreviewWatchlistYahooProfileInput,
+  type PreviewWatchlistYahooProfileResponseDto,
+  PreviewWatchlistYahooProfileResponseSchema,
+} from "@/shared/contracts/profile-enrichment.contract";
 import { apiFetch } from "@/ui/api/http-client";
 import { instrumentsKeys } from "@/ui/api/instruments.api";
 import { watchlistKeys } from "@/ui/api/watchlist.api";
@@ -127,5 +132,23 @@ export function searchYahooSymbols(
 export function useSearchYahooSymbols() {
   return useMutation<SearchYahooSymbolsResponseDto, Error, string>({
     mutationFn: (query) => searchYahooSymbols(query),
+  });
+}
+
+export function usePreviewWatchlistYahooProfile() {
+  return useMutation<
+    PreviewWatchlistYahooProfileResponseDto,
+    Error,
+    PreviewWatchlistYahooProfileInput
+  >({
+    mutationFn: (input) =>
+      apiFetch(
+        "/api/market-data/yahoo/profile/preview",
+        PreviewWatchlistYahooProfileResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
   });
 }

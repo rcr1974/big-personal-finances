@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("HistoricalComparisonViewTabs", () => {
-  it("renderiza las 3 pestañas con estado seleccionado y notifica cambios", async () => {
+  it("renderiza las 4 pestañas con estado seleccionado y notifica cambios", async () => {
     const user = userEvent.setup();
     const onChangeTab = vi.fn();
 
@@ -22,15 +22,20 @@ describe("HistoricalComparisonViewTabs", () => {
     const annualTab = screen.getByRole("tab", { name: "Resumen anual" });
     const riskTab = screen.getByRole("tab", { name: "Riesgo y Benchmark" });
     const corrTab = screen.getByRole("tab", { name: "Correlación y Rolling" });
+    const xrayTab = screen.getByRole("tab", { name: "Solapamiento (X-Ray)" });
 
     expect(annualTab).toHaveAttribute("aria-selected", "true");
     expect(riskTab).toHaveAttribute("aria-selected", "false");
     expect(corrTab).toHaveAttribute("aria-selected", "false");
+    expect(xrayTab).toHaveAttribute("aria-selected", "false");
 
     await user.click(riskTab);
     expect(onChangeTab).toHaveBeenCalledWith("risk_benchmark");
 
     await user.click(corrTab);
     expect(onChangeTab).toHaveBeenCalledWith("correlation_rolling");
+
+    await user.click(xrayTab);
+    expect(onChangeTab).toHaveBeenCalledWith("xray_overlap");
   });
 });
