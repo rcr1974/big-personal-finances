@@ -20,6 +20,7 @@ import type {
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
+import { buildEmptyMonthlyFlowsResponse } from "@/domain/services/balance-cascade.helpers";
 import { BalanceCalculator } from "@/domain/services/BalanceCalculator";
 import { DistributionCalculator } from "@/domain/services/DistributionCalculator";
 import {
@@ -56,6 +57,40 @@ export interface GetDashboardSnapshotDeps {
   readonly clock: Clock;
 }
 
+function createMonthlyBalancesLookup(params: {
+  readonly accounts: readonly Account[];
+  readonly flows: readonly MonthlyFlow[];
+  readonly transactions: readonly CapitalTransaction[];
+  readonly asOfMonth: YearMonth;
+}): (month: YearMonth) => GetMonthlyFlowsResponseDto {
+  const { accounts, flows, transactions, asOfMonth } = params;
+  const precomputedBalances = BalanceCalculator.calculateAllAccountsUpToMonth(
+    accounts,
+    flows,
+    transactions,
+    asOfMonth,
+  );
+
+  return (month: YearMonth): GetMonthlyFlowsResponseDto => {
+    const ymStr = month.toString();
+    const cached = precomputedBalances.get(ymStr);
+    if (cached !== undefined) {
+      return cached;
+    }
+    if (!month.isAfter(asOfMonth)) {
+      return buildEmptyMonthlyFlowsResponse(ymStr);
+    }
+    const computed = BalanceCalculator.calculateAllAccountsForMonth(
+      accounts,
+      flows,
+      transactions,
+      month,
+    );
+    precomputedBalances.set(ymStr, computed);
+    return computed;
+  };
+}
+
 function buildPopulatedDashboardSnapshot(params: {
   readonly accounts: readonly Account[];
   readonly flows: readonly MonthlyFlow[];
@@ -76,24 +111,12 @@ function buildPopulatedDashboardSnapshot(params: {
     range,
     goalsPulse,
   } = params;
-  const balancesCache = new Map<string, GetMonthlyFlowsResponseDto>();
-  const getBalancesForMonth = (
-    month: YearMonth,
-  ): GetMonthlyFlowsResponseDto => {
-    const ymStr = month.toString();
-    const cached = balancesCache.get(ymStr);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const computed = BalanceCalculator.calculateAllAccountsForMonth(
-      accounts,
-      flows,
-      transactions,
-      month,
-    );
-    balancesCache.set(ymStr, computed);
-    return computed;
-  };
+  const getBalancesForMonth = createMonthlyBalancesLookup({
+    accounts,
+    flows,
+    transactions,
+    asOfMonth,
+  });
 
   const asOfBalances = getBalancesForMonth(asOfMonth);
   const portfolioOverview = PortfolioCalculator.calculatePortfolioOverview({

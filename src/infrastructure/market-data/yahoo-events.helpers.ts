@@ -16,6 +16,8 @@ import {
 
 const MAX_EVENTS_SPAN_YEARS = 30;
 const MAX_SPLIT_RATIO_LENGTH = 32;
+export const MAX_DIVIDEND_EVENTS = 2_000;
+export const MAX_SPLIT_EVENTS = 200;
 
 export interface YahooChartDividendLike {
   readonly date: Date;
@@ -92,7 +94,7 @@ export function mapChartDividends(
 ): DividendEvent[] {
   const mapped: DividendEvent[] = [];
 
-  for (const item of rawDividends ?? []) {
+  for (const item of (rawDividends ?? []).slice(0, MAX_DIVIDEND_EVENTS)) {
     const date = formatUtcIsoDate(item.date);
     if (date === null || date < fromDate || date > toDate) {
       continue;
@@ -114,7 +116,7 @@ export function mapChartSplits(
 ): SplitEvent[] {
   const mapped: SplitEvent[] = [];
 
-  for (const item of rawSplits ?? []) {
+  for (const item of (rawSplits ?? []).slice(0, MAX_SPLIT_EVENTS)) {
     const date = formatUtcIsoDate(item.date);
     if (date === null || date < fromDate || date > toDate) {
       continue;

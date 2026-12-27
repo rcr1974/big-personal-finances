@@ -1,7 +1,9 @@
+import { ValidationError } from "@/domain/errors/DomainError";
 import type {
   MarketDailyQuote,
   MarketDailySeries,
 } from "@/domain/ports/MarketDataProvider";
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
 import type { MonthlyCloseSuggestionExclusionReason } from "@/shared/contracts/enums.contract";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 import type {
@@ -243,10 +245,33 @@ function evaluateVehicleOutcome(params: {
     };
   }
 
-  return {
-    kind: "suggestion",
-    item: buildSuggestedItem(vehicle, latestQuote),
-  };
+  try {
+    const item = buildSuggestedItem(vehicle, latestQuote);
+    if (
+      item.suggestedUnitPriceCents > MAX_SAFE_CENTS ||
+      item.suggestedTotalValueCents > MAX_SAFE_CENTS
+    ) {
+      throw new ValidationError(
+        "El importe calculado supera el límite numérico permitido.",
+      );
+    }
+    return { kind: "suggestion", item };
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return {
+        kind: "excluded",
+        item: buildExcludedItem({
+          vehicle,
+          yahooTicker: vehicle.yahooTicker,
+          currency: "EUR",
+          reason: "provider_error",
+          message:
+            "No se pudo calcular la valoración sugerida porque el importe supera el límite numérico permitido.",
+        }),
+      };
+    }
+    throw error;
+  }
 }
 
 export const MonthlyCloseValuationSuggester = {

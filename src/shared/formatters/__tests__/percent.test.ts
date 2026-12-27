@@ -166,4 +166,14 @@ describe("parseDecimalPriceInput", () => {
     expect(elapsedMs).toBeLessThan(50);
     expect(formatted.startsWith("99.999.")).toBe(true);
   });
+
+  it("maneja valores no finitos y entradas sobredimensionadas de forma segura", () => {
+    expect(formatRatioToPercent(Number.NaN)).toBe("N/D");
+    expect(formatRatioToPercent(Number.POSITIVE_INFINITY)).toBe("N/D");
+    expect(formatBpsToPercent(Number.NaN)).toBe("N/D");
+    expect(formatBpsToPercent(Number.POSITIVE_INFINITY)).toBe("N/D");
+    expect(formatKidHundredths(Number.NaN)).toBe("N/D");
+    expect(parsePercentInputToBps("1".repeat(200))).toBeNull();
+    expect(parseDecimalPriceInput("1".repeat(200))).toBeNull();
+  });
 });

@@ -83,7 +83,11 @@ async function fetchUniqueSummaries(
   const uniqueTickers = Array.from(new Set(tickers));
   const outcomes = new Map<string, SummaryFetchOutcome>();
 
-  for (const ticker of uniqueTickers) {
+  for (let i = 0; i < uniqueTickers.length; i += 1) {
+    const ticker = uniqueTickers[i];
+    if (ticker === undefined) {
+      continue;
+    }
     try {
       const summary = await marketDataProvider.fetchInstrumentSummary({
         symbol: ticker,
@@ -95,6 +99,19 @@ async function fetchUniqueSummaries(
           ? err.message
           : "No se ha podido consultar este ticker en Yahoo Finance.";
       outcomes.set(ticker, { ok: false, errorMessage });
+
+      if (
+        err instanceof ExternalMarketDataError &&
+        err.code === "MARKET_DATA_RATE_LIMITED"
+      ) {
+        for (let j = i + 1; j < uniqueTickers.length; j += 1) {
+          const remainingTicker = uniqueTickers[j];
+          if (remainingTicker !== undefined) {
+            outcomes.set(remainingTicker, { ok: false, errorMessage });
+          }
+        }
+        break;
+      }
     }
   }
 

@@ -68,8 +68,8 @@ export const BackupInstrumentDividendSnapshotSchema = z.object({
   currency: z.string().max(12).nullable(),
   fromDate: IsoDateSchema,
   toDate: IsoDateSchema,
-  dividends: z.array(DividendEventSchema),
-  splits: z.array(SplitEventSchema),
+  dividends: z.array(DividendEventSchema).max(2_000),
+  splits: z.array(SplitEventSchema).max(200),
   fetchedAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

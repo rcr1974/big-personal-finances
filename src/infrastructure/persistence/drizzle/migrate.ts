@@ -1,6 +1,7 @@
 import {
   createDatabase,
   runMigrations,
+  sanitizeDatabaseUrlForLog,
 } from "@/infrastructure/persistence/drizzle/client";
 
 async function main(): Promise<void> {
@@ -9,7 +10,9 @@ async function main(): Promise<void> {
 
   try {
     await runMigrations(connection.db);
-    console.log(`[db:migrate] Migraciones aplicadas en ${databaseUrl}.`);
+    console.log(
+      `[db:migrate] Migraciones aplicadas en ${sanitizeDatabaseUrlForLog(databaseUrl)}.`,
+    );
   } finally {
     await connection.close();
   }

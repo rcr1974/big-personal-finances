@@ -269,7 +269,8 @@ describe("Rutas HTTP /api/watchlist Rentabilidades Anuales y Aislamiento (S32)",
   it("aislamiento patrimonial y de análisis absoluto: mutar /api/watchlist y sus rentabilidades anuales no altera /api/dashboard, /api/portfolio ni analysis_instruments", async () => {
     const demoRes = await app.request("/api/settings/demo-data", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmOverwrite: true }),
     });
     expect(demoRes.status).toBe(200);
 

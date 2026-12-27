@@ -1,31 +1,50 @@
-import { NotFoundError } from "@/domain/errors/DomainError";
-import type { CapitalTransactionRepository } from "@/domain/ports/repositories";
+import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
+import type {
+  AccountRepository,
+  CapitalTransactionRepository,
+} from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 
-export class DeleteTransactionUseCase {
-  private readonly transactionRepository: Pick<
+export interface DeleteTransactionRepositories {
+  readonly transactions: Pick<
     CapitalTransactionRepository,
     "findById" | "delete"
   >;
+  readonly accounts: Pick<AccountRepository, "findById">;
+}
 
-  constructor(
-    transactionRepository: Pick<
-      CapitalTransactionRepository,
-      "findById" | "delete"
-    >,
-  ) {
-    this.transactionRepository = transactionRepository;
+export class DeleteTransactionUseCase {
+  private readonly unitOfWork: UnitOfWork<DeleteTransactionRepositories>;
+
+  constructor(unitOfWork: UnitOfWork<DeleteTransactionRepositories>) {
+    this.unitOfWork = unitOfWork;
   }
 
   async execute(userId: string, transactionId: string): Promise<void> {
-    const existing = await this.transactionRepository.findById(
-      userId,
-      transactionId,
-    );
+    await this.unitOfWork.run(async (repos) => {
+      const existing = await repos.transactions.findById(userId, transactionId);
 
-    if (existing === null) {
-      throw new NotFoundError("Transacción no encontrada.", { transactionId });
-    }
+      if (existing === null) {
+        throw new NotFoundError("Transacción no encontrada.", {
+          transactionId,
+        });
+      }
 
-    await this.transactionRepository.delete(userId, transactionId);
+      const accountIds = [existing.sourceAccountId, existing.targetAccountId];
+      for (const accountId of accountIds) {
+        if (accountId === null) {
+          continue;
+        }
+        const account = await repos.accounts.findById(userId, accountId);
+        if (account !== null && account.archivedAt !== null) {
+          throw new ConflictError(
+            "No se puede eliminar un movimiento vinculado a una cuenta archivada. Reactívala primero.",
+            { accountId: account.id },
+          );
+        }
+      }
+
+      await repos.transactions.delete(userId, transactionId);
+    });
   }
 }

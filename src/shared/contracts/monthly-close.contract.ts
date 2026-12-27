@@ -79,8 +79,13 @@ export type MonthlyCloseValuationInput = z.input<
 
 export const MonthlyClosePayloadSchema = z.object({
   yearMonth: YearMonthSchema,
-  flows: z.array(MonthlyCloseFlowInputSchema),
-  valuations: z.array(MonthlyCloseValuationInputSchema),
+  allowReclose: z.boolean().optional(),
+  flows: z
+    .array(MonthlyCloseFlowInputSchema)
+    .max(500, "Máximo 500 cuentas por cierre mensual"),
+  valuations: z
+    .array(MonthlyCloseValuationInputSchema)
+    .max(500, "Máximo 500 vehículos por cierre mensual"),
 });
 
 export type MonthlyClosePayloadInput = z.input<
@@ -147,6 +152,7 @@ export type ExecuteMonthlyCloseResponseDto = z.infer<
 
 export const CloseEmptyMonthInputSchema = z.object({
   yearMonth: YearMonthSchema,
+  allowReclose: z.boolean().optional(),
 });
 
 export type CloseEmptyMonthInput = z.infer<typeof CloseEmptyMonthInputSchema>;

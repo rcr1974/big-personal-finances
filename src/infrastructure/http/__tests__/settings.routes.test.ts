@@ -98,6 +98,46 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     );
   });
 
+  it("exige confirmación explícita en POST /api/settings/reset y POST /api/settings/demo-data (400 VALIDATION_ERROR sin body válido)", async () => {
+    const resResetNoBody = await app.request("/api/settings/reset", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(resResetNoBody.status).toBe(400);
+    expect(ApiErrorSchema.parse(await resResetNoBody.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const resResetWrongKeyword = await app.request("/api/settings/reset", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmation: "borrar" }),
+    });
+    expect(resResetWrongKeyword.status).toBe(400);
+    expect(ApiErrorSchema.parse(await resResetWrongKeyword.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const resDemoNoBody = await app.request("/api/settings/demo-data", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(resDemoNoBody.status).toBe(400);
+    expect(ApiErrorSchema.parse(await resDemoNoBody.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const resDemoFalse = await app.request("/api/settings/demo-data", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmOverwrite: false }),
+    });
+    expect(resDemoFalse.status).toBe(400);
+    expect(ApiErrorSchema.parse(await resDemoFalse.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+  });
+
   it("ejecuta el flujo completo HTTP: GET/PATCH /api/settings, POST /api/settings/demo-data, GET /api/backup/export y POST /api/settings/reset", async () => {
     // 1. GET /api/settings devuelve defaults
     const getInitial = await app.request("/api/settings", {
@@ -134,7 +174,8 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     clock.setIso("2026-11-17T09:00:00.000Z");
     const demoRes = await app.request("/api/settings/demo-data", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmOverwrite: true }),
     });
     expect(demoRes.status).toBe(200);
     const demoBody = LoadDemoDataResponseSchema.parse(await demoRes.json());
@@ -198,7 +239,8 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     clock.setIso("2026-11-19T18:00:00.000Z");
     const resetRes = await app.request("/api/settings/reset", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmation: "BORRAR" }),
     });
     expect(resetRes.status).toBe(200);
     expect(ResetAppDataResponseSchema.parse(await resetRes.json())).toEqual({

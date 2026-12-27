@@ -57,7 +57,8 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     // 1. Cargar demo, capturar Dashboard, Cubos, Análisis y Watchlist, exportar v4
     await app.request("/api/settings/demo-data", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmOverwrite: true }),
     });
     const dashboardBefore = GetDashboardSnapshotResponseSchema.parse(
       await (
@@ -122,7 +123,8 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     // 2. Resetear BD -> Dashboard vacío y solo MSCI World en Análisis y Watchlist
     await app.request("/api/settings/reset", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ confirmation: "BORRAR" }),
     });
     expect(
       GetDashboardSnapshotResponseSchema.parse(

@@ -3,7 +3,10 @@ import {
   MAX_AUM_MILLIONS,
   MAX_DIVIDEND_YIELD_BPS,
 } from "@/shared/contracts/watchlist-fields.contract";
-import { normalizeOptionalString } from "./yahoo-chart.helpers";
+import {
+  normalizeOptionalString,
+  stripUnsafeControlAndBidiChars,
+} from "./yahoo-chart.helpers";
 import {
   ratioToBoundedBps,
   type YahooQuoteSummaryResponse,
@@ -14,6 +17,7 @@ const MAX_ASSET_MANAGER_LENGTH = 100;
 const MAX_CATEGORY_LENGTH = 100;
 const MAX_CURRENCY_LENGTH = 12;
 const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_DESCRIPTION_SCAN_LENGTH = 20_000;
 
 function amountToMillions(raw: number | null | undefined): number | null {
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
@@ -34,13 +38,10 @@ function sanitizeDescription(raw: unknown): string | null {
   if (typeof raw !== "string") {
     return null;
   }
-  let cleaned = "";
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
-    if (code === 0x09 || code === 0x0a || (code >= 0x20 && code !== 0x7f)) {
-      cleaned += raw[i] ?? "";
-    }
-  }
+  const cleaned = stripUnsafeControlAndBidiChars(raw, {
+    preserveNewlinesAndTabs: true,
+    maxScanLength: MAX_DESCRIPTION_SCAN_LENGTH,
+  });
   const trimmed = cleaned.trim();
   if (trimmed.length === 0) {
     return null;

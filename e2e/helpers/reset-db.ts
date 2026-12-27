@@ -20,6 +20,7 @@ export async function resetAppState(request: APIRequestContext): Promise<void> {
       Origin: BASE_ORIGIN,
       "X-Cierre-Client": "web",
     },
+    data: { confirmation: "BORRAR" },
   });
   if (!resetRes.ok()) {
     throw new Error(`Fallo al resetear BD E2E (${resetRes.status()})`);

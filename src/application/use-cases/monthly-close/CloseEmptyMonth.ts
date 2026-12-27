@@ -22,6 +22,8 @@ import {
   type CloseEmptyMonthResponseDto,
 } from "@/shared/contracts/monthly-close.contract";
 import {
+  assertMonthNotAlreadyClosed,
+  assertNotFutureMonth,
   findLatestPriorValuation,
   findVisibleAccountsInMonth,
   groupValuationsByVehicle,
@@ -191,6 +193,7 @@ export class CloseEmptyMonthUseCase {
   ): Promise<CloseEmptyMonthResponseDto> {
     const parsed = CloseEmptyMonthInputSchema.parse(input);
     const targetMonth = YearMonth.parse(parsed.yearMonth);
+    assertNotFutureMonth(targetMonth, this.clock.currentYearMonth());
     const targetMonthStr = targetMonth.toString();
     const nowIso = this.clock.nowIso();
 
@@ -208,6 +211,12 @@ export class CloseEmptyMonthUseCase {
         repos.vehicles.findAll(userId, { includeArchived: true }),
         repos.valuations.findAll(userId),
       ]);
+
+      assertMonthNotAlreadyClosed({
+        targetMonthStr,
+        flowsUpToMonth,
+        allowReclose: parsed.allowReclose,
+      });
 
       const closedAccountsCount = await closeVisibleAccountsForEmptyMonth({
         repos,

@@ -15,6 +15,16 @@ import {
 } from "@/shared/contracts/common.contract";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 
+import {
+  normalizeOptionalString,
+  stripUnsafeControlAndBidiChars,
+} from "./yahoo-text.helpers";
+
+export { normalizeOptionalString, stripUnsafeControlAndBidiChars };
+
+export const MAX_DAILY_SERIES_SPAN_YEARS = 50;
+export const MAX_QUOTES = 20_000;
+
 const MAX_META_SYMBOL_LENGTH = 32;
 const MAX_META_SHORT_NAME_LENGTH = 120;
 const MAX_META_EXCHANGE_NAME_LENGTH = 40;
@@ -59,20 +69,6 @@ export class MarketDataTimeoutSentinel extends Error {
     super("MARKET_DATA_TIMEOUT");
     this.name = "MarketDataTimeoutSentinel";
   }
-}
-
-export function normalizeOptionalString(
-  value: unknown,
-  maxLength: number,
-): string | null {
-  if (typeof value !== "string") {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  return trimmed.length > maxLength ? trimmed.slice(0, maxLength) : trimmed;
 }
 
 export async function runWithTimeout<T>(
@@ -243,6 +239,15 @@ export function validateDailySeriesQuery(query: MarketDailySeriesQuery): {
     );
   }
 
+  const fromYear = Number.parseInt(query.fromDate.slice(0, 4), 10);
+  const toYear = Number.parseInt(query.toDate.slice(0, 4), 10);
+  if (toYear - fromYear > MAX_DAILY_SERIES_SPAN_YEARS) {
+    throw new ValidationError(
+      `El rango máximo permitido para series diarias de Yahoo Finance es de ${MAX_DAILY_SERIES_SPAN_YEARS} años.`,
+      { fromDate: query.fromDate, toDate: query.toDate },
+    );
+  }
+
   const period1 = new Date(`${query.fromDate}T00:00:00.000Z`);
   const period2 = new Date(`${query.toDate}T00:00:00.000Z`);
   // period2 inclusivo: avanzamos 1 día natural UTC para incluir las cotizaciones de toDate
@@ -311,7 +316,8 @@ export function mapChartQuotes(
   priceMode: MarketPriceMode = "adjusted",
 ): MarketDailyQuote[] {
   const quotes: MarketDailyQuote[] = [];
-  for (const rawQuote of rawQuotes ?? []) {
+  const cappedQuotes = (rawQuotes ?? []).slice(0, MAX_QUOTES);
+  for (const rawQuote of cappedQuotes) {
     const date = formatUtcIsoDate(rawQuote.date);
     if (date === null) {
       continue;

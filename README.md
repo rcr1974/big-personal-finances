@@ -59,8 +59,11 @@ Toda decisión técnica, visual o funcional vive en estos archivos (fuente únic
 ## 4. Comandos Principales
 
 ```bash
-# Instalación de dependencias (incluye descarga automática de Chromium para Playwright)
+# Instalación de dependencias (sin descargas automáticas de navegadores en postinstall)
 pnpm install
+
+# Instalación explícita de Chromium de Playwright (solo necesaria la primera vez antes de pnpm test:e2e)
+pnpm run e2e:install
 
 # Desarrollo (Hono en 127.0.0.1:3456 + Vite en 127.0.0.1:5173)
 pnpm dev
@@ -87,7 +90,7 @@ pnpm start         # Arranca servidor único local en http://127.0.0.1:3456
 ```
 
 ### Lanzador diario en Windows (Spec 11)
-Ejecuta `scripts/start-app.ps1` (o crea un acceso directo en el escritorio apuntando a `powershell.exe -ExecutionPolicy Bypass -File ".\scripts\start-app.ps1"`). Arranca el servidor local si no está activo y abre la aplicación en modo ventana (`--app`). Para cerrar de forma segura, utiliza el botón **"Apagar aplicación"** en el pie de la barra lateral.
+Ejecuta `scripts/start-app.ps1` (o crea un acceso directo en el escritorio apuntando a `powershell.exe -ExecutionPolicy Bypass -File ".\scripts\start-app.ps1"`). Verifica la identidad del puerto en `/api/health`, genera un nonce efímero de sesión (`CIERRE_BOOTSTRAP_NONCE`), arranca el servidor local en modo producción (`NODE_ENV=production`, `SERVE_STATIC=true`) con logs en `data\logs\server.log` y abre la aplicación en modo ventana (`--app`) con `#bootstrap=<nonce>` (que la SPA consume una sola vez y limpia de la URL). Para cerrar de forma segura, utiliza el botón **"Apagar aplicación"** en el pie de la barra lateral.
 
 ---
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Account } from "@/domain/entities/Account";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { AccountRepository } from "@/domain/ports/repositories";
@@ -146,7 +146,10 @@ export class DrizzleAccountRepository implements AccountRepository {
 
   async getCurrentBalanceCents(userId: string, id: string): Promise<number> {
     const accountRows = await this.db
-      .select({ initialBalanceCents: accounts.initialBalanceCents })
+      .select({
+        initialBalanceCents: accounts.initialBalanceCents,
+        startMonth: accounts.startMonth,
+      })
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.id, id)))
       .limit(1);
@@ -163,7 +166,11 @@ export class DrizzleAccountRepository implements AccountRepository {
         })
         .from(monthlyFlows)
         .where(
-          and(eq(monthlyFlows.userId, userId), eq(monthlyFlows.accountId, id)),
+          and(
+            eq(monthlyFlows.userId, userId),
+            eq(monthlyFlows.accountId, id),
+            gte(monthlyFlows.yearMonth, accountRow.startMonth),
+          ),
         ),
       this.db
         .select({
@@ -174,6 +181,7 @@ export class DrizzleAccountRepository implements AccountRepository {
           and(
             eq(capitalTransactions.userId, userId),
             eq(capitalTransactions.targetAccountId, id),
+            gte(capitalTransactions.yearMonth, accountRow.startMonth),
           ),
         ),
       this.db
@@ -185,6 +193,7 @@ export class DrizzleAccountRepository implements AccountRepository {
           and(
             eq(capitalTransactions.userId, userId),
             eq(capitalTransactions.sourceAccountId, id),
+            gte(capitalTransactions.yearMonth, accountRow.startMonth),
           ),
         ),
     ]);
@@ -214,7 +223,19 @@ export class DrizzleAccountRepository implements AccountRepository {
           total: sql<number>`COALESCE(SUM(${monthlyFlows.incomeCents} - ${monthlyFlows.expenseCents} + ${monthlyFlows.adjustmentCents}), 0)`,
         })
         .from(monthlyFlows)
-        .where(eq(monthlyFlows.userId, userId))
+        .innerJoin(
+          accounts,
+          and(
+            eq(accounts.id, monthlyFlows.accountId),
+            eq(accounts.userId, userId),
+          ),
+        )
+        .where(
+          and(
+            eq(monthlyFlows.userId, userId),
+            gte(monthlyFlows.yearMonth, accounts.startMonth),
+          ),
+        )
         .groupBy(monthlyFlows.accountId),
       this.db
         .select({
@@ -222,10 +243,18 @@ export class DrizzleAccountRepository implements AccountRepository {
           total: sql<number>`COALESCE(SUM(${capitalTransactions.amountCents}), 0)`,
         })
         .from(capitalTransactions)
+        .innerJoin(
+          accounts,
+          and(
+            eq(accounts.id, capitalTransactions.targetAccountId),
+            eq(accounts.userId, userId),
+          ),
+        )
         .where(
           and(
             eq(capitalTransactions.userId, userId),
             isNotNull(capitalTransactions.targetAccountId),
+            gte(capitalTransactions.yearMonth, accounts.startMonth),
           ),
         )
         .groupBy(capitalTransactions.targetAccountId),
@@ -235,10 +264,18 @@ export class DrizzleAccountRepository implements AccountRepository {
           total: sql<number>`COALESCE(SUM(${capitalTransactions.amountCents}), 0)`,
         })
         .from(capitalTransactions)
+        .innerJoin(
+          accounts,
+          and(
+            eq(accounts.id, capitalTransactions.sourceAccountId),
+            eq(accounts.userId, userId),
+          ),
+        )
         .where(
           and(
             eq(capitalTransactions.userId, userId),
             isNotNull(capitalTransactions.sourceAccountId),
+            gte(capitalTransactions.yearMonth, accounts.startMonth),
           ),
         )
         .groupBy(capitalTransactions.sourceAccountId),

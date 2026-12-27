@@ -1,15 +1,42 @@
 const INTEGER_OR_GROUPED_REGEX = /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/;
 const DECIMAL_COMMA_REGEX = /^((?:\d+|\d{1,3}(?:\.\d{3})+)),(\d{1,2})$/;
 const DECIMAL_DOT_REGEX = /^(\d+)\.(\d{1,2})$/;
+const MAX_EUR_INPUT_LENGTH = 64;
 
 function formatIntegerWithDots(whole: number): string {
-  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const digits = String(whole);
+  const len = digits.length;
+  if (len <= 3) {
+    return digits;
+  }
+  const chunks: string[] = [];
+  const firstGroupLen = len % 3 || 3;
+  chunks.push(digits.slice(0, firstGroupLen));
+  for (let i = firstGroupLen; i < len; i += 3) {
+    chunks.push(digits.slice(i, i + 3));
+  }
+  return chunks.join(".");
+}
+
+function stripEdgeEuroSymbol(raw: string): string {
+  let cleaned = raw.trim();
+  if (cleaned.endsWith("€")) {
+    cleaned = cleaned.slice(0, -1).trim();
+  }
+  if (cleaned.startsWith("€")) {
+    cleaned = cleaned.slice(1).trim();
+  }
+  return cleaned;
 }
 
 export function formatCentsToEur(
   cents: number,
   options?: { showSign?: boolean },
 ): string {
+  if (!Number.isFinite(cents)) {
+    return "0,00 €";
+  }
+
   const safeCents = Math.trunc(cents);
   const isNegative = safeCents < 0;
   const absCents = Math.abs(safeCents);
@@ -27,6 +54,10 @@ export function formatCentsToEur(
 }
 
 export function formatCentsCompactEur(cents: number): string {
+  if (!Number.isFinite(cents)) {
+    return "0 €";
+  }
+
   const safeCents = Math.trunc(cents);
   if (safeCents === 0) {
     return "0 €";
@@ -54,11 +85,11 @@ export function formatCentsCompactEur(cents: number): string {
 }
 
 export function parseEurInputToCents(raw: string): number | null {
-  const cleaned = raw
-    .trim()
-    .replace(/\s*€\s*$/u, "")
-    .replace(/^\s*€\s*/u, "")
-    .trim();
+  if (raw.length > MAX_EUR_INPUT_LENGTH) {
+    return null;
+  }
+
+  const cleaned = stripEdgeEuroSymbol(raw);
 
   if (cleaned.length === 0) {
     return null;

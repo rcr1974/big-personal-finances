@@ -239,6 +239,40 @@ export function resolvePreviousVehicleValueCents(
   ).valueCents;
 }
 
+export function assertNotFutureMonth(
+  targetMonth: YearMonth,
+  currentMonth: YearMonth,
+): void {
+  if (targetMonth.isAfter(currentMonth)) {
+    throw new ValidationError(
+      "No se puede operar sobre un mes futuro en el cierre mensual.",
+      {
+        yearMonth: targetMonth.toString(),
+        currentMonth: currentMonth.toString(),
+      },
+    );
+  }
+}
+
+export function assertMonthNotAlreadyClosed(params: {
+  readonly targetMonthStr: string;
+  readonly flowsUpToMonth: readonly MonthlyFlow[];
+  readonly allowReclose: boolean | undefined;
+}): void {
+  if (params.allowReclose === true) {
+    return;
+  }
+  const hasClosedFlow = params.flowsUpToMonth.some(
+    (flow) => flow.yearMonth === params.targetMonthStr && flow.isClosed,
+  );
+  if (hasClosedFlow) {
+    throw new ConflictError(
+      "El mes ya está cerrado. Confirma explícitamente el re-cierre si deseas actualizarlo.",
+      { yearMonth: params.targetMonthStr },
+    );
+  }
+}
+
 export function assertNoDuplicatePayloadIds(
   payload: MonthlyClosePayload,
 ): void {

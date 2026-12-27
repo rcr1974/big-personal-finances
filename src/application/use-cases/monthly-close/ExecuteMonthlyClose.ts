@@ -24,7 +24,9 @@ import {
   type MonthlyClosePayloadInput,
 } from "@/shared/contracts/monthly-close.contract";
 import {
+  assertMonthNotAlreadyClosed,
   assertNoDuplicatePayloadIds,
+  assertNotFutureMonth,
   buildMonthlyCloseSummary,
   findVisibleAccountsInMonth,
   validateMonthlyClosePayloadTargets,
@@ -217,6 +219,7 @@ export class ExecuteMonthlyCloseUseCase {
     assertNoDuplicatePayloadIds(parsed);
 
     const targetMonth = YearMonth.parse(parsed.yearMonth);
+    assertNotFutureMonth(targetMonth, this.clock.currentYearMonth());
     const targetMonthStr = targetMonth.toString();
     const nowIso = this.clock.nowIso();
 
@@ -236,6 +239,12 @@ export class ExecuteMonthlyCloseUseCase {
         repos.transactions.findUpToMonth(userId, targetMonthStr),
         repos.appSettings.findByUserId(userId),
       ]);
+
+      assertMonthNotAlreadyClosed({
+        targetMonthStr,
+        flowsUpToMonth,
+        allowReclose: parsed.allowReclose,
+      });
 
       const { vehiclesById } = validateMonthlyClosePayloadTargets({
         payload: parsed,

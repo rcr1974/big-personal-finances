@@ -66,4 +66,16 @@ describe("parseEurInputToCents", () => {
     expect(parseEurInputToCents("1.2.3")).toBeNull();
     expect(parseEurInputToCents("--5")).toBeNull();
   });
+
+  it("resiste entradas no finitas y cadenas muy largas en tiempo lineal O(n)", () => {
+    expect(formatCentsToEur(Number.NaN)).toBe("0,00 €");
+    expect(formatCentsToEur(Number.POSITIVE_INFINITY)).toBe("0,00 €");
+    expect(formatCentsCompactEur(Number.NaN)).toBe("0 €");
+    expect(formatCentsCompactEur(Number.NEGATIVE_INFINITY)).toBe("0 €");
+
+    const hugeSpaces = `${" ".repeat(20_000)}€${" ".repeat(20_000)}`;
+    const startedAt = performance.now();
+    expect(parseEurInputToCents(hugeSpaces)).toBeNull();
+    expect(performance.now() - startedAt).toBeLessThan(50);
+  });
 });

@@ -16,8 +16,8 @@ export type DividendEvent = z.infer<typeof DividendEventSchema>;
 
 export const SplitEventSchema = z.object({
   date: IsoDateSchema,
-  numerator: z.number().finite().positive(),
-  denominator: z.number().finite().positive(),
+  numerator: z.number().finite().min(0.0001).max(1_000_000),
+  denominator: z.number().finite().min(0.0001).max(1_000_000),
   splitRatio: z.string().trim().min(1).max(32),
 });
 

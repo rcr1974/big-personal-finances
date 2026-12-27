@@ -1,5 +1,9 @@
 import { createMonthlyFlow } from "@/domain/entities/MonthlyFlow";
-import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -59,6 +63,12 @@ export class UpsertMonthlyFlowUseCase {
       const account = await repos.accounts.findById(userId, accountId);
       if (account === null) {
         throw new NotFoundError("Cuenta no encontrada.", { accountId });
+      }
+      if (account.archivedAt !== null) {
+        throw new ConflictError(
+          "La cuenta está archivada; debe reactivarse antes de registrar o editar flujos mensuales.",
+          { accountId: account.id, archivedAt: account.archivedAt },
+        );
       }
 
       const startMonth = YearMonth.parse(account.startMonth);

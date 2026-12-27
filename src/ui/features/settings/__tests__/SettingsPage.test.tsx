@@ -209,7 +209,10 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/settings/demo-data",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ confirmOverwrite: true }),
+        }),
       );
     });
     expect(invalidateSpy).toHaveBeenCalledWith();
@@ -244,7 +247,10 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/settings/reset",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ confirmation: "BORRAR" }),
+        }),
       );
     });
     expect(invalidateSpy).toHaveBeenCalledWith();

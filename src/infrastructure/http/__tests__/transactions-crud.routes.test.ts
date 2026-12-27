@@ -458,4 +458,25 @@ describe("Rutas HTTP GET, PATCH y DELETE /api/transactions (S08)", () => {
       "NOT_FOUND",
     );
   });
+
+  it("rechaza con 400 VALIDATION_ERROR parámetros :id que no son UUID en PATCH y DELETE", async () => {
+    const patchRes = await app.request("/api/transactions/not-a-uuid", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ amountCents: 10_000 }),
+    });
+    expect(patchRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await patchRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const deleteRes = await app.request("/api/transactions/not-a-uuid", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    expect(deleteRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await deleteRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+  });
 });

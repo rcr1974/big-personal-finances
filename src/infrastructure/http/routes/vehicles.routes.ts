@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { VehiclesUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
+import { UuidParamSchema } from "@/shared/contracts/common.contract";
 import {
   CreateVehicleInputSchema,
   ListVehiclesQuerySchema,
@@ -53,7 +54,7 @@ export function createVehiclesRoutes(
 
   router.patch("/:id", async (c) => {
     const userId = c.get("userId");
-    const vehicleId = c.req.param("id");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateVehicleInputSchema);
 
     const updated = await useCases.update.execute(userId, vehicleId, input);
@@ -63,7 +64,7 @@ export function createVehiclesRoutes(
 
   router.post("/:id/archive", async (c) => {
     const userId = c.get("userId");
-    const vehicleId = c.req.param("id");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
 
     const archived = await useCases.archive.execute(userId, vehicleId);
 
@@ -72,7 +73,7 @@ export function createVehiclesRoutes(
 
   router.post("/:id/unarchive", async (c) => {
     const userId = c.get("userId");
-    const vehicleId = c.req.param("id");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
 
     const unarchived = await useCases.unarchive.execute(userId, vehicleId);
 
@@ -81,7 +82,7 @@ export function createVehiclesRoutes(
 
   router.delete("/:id", async (c) => {
     const userId = c.get("userId");
-    const vehicleId = c.req.param("id");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
 
     await useCases.remove.execute(userId, vehicleId);
 

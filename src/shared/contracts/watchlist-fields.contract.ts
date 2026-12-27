@@ -36,7 +36,13 @@ function hasWhitespaceOrControlChar(value: string): boolean {
 }
 
 export function isSafeHttpsUrl(raw: string): boolean {
-  if (raw.length === 0 || raw.length > 500 || hasWhitespaceOrControlChar(raw)) {
+  if (
+    raw.length === 0 ||
+    raw.length > 500 ||
+    !/^https:\/\//i.test(raw) ||
+    raw.includes("\\") ||
+    hasWhitespaceOrControlChar(raw)
+  ) {
     return false;
   }
   try {
@@ -45,7 +51,8 @@ export function isSafeHttpsUrl(raw: string): boolean {
       parsed.protocol === "https:" &&
       parsed.hostname.length > 0 &&
       parsed.username === "" &&
-      parsed.password === ""
+      parsed.password === "" &&
+      parsed.href.length <= 500
     );
   } catch {
     return false;
@@ -60,7 +67,8 @@ export const SafeHttpsUrlSchema = z
   .refine(
     (raw) => isSafeHttpsUrl(raw),
     "Debe ser una URL válida que empiece por https://",
-  );
+  )
+  .transform((raw) => new URL(raw).href);
 
 export const WatchlistLinkInputSchema = z.object({
   provider: WatchlistLinkProviderSchema,

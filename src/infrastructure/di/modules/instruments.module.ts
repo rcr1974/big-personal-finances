@@ -20,9 +20,11 @@ import {
   UpsertAnnualReturnsByYearUseCase,
   UpsertAnnualReturnsUseCase,
   UpsertMonthlyReturnsUseCase,
+  type CreateAnalysisInstrumentRepositories,
   type DeleteAnalysisInstrumentRepositories,
   type EnsureDefaultBenchmarkRepositories,
   type ImportInstrumentCsvRepositories,
+  type UpdateAnalysisInstrumentRepositories,
   type UpsertAnnualReturnsByYearRepositories,
   type UpsertAnnualReturnsRepositories,
   type UpsertMonthlyReturnsRepositories,
@@ -32,6 +34,7 @@ import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 import type { AppRepositories } from "./repositories.module";
 
@@ -74,6 +77,8 @@ export interface InstrumentsModuleDeps {
 }
 
 type InstrumentsUnitOfWorkRepositories = EnsureDefaultBenchmarkRepositories &
+  CreateAnalysisInstrumentRepositories &
+  UpdateAnalysisInstrumentRepositories &
   DeleteAnalysisInstrumentRepositories &
   UpsertAnnualReturnsRepositories &
   UpsertAnnualReturnsByYearRepositories &
@@ -87,6 +92,7 @@ function createInstrumentsUnitOfWork(
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    vehicles: new DrizzleVehicleRepository(tx),
   }));
 }
 
@@ -109,18 +115,8 @@ export function createInstrumentsModule(
       repos.instrumentMonthlyReturns,
       repos.vehicles,
     ),
-    create: new CreateAnalysisInstrumentUseCase(
-      repos.analysisInstruments,
-      repos.vehicles,
-      clock,
-    ),
-    update: new UpdateAnalysisInstrumentUseCase(
-      repos.analysisInstruments,
-      repos.instrumentAnnualReturns,
-      repos.instrumentMonthlyReturns,
-      repos.vehicles,
-      clock,
-    ),
+    create: new CreateAnalysisInstrumentUseCase(instrumentsUnitOfWork, clock),
+    update: new UpdateAnalysisInstrumentUseCase(instrumentsUnitOfWork, clock),
     remove: new DeleteAnalysisInstrumentUseCase(instrumentsUnitOfWork),
     upsertAnnualReturns: new UpsertAnnualReturnsUseCase(
       instrumentsUnitOfWork,

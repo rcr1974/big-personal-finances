@@ -3,6 +3,7 @@ import { YahooTickerSchema } from "./common.contract";
 import { YahooSearchQuoteTypeSchema } from "./enums.contract";
 
 export const YAHOO_SEARCH_FORBIDDEN_REGEX = /[<>{}\\?#@]|https?:\/\//i;
+export const YAHOO_SEARCH_ALLOWED_REGEX = /^[\p{L}\p{N} .,&'()/+\-^=_]+$/u;
 
 function hasControlCharacters(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
@@ -23,7 +24,8 @@ export const YahooSearchQuerySchema = z.object({
     .refine(
       (value) =>
         !hasControlCharacters(value) &&
-        !YAHOO_SEARCH_FORBIDDEN_REGEX.test(value),
+        !YAHOO_SEARCH_FORBIDDEN_REGEX.test(value) &&
+        YAHOO_SEARCH_ALLOWED_REGEX.test(value),
       "Consulta de búsqueda no válida",
     ),
 });

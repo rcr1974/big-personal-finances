@@ -45,6 +45,14 @@ export const YahooSymbolMetaSchema = z.object({
 
 export type YahooSymbolMetaDto = z.infer<typeof YahooSymbolMetaSchema>;
 
+function countInclusiveMonths(fromMonth: string, toMonth: string): number {
+  const fromYear = Number.parseInt(fromMonth.slice(0, 4), 10);
+  const fromM = Number.parseInt(fromMonth.slice(5, 7), 10);
+  const toYear = Number.parseInt(toMonth.slice(0, 4), 10);
+  const toM = Number.parseInt(toMonth.slice(5, 7), 10);
+  return (toYear - fromYear) * 12 + (toM - fromM) + 1;
+}
+
 export const PreviewYahooRangeInputSchema = z.discriminatedUnion("granularity", [
   z
     .object({
@@ -58,7 +66,14 @@ export const PreviewYahooRangeInputSchema = z.discriminatedUnion("granularity", 
     .refine((data) => data.fromMonth <= data.toMonth, {
       message: "El mes inicial no puede ser posterior al mes final",
       path: ["fromMonth"],
-    }),
+    })
+    .refine(
+      (data) => countInclusiveMonths(data.fromMonth, data.toMonth) <= 600,
+      {
+        message: "El rango máximo por consulta mensual es de 600 meses (50 años)",
+        path: ["toMonth"],
+      },
+    ),
   z
     .object({
       scope: MarketDataScopeSchema,

@@ -8,9 +8,25 @@ export const ApiErrorSchema = z.object({
 
 export type ApiErrorDto = z.infer<typeof ApiErrorSchema>;
 
+export const MIN_VALID_YEAR = 1970;
+export const MAX_VALID_YEAR = 2100;
+export const MIN_SAFE_CENTS = -100_000_000_000_000;
+export const MAX_SAFE_CENTS = 100_000_000_000_000;
+
+export const UuidParamSchema = z.string().uuid("Identificador no válido");
+
+function isYearMonthInValidRange(raw: string): boolean {
+  const year = Number.parseInt(raw.slice(0, 4), 10);
+  return year >= MIN_VALID_YEAR && year <= MAX_VALID_YEAR;
+}
+
 export const YearMonthSchema = z
   .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Formato esperado YYYY-MM");
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Formato esperado YYYY-MM")
+  .refine(
+    isYearMonthInValidRange,
+    `El año debe estar entre ${MIN_VALID_YEAR} y ${MAX_VALID_YEAR}`,
+  );
 
 export type YearMonthString = z.infer<typeof YearMonthSchema>;
 
@@ -45,7 +61,11 @@ function isRealCalendarIsoDate(raw: string): boolean {
   const year = Number.parseInt(match[1], 10);
   const month = Number.parseInt(match[2], 10);
   const day = Number.parseInt(match[3], 10);
-  return year >= 1 && day <= daysInCalendarMonth(year, month);
+  return (
+    year >= MIN_VALID_YEAR &&
+    year <= MAX_VALID_YEAR &&
+    day <= daysInCalendarMonth(year, month)
+  );
 }
 
 export const IsoDateSchema = z
@@ -54,11 +74,16 @@ export const IsoDateSchema = z
     /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
     "Formato esperado YYYY-MM-DD",
   )
-  .refine(isRealCalendarIsoDate, "La fecha no corresponde a un día válido");
+  .refine(
+    isRealCalendarIsoDate,
+    `La fecha debe ser un día válido entre ${MIN_VALID_YEAR} y ${MAX_VALID_YEAR}`,
+  );
 
 export const CentsSchema = z
   .number()
-  .int("El importe debe ser un entero en céntimos");
+  .int("El importe debe ser un entero en céntimos")
+  .min(MIN_SAFE_CENTS, "El importe es inferior al mínimo permitido")
+  .max(MAX_SAFE_CENTS, "El importe supera el máximo permitido");
 
 export const YAHOO_TICKER_REGEX = /^[A-Z0-9^][A-Z0-9.\-=^]{0,23}$/;
 

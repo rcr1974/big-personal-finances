@@ -11,6 +11,7 @@ import type {
   MarketSymbolSearchOutput,
   MarketSymbolSearchQuery,
 } from "@/domain/ports/MarketDataProvider";
+import { safeYahooFetch } from "./safe-yahoo-fetch";
 import {
   mapChartMeta,
   mapChartQuotes,
@@ -105,12 +106,15 @@ export type YahooChartClient = YahooFinanceClient;
 
 export interface YahooFinanceMarketDataProviderOptions {
   readonly client?: YahooFinanceClient | undefined;
+  readonly fetchImpl?: typeof fetch | undefined;
   readonly timeoutMs?: number | undefined;
   readonly searchTimeoutMs?: number | undefined;
 }
 
-function createDefaultYahooFinanceClient(): YahooFinanceClient {
-  const client = new YahooFinance();
+function createDefaultYahooFinanceClient(
+  fetchImpl: typeof fetch = safeYahooFetch,
+): YahooFinanceClient {
+  const client = new YahooFinance({ fetch: fetchImpl });
   return {
     chart: (symbol, queryOptions, moduleOptions) => {
       const options = {
@@ -162,7 +166,8 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
   private readonly searchTimeoutMs: number;
 
   constructor(options: YahooFinanceMarketDataProviderOptions = {}) {
-    this.client = options.client ?? createDefaultYahooFinanceClient();
+    this.client =
+      options.client ?? createDefaultYahooFinanceClient(options.fetchImpl);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.searchTimeoutMs = options.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS;
   }

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -386,7 +387,7 @@ describe("Casos de uso de Series Mensuales, Detalle y Aislamiento de Análisis (
           deletions: ["1899-12"],
         },
       ),
-    ).rejects.toThrow(ValidationError);
+    ).rejects.toThrow(ZodError);
 
     await expect(
       container.useCases.instruments.deleteMonthlyReturn.execute(
