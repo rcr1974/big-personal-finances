@@ -153,8 +153,10 @@ export type XRayOverlapExclusionReason = z.infer<
   typeof XRayOverlapExclusionReasonSchema
 >;
 
+const MAX_XRAY_OVERLAP_INSTRUMENT_IDS = 50;
+
 const UuidListQueryParamSchema = z
-  .union([z.string(), z.array(z.string())])
+  .union([z.string().max(4096), z.array(z.string().max(64)).max(MAX_XRAY_OVERLAP_INSTRUMENT_IDS)])
   .optional()
   .transform((raw) => {
     if (raw === undefined) {
@@ -165,7 +167,15 @@ const UuidListQueryParamSchema = z
       .filter((item) => item.length > 0);
     return items.length > 0 ? items : undefined;
   })
-  .pipe(z.array(z.string().uuid("Identificador de instrumento no válido")).optional());
+  .pipe(
+    z
+      .array(z.string().uuid("Identificador de instrumento no válido"))
+      .max(
+        MAX_XRAY_OVERLAP_INSTRUMENT_IDS,
+        `Máximo ${MAX_XRAY_OVERLAP_INSTRUMENT_IDS} instrumentos por consulta`,
+      )
+      .optional(),
+  );
 
 export const XRayOverlapQuerySchema = z.object({
   mode: XRayOverlapModeSchema.optional(),

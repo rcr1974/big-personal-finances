@@ -36,6 +36,31 @@ import { DataCountsSchema } from "./settings.contract";
 import { InfoUnitsSchema, NonNegativeCentsSchema } from "./vehicles.contract";
 import { SafeHttpsUrlSchema, TerBpsSchema } from "./watchlist.contract";
 
+const BACKUP_LIMITS = {
+  accounts: 500,
+  vehicles: 500,
+  goals: 500,
+  instruments: 500,
+  monthlyFlows: 50_000,
+  valuations: 50_000,
+  transactions: 50_000,
+  monthlyReturns: 50_000,
+  annualReturns: 10_000,
+  links: 5_000,
+  tags: 7_500,
+  bucketTargets: 20,
+  snapshots: 1_000,
+  goalScopeIds: 100,
+  goalScopeIdLength: 64,
+  appVersionLength: 32,
+} as const;
+
+const BackupAppVersionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(BACKUP_LIMITS.appVersionLength);
+
 export const BackupSettingsSchema = z.object({
   currency: z.literal("EUR"),
   anomalyThresholdPct: z.number().int().min(5).max(100),
@@ -44,8 +69,8 @@ export const BackupSettingsSchema = z.object({
 
 export const BackupAccountSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().min(1).max(80),
-  institution: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(80),
+  institution: z.string().trim().min(1).max(80),
   type: AccountTypeSchema,
   initialBalanceCents: CentsSchema,
   startMonth: YearMonthSchema,
@@ -67,10 +92,10 @@ export const BackupMonthlyFlowSchema = z.object({
 
 export const BackupVehicleSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
   isinOrTicker: z.string().max(24).nullable(),
   type: VehicleTypeSchema,
-  institution: z.string().min(1).max(80),
+  institution: z.string().trim().min(1).max(80),
   initialValueCents: NonNegativeCentsSchema,
   startMonth: YearMonthSchema,
   infoUnits: InfoUnitsSchema.nullable(),
@@ -109,10 +134,12 @@ export const BackupTransactionSchema = z.object({
 export const BackupGoalSchema = z.object({
   id: z.string().uuid(),
   year: z.number().int().min(2000).max(2100),
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
   type: GoalTypeSchema,
   scope: GoalScopeSchema,
-  scopeIds: z.array(z.string()),
+  scopeIds: z
+    .array(z.string().trim().min(1).max(BACKUP_LIMITS.goalScopeIdLength))
+    .max(BACKUP_LIMITS.goalScopeIds),
   targetCents: CentsSchema.min(1),
   priorAccumulatedCents: NonNegativeCentsSchema,
   createdAt: z.string().datetime(),
@@ -121,7 +148,7 @@ export const BackupGoalSchema = z.object({
 
 export const BackupAnalysisInstrumentSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
   isinOrTicker: z.string().max(40).nullable(),
   type: InstrumentTypeSchema,
   linkedVehicleId: z.string().uuid().nullable(),
@@ -153,7 +180,7 @@ export const BackupInstrumentMonthlyReturnSchema = z.object({
 
 export const BackupWatchlistInstrumentSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
   isin: z.string().max(20).nullable(),
   ticker: z.string().max(24).nullable(),
   morningstarId: z.string().max(32).nullable(),
@@ -175,7 +202,7 @@ export const BackupWatchlistLinkSchema = z.object({
   id: z.string().uuid(),
   instrumentId: z.string().uuid(),
   provider: WatchlistLinkProviderSchema,
-  label: z.string().min(1).max(60),
+  label: z.string().trim().min(1).max(60),
   url: SafeHttpsUrlSchema,
   sortOrder: z.number().int().min(0),
   createdAt: z.string().datetime(),
@@ -184,8 +211,8 @@ export const BackupWatchlistLinkSchema = z.object({
 export const BackupWatchlistTagSchema = z.object({
   id: z.string().uuid(),
   instrumentId: z.string().uuid(),
-  tag: z.string().min(1).max(40),
-  normalizedTag: z.string().min(1).max(40),
+  tag: z.string().trim().min(1).max(40),
+  normalizedTag: z.string().trim().min(1).max(40),
   createdAt: z.string().datetime(),
 });
 
@@ -242,32 +269,44 @@ export const BackupBucketTargetSchema = z.object({
 
 const BackupCommonDataShape = {
   settings: BackupSettingsSchema,
-  accounts: z.array(BackupAccountSchema),
-  monthlyFlows: z.array(BackupMonthlyFlowSchema),
-  vehicles: z.array(BackupVehicleSchema),
-  valuations: z.array(BackupValuationSchema),
-  transactions: z.array(BackupTransactionSchema),
-  goals: z.array(BackupGoalSchema),
+  accounts: z.array(BackupAccountSchema).max(BACKUP_LIMITS.accounts),
+  monthlyFlows: z.array(BackupMonthlyFlowSchema).max(BACKUP_LIMITS.monthlyFlows),
+  vehicles: z.array(BackupVehicleSchema).max(BACKUP_LIMITS.vehicles),
+  valuations: z.array(BackupValuationSchema).max(BACKUP_LIMITS.valuations),
+  transactions: z.array(BackupTransactionSchema).max(BACKUP_LIMITS.transactions),
+  goals: z.array(BackupGoalSchema).max(BACKUP_LIMITS.goals),
 };
 
 const BackupAnalysisDataShape = {
-  analysisInstruments: z.array(BackupAnalysisInstrumentSchema),
-  instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
-  instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
+  analysisInstruments: z
+    .array(BackupAnalysisInstrumentSchema)
+    .max(BACKUP_LIMITS.instruments),
+  instrumentAnnualReturns: z
+    .array(BackupInstrumentAnnualReturnSchema)
+    .max(BACKUP_LIMITS.annualReturns),
+  instrumentMonthlyReturns: z
+    .array(BackupInstrumentMonthlyReturnSchema)
+    .max(BACKUP_LIMITS.monthlyReturns),
 };
 
 const BackupWatchlistDataShape = {
-  watchlistInstruments: z.array(BackupWatchlistInstrumentSchema),
-  watchlistLinks: z.array(BackupWatchlistLinkSchema),
-  watchlistTags: z.array(BackupWatchlistTagSchema),
-  watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
-  watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
+  watchlistInstruments: z
+    .array(BackupWatchlistInstrumentSchema)
+    .max(BACKUP_LIMITS.instruments),
+  watchlistLinks: z.array(BackupWatchlistLinkSchema).max(BACKUP_LIMITS.links),
+  watchlistTags: z.array(BackupWatchlistTagSchema).max(BACKUP_LIMITS.tags),
+  watchlistAnnualReturns: z
+    .array(BackupWatchlistAnnualReturnSchema)
+    .max(BACKUP_LIMITS.annualReturns),
+  watchlistMonthlyReturns: z
+    .array(BackupWatchlistMonthlyReturnSchema)
+    .max(BACKUP_LIMITS.monthlyReturns),
 };
 
 export const BackupFileV1Schema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object(BackupCommonDataShape),
 });
 
@@ -276,7 +315,7 @@ export type BackupFileV1Dto = z.infer<typeof BackupFileV1Schema>;
 export const BackupFileV2Schema = z.object({
   schemaVersion: z.literal(2),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object({
     ...BackupCommonDataShape,
     ...BackupAnalysisDataShape,
@@ -288,7 +327,7 @@ export type BackupFileV2Dto = z.infer<typeof BackupFileV2Schema>;
 export const BackupFileV3Schema = z.object({
   schemaVersion: z.literal(3),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object({
     ...BackupCommonDataShape,
     ...BackupAnalysisDataShape,
@@ -301,18 +340,16 @@ export type BackupFileV3Dto = z.infer<typeof BackupFileV3Schema>;
 export const BackupFileV4Schema = z.object({
   schemaVersion: z.literal(4),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object({
-    settings: BackupSettingsSchema,
-    accounts: z.array(BackupAccountV4Schema),
-    monthlyFlows: z.array(BackupMonthlyFlowSchema),
-    vehicles: z.array(BackupVehicleV4Schema),
-    valuations: z.array(BackupValuationSchema),
-    transactions: z.array(BackupTransactionSchema),
-    goals: z.array(BackupGoalSchema),
+    ...BackupCommonDataShape,
+    accounts: z.array(BackupAccountV4Schema).max(BACKUP_LIMITS.accounts),
+    vehicles: z.array(BackupVehicleV4Schema).max(BACKUP_LIMITS.vehicles),
     ...BackupAnalysisDataShape,
     ...BackupWatchlistDataShape,
-    bucketTargets: z.array(BackupBucketTargetSchema),
+    bucketTargets: z
+      .array(BackupBucketTargetSchema)
+      .max(BACKUP_LIMITS.bucketTargets),
   }),
 });
 
@@ -321,24 +358,22 @@ export type BackupFileV4Dto = z.infer<typeof BackupFileV4Schema>;
 export const BackupFileV5Schema = z.object({
   schemaVersion: z.literal(5),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object({
-    settings: BackupSettingsSchema,
-    accounts: z.array(BackupAccountV4Schema),
-    monthlyFlows: z.array(BackupMonthlyFlowSchema),
-    vehicles: z.array(BackupVehicleV5Schema),
-    valuations: z.array(BackupValuationSchema),
-    transactions: z.array(BackupTransactionSchema),
-    goals: z.array(BackupGoalSchema),
-    analysisInstruments: z.array(BackupAnalysisInstrumentV5Schema),
-    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
-    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
-    watchlistInstruments: z.array(BackupWatchlistInstrumentV5Schema),
-    watchlistLinks: z.array(BackupWatchlistLinkSchema),
-    watchlistTags: z.array(BackupWatchlistTagSchema),
-    watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
-    watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
-    bucketTargets: z.array(BackupBucketTargetSchema),
+    ...BackupCommonDataShape,
+    accounts: z.array(BackupAccountV4Schema).max(BACKUP_LIMITS.accounts),
+    vehicles: z.array(BackupVehicleV5Schema).max(BACKUP_LIMITS.vehicles),
+    ...BackupAnalysisDataShape,
+    analysisInstruments: z
+      .array(BackupAnalysisInstrumentV5Schema)
+      .max(BACKUP_LIMITS.instruments),
+    ...BackupWatchlistDataShape,
+    watchlistInstruments: z
+      .array(BackupWatchlistInstrumentV5Schema)
+      .max(BACKUP_LIMITS.instruments),
+    bucketTargets: z
+      .array(BackupBucketTargetSchema)
+      .max(BACKUP_LIMITS.bucketTargets),
   }),
 });
 
@@ -357,28 +392,28 @@ export const BackupWatchlistInstrumentV6Schema =
 export const BackupFileV6Schema = z.object({
   schemaVersion: z.literal(6),
   exportedAt: z.string().datetime(),
-  appVersion: z.string().min(1),
+  appVersion: BackupAppVersionSchema,
   data: z.object({
-    settings: BackupSettingsSchema,
-    accounts: z.array(BackupAccountV4Schema),
-    monthlyFlows: z.array(BackupMonthlyFlowSchema),
-    vehicles: z.array(BackupVehicleV5Schema),
-    valuations: z.array(BackupValuationSchema),
-    transactions: z.array(BackupTransactionSchema),
-    goals: z.array(BackupGoalSchema),
-    analysisInstruments: z.array(BackupAnalysisInstrumentV5Schema),
-    instrumentAnnualReturns: z.array(BackupInstrumentAnnualReturnSchema),
-    instrumentMonthlyReturns: z.array(BackupInstrumentMonthlyReturnSchema),
-    watchlistInstruments: z.array(BackupWatchlistInstrumentV6Schema),
-    watchlistLinks: z.array(BackupWatchlistLinkSchema),
-    watchlistTags: z.array(BackupWatchlistTagSchema),
-    watchlistAnnualReturns: z.array(BackupWatchlistAnnualReturnSchema),
-    watchlistMonthlyReturns: z.array(BackupWatchlistMonthlyReturnSchema),
-    bucketTargets: z.array(BackupBucketTargetSchema),
-    instrumentXraySnapshots: z.array(BackupInstrumentXRaySnapshotSchema),
-    instrumentDividendSnapshots: z.array(
-      BackupInstrumentDividendSnapshotSchema,
-    ),
+    ...BackupCommonDataShape,
+    accounts: z.array(BackupAccountV4Schema).max(BACKUP_LIMITS.accounts),
+    vehicles: z.array(BackupVehicleV5Schema).max(BACKUP_LIMITS.vehicles),
+    ...BackupAnalysisDataShape,
+    analysisInstruments: z
+      .array(BackupAnalysisInstrumentV5Schema)
+      .max(BACKUP_LIMITS.instruments),
+    ...BackupWatchlistDataShape,
+    watchlistInstruments: z
+      .array(BackupWatchlistInstrumentV6Schema)
+      .max(BACKUP_LIMITS.instruments),
+    bucketTargets: z
+      .array(BackupBucketTargetSchema)
+      .max(BACKUP_LIMITS.bucketTargets),
+    instrumentXraySnapshots: z
+      .array(BackupInstrumentXRaySnapshotSchema)
+      .max(BACKUP_LIMITS.snapshots),
+    instrumentDividendSnapshots: z
+      .array(BackupInstrumentDividendSnapshotSchema)
+      .max(BACKUP_LIMITS.snapshots),
   }),
 });
 

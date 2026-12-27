@@ -87,7 +87,16 @@ function computeProjectedYearEndCents(
   if (monthsElapsed === 12) {
     return currentCents;
   }
-  return normalizeSignedZero(Math.round((currentCents * 12) / monthsElapsed));
+  const scaled = BigInt(currentCents) * 12n;
+  const divisor = BigInt(monthsElapsed);
+  let rounded = scaled / divisor;
+  const remainder = scaled % divisor;
+  if (scaled >= 0n && remainder * 2n >= divisor) {
+    rounded += 1n;
+  } else if (scaled < 0n && -remainder * 2n > divisor) {
+    rounded -= 1n;
+  }
+  return normalizeSignedZero(Number(rounded));
 }
 
 function resolveGoalStatus(

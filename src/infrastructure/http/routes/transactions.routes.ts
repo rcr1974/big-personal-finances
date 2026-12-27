@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { TransactionsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
+import { UuidParamSchema } from "@/shared/contracts/common.contract";
 import {
   ListTransactionsQuerySchema,
   ListTransactionsResponseSchema,
@@ -49,7 +50,7 @@ export function createTransactionsRoutes(
 
   router.patch("/:id", async (c) => {
     const userId = c.get("userId");
-    const transactionId = c.req.param("id");
+    const transactionId = UuidParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateTransactionInputSchema);
 
     const updated = await useCases.update.execute(userId, transactionId, input);
@@ -59,7 +60,7 @@ export function createTransactionsRoutes(
 
   router.delete("/:id", async (c) => {
     const userId = c.get("userId");
-    const transactionId = c.req.param("id");
+    const transactionId = UuidParamSchema.parse(c.req.param("id"));
 
     await useCases.remove.execute(userId, transactionId);
 

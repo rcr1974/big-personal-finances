@@ -2,6 +2,7 @@ import type { Account } from "@/domain/entities/Account";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 import { ValidationError } from "@/domain/errors/DomainError";
+import { calculateAllAccountsUpToMonthCascade } from "@/domain/services/balance-cascade.helpers";
 import { Money } from "@/domain/value-objects/Money";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type {
@@ -246,6 +247,20 @@ export class BalanceCalculator {
       },
       isMonthClosed,
     };
+  }
+
+  static calculateAllAccountsUpToMonth(
+    accounts: readonly Account[],
+    flows: readonly MonthlyFlow[],
+    transactions: readonly CapitalTransaction[],
+    upToMonth: YearMonth,
+  ): Map<string, GetMonthlyFlowsResponseDto> {
+    return calculateAllAccountsUpToMonthCascade(
+      accounts,
+      flows,
+      transactions,
+      upToMonth,
+    );
   }
 
   static calculateMonthlyHistory(

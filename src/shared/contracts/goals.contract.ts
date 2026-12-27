@@ -10,8 +10,9 @@ import { NonNegativeCentsSchema } from "./vehicles.contract";
 
 const UuidSchema = z.string().uuid();
 const MAX_GOAL_SCOPE_IDS = 100;
+const MAX_GOAL_SCOPE_ID_LENGTH = 64;
 const GoalScopeIdsSchema = z
-  .array(z.string())
+  .array(z.string().max(MAX_GOAL_SCOPE_ID_LENGTH, "Identificador demasiado largo"))
   .max(MAX_GOAL_SCOPE_IDS, `Máximo ${MAX_GOAL_SCOPE_IDS} elementos seleccionados`);
 
 export const GoalYearSchema = z.coerce

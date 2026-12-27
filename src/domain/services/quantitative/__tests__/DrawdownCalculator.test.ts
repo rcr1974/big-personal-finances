@@ -177,4 +177,20 @@ describe("DrawdownCalculator", () => {
     expect(result.trajectory).toEqual([]);
     expect(result.summary.maxDrawdownBps).toBeNull();
   });
+
+  it("mantiene resultados finitos sin NaN ni Infinity ante 160 meses de retornos máximos +1.000.000 bps", () => {
+    const extremeReturns = [...Array<number>(160).fill(1_000_000), -5_000];
+    const series = buildSeries(2010, 1, extremeReturns);
+
+    const result = DrawdownCalculator.analyze(series);
+
+    expect(result.monthlySeries).toHaveLength(161);
+    for (const point of result.monthlySeries) {
+      expect(Number.isFinite(point.base100)).toBe(true);
+      expect(Number.isFinite(point.drawdownBps)).toBe(true);
+      expect(point.drawdownBps).toBeLessThanOrEqual(0);
+    }
+    expect(result.monthlySeries[160]?.drawdownBps).toBe(-5_000);
+    expect(result.summary.maxDrawdownBps).toBe(-5_000);
+  });
 });

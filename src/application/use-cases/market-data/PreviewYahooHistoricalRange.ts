@@ -66,7 +66,9 @@ export class PreviewYahooHistoricalRangeUseCase {
   ): Promise<PreviewYahooRangeResponseDto> {
     const fromYm = YearMonth.parse(parsed.fromMonth);
     const toYm = YearMonth.parse(parsed.toMonth);
-    if (fromYm.rangeTo(toYm).length > MAX_MONTHLY_RANGE_MONTHS) {
+    const monthsCount =
+      (toYm.year - fromYm.year) * 12 + (toYm.month - fromYm.month) + 1;
+    if (monthsCount > MAX_MONTHLY_RANGE_MONTHS) {
       throw new ValidationError(
         `El rango máximo por consulta mensual es de ${MAX_MONTHLY_RANGE_MONTHS} meses (50 años).`,
         { fromMonth: parsed.fromMonth, toMonth: parsed.toMonth },

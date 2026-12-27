@@ -9,6 +9,7 @@ import {
   ListAccountsResponseSchema,
   UpdateAccountInputSchema,
 } from "@/shared/contracts/accounts.contract";
+import { UuidParamSchema } from "@/shared/contracts/common.contract";
 
 export function createAccountsRoutes(
   useCases: AccountsUseCases,
@@ -39,7 +40,7 @@ export function createAccountsRoutes(
 
   router.patch("/:id", async (c) => {
     const userId = c.get("userId");
-    const accountId = c.req.param("id");
+    const accountId = UuidParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateAccountInputSchema);
 
     const updated = await useCases.update.execute(userId, accountId, input);
@@ -49,7 +50,7 @@ export function createAccountsRoutes(
 
   router.post("/:id/archive", async (c) => {
     const userId = c.get("userId");
-    const accountId = c.req.param("id");
+    const accountId = UuidParamSchema.parse(c.req.param("id"));
 
     const archived = await useCases.archive.execute(userId, accountId);
 
@@ -58,7 +59,7 @@ export function createAccountsRoutes(
 
   router.post("/:id/unarchive", async (c) => {
     const userId = c.get("userId");
-    const accountId = c.req.param("id");
+    const accountId = UuidParamSchema.parse(c.req.param("id"));
 
     const unarchived = await useCases.unarchive.execute(userId, accountId);
 
@@ -67,7 +68,7 @@ export function createAccountsRoutes(
 
   router.delete("/:id", async (c) => {
     const userId = c.get("userId");
-    const accountId = c.req.param("id");
+    const accountId = UuidParamSchema.parse(c.req.param("id"));
 
     await useCases.remove.execute(userId, accountId);
 

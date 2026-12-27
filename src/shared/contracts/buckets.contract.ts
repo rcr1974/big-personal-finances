@@ -85,7 +85,7 @@ export type BucketAnnualPerformanceCellDto = z.infer<
 >;
 
 export const BucketAnnualPerformanceRowSchema = z.object({
-  year: z.number().int().min(2000).max(2100),
+  year: z.number().int().min(1970).max(2100),
   isYtd: z.boolean(),
   asOfMonth: YearMonthSchema,
   byBucket: z.object({
@@ -118,7 +118,7 @@ export const BucketsOverviewResponseSchema = z.object({
     unassignedAssetsCount: z.number().int().min(0),
     unassignedValueCents: CentsSchema,
     missingKidAssetsCount: z.number().int().min(0),
-    ytdYear: z.number().int().min(2000).max(2100),
+    ytdYear: z.number().int().min(1970).max(2100),
     ytdReturnBps: SignedBpsSchema.nullable(),
     ytdGainLossCents: CentsSchema,
   }),

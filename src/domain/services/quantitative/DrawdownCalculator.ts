@@ -38,6 +38,8 @@ const EMPTY_DRAWDOWN_SUMMARY: DrawdownSummaryDto = {
   isRecovered: null,
 };
 
+const MAX_TRAJECTORY_VALUE = 1e100;
+
 function buildTrajectory(series: ResolvedMonthlySeries): {
   readonly monthlySeries: MonthlySeriesPointDto[];
   readonly trajectory: DrawdownTrajectoryPoint[];
@@ -49,16 +51,25 @@ function buildTrajectory(series: ResolvedMonthlySeries): {
   let peak = 100;
 
   for (const point of series.points) {
-    value = Math.max(0, value * (1 + bpsToRatio(point.returnBps)));
+    const nextValue = value * (1 + bpsToRatio(point.returnBps));
+    if (!Number.isFinite(nextValue) || nextValue > MAX_TRAJECTORY_VALUE) {
+      value = MAX_TRAJECTORY_VALUE;
+    } else {
+      value = Math.max(0, nextValue);
+    }
     if (value > peak) {
       peak = value;
     }
 
-    const drawdownRatio = peak > 0 ? value / peak - 1 : -1;
+    const rawRatio = peak > 0 ? value / peak - 1 : -1;
+    const drawdownRatio = Number.isFinite(rawRatio) ? rawRatio : -1;
     const drawdownBps = normalizeZero(
-      Math.min(0, Math.round(drawdownRatio * BPS_SCALE)),
+      Math.max(-BPS_SCALE, Math.min(0, Math.round(drawdownRatio * BPS_SCALE))),
     );
-    const base100 = Math.max(0, roundTo2(value));
+    const rawBase100 = roundTo2(value);
+    const base100 = Number.isFinite(rawBase100)
+      ? Math.max(0, rawBase100)
+      : MAX_TRAJECTORY_VALUE;
 
     monthlySeries.push({
       yearMonth: point.yearMonth,

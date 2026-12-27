@@ -79,8 +79,12 @@ export type MonthlyCloseValuationInput = z.input<
 
 export const MonthlyClosePayloadSchema = z.object({
   yearMonth: YearMonthSchema,
-  flows: z.array(MonthlyCloseFlowInputSchema),
-  valuations: z.array(MonthlyCloseValuationInputSchema),
+  flows: z
+    .array(MonthlyCloseFlowInputSchema)
+    .max(500, "Máximo 500 cuentas por cierre mensual"),
+  valuations: z
+    .array(MonthlyCloseValuationInputSchema)
+    .max(500, "Máximo 500 vehículos por cierre mensual"),
 });
 
 export type MonthlyClosePayloadInput = z.input<

@@ -361,4 +361,46 @@ describe("Rutas HTTP /api/accounts", () => {
     expect(patched.bucketKey).toBeNull();
     expect(patched.kidRiskLevel).toBe(1);
   });
+
+  it("rechaza con 400 VALIDATION_ERROR parámetros :id que no son UUID en PATCH/archive/unarchive/DELETE", async () => {
+    const patchRes = await app.request("/api/accounts/not-a-uuid", {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ name: "X" }),
+    });
+    expect(patchRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await patchRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const archiveRes = await app.request("/api/accounts/not-a-uuid/archive", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(archiveRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await archiveRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const unarchiveRes = await app.request(
+      "/api/accounts/not-a-uuid/unarchive",
+      {
+        method: "POST",
+        headers: authHeaders(),
+      },
+    );
+    expect(unarchiveRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await unarchiveRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
+    const deleteRes = await app.request("/api/accounts/not-a-uuid", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    expect(deleteRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await deleteRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+  });
 });

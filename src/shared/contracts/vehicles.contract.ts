@@ -13,7 +13,8 @@ import {
 export const InfoUnitsSchema = z
   .string()
   .trim()
-  .regex(/^\d+(\.\d{1,8})?$/, "Formato decimal inválido (ej. 12.3456)");
+  .max(24, "Máximo 24 caracteres")
+  .regex(/^\d{1,15}(?:\.\d{1,8})?$/, "Formato decimal inválido (ej. 12.3456)");
 
 export const NonNegativeCentsSchema = CentsSchema.min(
   0,
@@ -44,9 +45,9 @@ export const VehicleDtoSchema = z.object({
 export type VehicleDto = z.infer<typeof VehicleDtoSchema>;
 
 export const ListVehiclesQuerySchema = z.object({
-  search: z.string().trim().optional(),
+  search: z.string().trim().max(100, "Máximo 100 caracteres").optional(),
   type: VehicleTypeSchema.optional(),
-  institution: z.string().trim().optional(),
+  institution: z.string().trim().max(100, "Máximo 100 caracteres").optional(),
   includeArchived: z
     .enum(["true", "false"])
     .optional()

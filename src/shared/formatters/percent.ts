@@ -1,5 +1,14 @@
 const MIN_RETURN_BPS_BIGINT = -10000n;
 const MAX_RETURN_BPS_BIGINT = 1000000n;
+const MAX_NUMERIC_INPUT_LENGTH = 64;
+
+function stripLeadingZeros(digits: string): string {
+  let index = 0;
+  while (index < digits.length - 1 && digits[index] === "0") {
+    index += 1;
+  }
+  return digits.slice(index);
+}
 
 interface ParsedDecimalParts {
   readonly integerDigits: string;
@@ -103,6 +112,9 @@ export function formatRatioToPercent(
   ratio: number,
   options?: { showSign?: boolean; decimals?: number },
 ): string {
+  if (!Number.isFinite(ratio)) {
+    return "N/D";
+  }
   const decimals = options?.decimals ?? 1;
   const percentage = ratio * 100;
   const rounded = Number(percentage.toFixed(decimals));
@@ -127,7 +139,7 @@ export function formatBpsToPercent(
   bps: number | null,
   options?: { showSign?: boolean; decimals?: number },
 ): string {
-  if (bps === null) {
+  if (bps === null || !Number.isFinite(bps)) {
     return "N/D";
   }
 
@@ -172,6 +184,9 @@ export function formatBpsToPercent(
 }
 
 export function parsePercentInputToBps(raw: string): number | null {
+  if (raw.length > MAX_NUMERIC_INPUT_LENGTH) {
+    return null;
+  }
   const normalized = raw.trim().replaceAll("\u2212", "-");
   if (normalized.length === 0) {
     return null;
@@ -203,7 +218,7 @@ export function parsePercentInputToBps(raw: string): number | null {
     return null;
   }
 
-  const normalizedIntDigits = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  const normalizedIntDigits = stripLeadingZeros(parts.integerDigits);
   if (normalizedIntDigits.length > 6) {
     return null;
   }
@@ -246,7 +261,7 @@ export function formatKidHundredths(
   hundredths: number | null,
   options?: { decimals?: 1 | 2; showScale?: boolean },
 ): string {
-  if (hundredths === null) {
+  if (hundredths === null || !Number.isFinite(hundredths)) {
     return "N/D";
   }
 
@@ -284,7 +299,7 @@ export function formatDecimalPrice(priceText: string | null): string {
     return "N/D";
   }
 
-  const normalizedInt = match[1].replace(/^0+(?=\d)/, "");
+  const normalizedInt = stripLeadingZeros(match[1]);
   const groupedInt = groupDigitsWithDots(normalizedInt);
   const fractionPart = match[2];
 
@@ -297,6 +312,9 @@ const MAX_PRICE_INTEGER_DIGITS = 15;
 const MAX_PRICE_DECIMAL_PLACES = 6;
 
 export function parseDecimalPriceInput(raw: string): string | null {
+  if (raw.length > MAX_NUMERIC_INPUT_LENGTH) {
+    return null;
+  }
   const trimmed = raw.trim();
   if (
     trimmed.length === 0 ||
@@ -312,7 +330,7 @@ export function parseDecimalPriceInput(raw: string): string | null {
     return null;
   }
 
-  const normalizedInt = parts.integerDigits.replace(/^0+(?=\d)/, "");
+  const normalizedInt = stripLeadingZeros(parts.integerDigits);
   if (normalizedInt.length > MAX_PRICE_INTEGER_DIGITS) {
     return null;
   }

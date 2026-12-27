@@ -395,5 +395,26 @@ describe("GoalCalculator (objetivos de patrimonio, gasto y fronteras ±5%)", () 
       );
       expect(vehProgress.scopeLabels).toEqual(["Vehículo eliminado"]);
     });
+
+    it("calcula projectedYearEndCents con BigInt exacto sin pérdida de precisión en importes grandes", () => {
+      // 900_719_925_474_099 * 12 supera Number.MAX_SAFE_INTEGER en IEEE-754
+      const hugeCurrentCents = 900_719_925_474_099;
+      const goal = makeGoal({
+        year: 2026,
+        type: "annual_savings",
+        scope: "global",
+        targetCents: 1_000_000_000_000_000,
+        priorAccumulatedCents: hugeCurrentCents,
+      });
+
+      const progress = GoalCalculator.calculateGoalProgress(
+        goal,
+        emptyContext(YearMonth.of(2026, 7)),
+      );
+
+      // Exact BigInt round((900_719_925_474_099 * 12) / 7) = 1_544_091_300_812_741
+      // (en IEEE-754 float: Math.round((900719925474099 * 12) / 7) pierde precisión)
+      expect(progress.projectedYearEndCents).toBe(1_544_091_300_812_741);
+    });
   });
 });
