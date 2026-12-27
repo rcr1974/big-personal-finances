@@ -22,7 +22,10 @@ import { NonNegativeCentsSchema } from "./vehicles.contract";
 
 export const MAX_EXECUTIVE_REPORT_MONTHS = 240;
 
-function countMonthsInclusive(fromMonth: string, toMonth: string): number {
+export function countMonthsInclusive(
+  fromMonth: string,
+  toMonth: string,
+): number {
   const fromYear = Number.parseInt(fromMonth.slice(0, 4), 10);
   const fromM = Number.parseInt(fromMonth.slice(5, 7), 10);
   const toYear = Number.parseInt(toMonth.slice(0, 4), 10);

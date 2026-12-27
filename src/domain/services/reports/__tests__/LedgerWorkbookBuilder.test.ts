@@ -289,11 +289,13 @@ describe("LedgerWorkbookBuilder", () => {
     expect(cuentas?.rows).toHaveLength(2);
     // Activa primero: saldo al 2026-03 = 1_000k + 200k(12) + 150k(01) + 200k(tx1) - 100k(tx2) + 200k(02) + 600k(tx3) = 2_250k
     expect(cuentas?.rows[0]?.cells[1]).toEqual({ kind: "string", value: "Cuenta Principal" });
+    expect(cuentas?.rows[0]?.cells[3]).toEqual({ kind: "string", value: "Corriente" });
     expect(cuentas?.rows[0]?.cells[8]).toEqual({ kind: "currency_cents", cents: 2_250_000 });
     expect(cuentas?.rows[0]?.cells[9]).toEqual({ kind: "string", value: "Activo" });
     expect(cuentas?.rows[0]?.cells[10]).toEqual({ kind: "date_iso", isoDate: null });
     // Archivada segunda: saldo 0, Estado Archivado, Fecha archivo 2026-02-20
     expect(cuentas?.rows[1]?.cells[1]).toEqual({ kind: "string", value: "Cuenta Antigua" });
+    expect(cuentas?.rows[1]?.cells[3]).toEqual({ kind: "string", value: "Remunerada" });
     expect(cuentas?.rows[1]?.cells[8]).toEqual({ kind: "currency_cents", cents: 0 });
     expect(cuentas?.rows[1]?.cells[9]).toEqual({ kind: "string", value: "Archivado" });
     expect(cuentas?.rows[1]?.cells[10]).toEqual({ kind: "date_iso", isoDate: "2026-02-20" });

@@ -128,6 +128,31 @@ function convertDecimalTextCell(
   };
 }
 
+function buildNumberCell(
+  value: number | null,
+  format: string,
+  divisor = 1,
+): CellObject | null {
+  if (value === null) {
+    return null;
+  }
+  return {
+    type: Number,
+    value: divisor === 1 ? value : value / divisor,
+    format,
+  };
+}
+
+function convertDateCell(isoDate: string | null): CellObject | null {
+  if (isoDate === null) {
+    return null;
+  }
+  const utcDate = parseIsoDateToUtc(isoDate);
+  return utcDate === null
+    ? null
+    : { type: Date, value: utcDate, format: DATE_FORMAT };
+}
+
 function convertDataCell(cell: SpreadsheetCell): CellObject | null {
   switch (cell.kind) {
     case "string":
@@ -135,36 +160,19 @@ function convertDataCell(cell: SpreadsheetCell): CellObject | null {
         ? null
         : { type: String, value: sanitizeSpreadsheetText(cell.value) };
     case "currency_cents":
-      return cell.cents === null
-        ? null
-        : { type: Number, value: cell.cents / 100, format: CURRENCY_EUR_FORMAT };
+      return buildNumberCell(cell.cents, CURRENCY_EUR_FORMAT, 100);
     case "bps_percent":
-      return cell.bps === null
-        ? null
-        : { type: Number, value: cell.bps / 10_000, format: PERCENT_FORMAT };
+      return buildNumberCell(cell.bps, PERCENT_FORMAT, 10_000);
     case "ratio_percent":
-      return cell.ratio === null
-        ? null
-        : { type: Number, value: cell.ratio, format: PERCENT_FORMAT };
+      return buildNumberCell(cell.ratio, PERCENT_FORMAT);
     case "integer":
-      return cell.value === null
-        ? null
-        : { type: Number, value: cell.value, format: INTEGER_FORMAT };
+      return buildNumberCell(cell.value, INTEGER_FORMAT);
     case "kid_hundredths":
-      return cell.hundredths === null
-        ? null
-        : { type: Number, value: cell.hundredths / 100, format: KID_FORMAT };
+      return buildNumberCell(cell.hundredths, KID_FORMAT, 100);
     case "decimal_text":
       return convertDecimalTextCell(cell.value, cell.format);
-    case "date_iso": {
-      if (cell.isoDate === null) {
-        return null;
-      }
-      const utcDate = parseIsoDateToUtc(cell.isoDate);
-      return utcDate === null
-        ? null
-        : { type: Date, value: utcDate, format: DATE_FORMAT };
-    }
+    case "date_iso":
+      return convertDateCell(cell.isoDate);
     case "boolean_es":
       return { type: String, value: cell.value ? "Sí" : "No" };
   }

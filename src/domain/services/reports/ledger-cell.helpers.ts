@@ -4,30 +4,20 @@ import type {
 } from "@/domain/ports/SpreadsheetGenerator";
 import { BUCKET_META } from "@/domain/services/buckets/buckets-math";
 import type {
-  AccountType,
   BucketRebalanceStatus,
-  GoalStatus,
   GoalType,
   PatrimonialBucket,
   TransactionType,
-  VehicleType,
 } from "@/shared/contracts/enums.contract";
+import {
+  ACCOUNT_TYPE_LABELS,
+  GOAL_STATUS_LABELS,
+  VEHICLE_TYPE_LABELS,
+} from "@/shared/formatters";
 
 const ISO_DATE_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}/;
 
-export const ACCOUNT_TYPE_LABELS: Readonly<Record<AccountType, string>> = {
-  checking: "Cuenta corriente",
-  savings: "Cuenta remunerada / ahorro",
-  cash: "Efectivo",
-  broker_cash: "Liquidez bróker",
-};
-
-export const VEHICLE_TYPE_LABELS: Readonly<Record<VehicleType, string>> = {
-  fund: "Fondo de inversión",
-  etf: "ETF",
-  stock: "Acción",
-  pension_plan: "Plan de pensiones",
-};
+export { ACCOUNT_TYPE_LABELS, GOAL_STATUS_LABELS, VEHICLE_TYPE_LABELS };
 
 export const TRANSACTION_TYPE_LABELS: Readonly<
   Record<TransactionType, string>
@@ -39,25 +29,16 @@ export const TRANSACTION_TYPE_LABELS: Readonly<
 };
 
 export const GOAL_TYPE_LABELS: Readonly<Record<GoalType, string>> = {
-  annual_savings: "Ahorro anual",
-  net_worth_target: "Objetivo de patrimonio",
+  annual_savings: "Ahorro / Aportaciones anuales",
+  net_worth_target: "Meta de patrimonio / colchón",
   spending_cap: "Techo de gasto",
-};
-
-export const GOAL_STATUS_LABELS: Readonly<Record<GoalStatus, string>> = {
-  completed: "Completado",
-  ahead: "Adelantado",
-  on_track: "En ritmo",
-  behind: "Atrasado",
-  warning: "Aviso",
-  exceeded: "Excedido",
 };
 
 export const REBALANCE_STATUS_LABELS: Readonly<
   Record<BucketRebalanceStatus, string>
 > = {
-  on_target: "En objetivo",
-  rebalance_required: "Requiere rebalanceo",
+  on_target: "En rango",
+  rebalance_required: "Rebalancear",
 };
 
 export function formatBucketLabel(bucketKey: PatrimonialBucket | null): string {

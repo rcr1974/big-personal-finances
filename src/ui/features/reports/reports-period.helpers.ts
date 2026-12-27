@@ -1,4 +1,5 @@
 import {
+  countMonthsInclusive,
   type ExecutiveReportBlockKey,
   ExecutiveReportBlockKeySchema,
   ExecutiveReportQuerySchema,
@@ -6,6 +7,8 @@ import {
   type ReportPeriodPreset,
   type ReportsMetadataResponseDto,
 } from "@/shared/contracts/reports.contract";
+
+export { countMonthsInclusive };
 import { formatYearMonthLong } from "@/shared/formatters/date";
 
 export type ReportQuarter = 1 | 2 | 3 | 4;
@@ -118,15 +121,6 @@ function parseYearMonthParts(yearMonth: string): { year: number; month: number }
 
 function formatYearMonthParts(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, "0")}`;
-}
-
-export function countMonthsInclusive(
-  fromMonth: string,
-  toMonth: string,
-): number {
-  const from = parseYearMonthParts(fromMonth);
-  const to = parseYearMonthParts(toMonth);
-  return (to.year - from.year) * 12 + (to.month - from.month) + 1;
 }
 
 export function getAvailableQuartersForYear(

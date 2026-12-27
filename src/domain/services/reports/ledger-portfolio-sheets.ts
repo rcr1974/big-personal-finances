@@ -27,14 +27,6 @@ import {
   strCell,
 } from "./ledger-cell.helpers";
 
-export interface BuildPortfolioSheetsInput {
-  readonly accounts: readonly Account[];
-  readonly vehicles: readonly Vehicle[];
-  readonly valuationsUpToAsOf: readonly Valuation[];
-  readonly transactionsUpToAsOf: readonly CapitalTransaction[];
-  readonly portfolioOverview: GetPortfolioOverviewResponseDto;
-}
-
 const VEHICLES_COLUMNS: readonly SpreadsheetColumn[] = [
   { header: "ID", width: 38 },
   { header: "Nombre", width: 30 },
