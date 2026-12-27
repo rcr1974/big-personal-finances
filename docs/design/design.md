@@ -1,6 +1,6 @@
-# Sistema de Diseño y Arquitectura Frontend — Cierre (`docs/design/design.md`)
+# Sistema de Diseño y Arquitectura Frontend — FinTrack (`docs/design/design.md`)
 
-Este documento es la **fuente única de verdad visual y técnica** para el frontend de **Cierre** (Finanzas Personales MVP v1.0). Fusiona la identidad visual del prototipo de Google Stitch (*minimalismo suave europeo + precisión financiera*) con la arquitectura de **Tailwind CSS v4**, **shadcn/ui**, **Recharts** y los **3 niveles de componentes** verificados por ESLint.
+Este documento es la **fuente única de verdad visual y técnica** para el frontend de **FinTrack** (Finanzas Personales MVP v1.0). Fusiona la identidad visual del prototipo de Google Stitch (*minimalismo suave europeo + precisión financiera*) con la arquitectura de **Tailwind CSS v4**, **shadcn/ui**, **Recharts** y los **3 niveles de componentes** verificados por ESLint.
 
 ---
 
@@ -102,7 +102,7 @@ Copiar este bloque exacto en `src/ui/styles/globals.css` en la Spec 00:
 
 Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `700`) de forma **100 % autoalojada (offline)** vía `@fontsource/plus-jakarta-sans` y `@fontsource/inter` importados en `src/ui/styles/globals.css` (sin dependencias de Google Fonts CDN en `index.html` ni en la CSP).
 
-| Rol tipográfico | Familia | Tamaño / Peso | Altura de línea / Tracking | Uso en Cierre |
+| Rol tipográfico | Familia | Tamaño / Peso | Altura de línea / Tracking | Uso en FinTrack |
 |---|---|---|---|---|
 | `display-lg` | `font-display` (`Plus Jakarta Sans`) | `36px` (`28px` móvil) / `700` | `42px` / `-0.75px` | Cifra principal de Patrimonio Neto / KPI hero |
 | `headline-lg` | `font-display` (`Plus Jakarta Sans`) | `24px` / `600` | `32px` / `-0.35px` | Título `h1` de pantalla y KPIs secundarios |
@@ -141,7 +141,7 @@ Cargar **Plus Jakarta Sans** (`600`, `700`) e **Inter** (`400`, `500`, `600`, `7
   - Apertura de drawers/modales: `240ms var(--ease-drawer-enter)`.
   - Cierre de drawers/modales: `160ms var(--ease-drawer-exit)`.
 - **Estructura del Sidebar (`AppShell`):**
-  1. Logotipo minimalista **Cierre**.
+  1. Logotipo minimalista **FinTrack** (emblema vectorial `public/favicon.svg` + marca tipográfica).
   2. Botón CTA a ancho completo: **"Cierre Mensual"** (`/monthly-close`, `bg-brand text-white hover:bg-brand-hover rounded-control`).
   3. 8 enlaces principales: **Dashboard** (`/`), **Cuentas y Flujo** (`/accounts`), **Cartera** (`/portfolio`), **Transacciones** (`/transactions`), **Objetivos** (`/goals`), **Cubos** (`/buckets`, Spec 16), **Análisis** (`/analysis`, Spec 12) y **Watchlist** (`/watchlist`, Spec 14). Estado activo: `bg-brand-soft text-brand font-medium`.
   4. Separador inferior + **Ajustes y Datos** (`/settings`).

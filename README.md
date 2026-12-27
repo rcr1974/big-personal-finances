@@ -1,4 +1,4 @@
-# Finanzas Personales — MVP v1.0 (Local-First)
+# FinTrack — Finanzas Personales (Local-First)
 
 Aplicación web **local-first** de gestión patrimonial, flujo mensual, cartera de inversiones, objetivos anuales, cubos patrimoniales, análisis histórico de cartera y Watchlist de instrumentos financieros diseñada bajo **Spec-Driven Development (SDD)**, **Arquitectura Hexagonal** y **TDD estricto**. Todos los datos residen en una base de datos SQLite local (`data/finanzas.db`) con exportación/importación portable en JSON (`schemaVersion: 6` desde Spec 19, retrocompatible con `schemaVersion: 1`, `2`, `3`, `4` y `5`).
 

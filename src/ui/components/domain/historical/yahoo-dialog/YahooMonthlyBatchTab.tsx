@@ -118,7 +118,7 @@ export function YahooMonthlyBatchTab({
             {controller.visibleBatchNonEurCount === 1
               ? "instrumento devuelve"
               : "instrumentos devuelven"}{" "}
-            cotización en divisa distinta de EUR. Cierre trabaja en EUR y no
+            cotización en divisa distinta de EUR. FinTrack trabaja en EUR y no
             convierte divisas automáticamente; revisa{" "}
             {controller.visibleBatchNonEurCount === 1
               ? "esa fila"

@@ -12,13 +12,13 @@ import {
   PieChart,
   Power,
   Settings,
-  WalletCards,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { toast } from "sonner";
 import { useHealth, useShutdown } from "@/ui/api/health.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
+import { FinTrackMark } from "@/ui/components/FinTrackMark";
 import { Button } from "@/ui/components/ui/button";
 import {
   Sheet,
@@ -94,11 +94,9 @@ function SidebarContent({
           {...(onNavigate !== undefined ? { onClick: onNavigate } : {})}
           className="flex items-center gap-2.5 px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/40 rounded-control"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand text-white">
-            <WalletCards className="h-4 w-4" />
-          </span>
+          <FinTrackMark />
           <span className="font-display text-lg font-bold tracking-tight text-ink-primary">
-            Cierre
+            FinTrack
           </span>
         </Link>
 
@@ -224,8 +222,9 @@ export function AppShell({ children }: AppShellProps) {
             >
               <Menu className="h-5 w-5" />
             </Button>
+            <FinTrackMark className="h-7 w-7" />
             <span className="font-display text-base font-bold text-ink-primary">
-              Cierre
+              FinTrack
             </span>
           </div>
           <Button asChild size="sm">

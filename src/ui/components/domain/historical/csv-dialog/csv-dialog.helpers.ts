@@ -129,12 +129,12 @@ export function downloadCsvTemplate(
     granularity === "annual" ||
     (granularity === "auto" && detectedGranularity === "annual");
   if (useAnnual) {
-    triggerCsvDownload(buildAnnualCsvTemplate(), "plantilla_anual_cierre.csv");
+    triggerCsvDownload(buildAnnualCsvTemplate(), "plantilla_anual_fintrack.csv");
     return;
   }
   triggerCsvDownload(
     buildMonthlyCsvTemplate(),
-    "plantilla_mensual_investing_cierre.csv",
+    "plantilla_mensual_investing_fintrack.csv",
   );
 }
 

@@ -303,7 +303,7 @@ describe("YahooMarketDataDialog (pestaña Rango histórico)", () => {
         isNonEurCurrency: true,
       },
       warnings: [
-        "Yahoo Finance devuelve precios en USD (no EUR). Cierre trabaja en EUR y no convierte divisas automáticamente.",
+        "Yahoo Finance devuelve precios en USD (no EUR). FinTrack trabaja en EUR y no convierte divisas automáticamente.",
       ],
       totalCount: 1,
       newCount: 1,
