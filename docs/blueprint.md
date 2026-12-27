@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`19` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`20` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S54`)** | Mapa de las 20 Specs, sesiones y capturas Stitch | `L18–L46` |
-| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L47–L62` |
-| **3. Glosario de las 18 Tablas SQLite** | `accounts` (`3.1`) → `instrument_dividend_snapshots` (`3.18`) | `L63–L360` |
-| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L361–L398` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L399–L515` |
-| **6. Contratos de Series Históricas** | Las 14 gráficas Recharts y contratos de series | `L516–fin` |
+| **1. Roadmap de Specs (`S01`–`S58`)** | Mapa de las 21 Specs, sesiones y capturas Stitch | `L18–L47` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L48–L63` |
+| **3. Glosario de las 18 Tablas SQLite** | `accounts` (`3.1`) → `instrument_dividend_snapshots` (`3.18`) | `L64–L361` |
+| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L362–L399` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L400–L520` |
+| **6. Contratos de Series Históricas** | Las 14 gráficas Recharts y contratos de series | `L521–fin` |
 
 ---
 
-## 1. Roadmap de las 20 Specs y Plan de Sesiones Híbridas (`S01`–`S54`)
+## 1. Roadmap de las 21 Specs y Plan de Sesiones Híbridas (`S01`–`S58`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18` y `19` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19` y `20` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **17** | `17-yahoo-finance-market-data.md` | `S41` (A1), `S42` (A2), `S43` (B) | **A1:** Columna `yahoo_ticker` en `vehicles`/`analysis_instruments`/`watchlist_instruments`, `ReturnSource += yahoo_finance`, puerto `MarketDataProvider`, `MarketHistoryAggregator` (último día hábil, `BigInt`, conflictos, control EUR) y adaptador `yahoo-finance2` v4.1.0 + `FakeMarketDataProvider`. **A2:** Casos de uso `Preview/Apply` rango y lote mensual, `/api/market-data/yahoo/*`, Backup `schemaVersion: 5` (retrocompatible `v1`–`v4`), Demo y `sample-data`. **B:** Separación ISIN (tablas) vs. Ticker Yahoo (formularios/detalles), modal `YahooMarketDataDialog` Nivel 2b, Doc-Sync y E2E Playwright. | `17-yahoo-range-import.png`, `18-yahoo-monthly-batch.png` |
 | **18** | `18-quantitative-analytics-and-ticker-search.md` | `S44` (A1), `S45` (A2), `S46` (A3), `S47` (B1), `S48` (B2) | **A1:** Buscador asistido `GET /api/market-data/yahoo/search` (`MarketDataProvider.searchSymbols` + `YahooSymbolRanker` priorizando EUR/bolsas europeas). **A2:** Motor cuantitativo puro en memoria (`MonthlyReturnSeriesResolver`, `DrawdownCalculator`, `MarketRegimeDetector`, `RiskMetricsCalculator`, `BenchmarkRegressionCalculator`, `RollingReturnsCalculator`, `CorrelationMatrixCalculator`, `QuantitativeAnalyticsFacade`). **A3:** Casos de uso y endpoints `*/analytics` + `sample-data` 5 años con series mensuales y crisis. **B1:** `YahooTickerSearchPopover` Nivel 2b y pestaña «Riesgo y Benchmark» (Gráficas 9 y 10). **B2:** Pestaña «Correlación y Rolling» (Gráficas 11 y 12), pestaña «Análisis cuantitativo» en detalle, Doc-Sync y E2E Playwright. | `19-analysis-risk-benchmark.png`, `20-analysis-correlation-rolling.png`, `21-instrument-detail-quantitative.png`, `22-yahoo-ticker-search.png` |
 | **19** | `19-yahoo-enrichment-xray-dividends.md` | `S49` (A1), `S50` (A2), `S51` (A3), `S52` (B1), `S53` (B2), `S54` (B3) | **A1:** Migración `0007_*` (4 columnas enriquecidas en `watchlist_instruments` + tablas `instrument_xray_snapshots` y `instrument_dividend_snapshots`), Backup `schemaVersion: 6` (18 tablas, retrocompatible `v1`–`v5`) y ampliación de `MarketDataProvider` (`fetchInstrumentSummary`, `fetchDividendAndSplitEvents`, `priceMode: "raw"`). **A2:** Autocompletado Watchlist en 2 fases (`WatchlistProfileEnricher`) y sugerencias solo-lectura en `/monthly-close` (`MonthlyCloseValuationSuggester` en `BigInt`, filtro estricto `EUR`, precio `close`). **A3:** X-Ray individual (`XRayCoverageEvaluator`), Detector de solapamiento (`XRayOverlapCalculator` ponderado/equitativo), Dividendos/Splits (`DividendAnalyticsCalculator`), `CopyWatchlistToAnalysis`, Demo y `sample-data` `v6`. **B1:** `WatchlistYahooProfileDialog` + `MonthlyCloseYahooSuggestDialog` en Paso 3. **B2:** Detalle 4 pestañas «Radiografía (X-Ray)» (Gráfica 13) + «Dividendos y splits» (Gráfica 14). **B3:** 4.ª pestaña «Solapamiento (X-Ray)» en `/analysis` y `/watchlist`, Doc-Sync y E2E Playwright. | `23-watchlist-yahoo-profile-enrich.png`, `24-instrument-xray.png`, `25-instrument-dividends-splits.png`, `26-xray-overlap-detector.png`, `27-monthly-close-yahoo-suggest.png` |
+| **20** | `20-reports-and-export.md` | `S55` (A1), `S56` (A2), `S57` (B1), `S58` (B2) | **A1:** Contratos `reports.contract.ts`, `ExecutiveReportBuilder` puro (reutilizando `BalanceCalculator`, `PortfolioCalculator`, `DistributionCalculator`, `BucketsCalculator` y `GoalCalculator`), `GetReportsMetadata`, `GetExecutiveReport` y endpoints `GET /api/reports/metadata` + `GET /api/reports/executive` (bucket rate-limit `reports` 30 req/min). **A2:** Puerto `SpreadsheetGenerator` (celdas tipadas), `LedgerWorkbookBuilder` (8 pestañas), adaptador `WriteExcelSpreadsheetGenerator` (`write-excel-file/node` con defensa OWASP CWE-1236) y `GET /api/reports/ledger.xlsx`. **B1:** `apiDownloadBlob` autenticado, 9.º enlace **Informes** (`/reports`) en `AppShell` con configurador de 4 presets/4 bloques y descarga Excel. **B2:** Vista imprimible A4 `/reports/executive/print` fuera de `AppShell` (`@page` / `@media print`, gráficas Recharts estáticas), Doc-Sync y E2E Playwright. | `28-reports-overview.png`, `29-reports-executive-print.png` |
 
 ---
 
@@ -506,6 +507,9 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **19** | `GET /api/instruments/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; agregación anual en `BigInt`, `YoY`, CAGR 5A años completos, pagos ex-dividendo y splits en `/analysis/:id` (Gráfica 14). |
 | **19** | `GET /api/watchlist/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; historial analítico de dividendos y splits en `/watchlist/:id` (Gráfica 14). |
 | **19** | `POST /api/monthly-close/suggest-valuations` | `SuggestMonthlyCloseValuations` | **Solo lectura** (cero escrituras en BD); consulta precio real `close` (`priceMode: "raw"`) del último día hábil en `EUR`, multiplica `infoUnits × close` en `BigInt` y devuelve elegibles + excluidos con motivo explícito. |
+| **20** | `GET /api/reports/metadata` | `GetReportsMetadata` | 100 % local/offline; devuelve `currentMonth`, `latestClosedMonth`, `earliestMonth`, `availableYears` y `hasData` para poblar `/reports`. |
+| **20** | `GET /api/reports/executive` | `GetExecutiveReport` | `?fromMonth=YYYY-MM&toMonth=YYYY-MM` (máx. 240 meses, sin fechas futuras); devuelve el DTO completo precalculado para `/reports/executive/print` (KPIs, series, distribución, cubos, cuentas, vehículos, liquidaciones del periodo y objetivos). |
+| **20** | `GET /api/reports/ledger.xlsx` | `GenerateLedgerWorkbook` | `?asOfMonth=YYYY-MM` (opcional, default mes actual); descarga binaria OOXML (`fintrack-libro-contable-YYYY-MM.xlsx`) de 8 pestañas con celdas numéricas/fechas reales, cabeceras congeladas y sanitización OWASP CWE-1236. |
 
 ---
 
@@ -541,3 +545,5 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
     `snapshot.sectorWeights: Array<{ sector: XRaySector, weightBps }>` ordenado descendentemente — `BarChart` horizontal (`layout="vertical"`) con etiquetas `es-ES` y porcentajes `tabular-nums` a la derecha.
 14. **Gráfica 14 — Evolución anual de dividendos por participación (`Spec 19`, en `GET /api/instruments/:id/dividends` y `GET /api/watchlist/:id/dividends`):**
     `annualRows: Array<{ year, isCurrentPartialYear, paymentsCount, totalAmountText, yoyChangeBps, payments }>` (entregado en orden descendente por año para la tabla expandible y representado cronológicamente ascendente en la gráfica) — `BarChart` vertical en divisa nativa reportada por Yahoo (importes brutos estrictamente analíticos sin IRPF) con diferenciación visual del año parcial `En curso`.
+
+> **Reutilización en el Dossier Imprimible A4 (`Spec 20`, `GET /api/reports/executive`):** El dossier en `/reports/executive/print` reutiliza sin duplicar lógica los contratos de series de las **Gráficas 1** (`netWorthSeries`), **2** (`savingsSeries`) y **8** (`buckets.buckets`), renderizados en componentes Recharts estáticos con dimensiones explícitas (`width`/`height`), `isAnimationActive={false}` y sin `ResponsiveContainer` para garantizar exportación limpia a PDF vía `@media print`.

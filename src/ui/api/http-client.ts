@@ -148,12 +148,39 @@ function parseValidatedResponse<T>(
   return parsed.data;
 }
 
-export async function apiFetch<T>(
+const SAFE_DOWNLOAD_FILENAME_REGEX = /^[A-Za-z0-9._-]+$/;
+
+export interface DownloadBlobResult {
+  readonly blob: Blob;
+  readonly filename: string | null;
+  readonly contentType: string | null;
+}
+
+function extractSafeFilenameFromContentDisposition(
+  headerValue: string | null,
+): string | null {
+  if (headerValue === null) {
+    return null;
+  }
+
+  const match = /filename="([^"]+)"/i.exec(headerValue);
+  const candidate = match?.[1]?.trim() ?? "";
+  if (
+    candidate.length === 0 ||
+    candidate.includes("..") ||
+    !SAFE_DOWNLOAD_FILENAME_REGEX.test(candidate)
+  ) {
+    return null;
+  }
+
+  return candidate;
+}
+
+async function fetchWithSessionRetry(
   url: string,
-  schema: ZodType<T>,
   init?: RequestInit,
   hasRetried = false,
-): Promise<T> {
+): Promise<Response> {
   const response = await fetch(url, {
     ...init,
     credentials: "same-origin",
@@ -162,12 +189,23 @@ export async function apiFetch<T>(
 
   if (response.status === 401 && !hasRetried) {
     await bootstrapSession();
-    return apiFetch(url, schema, init, true);
+    return fetchWithSessionRetry(url, init, true);
   }
 
   if (!response.ok) {
     throw await parseApiError(response);
   }
+
+  return response;
+}
+
+export async function apiFetch<T>(
+  url: string,
+  schema: ZodType<T>,
+  init?: RequestInit,
+  hasRetried = false,
+): Promise<T> {
+  const response = await fetchWithSessionRetry(url, init, hasRetried);
 
   if (response.status === 204) {
     return parseValidatedResponse(schema, undefined, response.status);
@@ -175,4 +213,19 @@ export async function apiFetch<T>(
 
   const data: unknown = await response.json();
   return parseValidatedResponse(schema, data, response.status);
+}
+
+export async function apiDownloadBlob(
+  url: string,
+  init?: RequestInit,
+  hasRetried = false,
+): Promise<DownloadBlobResult> {
+  const response = await fetchWithSessionRetry(url, init, hasRetried);
+  const blob = await response.blob();
+  const filename = extractSafeFilenameFromContentDisposition(
+    response.headers.get("Content-Disposition"),
+  );
+  const contentType = response.headers.get("Content-Type");
+
+  return { blob, filename, contentType };
 }

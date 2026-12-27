@@ -37,6 +37,7 @@ import { createMarketDataRoutes } from "@/infrastructure/http/routes/market-data
 import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-close.routes";
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
+import { createReportsRoutes } from "@/infrastructure/http/routes/reports.routes";
 import { createSettingsRoutes } from "@/infrastructure/http/routes/settings.routes";
 import { createShutdownRoutes } from "@/infrastructure/http/routes/shutdown.routes";
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
@@ -92,6 +93,7 @@ function registerPostAuthRateLimits(
   app.use("/api/settings/reset", settingsDestructiveLimiter);
   app.use("/api/settings/demo-data", settingsDestructiveLimiter);
   app.use("/api/shutdown", buildBucketRateLimiter("shutdown", config));
+  app.use("/api/reports/*", buildBucketRateLimiter("reports", config));
 }
 
 const DEFAULT_PORT = 3456;
@@ -142,6 +144,7 @@ function registerContainerApiRoutes(
     "/api/market-data",
     createMarketDataRoutes(container.useCases.marketData),
   );
+  app.route("/api/reports", createReportsRoutes(container.useCases.reports));
 }
 
 function decodeSafeStaticPath(reqPath: string): string | null {

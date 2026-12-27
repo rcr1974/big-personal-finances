@@ -1,5 +1,6 @@
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
+import type { SpreadsheetGenerator } from "@/domain/ports/SpreadsheetGenerator";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
 import { httpLogger } from "@/infrastructure/http/logger";
 import { FakeMarketDataProvider } from "@/infrastructure/market-data/FakeMarketDataProvider";
@@ -53,6 +54,10 @@ import {
   type AppRepositories,
 } from "./modules/repositories.module";
 import {
+  createReportsModule,
+  type ReportsUseCases,
+} from "./modules/reports.module";
+import {
   createWatchlistModule,
   type WatchlistUseCases,
 } from "./modules/watchlist.module";
@@ -69,6 +74,7 @@ export type {
   MonthlyCloseUseCases,
   MonthlyFlowsUseCases,
   PortfolioUseCases,
+  ReportsUseCases,
   SettingsUseCases,
   TransactionsUseCases,
   ValuationsUseCases,
@@ -81,6 +87,7 @@ export interface CreateContainerOptions {
   readonly clock?: Clock;
   readonly migrate?: boolean;
   readonly marketDataProvider?: MarketDataProvider;
+  readonly spreadsheetGenerator?: SpreadsheetGenerator;
 }
 
 export interface AppUseCases {
@@ -99,6 +106,7 @@ export interface AppUseCases {
   readonly watchlist: WatchlistUseCases;
   readonly buckets: BucketsUseCases;
   readonly marketData: MarketDataUseCases;
+  readonly reports: ReportsUseCases;
 }
 
 export interface AppContainer {
@@ -188,6 +196,11 @@ export async function createContainer(
       db,
       clock,
       marketDataProvider,
+      repos: repositories,
+    }),
+    reports: createReportsModule({
+      clock,
+      spreadsheetGenerator: options.spreadsheetGenerator,
       repos: repositories,
     }),
   };

@@ -37,7 +37,27 @@ function renderAppShell() {
   );
 }
 
-describe("AppShell — flujo de apagado seguro", () => {
+describe("AppShell — marca y flujo de apagado seguro", () => {
+  it("muestra la marca FinTrack manteniendo el CTA funcional Cierre Mensual", () => {
+    const fetchMock = vi.fn(async () =>
+      createJsonResponse({
+        app: "cierre-personal-finances",
+        status: "ok",
+        version: "1.0.0",
+        timestamp: "2026-12-19T19:00:00.000Z",
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderAppShell();
+
+    expect(screen.getAllByText("FinTrack").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/^Cierre$/)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: /cierre mensual/i }).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
   it("abre ConfirmDialog al pulsar 'Apagar aplicación' sin llamar todavía a POST /api/shutdown", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
