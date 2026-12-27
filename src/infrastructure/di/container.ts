@@ -1,5 +1,6 @@
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
+import type { SpreadsheetGenerator } from "@/domain/ports/SpreadsheetGenerator";
 import { SystemClock } from "@/infrastructure/clock/SystemClock";
 import { httpLogger } from "@/infrastructure/http/logger";
 import { FakeMarketDataProvider } from "@/infrastructure/market-data/FakeMarketDataProvider";
@@ -86,6 +87,7 @@ export interface CreateContainerOptions {
   readonly clock?: Clock;
   readonly migrate?: boolean;
   readonly marketDataProvider?: MarketDataProvider;
+  readonly spreadsheetGenerator?: SpreadsheetGenerator;
 }
 
 export interface AppUseCases {
@@ -196,7 +198,11 @@ export async function createContainer(
       marketDataProvider,
       repos: repositories,
     }),
-    reports: createReportsModule({ clock, repos: repositories }),
+    reports: createReportsModule({
+      clock,
+      spreadsheetGenerator: options.spreadsheetGenerator,
+      repos: repositories,
+    }),
   };
 
   return {

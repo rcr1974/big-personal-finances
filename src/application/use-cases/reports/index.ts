@@ -1,4 +1,10 @@
 export {
+  GenerateLedgerWorkbookUseCase,
+  XLSX_MIME_TYPE,
+  type GenerateLedgerWorkbookDeps,
+  type GenerateLedgerWorkbookResult,
+} from "./GenerateLedgerWorkbook";
+export {
   GetExecutiveReportUseCase,
   type GetExecutiveReportDeps,
 } from "./GetExecutiveReport";
