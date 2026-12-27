@@ -9,11 +9,19 @@ import {
   GetInstrumentDividendsResponseSchema,
   type RefreshInstrumentDividendsInput,
 } from "@/shared/contracts/dividends.contract";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import type {
+  MarketDataScope,
+  XRayOverlapMode,
+} from "@/shared/contracts/enums.contract";
 import {
   type GetInstrumentXRayResponseDto,
   GetInstrumentXRayResponseSchema,
+  type RefreshInstrumentXRayBatchInput,
+  type RefreshInstrumentXRayBatchResponseDto,
+  RefreshInstrumentXRayBatchResponseSchema,
   type RefreshInstrumentXRayInput,
+  type XRayOverlapResponseDto,
+  XRayOverlapResponseSchema,
 } from "@/shared/contracts/xray.contract";
 import { apiFetch } from "@/ui/api/http-client";
 import { instrumentsKeys } from "@/ui/api/instruments.api";
@@ -21,6 +29,11 @@ import { watchlistKeys } from "@/ui/api/watchlist.api";
 
 export interface UseEnrichmentQueryOptions {
   readonly enabled?: boolean;
+}
+
+export interface XRayOverlapQueryParams {
+  readonly mode?: XRayOverlapMode | undefined;
+  readonly instrumentIds?: readonly string[] | undefined;
 }
 
 function getScopeRootKey(scope: MarketDataScope) {
@@ -31,11 +44,35 @@ function getScopeBasePath(scope: MarketDataScope): string {
   return scope === "analysis" ? "/api/instruments" : "/api/watchlist";
 }
 
+function buildXRayOverlapQueryString(
+  scope: MarketDataScope,
+  params?: XRayOverlapQueryParams,
+): string {
+  const search = new URLSearchParams();
+  const effectiveMode =
+    scope === "watchlist" ? "equal" : (params?.mode ?? undefined);
+  if (effectiveMode !== undefined) {
+    search.set("mode", effectiveMode);
+  }
+  if (
+    params?.instrumentIds !== undefined &&
+    params.instrumentIds.length > 0
+  ) {
+    search.set("instrumentIds", params.instrumentIds.join(","));
+  }
+  const qs = search.toString();
+  return qs.length > 0 ? `?${qs}` : "";
+}
+
 export const enrichmentKeys = {
   xray: (scope: MarketDataScope, id: string) =>
     [...getScopeRootKey(scope), "xray", id] as const,
   xrayOverlapPrefix: (scope: MarketDataScope) =>
     [...getScopeRootKey(scope), "xray-overlap"] as const,
+  xrayOverlap: (
+    scope: MarketDataScope,
+    params: XRayOverlapQueryParams = {},
+  ) => [...getScopeRootKey(scope), "xray-overlap", params] as const,
   dividends: (scope: MarketDataScope, id: string) =>
     [...getScopeRootKey(scope), "dividends", id] as const,
 };
@@ -120,6 +157,77 @@ export function useRefreshInstrumentXRay() {
           variables.saveYahooTicker,
         ),
       ]);
+    },
+  });
+}
+
+export function useXRayOverlap(
+  scope: MarketDataScope,
+  params?: XRayOverlapQueryParams,
+  options?: UseEnrichmentQueryOptions,
+) {
+  const normalizedParams: XRayOverlapQueryParams = {
+    mode: scope === "watchlist" ? "equal" : params?.mode,
+    instrumentIds:
+      params?.instrumentIds !== undefined && params.instrumentIds.length > 0
+        ? params.instrumentIds
+        : undefined,
+  };
+
+  return useQuery<XRayOverlapResponseDto>({
+    queryKey: enrichmentKeys.xrayOverlap(scope, normalizedParams),
+    queryFn: () =>
+      apiFetch(
+        `${getScopeBasePath(scope)}/xray-overlap${buildXRayOverlapQueryString(scope, normalizedParams)}`,
+        XRayOverlapResponseSchema,
+      ),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export function useRefreshXRayBatch() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    RefreshInstrumentXRayBatchResponseDto,
+    Error,
+    RefreshInstrumentXRayBatchInput
+  >({
+    mutationFn: (input) =>
+      apiFetch(
+        "/api/market-data/yahoo/xray/refresh-batch",
+        RefreshInstrumentXRayBatchResponseSchema,
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async (_data, variables) => {
+      const invalidations: Promise<void>[] = [
+        queryClient.invalidateQueries({
+          queryKey: enrichmentKeys.xrayOverlapPrefix(variables.scope),
+        }),
+        ...variables.items.map((item) =>
+          queryClient.invalidateQueries({
+            queryKey: enrichmentKeys.xray(variables.scope, item.instrumentId),
+          }),
+        ),
+      ];
+
+      if (variables.saveYahooTickers === true) {
+        for (const item of variables.items) {
+          invalidations.push(
+            invalidateScopeMetadataIfTickerSaved(
+              queryClient,
+              variables.scope,
+              item.instrumentId,
+              true,
+            ),
+          );
+        }
+      }
+
+      await Promise.all(invalidations);
     },
   });
 }

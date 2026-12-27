@@ -15,6 +15,7 @@ import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/His
 import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
 import { QuantitativeComparisonPanels } from "@/ui/components/domain/historical/quantitative/QuantitativeComparisonPanels";
 import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
+import { XRayOverlapTabPanel } from "@/ui/components/domain/historical/xray/XRayOverlapTabPanel";
 import { Button } from "@/ui/components/ui/button";
 import { AnalysisDrawersHost } from "@/ui/features/analysis/AnalysisDrawersHost";
 import { useAnalysisComparisonData } from "@/ui/features/analysis/useAnalysisComparisonData";
@@ -175,19 +176,25 @@ export function AnalysisPage() {
         aria-label="Filtros del comparador"
         className="space-y-3 rounded-card border border-border bg-surface p-3 shadow-card"
       >
-        <HistoricalRangeToolbarRow
-          filters={data.filters}
-          years={data.years}
-          commonYearsCount={data.comparisonQuery.data?.commonYearsCount}
-          rangeGroupAriaLabel="Rango temporal de análisis"
-          customInputIdPrefix="custom-"
-          searchLabel="Buscar instrumento por nombre o ISIN"
-          searchPlaceholder="Buscar por nombre o ISIN..."
-          searchWidthClassName="w-64"
-          showCommonYearsToggle={!quant.isQuantitativeTab}
-        />
+        {!quant.isXRayOverlapTab && (
+          <HistoricalRangeToolbarRow
+            filters={data.filters}
+            years={data.years}
+            commonYearsCount={data.comparisonQuery.data?.commonYearsCount}
+            rangeGroupAriaLabel="Rango temporal de análisis"
+            customInputIdPrefix="custom-"
+            searchLabel="Buscar instrumento por nombre o ISIN"
+            searchPlaceholder="Buscar por nombre o ISIN..."
+            searchWidthClassName="w-64"
+            showCommonYearsToggle={!quant.isQuantitativeTab}
+          />
+        )}
 
-        <div className="border-t border-border/70 pt-2.5">
+        <div
+          className={
+            quant.isXRayOverlapTab ? undefined : "border-t border-border/70 pt-2.5"
+          }
+        >
           <HistoricalComparisonViewTabs
             activeTab={quant.activeTab}
             onChangeTab={quant.setActiveTab}
@@ -213,6 +220,11 @@ export function AnalysisPage() {
             label: "Añadir instrumento",
             onClick: actions.handleOpenCreateInstrument,
           }}
+        />
+      ) : quant.isXRayOverlapTab ? (
+        <XRayOverlapTabPanel
+          scope="analysis"
+          instruments={data.allInstruments}
         />
       ) : quant.isQuantitativeTab ? (
         <QuantitativeComparisonPanels

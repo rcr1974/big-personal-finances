@@ -10,6 +10,7 @@ import { HistoricalRangeToolbarRow } from "@/ui/components/domain/historical/His
 import { HistoricalComparisonViewTabs } from "@/ui/components/domain/historical/quantitative/HistoricalComparisonViewTabs";
 import { QuantitativeComparisonPanels } from "@/ui/components/domain/historical/quantitative/QuantitativeComparisonPanels";
 import { useQuantitativeTabState } from "@/ui/components/domain/historical/quantitative/useQuantitativeTabState";
+import { XRayOverlapTabPanel } from "@/ui/components/domain/historical/xray/XRayOverlapTabPanel";
 import { Button } from "@/ui/components/ui/button";
 import { useWatchlistComparisonData } from "@/ui/features/watchlist/useWatchlistComparisonData";
 import {
@@ -212,17 +213,19 @@ export function WatchlistPage() {
         aria-label="Filtros de la Watchlist"
         className="space-y-3 rounded-card border border-border bg-surface p-3 shadow-card"
       >
-        <HistoricalRangeToolbarRow
-          filters={data.filters}
-          years={data.years}
-          commonYearsCount={data.comparisonQuery.data?.commonYearsCount}
-          rangeGroupAriaLabel="Rango temporal de Watchlist"
-          customInputIdPrefix="watchlist-custom-"
-          searchLabel="Buscar por nombre, ISIN, ticker o Morningstar"
-          searchPlaceholder="Buscar por nombre, ISIN, ticker o Morningstar..."
-          searchWidthClassName="w-72"
-          showCommonYearsToggle={!quant.isQuantitativeTab}
-        />
+        {!quant.isXRayOverlapTab && (
+          <HistoricalRangeToolbarRow
+            filters={data.filters}
+            years={data.years}
+            commonYearsCount={data.comparisonQuery.data?.commonYearsCount}
+            rangeGroupAriaLabel="Rango temporal de Watchlist"
+            customInputIdPrefix="watchlist-custom-"
+            searchLabel="Buscar por nombre, ISIN, ticker o Morningstar"
+            searchPlaceholder="Buscar por nombre, ISIN, ticker o Morningstar..."
+            searchWidthClassName="w-72"
+            showCommonYearsToggle={!quant.isQuantitativeTab}
+          />
+        )}
 
         <WatchlistCatalogFiltersRow
           selectedType={data.selectedType}
@@ -272,6 +275,11 @@ export function WatchlistPage() {
             label: "Limpiar filtros",
             onClick: data.handleClearAllFilters,
           }}
+        />
+      ) : quant.isXRayOverlapTab ? (
+        <XRayOverlapTabPanel
+          scope="watchlist"
+          instruments={data.allInstruments}
         />
       ) : quant.isQuantitativeTab ? (
         <QuantitativeComparisonPanels
