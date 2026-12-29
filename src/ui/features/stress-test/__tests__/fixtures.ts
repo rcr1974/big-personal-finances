@@ -1,10 +1,25 @@
 import type {
   EvaluateStressTestResponseDto,
   StressTestBucketImpactDto,
-  StressTestEpisodeDto,
   StressTestProxyDefinitionDto,
   StressTestVehicleImpactDto,
 } from "@/shared/contracts/stress-test.contract";
+import {
+  SAMPLE_ALL_EPISODES,
+  SAMPLE_EPISODE_2022,
+  SAMPLE_EPISODE_SUMMARIES,
+} from "./crisis.fixtures";
+
+export {
+  SAMPLE_ALL_EPISODES,
+  SAMPLE_CUSTOM_CRISIS_ID,
+  SAMPLE_EPISODE_2018,
+  SAMPLE_EPISODE_2022,
+  SAMPLE_EPISODE_COVID,
+  SAMPLE_EPISODE_CUSTOM_2011,
+  SAMPLE_EPISODE_GFC,
+  SAMPLE_EPISODE_SUMMARIES,
+} from "./crisis.fixtures";
 
 export const SAMPLE_VEHICLE_VANGUARD_ID =
   "11111111-1111-4111-8111-111111111111";
@@ -88,25 +103,7 @@ const SAMPLE_PROXY_CATALOG: readonly StressTestProxyDefinitionDto[] = [
   },
 ];
 
-const SAMPLE_EPISODE_GFC: StressTestEpisodeDto = {
-  id: "gfc_2007_2009",
-  isSystem: true,
-  name: "Crisis financiera global (2007–2009)",
-  peakMonth: "2007-05",
-  troughMonth: "2009-02",
-  recoveryMonths: 49,
-  msciWorldDrawdownBps: -4850,
-  balanced6040DrawdownBps: -2720,
-  proxyDrawdownsBps: {
-    equity_global_eur: -4850,
-    bond_eur_aggregate: 250,
-    cash_money_market_eur: 600,
-    mixed_balanced_eur: -2720,
-    gold_eur: 3800,
-    alternatives_illiquid: -2500,
-  },
-  description: "Caída severa de la renta variable global en EUR.",
-};
+
 
 export const SAMPLE_SENSITIVITY_VEHICLES: StressTestVehicleImpactDto[] = [
   {
@@ -349,41 +346,30 @@ export const SAMPLE_STRESS_TEST_RESPONSE: EvaluateStressTestResponseDto = {
     vehicles: SAMPLE_SENSITIVITY_VEHICLES,
   },
   crisisReplay: {
-    activeEpisode: SAMPLE_EPISODE_GFC,
+    activeEpisode: SAMPLE_EPISODE_2022,
     analyzedPortfolioCents: 13_077_000,
-    estimatedImpactCents: -2_950_000,
-    estimatedDrawdownBps: -2256,
-    postStressPortfolioCents: 10_127_000,
-    deltaVsMsciWorldBps: 2594,
-    deltaVsBalanced6040Bps: 464,
+    estimatedImpactCents: -1_685_432,
+    estimatedDrawdownBps: -1289,
+    postStressPortfolioCents: 11_391_568,
+    deltaVsMsciWorldBps: 381,
+    deltaVsBalanced6040Bps: 271,
     cashAccountsTotalCents: 3_000_000,
     sourceBreakdown: {
-      realDataCount: 2,
-      categoryProxyCount: 2,
+      realDataCount: 3,
+      categoryProxyCount: 1,
       manualOverrideCount: 1,
-      realDataValueCents: 6_092_000,
-      categoryProxyValueCents: 3_573_000,
+      realDataValueCents: 7_682_000,
+      categoryProxyValueCents: 1_983_000,
       manualOverrideValueCents: 412_000,
     },
     buckets: SAMPLE_SENSITIVITY_BUCKETS,
-    vehicles: SAMPLE_SENSITIVITY_VEHICLES,
-    episodeSummaries: [
-      {
-        episodeId: "gfc_2007_2009",
-        name: SAMPLE_EPISODE_GFC.name,
-        isSystem: true,
-        peakMonth: "2007-05",
-        troughMonth: "2009-02",
-        recoveryMonths: 49,
-        portfolioDrawdownBps: -2256,
-        portfolioImpactCents: -2_950_000,
-        msciWorldDrawdownBps: -4850,
-        balanced6040DrawdownBps: -2720,
-        deltaVsMsciWorldBps: 2594,
-        deltaVsBalanced6040Bps: 464,
-      },
-    ],
+    vehicles: SAMPLE_SENSITIVITY_VEHICLES.map((vehicle) =>
+      vehicle.vehicleId === SAMPLE_VEHICLE_MIXTO_ID
+        ? { ...vehicle, degradationReason: "incomplete_crisis_window" as const }
+        : vehicle,
+    ),
+    episodeSummaries: [...SAMPLE_EPISODE_SUMMARIES],
   },
-  episodes: [SAMPLE_EPISODE_GFC],
+  episodes: [...SAMPLE_ALL_EPISODES],
   proxyCatalog: [...SAMPLE_PROXY_CATALOG],
 };

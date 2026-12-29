@@ -1,7 +1,10 @@
 import { ArrowRight, ShieldAlert } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
+import type {
+  StressTestEpisodeDto,
+  StressTestVehicleImpactDto,
+} from "@/shared/contracts/stress-test.contract";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { TableSkeleton } from "@/ui/components/TableSkeleton";
@@ -12,6 +15,7 @@ import { SensitivityControlsBar } from "@/ui/features/stress-test/SensitivityCon
 import { SensitivityKpiRow } from "@/ui/features/stress-test/SensitivityKpiRow";
 import { SensitivityVehiclesTable } from "@/ui/features/stress-test/SensitivityVehiclesTable";
 import { VehicleConcentrationChartCard } from "@/ui/features/stress-test/VehicleConcentrationChartCard";
+import { CrisisReplayTabPanel } from "@/ui/features/stress-test/crisis/CrisisReplayTabPanel";
 import {
   type StressTestTab,
   getStressTestErrorMessage,
@@ -26,6 +30,18 @@ export function StressTestPage() {
   function handleConfigureVehicle(vehicle: StressTestVehicleImpactDto) {
     toast.info(
       `Configuración de supuestos para ${vehicle.vehicleName} disponible en la siguiente sesión (S64).`,
+    );
+  }
+
+  function handleAddCustomCrisis() {
+    toast.info(
+      "El alta de episodios históricos personalizados se habilitará en la siguiente sesión (S64).",
+    );
+  }
+
+  function handleEditCustomCrisis(episode: StressTestEpisodeDto) {
+    toast.info(
+      `La edición de «${episode.name}» se habilitará en la siguiente sesión (S64).`,
     );
   }
 
@@ -141,11 +157,17 @@ export function StressTestPage() {
               />
             </TabsContent>
 
-            <TabsContent value="crisis">
-              <EmptyState
-                icon={<ShieldAlert className="h-5 w-5" />}
-                title="Replay de crisis históricas"
-                description="La vista interactiva de episodios históricos en EUR y comparador 60/40 se habilitará en la sesión S63."
+            <TabsContent value="crisis" className="space-y-6">
+              <CrisisReplayTabPanel
+                crisisReplay={data.crisisReplay}
+                episodes={data.episodes}
+                runway={data.runway}
+                selectedCrisisId={ctrl.selectedCrisisId}
+                excludedZeroValueVehiclesCount={data.excludedZeroValueVehiclesCount}
+                onSelectCrisis={ctrl.setSelectedCrisisId}
+                onAddCustomCrisis={handleAddCustomCrisis}
+                onEditCustomCrisis={handleEditCustomCrisis}
+                onConfigureVehicle={handleConfigureVehicle}
               />
             </TabsContent>
           </Tabs>

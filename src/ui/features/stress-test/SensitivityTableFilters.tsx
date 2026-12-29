@@ -17,6 +17,9 @@ export interface SensitivityTableFiltersProps {
   readonly hasUnassignedVehicles: boolean;
   readonly bucketFilter: StressBucketFilter;
   readonly sourceFilter: StressSourceFilter;
+  readonly bucketCounts?:
+    | Readonly<Partial<Record<StressBucketFilter, number>>>
+    | undefined;
   readonly onBucketFilterChange: (filter: StressBucketFilter) => void;
   readonly onSourceFilterChange: (filter: StressSourceFilter) => void;
 }
@@ -25,6 +28,7 @@ export function SensitivityTableFilters({
   hasUnassignedVehicles,
   bucketFilter,
   sourceFilter,
+  bucketCounts,
   onBucketFilterChange,
   onSourceFilterChange,
 }: SensitivityTableFiltersProps) {
@@ -51,6 +55,9 @@ export function SensitivityTableFilters({
       >
         {bucketPills.map((pill) => {
           const active = bucketFilter === pill.value;
+          const count = bucketCounts?.[pill.value];
+          const pillLabel =
+            count !== undefined ? `${pill.label} (${count})` : pill.label;
           return (
             <button
               key={pill.value}
@@ -64,7 +71,7 @@ export function SensitivityTableFilters({
                   : "bg-surface-subtle/60 text-ink-secondary hover:bg-surface-hover hover:text-ink-primary",
               )}
             >
-              {pill.label}
+              {pillLabel}
             </button>
           );
         })}

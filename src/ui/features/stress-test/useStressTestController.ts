@@ -15,6 +15,9 @@ import {
 export function useStressTestController() {
   const [activeTab, setActiveTab] = useState<StressTestTab>("sensitivity");
   const [shockBps, setShockBps] = useState<number>(DEFAULT_STRESS_SHOCK_BPS);
+  const [selectedCrisisId, setSelectedCrisisId] = useState<string | undefined>(
+    undefined,
+  );
   const [customShockDraft, setCustomShockDraft] = useState<string>("");
   const [customShockError, setCustomShockError] = useState<string | null>(null);
   const [customMonthlyExpenseCents, setCustomMonthlyExpenseCents] = useState<
@@ -30,11 +33,12 @@ export function useStressTestController() {
   const evaluateInput = useMemo<EvaluateStressTestInput>(
     () => ({
       shockBps,
+      ...(selectedCrisisId !== undefined ? { crisisId: selectedCrisisId } : {}),
       ...(customMonthlyExpenseCents !== null
         ? { customMonthlyExpenseCents }
         : {}),
     }),
-    [shockBps, customMonthlyExpenseCents],
+    [shockBps, selectedCrisisId, customMonthlyExpenseCents],
   );
 
   const query = useStressTestEvaluate(evaluateInput);
@@ -85,6 +89,8 @@ export function useStressTestController() {
     activeTab,
     setActiveTab,
     shockBps,
+    selectedCrisisId,
+    setSelectedCrisisId,
     customShockDraft,
     customShockError,
     customMonthlyExpenseCents,
