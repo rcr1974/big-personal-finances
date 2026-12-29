@@ -10,6 +10,7 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
@@ -27,9 +28,10 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV7Schema,
-  type BackupFileV7Dto,
+  BackupFileV8Schema,
+  type BackupFileV8Dto,
 } from "@/shared/contracts/backup.contract";
+import { ensureCatalogOptionsSeeded } from "./catalog-options.helpers";
 
 export interface ExportBackupRepositories {
   readonly accounts: Pick<AccountRepository, "findAll">;
@@ -76,6 +78,10 @@ export interface ExportBackupRepositories {
     CustomStressCrisisRepository,
     "findAll"
   >;
+  readonly catalogOptions: Pick<
+    CatalogOptionRepository,
+    "findAll" | "insertMany"
+  >;
 }
 
 function stripUserId<T extends { readonly userId: string }>(
@@ -99,10 +105,16 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV7Dto> {
+  async execute(userId: string): Promise<BackupFileV8Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
+      const catalogOptions = await ensureCatalogOptionsSeeded(
+        repos.catalogOptions,
+        userId,
+        nowIso,
+      );
+
       const [
         existingSettings,
         accounts,
@@ -158,8 +170,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV7Schema.parse({
-        schemaVersion: 7,
+      return BackupFileV8Schema.parse({
+        schemaVersion: 8,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -168,6 +180,13 @@ export class ExportBackupJsonUseCase {
             anomalyThresholdPct: updatedSettings.anomalyThresholdPct,
             anomalyAlertsEnabled: updatedSettings.anomalyAlertsEnabled,
           },
+          catalogOptions: catalogOptions.map(
+            ({
+              userId: _userId,
+              normalizedLabel: _normalizedLabel,
+              ...rest
+            }) => rest,
+          ),
           accounts: stripUserId(accounts),
           monthlyFlows: stripUserId(monthlyFlows),
           vehicles: stripUserId(vehicles),

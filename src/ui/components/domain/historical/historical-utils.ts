@@ -1,3 +1,4 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CsvConflictPolicy,
   CsvDetectedFormat,
@@ -10,7 +11,7 @@ import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
-import { MONTHS_SHORT } from "@/shared/formatters";
+import { getVehicleTypeShortLabel, MONTHS_SHORT } from "@/shared/formatters";
 
 export type HistoricalRangePreset = "5y" | "10y" | "all" | "custom";
 export type AnalysisRangePreset = HistoricalRangePreset;
@@ -59,6 +60,7 @@ export const INSTRUMENT_TYPE_OPTIONS: readonly {
   readonly label: string;
 }[] = [
   { value: "fund", label: "Fondo de inversión" },
+  { value: "fund_portfolio", label: "Cartera de fondos" },
   { value: "etf", label: "ETF" },
   { value: "stock", label: "Acción" },
   { value: "pension_plan", label: "Plan de pensiones" },
@@ -66,9 +68,10 @@ export const INSTRUMENT_TYPE_OPTIONS: readonly {
 ];
 
 export const INSTRUMENT_TYPE_BADGE_LABELS: Readonly<
-  Record<InstrumentType, string>
+  Record<string, string | undefined>
 > = {
   fund: "Fondo",
+  fund_portfolio: "Cartera",
   etf: "ETF",
   stock: "Acción",
   pension_plan: "Plan Pensiones",
@@ -84,11 +87,12 @@ export const RETURN_SOURCE_LABELS: Readonly<Record<ReturnSource, string>> = {
 
 export function getInstrumentBadgeLabel(
   instrument: Pick<HistoricalInstrumentLike, "type" | "isBenchmark">,
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined,
 ): string {
   if (instrument.isBenchmark) {
     return "Referencia";
   }
-  return INSTRUMENT_TYPE_BADGE_LABELS[instrument.type];
+  return getVehicleTypeShortLabel(instrument.type, catalogOptions);
 }
 
 export function getInstrumentIdentifierText(

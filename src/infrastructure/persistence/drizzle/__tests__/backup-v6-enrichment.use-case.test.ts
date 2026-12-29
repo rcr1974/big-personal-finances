@@ -6,7 +6,7 @@ import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
-import { BackupFileV7Schema } from "@/shared/contracts/backup.contract";
+import { BackupFileV8Schema } from "@/shared/contracts/backup.contract";
 
 const USER_A = "user-v6-a";
 const USER_B = "user-v6-b";
@@ -99,20 +99,20 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
       divSnap,
     );
 
-    // Exportar backup v7
+    // Exportar backup v8
     const exported = await container.useCases.backup.exportJson.execute(USER_A);
-    const parsedV7 = BackupFileV7Schema.parse(exported);
-    expect(parsedV7.schemaVersion).toBe(7);
-    expect(parsedV7.data.instrumentXraySnapshots).toHaveLength(5);
-    expect(parsedV7.data.instrumentDividendSnapshots).toHaveLength(3);
-    const exportedWl = parsedV7.data.watchlistInstruments.find(
+    const parsedV8 = BackupFileV8Schema.parse(exported);
+    expect(parsedV8.schemaVersion).toBe(8);
+    expect(parsedV8.data.instrumentXraySnapshots).toHaveLength(5);
+    expect(parsedV8.data.instrumentDividendSnapshots).toHaveLength(3);
+    const exportedWl = parsedV8.data.watchlistInstruments.find(
       (item) => item.id === watchlistA.id,
     );
     expect(exportedWl?.category).toBe("Renta Variable Global");
     expect(exportedWl?.aumMillions).toBe(29450);
     expect(exportedWl?.aumCurrency).toBe("EUR");
     expect(exportedWl?.dividendYieldBps).toBe(165);
-    expect(JSON.stringify(parsedV7)).not.toContain('"userId"');
+    expect(JSON.stringify(parsedV8)).not.toContain('"userId"');
 
     // ResetAppData limpia snapshots de USER_A sin violar FKs ni tocar USER_B
     await container.useCases.settings.resetAppData.execute(USER_A);
@@ -126,13 +126,13 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
     ).toBe(0);
     expect(await container.repositories.accounts.countByUser(USER_B)).toBe(3);
 
-    // PreviewBackupImport sobre el JSON v7
+    // PreviewBackupImport sobre el JSON v8
     const preview = await container.useCases.backup.previewImport.execute(
       USER_A,
-      parsedV7,
+      parsedV8,
     );
     expect(preview.isValid).toBe(true);
-    expect(preview.schemaVersion).toBe(7);
+    expect(preview.schemaVersion).toBe(8);
     expect(preview.incomingCounts?.instrumentXraySnapshots).toBe(5);
     expect(preview.incomingCounts?.instrumentDividendSnapshots).toBe(3);
     expect(preview.currentCounts.instrumentXraySnapshots).toBe(0);
@@ -140,7 +140,7 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
     // ImportBackupJson restaura snapshots y campos Watchlist +4 en USER_A
     const imported = await container.useCases.backup.importJson.execute(
       USER_A,
-      parsedV7,
+      parsedV8,
     );
     expect(imported.counts.instrumentXraySnapshots).toBe(5);
     expect(imported.counts.instrumentDividendSnapshots).toBe(3);
@@ -171,20 +171,20 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
     // Importar un backup v5 limpia snapshots previos e hidrata +4 columnas Watchlist a null
     const backupV5 = {
       schemaVersion: 5,
-      exportedAt: parsedV7.exportedAt,
-      appVersion: parsedV7.appVersion,
+      exportedAt: parsedV8.exportedAt,
+      appVersion: parsedV8.appVersion,
       data: {
-        settings: parsedV7.data.settings,
-        accounts: parsedV7.data.accounts,
-        monthlyFlows: parsedV7.data.monthlyFlows,
-        vehicles: parsedV7.data.vehicles,
-        valuations: parsedV7.data.valuations,
-        transactions: parsedV7.data.transactions,
-        goals: parsedV7.data.goals,
-        analysisInstruments: parsedV7.data.analysisInstruments,
-        instrumentAnnualReturns: parsedV7.data.instrumentAnnualReturns,
-        instrumentMonthlyReturns: parsedV7.data.instrumentMonthlyReturns,
-        watchlistInstruments: parsedV7.data.watchlistInstruments.map(
+        settings: parsedV8.data.settings,
+        accounts: parsedV8.data.accounts,
+        monthlyFlows: parsedV8.data.monthlyFlows,
+        vehicles: parsedV8.data.vehicles,
+        valuations: parsedV8.data.valuations,
+        transactions: parsedV8.data.transactions,
+        goals: parsedV8.data.goals,
+        analysisInstruments: parsedV8.data.analysisInstruments,
+        instrumentAnnualReturns: parsedV8.data.instrumentAnnualReturns,
+        instrumentMonthlyReturns: parsedV8.data.instrumentMonthlyReturns,
+        watchlistInstruments: parsedV8.data.watchlistInstruments.map(
           ({
             category: _c,
             aumMillions: _a,
@@ -193,11 +193,11 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
             ...rest
           }) => rest,
         ),
-        watchlistLinks: parsedV7.data.watchlistLinks,
-        watchlistTags: parsedV7.data.watchlistTags,
-        watchlistAnnualReturns: parsedV7.data.watchlistAnnualReturns,
-        watchlistMonthlyReturns: parsedV7.data.watchlistMonthlyReturns,
-        bucketTargets: parsedV7.data.bucketTargets,
+        watchlistLinks: parsedV8.data.watchlistLinks,
+        watchlistTags: parsedV8.data.watchlistTags,
+        watchlistAnnualReturns: parsedV8.data.watchlistAnnualReturns,
+        watchlistMonthlyReturns: parsedV8.data.watchlistMonthlyReturns,
+        bucketTargets: parsedV8.data.bucketTargets,
       },
     };
     const importedV5 = await container.useCases.backup.importJson.execute(

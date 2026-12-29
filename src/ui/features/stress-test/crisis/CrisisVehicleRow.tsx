@@ -1,8 +1,9 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
 import {
-  VEHICLE_TYPE_SHORT_LABELS,
   formatBpsToPercent,
   formatCentsToEur,
+  getVehicleTypeShortLabel,
 } from "@/shared/formatters";
 import { DataTableCell, DataTableRow } from "@/ui/components/DataTableCard";
 import { Badge } from "@/ui/components/ui/badge";
@@ -16,6 +17,7 @@ import { cn } from "@/ui/lib/utils";
 
 export interface CrisisVehicleRowProps {
   readonly vehicle: StressTestVehicleImpactDto;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly onConfigureVehicle: (vehicle: StressTestVehicleImpactDto) => void;
 }
 
@@ -45,6 +47,7 @@ function CrisisSourceBadgeCell({
 
 export function CrisisVehicleRow({
   vehicle,
+  catalogOptions,
   onConfigureVehicle,
 }: CrisisVehicleRowProps) {
   const lossBarPercent = Math.min(
@@ -74,7 +77,7 @@ export function CrisisVehicleRow({
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
             <span>
-              {VEHICLE_TYPE_SHORT_LABELS[vehicle.vehicleType]} ·{" "}
+              {getVehicleTypeShortLabel(vehicle.vehicleType, catalogOptions)} ·{" "}
               {vehicle.institution}
             </span>
             <Badge

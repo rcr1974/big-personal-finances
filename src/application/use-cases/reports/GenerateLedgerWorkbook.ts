@@ -1,3 +1,4 @@
+import { loadCatalogLabelMaps } from "@/application/use-cases/settings/catalog-options.helpers";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -5,6 +6,7 @@ import type {
   AnnualGoalRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -31,6 +33,9 @@ export interface GenerateLedgerWorkbookDeps {
   >;
   readonly bucketTargetRepository: Pick<BucketTargetRepository, "findAll">;
   readonly goalRepository: Pick<AnnualGoalRepository, "findAll">;
+  readonly catalogOptionRepository?:
+    | Pick<CatalogOptionRepository, "findAll">
+    | undefined;
   readonly spreadsheetGenerator: SpreadsheetGenerator;
   readonly clock: Clock;
 }
@@ -79,6 +84,7 @@ export class GenerateLedgerWorkbookUseCase {
       transactions,
       bucketTargets,
       goals,
+      labelMaps,
     ] = await Promise.all([
       this.deps.accountRepository.findAll(userId, { includeArchived: true }),
       this.deps.monthlyFlowRepository.findUpToMonth(userId, asOfMonthStr),
@@ -87,6 +93,7 @@ export class GenerateLedgerWorkbookUseCase {
       this.deps.transactionRepository.findUpToMonth(userId, asOfMonthStr),
       this.deps.bucketTargetRepository.findAll(userId),
       this.deps.goalRepository.findAll(userId),
+      loadCatalogLabelMaps(this.deps.catalogOptionRepository, userId),
     ]);
 
     const workbook = LedgerWorkbookBuilder.build({
@@ -100,6 +107,8 @@ export class GenerateLedgerWorkbookUseCase {
       transactions,
       bucketTargets,
       goals,
+      accountTypeLabels: labelMaps?.accountTypeLabels,
+      vehicleTypeLabels: labelMaps?.vehicleTypeLabels,
     });
 
     const content = await this.deps.spreadsheetGenerator.generate(workbook);

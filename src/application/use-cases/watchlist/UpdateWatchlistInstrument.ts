@@ -1,4 +1,8 @@
 import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
+import {
   buildPortfolioMatchIndex,
   resolvePortfolioMatch,
   toWatchlistInstrumentDto,
@@ -55,6 +59,7 @@ export interface UpdateWatchlistInstrumentRepositories {
     "getStatsByInstrument"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById" | "findAll">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 type ParsedUpdateInput = ReturnType<
@@ -114,6 +119,17 @@ async function validateWatchlistUpdateConstraints(params: {
       "No se puede cambiar el tipo del índice de referencia del sistema.",
       { field: "type" },
     );
+  }
+
+  if (parsed.type !== undefined && parsed.type !== "index") {
+    await assertCatalogKeyAllowed({
+      repo: repos.catalogOptions,
+      userId,
+      catalogType: "vehicle_type",
+      key: parsed.type,
+      nowIso: existing.updatedAt,
+      allowedInactiveKeys: new Set([existing.type]),
+    });
   }
 
   if (effectiveType === "index" && effectiveLinkedVehicleId !== null) {

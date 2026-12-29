@@ -32,6 +32,7 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
+import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -93,6 +94,7 @@ function createInstrumentsUnitOfWork(
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
     vehicles: new DrizzleVehicleRepository(tx),
+    catalogOptions: new DrizzleCatalogOptionRepository(tx),
   }));
 }
 

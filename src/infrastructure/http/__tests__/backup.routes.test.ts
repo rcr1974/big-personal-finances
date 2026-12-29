@@ -12,7 +12,7 @@ import {
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
-  BackupFileV7Schema,
+  BackupFileV8Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
   type BackupFileV1Dto,
@@ -86,40 +86,42 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
-    const exportedV7 = BackupFileV7Schema.parse(await exportRes.json());
+    const exportedV8 = BackupFileV8Schema.parse(await exportRes.json());
 
-    // 1. Preview válido v7
-    const validV7Res = await app.request("/api/backup/preview", {
+    // 1. Preview válido v8
+    const validV8Res = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(exportedV7),
+      body: JSON.stringify(exportedV8),
     });
-    expect(validV7Res.status).toBe(200);
-    const validV7Preview = PreviewBackupImportResponseSchema.parse(
-      await validV7Res.json(),
+    expect(validV8Res.status).toBe(200);
+    const validV8Preview = PreviewBackupImportResponseSchema.parse(
+      await validV8Res.json(),
     );
-    expect(validV7Preview.isValid).toBe(true);
-    expect(validV7Preview.schemaVersion).toBe(7);
-    expect(validV7Preview.incomingCounts).toEqual(validV7Preview.currentCounts);
-    expect(validV7Preview.incomingCounts?.analysisInstruments).toBe(4);
-    expect(validV7Preview.incomingCounts?.watchlistInstruments).toBe(5);
-    expect(validV7Preview.incomingCounts?.watchlistLinks).toBe(7);
-    expect(validV7Preview.incomingCounts?.watchlistTags).toBe(9);
-    expect(validV7Preview.incomingCounts?.watchlistAnnualReturns).toBe(49);
-    expect(validV7Preview.incomingCounts?.watchlistMonthlyReturns).toBe(33);
-    expect(validV7Preview.incomingCounts?.bucketTargets).toBe(4);
-    expect(validV7Preview.incomingCounts?.stressTestAssumptions).toBe(2);
-    expect(validV7Preview.incomingCounts?.stressTestCustomCrises).toBe(1);
-    expect(validV7Preview.errors).toEqual([]);
+    expect(validV8Preview.isValid).toBe(true);
+    expect(validV8Preview.schemaVersion).toBe(8);
+    expect(validV8Preview.incomingCounts).toEqual(validV8Preview.currentCounts);
+    expect(validV8Preview.incomingCounts?.analysisInstruments).toBe(4);
+    expect(validV8Preview.incomingCounts?.watchlistInstruments).toBe(5);
+    expect(validV8Preview.incomingCounts?.watchlistLinks).toBe(7);
+    expect(validV8Preview.incomingCounts?.watchlistTags).toBe(9);
+    expect(validV8Preview.incomingCounts?.watchlistAnnualReturns).toBe(49);
+    expect(validV8Preview.incomingCounts?.watchlistMonthlyReturns).toBe(33);
+    expect(validV8Preview.incomingCounts?.bucketTargets).toBe(4);
+    expect(validV8Preview.incomingCounts?.stressTestAssumptions).toBe(2);
+    expect(validV8Preview.incomingCounts?.stressTestCustomCrises).toBe(1);
+    expect(validV8Preview.incomingCounts?.catalogOptions).toBe(9);
+    expect(validV8Preview.errors).toEqual([]);
 
-    // 1b. Preview válido v4 retrocompatible (sin yahooTicker ni campos v6/v7)
+    // 1b. Preview válido v4 retrocompatible (sin yahooTicker ni campos v6/v7/v8)
     const {
+      catalogOptions: _co,
       stressTestAssumptions: _sa,
       stressTestCustomCrises: _sc,
       instrumentXraySnapshots: _xr,
       instrumentDividendSnapshots: _dv,
       ...v5BaseData
-    } = exportedV7.data;
+    } = exportedV8.data;
     const v4Data = {
       ...v5BaseData,
       vehicles: v5BaseData.vehicles.map(
@@ -141,8 +143,8 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     };
     const exportedV4: BackupFileV4Dto = {
       schemaVersion: 4,
-      exportedAt: exportedV7.exportedAt,
-      appVersion: exportedV7.appVersion,
+      exportedAt: exportedV8.exportedAt,
+      appVersion: exportedV8.appVersion,
       data: v4Data,
     };
     const validV4Res = await app.request("/api/backup/preview", {
@@ -247,18 +249,18 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     expect(validV1Preview.incomingCounts?.bucketTargets).toBe(0);
     expect(validV1Preview.currentCounts.analysisInstruments).toBe(4);
 
-    // 5. Preview inválido por schemaVersion=8
+    // 5. Preview inválido por schemaVersion=9
     const invalidVersionRes = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ ...exportedV7, schemaVersion: 8 }),
+      body: JSON.stringify({ ...exportedV8, schemaVersion: 9 }),
     });
     expect(invalidVersionRes.status).toBe(200);
     const invalidVersion = PreviewBackupImportResponseSchema.parse(
       await invalidVersionRes.json(),
     );
     expect(invalidVersion.isValid).toBe(false);
-    expect(invalidVersion.schemaVersion).toBe(8);
+    expect(invalidVersion.schemaVersion).toBe(9);
     expect(invalidVersion.incomingCounts).toBeNull();
     expect(invalidVersion.errors.length).toBeGreaterThan(0);
 

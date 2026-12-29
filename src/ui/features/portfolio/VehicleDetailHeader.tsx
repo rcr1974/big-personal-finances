@@ -1,5 +1,6 @@
 import { ArrowLeft, FileSearch, Pencil, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import {
@@ -7,6 +8,7 @@ import {
   formatRatioToPercent,
   formatYearMonthLong,
   formatYearMonthShort,
+  getVehicleTypeLabel,
 } from "@/shared/formatters";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
@@ -18,7 +20,6 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   getGainBadgeVariant,
   getGainTone,
-  VEHICLE_TYPE_LABELS,
 } from "@/ui/features/portfolio/utils";
 
 export function VehicleDetailNotFound() {
@@ -55,14 +56,22 @@ export function VehicleDetailNotFound() {
   );
 }
 
-function VehicleTitleMetadata({ vehicle }: { vehicle: VehicleDto }) {
+function VehicleTitleMetadata({
+  vehicle,
+  catalogOptions,
+}: {
+  vehicle: VehicleDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
+}) {
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2.5">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
           {vehicle.name}
         </h1>
-        <Badge variant="neutral">{VEHICLE_TYPE_LABELS[vehicle.type]}</Badge>
+        <Badge variant="neutral">
+          {getVehicleTypeLabel(vehicle.type, catalogOptions)}
+        </Badge>
         {vehicle.archivedAt !== null && (
           <Badge variant="neutral">Archivado</Badge>
         )}
@@ -97,6 +106,7 @@ function VehicleTitleMetadata({ vehicle }: { vehicle: VehicleDto }) {
 export interface VehicleDetailHeaderProps {
   position: PortfolioPositionDto | undefined;
   vehicle: VehicleDto | null;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isArchived: boolean;
   isLoading: boolean;
   onEditVehicle: () => void;
@@ -106,6 +116,7 @@ export interface VehicleDetailHeaderProps {
 export function VehicleDetailHeader({
   position,
   vehicle,
+  catalogOptions,
   isArchived,
   isLoading,
   onEditVehicle,
@@ -137,7 +148,10 @@ export function VehicleDetailHeader({
             <Skeleton className="h-4 w-96" />
           </div>
         ) : (
-          <VehicleTitleMetadata vehicle={vehicle} />
+          <VehicleTitleMetadata
+            vehicle={vehicle}
+            catalogOptions={catalogOptions}
+          />
         )}
 
         <div className="flex flex-wrap items-center gap-2.5">

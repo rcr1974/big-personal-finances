@@ -14,7 +14,12 @@ import {
   CreateAccountInputSchema,
 } from "@/shared/contracts/accounts.contract";
 import { KidRiskLevelSchema } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import { PatrimonialBucketSchema } from "@/shared/contracts/enums.contract";
+import {
+  type CatalogSelectOption,
+  getSelectableCatalogOptions,
+} from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { MoneyInput } from "@/ui/components/MoneyInput";
@@ -27,10 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import {
-  ACCOUNT_TYPE_OPTIONS,
-  getCurrentYearMonth,
-} from "@/ui/features/accounts/account-labels";
+import { getCurrentYearMonth } from "@/ui/features/accounts/account-labels";
 import { AccountClassificationSection } from "@/ui/features/accounts/AccountClassificationSection";
 
 const AccountFormSchema = CreateAccountInputSchema.extend({
@@ -52,6 +54,7 @@ const FORM_ID = "account-drawer-form";
 
 function getDefaultValues(
   account: AccountDto | null | undefined,
+  defaultType: string,
 ): AccountFormValues {
   if (account !== null && account !== undefined) {
     return {
@@ -68,7 +71,7 @@ function getDefaultValues(
   return {
     name: "",
     institution: "",
-    type: "checking",
+    type: defaultType,
     initialBalanceCents: 0,
     startMonth: getCurrentYearMonth(),
     bucketKey: null,
@@ -80,10 +83,12 @@ function AccountCoreFields({
   register,
   control,
   errors,
+  accountTypeOptions,
 }: {
   register: UseFormRegister<AccountFormValues>;
   control: Control<AccountFormValues>;
   errors: FieldErrors<AccountFormValues>;
+  accountTypeOptions: readonly CatalogSelectOption[];
 }) {
   return (
     <>
@@ -164,7 +169,7 @@ function AccountCoreFields({
                 <SelectValue placeholder="Selecciona un tipo" />
               </SelectTrigger>
               <SelectContent>
-                {ACCOUNT_TYPE_OPTIONS.map((option) => (
+                {accountTypeOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
@@ -253,6 +258,7 @@ export interface AccountDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account?: AccountDto | null;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   onSubmit: (values: CreateAccountInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -262,11 +268,18 @@ export function AccountDrawer({
   open,
   onOpenChange,
   account = null,
+  catalogOptions,
   onSubmit,
   isSubmitting = false,
   submitError = null,
 }: AccountDrawerProps) {
   const isEditing = account !== null;
+  const accountTypeOptions = getSelectableCatalogOptions(
+    "account_type",
+    catalogOptions?.accountTypes,
+    account?.type,
+  );
+  const defaultAccountType = accountTypeOptions[0]?.value ?? "checking";
 
   const {
     register,
@@ -276,14 +289,14 @@ export function AccountDrawer({
     formState: { errors },
   } = useForm<AccountFormValues>({
     resolver: zodResolver(AccountFormSchema),
-    defaultValues: getDefaultValues(account),
+    defaultValues: getDefaultValues(account, defaultAccountType),
   });
 
   useEffect(() => {
     if (open) {
-      reset(getDefaultValues(account));
+      reset(getDefaultValues(account, defaultAccountType));
     }
-  }, [open, account, reset]);
+  }, [open, account, defaultAccountType, reset]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (isSubmitting && !nextOpen) {
@@ -342,6 +355,7 @@ export function AccountDrawer({
           register={register}
           control={control}
           errors={errors}
+          accountTypeOptions={accountTypeOptions}
         />
 
         <AccountClassificationSection

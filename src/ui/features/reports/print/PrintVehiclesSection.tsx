@@ -1,3 +1,4 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   ExecutiveVehiclesSectionDto,
   LiquidatedVehicleNoteDto,
@@ -6,12 +7,13 @@ import {
   formatCentsToEur,
   formatRatioToPercent,
   formatYearMonthLong,
-  VEHICLE_TYPE_SHORT_LABELS,
+  getVehicleTypeShortLabel,
 } from "@/shared/formatters";
 import { cn } from "@/ui/lib/utils";
 
 export interface PrintVehiclesSectionProps {
   readonly vehicles: ExecutiveVehiclesSectionDto;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
 function getGainToneClass(cents: number): string {
@@ -31,7 +33,10 @@ function formatRatioOrNd(ratio: number | null): string {
   return formatRatioToPercent(ratio, { showSign: true, decimals: 2 });
 }
 
-function PrintVehiclesTable({ vehicles }: PrintVehiclesSectionProps) {
+function PrintVehiclesTable({
+  vehicles,
+  catalogOptions,
+}: PrintVehiclesSectionProps) {
   if (vehicles.positions.length === 0) {
     return (
       <p className="rounded-control border border-border bg-surface p-3.5 text-xs text-ink-muted">
@@ -80,7 +85,7 @@ function PrintVehiclesTable({ vehicles }: PrintVehiclesSectionProps) {
                   )}
                 </td>
                 <td className="py-2 px-1.5 text-ink-secondary">
-                  {VEHICLE_TYPE_SHORT_LABELS[pos.vehicle.type]}
+                  {getVehicleTypeShortLabel(pos.vehicle.type, catalogOptions)}
                 </td>
                 <td className="py-2 px-1.5 text-ink-secondary">
                   {pos.vehicle.institution}
@@ -183,13 +188,16 @@ function PrintLiquidatedVehiclesNotes({
   );
 }
 
-export function PrintVehiclesSection({ vehicles }: PrintVehiclesSectionProps) {
+export function PrintVehiclesSection({
+  vehicles,
+  catalogOptions,
+}: PrintVehiclesSectionProps) {
   return (
     <section className="space-y-2.5 break-inside-avoid">
       <h2 className="font-display text-sm font-semibold text-ink-primary">
         Resumen de vehículos en cartera
       </h2>
-      <PrintVehiclesTable vehicles={vehicles} />
+      <PrintVehiclesTable vehicles={vehicles} catalogOptions={catalogOptions} />
       <PrintLiquidatedVehiclesNotes items={vehicles.liquidatedInPeriod} />
     </section>
   );

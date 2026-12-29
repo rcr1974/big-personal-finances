@@ -12,9 +12,9 @@ import type {
   GetPortfolioOverviewResponseDto,
   ValuationDto,
 } from "@/shared/contracts/portfolio.contract";
+import { resolveVehicleTypeLabel } from "@/shared/formatters";
 import {
   TRANSACTION_TYPE_LABELS,
-  VEHICLE_TYPE_LABELS,
   boolCell,
   centsCell,
   dateCell,
@@ -109,6 +109,7 @@ function resolveParticipant(
 
 export function buildVehiclesSheet(
   portfolioOverview: GetPortfolioOverviewResponseDto,
+  vehicleTypeLabels?: ReadonlyMap<string, string>,
 ): SpreadsheetSheet {
   const rows: SpreadsheetRow[] = portfolioOverview.positions.map((pos) => {
     const { vehicle } = pos;
@@ -118,7 +119,7 @@ export function buildVehiclesSheet(
         strCell(vehicle.name),
         strCell(vehicle.isinOrTicker),
         strCell(vehicle.yahooTicker),
-        strCell(VEHICLE_TYPE_LABELS[vehicle.type]),
+        strCell(resolveVehicleTypeLabel(vehicle.type, vehicleTypeLabels)),
         strCell(vehicle.institution),
         strCell(formatBucketLabel(vehicle.bucketKey)),
         intCell(vehicle.kidRiskLevel),
@@ -149,6 +150,7 @@ export function buildVehiclesSheet(
 export function buildValuationsSheet(
   vehicles: readonly Vehicle[],
   valuationsUpToAsOf: readonly Valuation[],
+  vehicleTypeLabels?: ReadonlyMap<string, string>,
 ): SpreadsheetSheet {
   const entries: Array<{ readonly vehicle: Vehicle; readonly dto: ValuationDto }> =
     [];
@@ -179,7 +181,7 @@ export function buildValuationsSheet(
       strCell(vehicle.name),
       strCell(vehicle.isinOrTicker),
       strCell(vehicle.institution),
-      strCell(VEHICLE_TYPE_LABELS[vehicle.type]),
+      strCell(resolveVehicleTypeLabel(vehicle.type, vehicleTypeLabels)),
       centsCell(dto.totalValueCents),
       centsCell(dto.monthlyChangeCents),
       ratioCell(dto.monthlyChangeRatio),

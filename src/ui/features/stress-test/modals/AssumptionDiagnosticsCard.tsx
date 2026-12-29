@@ -1,9 +1,10 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
 import {
-  VEHICLE_TYPE_SHORT_LABELS,
   formatBpsToPercent,
   formatCentsToEur,
+  getVehicleTypeShortLabel,
 } from "@/shared/formatters";
 import { Badge } from "@/ui/components/ui/badge";
 import {
@@ -16,10 +17,12 @@ import { cn } from "@/ui/lib/utils";
 
 export interface AssumptionDiagnosticsCardProps {
   readonly vehicle: StressTestVehicleImpactDto;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
 export function AssumptionDiagnosticsCard({
   vehicle,
+  catalogOptions,
 }: AssumptionDiagnosticsCardProps) {
   const presentation = getVehicleDiagnosticsPresentation(vehicle);
   const { diagnostics } = vehicle;
@@ -37,7 +40,7 @@ export function AssumptionDiagnosticsCard({
           </p>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
             <span>
-              {VEHICLE_TYPE_SHORT_LABELS[vehicle.vehicleType]} ·{" "}
+              {getVehicleTypeShortLabel(vehicle.vehicleType, catalogOptions)} ·{" "}
               {vehicle.institution}
             </span>
             <Badge

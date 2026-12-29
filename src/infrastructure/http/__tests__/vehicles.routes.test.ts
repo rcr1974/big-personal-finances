@@ -142,7 +142,7 @@ describe("Rutas HTTP /api/vehicles", () => {
       "Trade Republic",
     ]);
 
-    const badTypeRes = await app.request("/api/vehicles?type=crypto", {
+    const badTypeRes = await app.request("/api/vehicles?type=index", {
       headers: authHeaders(),
     });
     expect(badTypeRes.status).toBe(400);

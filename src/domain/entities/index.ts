@@ -4,6 +4,7 @@ export type { AnnualGoal } from "@/domain/entities/AnnualGoal";
 export type { AppSettings } from "@/domain/entities/AppSettings";
 export type { BucketTarget } from "@/domain/entities/BucketTarget";
 export type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
+export type { CatalogOption } from "@/domain/entities/CatalogOption";
 export type { CustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
 export type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 export type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";

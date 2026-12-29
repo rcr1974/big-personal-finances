@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   GetMonthlyFlowsResponseDto,
   MonthlyFlowRowDto,
   UpsertMonthlyFlowInput,
 } from "@/shared/contracts/monthly-flows.contract";
-import { formatCentsToEur } from "@/shared/formatters";
+import { formatCentsToEur, getAccountTypeLabel } from "@/shared/formatters";
 import {
   DataTableCell,
   DataTableFooter,
@@ -13,13 +14,13 @@ import {
 import { InlineMoneyCell } from "@/ui/components/InlineMoneyCell";
 import { ReconcilePopover } from "@/ui/components/domain/ReconcilePopover";
 import { Badge } from "@/ui/components/ui/badge";
-import { ACCOUNT_TYPE_LABELS } from "@/ui/features/accounts/account-labels";
 import { cn } from "@/ui/lib/utils";
 
 export type FlowFieldKey = "income" | "expense" | "adjustment";
 
 export interface MonthlyFlowAccountRowProps {
   row: MonthlyFlowRowDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   savingKey: string | null;
   onSaveFlow: (
     row: MonthlyFlowRowDto,
@@ -31,6 +32,7 @@ export interface MonthlyFlowAccountRowProps {
 
 export function MonthlyFlowAccountRow({
   row,
+  catalogOptions,
   savingKey,
   onSaveFlow,
 }: MonthlyFlowAccountRowProps) {
@@ -48,7 +50,7 @@ export function MonthlyFlowAccountRow({
             {row.isArchived && <Badge variant="neutral">Archivada</Badge>}
           </div>
           <p className="text-xs text-ink-muted">
-            {row.institution} · {ACCOUNT_TYPE_LABELS[row.accountType]}
+            {row.institution} · {getAccountTypeLabel(row.accountType, catalogOptions)}
           </p>
         </div>
       </DataTableCell>

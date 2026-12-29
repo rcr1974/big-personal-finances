@@ -6,7 +6,12 @@ import {
   Trash2,
 } from "lucide-react";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
-import { formatCentsToEur, formatYearMonthShort } from "@/shared/formatters";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
+import {
+  formatCentsToEur,
+  formatYearMonthShort,
+  getAccountTypeLabel,
+} from "@/shared/formatters";
 import { DataTableCell, DataTableRow } from "@/ui/components/DataTableCard";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -17,11 +22,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { ACCOUNT_TYPE_LABELS } from "@/ui/features/accounts/account-labels";
 import { cn } from "@/ui/lib/utils";
 
 export interface AccountCatalogRowProps {
   account: AccountDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isUnarchiving: boolean;
   onEdit: (account: AccountDto) => void;
   onRequestArchive: (account: AccountDto) => void;
@@ -31,6 +36,7 @@ export interface AccountCatalogRowProps {
 
 export function AccountCatalogRow({
   account,
+  catalogOptions,
   isUnarchiving,
   onEdit,
   onRequestArchive,
@@ -62,7 +68,9 @@ export function AccountCatalogRow({
             isArchived && "opacity-60",
           )}
         >
-          <Badge variant="neutral">{ACCOUNT_TYPE_LABELS[account.type]}</Badge>
+          <Badge variant="neutral">
+            {getAccountTypeLabel(account.type, catalogOptions)}
+          </Badge>
           {account.kidRiskLevel !== null && (
             <Badge variant="brand" className="tabular-nums">
               KID {account.kidRiskLevel}

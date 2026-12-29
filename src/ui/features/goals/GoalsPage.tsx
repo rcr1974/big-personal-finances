@@ -5,6 +5,7 @@ import type {
   GoalDto,
 } from "@/shared/contracts/goals.contract";
 import { useAccounts } from "@/ui/api/accounts.api";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import {
   useAnnualGoals,
   useCreateGoal,
@@ -36,6 +37,7 @@ export function GoalsPage() {
   const goalsQuery = useAnnualGoals(selectedYear);
   const accountsQuery = useAccounts(true);
   const vehiclesQuery = useVehicles({ includeArchived: true });
+  const catalogQuery = useCatalogOptions();
 
   const createMutation = useCreateGoal();
   const updateMutation = useUpdateGoal();
@@ -160,6 +162,7 @@ export function GoalsPage() {
         goal={editingGoal}
         accounts={accountsQuery.data?.accounts ?? []}
         vehicles={vehiclesQuery.data?.vehicles ?? []}
+        vehicleTypes={catalogQuery.data?.vehicleTypes}
         accountsError={
           accountsQuery.isError
             ? getGoalErrorMessage(

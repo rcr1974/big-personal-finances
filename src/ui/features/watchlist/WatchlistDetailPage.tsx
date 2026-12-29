@@ -1,6 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
@@ -17,7 +19,13 @@ import { WatchlistYahooProfileDialog } from "@/ui/features/watchlist/yahoo-profi
 
 type Controller = ReturnType<typeof useWatchlistDetailController>;
 
-function WatchlistDetailDrawers({ controller }: { controller: Controller }) {
+function WatchlistDetailDrawers({
+  controller,
+  catalogOptions,
+}: {
+  controller: Controller;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
+}) {
   const { instrument } = controller;
 
   return (
@@ -39,6 +47,7 @@ function WatchlistDetailDrawers({ controller }: { controller: Controller }) {
         instrument={instrument}
         benchmarkOptions={controller.benchmarkOptions}
         availableTags={controller.availableTags}
+        catalogOptions={catalogOptions}
         onSubmit={controller.handleSubmitForm}
         isSubmitting={controller.isUpdatingForm}
         submitError={controller.formSubmitError}
@@ -119,6 +128,7 @@ function WatchlistDetailDrawers({ controller }: { controller: Controller }) {
 
 export function WatchlistDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const catalogQuery = useCatalogOptions();
   const controller = useWatchlistDetailController(id);
   const { detailQuery, detail } = controller;
 
@@ -173,6 +183,7 @@ export function WatchlistDetailPage() {
 
           <WatchlistDetailHeader
             instrument={controller.instrument}
+            catalogOptions={catalogQuery.data}
             isInitialLoading={controller.isInitialLoading}
             canCopyToAnalysis={controller.canCopyToAnalysis}
             onCopyToAnalysis={() => controller.setCopyDialogOpen(true)}
@@ -212,7 +223,10 @@ export function WatchlistDetailPage() {
         </>
       )}
 
-      <WatchlistDetailDrawers controller={controller} />
+      <WatchlistDetailDrawers
+        controller={controller}
+        catalogOptions={catalogQuery.data}
+      />
     </section>
   );
 }

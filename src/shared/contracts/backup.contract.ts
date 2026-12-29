@@ -13,6 +13,11 @@ import {
   type BackupStressTestAssumptionDto,
 } from "./backup-v7.contract";
 import {
+  BACKUP_CATALOG_OPTIONS_MAX,
+  BackupCatalogOptionSchema,
+  type BackupCatalogOptionDto,
+} from "./backup-v8.contract";
+import {
   BucketBpsSchema,
   KidRiskLevelSchema,
 } from "./buckets.contract";
@@ -388,10 +393,12 @@ export const BackupFileV5Schema = z.object({
 export type BackupFileV5Dto = z.infer<typeof BackupFileV5Schema>;
 
 export {
+  BackupCatalogOptionSchema,
   BackupCustomStressCrisisSchema,
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
   BackupStressTestAssumptionSchema,
+  type BackupCatalogOptionDto,
   type BackupCustomStressCrisisDto,
   type BackupInstrumentDividendSnapshotDto,
   type BackupInstrumentXRaySnapshotDto,
@@ -433,22 +440,38 @@ export const BackupFileV6Schema = z.object({
 
 export type BackupFileV6Dto = z.infer<typeof BackupFileV6Schema>;
 
+const BackupV7DataShape = {
+  ...BackupV6DataShape,
+  stressTestAssumptions: z
+    .array(BackupStressTestAssumptionSchema)
+    .max(BACKUP_LIMITS.stressTestAssumptions),
+  stressTestCustomCrises: z
+    .array(BackupCustomStressCrisisSchema)
+    .max(BACKUP_LIMITS.stressTestCustomCrises),
+};
+
 export const BackupFileV7Schema = z.object({
   schemaVersion: z.literal(7),
   exportedAt: z.string().datetime(),
   appVersion: BackupAppVersionSchema,
-  data: z.object({
-    ...BackupV6DataShape,
-    stressTestAssumptions: z
-      .array(BackupStressTestAssumptionSchema)
-      .max(BACKUP_LIMITS.stressTestAssumptions),
-    stressTestCustomCrises: z
-      .array(BackupCustomStressCrisisSchema)
-      .max(BACKUP_LIMITS.stressTestCustomCrises),
-  }),
+  data: z.object(BackupV7DataShape),
 });
 
 export type BackupFileV7Dto = z.infer<typeof BackupFileV7Schema>;
+
+export const BackupFileV8Schema = z.object({
+  schemaVersion: z.literal(8),
+  exportedAt: z.string().datetime(),
+  appVersion: BackupAppVersionSchema,
+  data: z.object({
+    ...BackupV7DataShape,
+    catalogOptions: z
+      .array(BackupCatalogOptionSchema)
+      .max(BACKUP_CATALOG_OPTIONS_MAX),
+  }),
+});
+
+export type BackupFileV8Dto = z.infer<typeof BackupFileV8Schema>;
 
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
@@ -458,6 +481,7 @@ export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV5Schema,
   BackupFileV6Schema,
   BackupFileV7Schema,
+  BackupFileV8Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

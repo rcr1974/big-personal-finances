@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
 import {
+  DEFAULT_CATALOG_OPTIONS,
   DEFAULT_SETTINGS,
   SAMPLE_BACKUP,
   VALID_PREVIEW,
@@ -74,6 +75,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
     let currentSettings = DEFAULT_SETTINGS;
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/export") {
         currentSettings = {
           ...DEFAULT_SETTINGS,
@@ -108,6 +112,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
   it("BackupCard detecta JSON corrupto localmente sin llamar al servidor y muestra errores de preview inválido manteniendo Restaurar copia deshabilitado", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(INVALID_PREVIEW);
       }
@@ -162,6 +169,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(VALID_PREVIEW);
       }
@@ -237,6 +247,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(VALID_PREVIEW);
       }
@@ -287,6 +300,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
 
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/export") {
         return createJsonResponse(
           {
@@ -367,6 +383,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
   it("BackupCard muestra aviso de retrocompatibilidad cuando previsualiza una copia schemaVersion 1 y permite restaurar", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(VALID_V1_PREVIEW);
       }
@@ -402,6 +421,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
   it("BackupCard muestra aviso de retrocompatibilidad cuando previsualiza una copia schemaVersion 2 y permite restaurar", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(VALID_V2_PREVIEW);
       }
@@ -434,6 +456,9 @@ describe("SettingsPage (BackupCard: export, preview, import y retrocompatibilida
   it("BackupCard muestra aviso de retrocompatibilidad cuando previsualiza una copia schemaVersion 3 y permite restaurar", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/backup/preview") {
         return createJsonResponse(VALID_V3_PREVIEW);
       }

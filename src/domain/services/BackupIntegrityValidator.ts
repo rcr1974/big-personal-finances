@@ -4,6 +4,10 @@ import {
   validateMonthlyFlows,
 } from "./backup-validation/accounts-flows.validator";
 import { validateBucketsSection } from "./backup-validation/buckets.validator";
+import {
+  resolveAllowedCatalogTypes,
+  validateCatalogTypeReferences,
+} from "./backup-validation/catalog-options.validator";
 import { validateEnrichmentSection } from "./backup-validation/enrichment.validator";
 import { validateV5YahooTickers } from "./backup-validation/field-validators";
 import { validateAnalysisInstrumentsSection } from "./backup-validation/instruments.validator";
@@ -16,7 +20,7 @@ import {
 import { validateStressTestSection } from "./backup-validation/stress-test.validator";
 import { validateWatchlistSection } from "./backup-validation/watchlist.validator";
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8]);
 
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
@@ -24,10 +28,13 @@ export class BackupIntegrityValidator {
 
     if (!SUPPORTED_SCHEMA_VERSIONS.has(backup.schemaVersion)) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6 o 7.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7 u 8.`,
       );
       return errors;
     }
+
+    const allowedCatalogTypes = resolveAllowedCatalogTypes(errors, backup);
+    validateCatalogTypeReferences(errors, backup, allowedCatalogTypes);
 
     const { data } = backup;
 

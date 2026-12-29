@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CreateVehicleInput,
   VehicleDto,
@@ -303,5 +304,100 @@ describe("VehicleDrawer", () => {
     ).toBeInTheDocument();
     expect(yahooInput).toHaveAttribute("aria-invalid", "true");
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("muestra tipos personalizados del catálogo y preserva un tipo oculto como '(Oculto)' al editar", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+    const customCatalog: ListCatalogOptionsResponseDto = {
+      accountTypes: [],
+      vehicleTypes: [
+        {
+          id: "00000000-0000-4000-8000-000000000101",
+          catalogType: "vehicle_type",
+          key: "fund_portfolio",
+          label: "Cartera de fondos",
+          shortLabel: "Cartera",
+          sortOrder: 0,
+          isSystem: true,
+          isActive: true,
+          usageCount: 1,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000102",
+          catalogType: "vehicle_type",
+          key: "roboadvisor",
+          label: "Roboadvisor",
+          shortLabel: "Robo",
+          sortOrder: 1,
+          isSystem: false,
+          isActive: true,
+          usageCount: 0,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000103",
+          catalogType: "vehicle_type",
+          key: "legacy_plan",
+          label: "Plan Antiguo",
+          shortLabel: "Antiguo",
+          sortOrder: 2,
+          isSystem: false,
+          isActive: false,
+          usageCount: 1,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    };
+
+    const legacyVehicle: VehicleDto = {
+      id: "11111111-1111-4111-8111-111111111999",
+      name: "Plan Histórico",
+      isinOrTicker: null,
+      yahooTicker: null,
+      type: "legacy_plan",
+      institution: "Banco Local",
+      initialValueCents: 100000,
+      currentValueCents: 100000,
+      startMonth: "2026-01",
+      infoUnits: null,
+      infoUnitPriceCents: null,
+      infoUpdatedAt: null,
+      bucketKey: null,
+      kidRiskLevel: null,
+      archivedAt: null,
+      hasHistory: false,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    render(
+      <VehicleDrawer
+        open={true}
+        onOpenChange={vi.fn()}
+        vehicle={legacyVehicle}
+        catalogOptions={customCatalog}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("Tipo de vehículo"));
+    expect(
+      await screen.findByRole("option", { name: "Plan Antiguo (Oculto)" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Roboadvisor" }));
+
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "roboadvisor" }),
+    );
   });
 });

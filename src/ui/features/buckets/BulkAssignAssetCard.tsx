@@ -2,6 +2,7 @@ import type {
   BucketAssetItemDto,
   KidRiskLevel,
 } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { PatrimonialBucket } from "@/shared/contracts/enums.contract";
 import {
   formatCentsToEur,
@@ -24,6 +25,7 @@ const UNASSIGNED_BUCKET_VALUE = "__none__";
 
 export interface BulkAssignAssetCardProps {
   asset: BucketAssetItemDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   compositeKey: string;
   current: AssetDraft;
   isSubmitting: boolean;
@@ -33,6 +35,7 @@ export interface BulkAssignAssetCardProps {
 
 export function BulkAssignAssetCard({
   asset,
+  catalogOptions,
   compositeKey,
   current,
   isSubmitting,
@@ -57,7 +60,11 @@ export function BulkAssignAssetCard({
               {asset.name}
             </p>
             <Badge variant="neutral">
-              {formatBucketAssetType(asset.assetKind, asset.assetType)}
+              {formatBucketAssetType(
+                asset.assetKind,
+                asset.assetType,
+                catalogOptions,
+              )}
             </Badge>
             {isUnassigned && <Badge variant="warning">Sin asignar</Badge>}
           </div>

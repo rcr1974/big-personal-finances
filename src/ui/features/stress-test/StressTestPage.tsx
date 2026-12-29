@@ -5,6 +5,7 @@ import type {
   StressTestEpisodeDto,
   StressTestVehicleImpactDto,
 } from "@/shared/contracts/stress-test.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { TableSkeleton } from "@/ui/components/TableSkeleton";
@@ -70,6 +71,7 @@ function StressTestLoadingSkeleton() {
 
 export function StressTestPage() {
   const navigate = useNavigate();
+  const catalogQuery = useCatalogOptions();
   const ctrl = useStressTestController();
   const { data, isLoading, isError, error, refetch } = ctrl.query;
   const [configuringVehicleId, setConfiguringVehicleId] = useState<
@@ -173,6 +175,7 @@ export function StressTestPage() {
               </div>
               <SensitivityVehiclesTable
                 vehicles={ctrl.filteredVehicles}
+                catalogOptions={catalogQuery.data}
                 hasUnassignedVehicles={hasUnassignedVehicles}
                 bucketFilter={ctrl.bucketFilter}
                 sourceFilter={ctrl.sourceFilter}
@@ -193,6 +196,7 @@ export function StressTestPage() {
                 crisisReplay={data.crisisReplay}
                 episodes={data.episodes}
                 runway={data.runway}
+                catalogOptions={catalogQuery.data}
                 selectedCrisisId={ctrl.selectedCrisisId}
                 excludedZeroValueVehiclesCount={data.excludedZeroValueVehiclesCount}
                 onSelectCrisis={ctrl.setSelectedCrisisId}
@@ -207,6 +211,7 @@ export function StressTestPage() {
             open={configuringVehicle !== null}
             vehicle={configuringVehicle}
             proxyCatalog={data.proxyCatalog}
+            catalogOptions={catalogQuery.data}
             onOpenChange={(open) => {
               if (!open) {
                 setConfiguringVehicleId(null);

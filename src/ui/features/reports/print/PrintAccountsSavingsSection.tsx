@@ -6,12 +6,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { MonthlyFlowHistoryPointDto } from "@/shared/contracts/monthly-flows.contract";
 import type { ExecutiveAccountsSectionDto } from "@/shared/contracts/reports.contract";
 import {
-  ACCOUNT_TYPE_LABELS,
   formatCentsCompactEur,
   formatCentsToEur,
+  getAccountTypeLabel,
 } from "@/shared/formatters";
 import {
   formatChartMonthTick,
@@ -22,6 +23,7 @@ export interface PrintAccountsSavingsSectionProps {
   readonly accounts: ExecutiveAccountsSectionDto;
   readonly savingsSeries: readonly MonthlyFlowHistoryPointDto[];
   readonly accountBucketLabels: ReadonlyMap<string, string>;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
 function PrintSavingsComposedChart({
@@ -99,9 +101,11 @@ function PrintSavingsComposedChart({
 function PrintAccountsTable({
   accounts,
   accountBucketLabels,
+  catalogOptions,
 }: {
   readonly accounts: ExecutiveAccountsSectionDto;
   readonly accountBucketLabels: ReadonlyMap<string, string>;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }) {
   if (accounts.rows.length === 0) {
     return (
@@ -135,7 +139,7 @@ function PrintAccountsTable({
                 {row.institution}
               </td>
               <td className="py-2 px-2 text-ink-secondary">
-                {ACCOUNT_TYPE_LABELS[row.type]}
+                {getAccountTypeLabel(row.type, catalogOptions)}
               </td>
               <td className="py-2 px-2 text-ink-secondary">
                 {accountBucketLabels.get(row.accountId) ?? "—"}
@@ -177,6 +181,7 @@ export function PrintAccountsSavingsSection({
   accounts,
   savingsSeries,
   accountBucketLabels,
+  catalogOptions,
 }: PrintAccountsSavingsSectionProps) {
   const archivedNote =
     accounts.archivedInPeriodCount === 1
@@ -215,6 +220,7 @@ export function PrintAccountsSavingsSection({
       <PrintAccountsTable
         accounts={accounts}
         accountBucketLabels={accountBucketLabels}
+        catalogOptions={catalogOptions}
       />
 
       {accounts.archivedInPeriodCount > 0 && (

@@ -2,9 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Calendar, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { GetDashboardSnapshotResponseDto } from "@/shared/contracts/dashboard.contract";
 import type { ChartRange } from "@/shared/contracts/monthly-flows.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { dashboardKeys, useDashboardSnapshot } from "@/ui/api/dashboard.api";
 import { TransactionDrawer } from "@/ui/components/domain/TransactionDrawer";
 import { EmptyState } from "@/ui/components/EmptyState";
@@ -41,11 +43,13 @@ function DashboardEmptyCard({ onGoToAccounts }: { onGoToAccounts: () => void }) 
 
 function DashboardSnapshotContent({
   snapshot,
+  catalogOptions,
   range,
   isLoading,
   onRangeChange,
 }: {
   snapshot: GetDashboardSnapshotResponseDto | undefined;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
   range: ChartRange;
   isLoading: boolean;
   onRangeChange: (nextRange: ChartRange) => void;
@@ -91,6 +95,7 @@ function DashboardSnapshotContent({
         />
         <AccountsSummaryCard
           accounts={snapshot?.accountsSummary ?? []}
+          catalogOptions={catalogOptions}
           isLoading={isLoading}
         />
       </div>
@@ -106,6 +111,7 @@ export function DashboardPage() {
   const [txDrawerOpen, setTxDrawerOpen] = useState(false);
 
   const dashboardQuery = useDashboardSnapshot(range);
+  const catalogQuery = useCatalogOptions();
   const snapshot = dashboardQuery.data;
 
   const isLoading = dashboardQuery.isLoading;
@@ -177,6 +183,7 @@ export function DashboardPage() {
         errorMessage === null && (
           <DashboardSnapshotContent
             snapshot={snapshot}
+            catalogOptions={catalogQuery.data}
             range={range}
             isLoading={isLoading}
             onRangeChange={setRange}

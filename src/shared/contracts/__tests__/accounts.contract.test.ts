@@ -78,15 +78,24 @@ describe("accounts.contract — esquemas Zod", () => {
       expect(decimalCents.success).toBe(false);
     });
 
-    it("rechaza tipo de cuenta fuera del enum AccountType", () => {
-      const badType = CreateAccountInputSchema.safeParse({
+    it("rechaza claves de tipo de cuenta reservadas o con formato inválido", () => {
+      const reservedType = CreateAccountInputSchema.safeParse({
         name: "Cuenta",
         institution: "BBVA",
-        type: "crypto",
+        type: "liquidity",
         initialBalanceCents: 0,
         startMonth: "2026-01",
       });
-      expect(badType.success).toBe(false);
+      expect(reservedType.success).toBe(false);
+
+      const invalidFormat = CreateAccountInputSchema.safeParse({
+        name: "Cuenta",
+        institution: "BBVA",
+        type: "Tipo-Invalido!",
+        initialBalanceCents: 0,
+        startMonth: "2026-01",
+      });
+      expect(invalidFormat.success).toBe(false);
     });
 
     it("acepta bucketKey y kidRiskLevel opcionales/nullable y rechaza valores inválidos", () => {

@@ -33,6 +33,7 @@ export interface BuildGoalsSheetInput {
   readonly valuationsUpToAsOf: readonly Valuation[];
   readonly transactionsUpToAsOf: readonly CapitalTransaction[];
   readonly asOfMonth: YearMonth;
+  readonly vehicleTypeLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 const GOALS_COLUMNS: readonly SpreadsheetColumn[] = [
@@ -90,6 +91,9 @@ export function buildGoalsSheet(input: BuildGoalsSheetInput): SpreadsheetSheet {
       valuations: input.valuationsUpToAsOf,
       transactions: input.transactionsUpToAsOf,
       currentYearMonth: cutoffMonth,
+      ...(input.vehicleTypeLabels !== undefined
+        ? { vehicleTypeLabels: input.vehicleTypeLabels }
+        : {}),
     });
 
     const sortedDtos = [...evaluated.goals].sort((a, b) => {

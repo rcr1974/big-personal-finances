@@ -85,6 +85,7 @@ export type VehicleFormValues = z.infer<typeof VehicleFormSchema>;
 
 export function getVehicleFormDefaults(
   vehicle: VehicleDto | null | undefined,
+  defaultType = "fund",
 ): VehicleFormValues {
   if (vehicle !== null && vehicle !== undefined) {
     return {
@@ -106,7 +107,7 @@ export function getVehicleFormDefaults(
     name: "",
     isinOrTicker: "",
     yahooTicker: "",
-    type: "fund",
+    type: defaultType,
     institution: "",
     initialValueCents: 0,
     startMonth: getCurrentYearMonth(),

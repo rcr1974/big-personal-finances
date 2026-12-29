@@ -1,5 +1,7 @@
 import { Bookmark, CloudDownload, Plus, Upload } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { useWatchlistQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
@@ -23,9 +25,11 @@ import { WatchlistDrawersHost } from "@/ui/features/watchlist/WatchlistDrawersHo
 function WatchlistAnnualContent({
   data,
   actions,
+  catalogOptions,
 }: {
   readonly data: ReturnType<typeof useWatchlistComparisonData>;
   readonly actions: WatchlistPageActionsController;
+  readonly catalogOptions: ListCatalogOptionsResponseDto | undefined;
 }) {
   const navigate = useNavigate();
 
@@ -77,6 +81,7 @@ function WatchlistAnnualContent({
       <ComparisonExcelTable
         years={data.years}
         rows={data.filteredTableRows}
+        catalogOptions={catalogOptions}
         isLoading={data.isInitialLoading}
         title="Rentabilidades anuales por instrumento"
         subtitle="Haz clic en cualquier celda de año para editar · Clic en el nombre para ver la ficha completa y el detalle mensual"
@@ -171,6 +176,7 @@ function WatchlistPageHeader({
 }
 
 export function WatchlistPage() {
+  const catalogQuery = useCatalogOptions();
   const data = useWatchlistComparisonData();
   const actions = useWatchlistPageActions({
     allRows: data.allRows,
@@ -230,6 +236,7 @@ export function WatchlistPage() {
         <WatchlistCatalogFiltersRow
           selectedType={data.selectedType}
           onSelectType={data.setSelectedType}
+          catalogOptions={catalogQuery.data}
           availableTags={data.availableTags}
           selectedTag={data.selectedTag}
           onToggleTag={data.handleToggleTag}
@@ -304,13 +311,18 @@ export function WatchlistPage() {
           }
         />
       ) : (
-        <WatchlistAnnualContent data={data} actions={actions} />
+        <WatchlistAnnualContent
+          data={data}
+          actions={actions}
+          catalogOptions={catalogQuery.data}
+        />
       )}
 
       <WatchlistDrawersHost
         actions={actions}
         allInstruments={data.allInstruments}
         availableTags={data.availableTags}
+        catalogOptions={catalogQuery.data}
       />
     </div>
   );

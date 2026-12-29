@@ -5,6 +5,7 @@ import {
   type UseFormRegister,
 } from "react-hook-form";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
+import type { CatalogOptionDto } from "@/shared/contracts/catalog-options.contract";
 import {
   type GoalScope,
   GoalScopeSchema,
@@ -53,6 +54,7 @@ export interface GoalModalProps {
   goal?: GoalDto | null;
   accounts: readonly AccountDto[];
   vehicles: readonly VehicleDto[];
+  vehicleTypes?: readonly CatalogOptionDto[] | undefined;
   accountsError?: string | null;
   vehiclesError?: string | null;
   onRetryAccounts?: () => void;
@@ -316,6 +318,7 @@ export function GoalModal({
   goal = null,
   accounts,
   vehicles,
+  vehicleTypes,
   accountsError = null,
   vehiclesError = null,
   onRetryAccounts,
@@ -332,6 +335,7 @@ export function GoalModal({
     goal,
     accounts,
     vehicles,
+    vehicleTypes,
     onSubmit,
     isSubmitting,
   });

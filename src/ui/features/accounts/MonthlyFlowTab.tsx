@@ -1,6 +1,7 @@
 import { CalendarRange } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   ChartRange,
   MonthlyFlowRowDto,
@@ -53,11 +54,13 @@ function getSavingsRateVariant(
 
 export interface MonthlyFlowTabProps {
   initialYearMonth?: string;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   onGoToCatalog: () => void;
 }
 
 export function MonthlyFlowTab({
   initialYearMonth,
+  catalogOptions,
   onGoToCatalog,
 }: MonthlyFlowTabProps) {
   const [yearMonth, setYearMonth] = useState<string>(
@@ -216,6 +219,7 @@ export function MonthlyFlowTab({
                 <MonthlyFlowAccountRow
                   key={row.accountId}
                   row={row}
+                  catalogOptions={catalogOptions}
                   savingKey={savingKey}
                   onSaveFlow={saveRowFlow}
                 />

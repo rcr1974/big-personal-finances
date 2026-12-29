@@ -6,6 +6,7 @@ import {
   useForm,
 } from "react-hook-form";
 import { z } from "zod";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import {
   type UpsertAnnualReturnsByYearInput,
   UpsertAnnualReturnsByYearInputSchema,
@@ -96,6 +97,7 @@ function buildAddYearBatchPayload(
 
 interface AddYearBatchInstrumentRowProps {
   instrument: HistoricalInstrumentLike;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   index: number;
   rowError: string | undefined;
   register: UseFormRegister<AddYearBatchFormValues>;
@@ -103,6 +105,7 @@ interface AddYearBatchInstrumentRowProps {
 
 function AddYearBatchInstrumentRow({
   instrument,
+  catalogOptions,
   index,
   rowError,
   register,
@@ -121,7 +124,7 @@ function AddYearBatchInstrumentRow({
               variant={instrument.isBenchmark ? "brand" : "neutral"}
               className="shrink-0"
             >
-              {getInstrumentBadgeLabel(instrument)}
+              {getInstrumentBadgeLabel(instrument, catalogOptions)}
             </Badge>
           </div>
           {identifierText !== null && (
@@ -163,6 +166,7 @@ export interface AddYearBatchDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   instruments: readonly HistoricalInstrumentLike[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   existingYears?: readonly number[];
   defaultYear: number;
   onSubmit: (input: UpsertAnnualReturnsByYearInput) => Promise<void> | void;
@@ -174,6 +178,7 @@ export function AddYearBatchDrawer({
   open,
   onOpenChange,
   instruments,
+  catalogOptions,
   existingYears = [],
   defaultYear,
   onSubmit,
@@ -340,6 +345,7 @@ export function AddYearBatchDrawer({
                 <AddYearBatchInstrumentRow
                   key={field.id}
                   instrument={instrument}
+                  catalogOptions={catalogOptions}
                   index={index}
                   rowError={errors.rows?.[index]?.returnInput?.message}
                   register={register}

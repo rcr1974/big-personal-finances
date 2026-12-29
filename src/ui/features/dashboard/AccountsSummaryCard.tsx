@@ -1,7 +1,8 @@
 import { ArrowRight, Landmark } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { DashboardAccountSummaryDto } from "@/shared/contracts/dashboard.contract";
-import { formatCentsToEur } from "@/shared/formatters";
+import { formatCentsToEur, getAccountTypeLabel } from "@/shared/formatters";
 import {
   DataTable,
   DataTableBody,
@@ -14,16 +15,17 @@ import {
 import { EmptyState } from "@/ui/components/EmptyState";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
-import { ACCOUNT_TYPE_LABELS } from "@/ui/features/dashboard/utils";
 import { cn } from "@/ui/lib/utils";
 
 export interface AccountsSummaryCardProps {
   accounts: readonly DashboardAccountSummaryDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isLoading: boolean;
 }
 
 export function AccountsSummaryCard({
   accounts,
+  catalogOptions,
   isLoading,
 }: AccountsSummaryCardProps) {
   return (
@@ -73,7 +75,8 @@ export function AccountsSummaryCard({
                     {account.name}
                   </p>
                   <p className="truncate text-xs text-ink-muted">
-                    {account.institution} · {ACCOUNT_TYPE_LABELS[account.type]}
+                    {account.institution} ·{" "}
+                    {getAccountTypeLabel(account.type, catalogOptions)}
                   </p>
                 </div>
               </DataTableCell>

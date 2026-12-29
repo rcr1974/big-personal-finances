@@ -1,5 +1,6 @@
 import { Plus, SearchX } from "lucide-react";
 import { useMemo } from "react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import {
   DataTable,
   DataTableBody,
@@ -20,6 +21,7 @@ export interface ComparisonExcelTableProps<
 > {
   years: readonly number[];
   rows: readonly HistoricalComparisonRowLike<TInstrument>[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isLoading: boolean;
   title?: string;
   subtitle?: string;
@@ -57,6 +59,7 @@ export function ComparisonExcelTable<
 >({
   years,
   rows,
+  catalogOptions,
   isLoading,
   title = "Rentabilidades anuales por instrumento",
   subtitle = "Haz clic en cualquier celda de año para editar · Clic en el nombre para ver el detalle mensual",
@@ -174,6 +177,7 @@ export function ComparisonExcelTable<
             <ComparisonExcelRow
               key={row.instrument.id}
               row={row}
+              catalogOptions={catalogOptions}
               yearsDescending={yearsDescending}
               detailPath={getInstrumentDetailPath?.(row.instrument) ?? null}
               viewDetailLabel={viewDetailLabel}

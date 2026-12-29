@@ -1,9 +1,11 @@
 import { ArrowLeft, FileText, Printer } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   ExecutiveReportBlockKey,
   ExecutiveReportResponseDto,
 } from "@/shared/contracts/reports.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { useExecutiveReport } from "@/ui/api/reports.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
@@ -52,9 +54,14 @@ function PrintLoadingSkeleton() {
 interface PrintDocumentSheetProps {
   readonly data: ExecutiveReportResponseDto;
   readonly blocks: readonly ExecutiveReportBlockKey[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
-function PrintDocumentSheet({ data, blocks }: PrintDocumentSheetProps) {
+function PrintDocumentSheet({
+  data,
+  blocks,
+  catalogOptions,
+}: PrintDocumentSheetProps) {
   const activeBlocks = new Set(blocks);
   const accountBucketLabels = buildAccountBucketLabelMap(data.buckets);
   const periodLabel = formatPeriodRangeLong(
@@ -83,10 +90,14 @@ function PrintDocumentSheet({ data, blocks }: PrintDocumentSheetProps) {
           accounts={data.accounts}
           savingsSeries={data.savingsSeries}
           accountBucketLabels={accountBucketLabels}
+          catalogOptions={catalogOptions}
         />
       )}
       {activeBlocks.has("vehicles") && (
-        <PrintVehiclesSection vehicles={data.vehicles} />
+        <PrintVehiclesSection
+          vehicles={data.vehicles}
+          catalogOptions={catalogOptions}
+        />
       )}
       {activeBlocks.has("goals") && <PrintGoalsSection goals={data.goals} />}
 
@@ -109,6 +120,7 @@ export function ExecutivePrintPage() {
       : null;
   const { data, isLoading, isError, error, refetch } =
     useExecutiveReport(queryInput);
+  const catalogQuery = useCatalogOptions({ enabled: parsed !== null });
 
   const periodLabel =
     parsed !== null
@@ -187,7 +199,11 @@ export function ExecutivePrintPage() {
             />
           </div>
         ) : (
-          <PrintDocumentSheet data={data} blocks={parsed.blocks} />
+          <PrintDocumentSheet
+            data={data}
+            blocks={parsed.blocks}
+            catalogOptions={catalogQuery.data}
+          />
         )}
       </main>
     </div>

@@ -28,6 +28,7 @@ export const GOAL_STATUS_CONFIG: Readonly<
 
 const ASSET_TYPE_COLORS: Readonly<Record<string, string>> = {
   fund: "var(--color-brand)",
+  fund_portfolio: "var(--color-series-4)",
   etf: "var(--color-action)",
   liquidity: "var(--color-positive)",
   pension_plan: "var(--color-warning)",

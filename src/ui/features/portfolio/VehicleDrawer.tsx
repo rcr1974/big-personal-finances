@@ -1,10 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CreateVehicleInput,
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
+import { getSelectableCatalogOptions } from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
@@ -25,6 +27,7 @@ export interface VehicleDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   vehicle?: VehicleDto | null;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   onSubmit: (values: CreateVehicleInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -34,12 +37,24 @@ export function VehicleDrawer({
   open,
   onOpenChange,
   vehicle = null,
+  catalogOptions,
   onSubmit,
   isSubmitting = false,
   submitError = null,
 }: VehicleDrawerProps) {
   const isEditing = vehicle !== null;
   const [infoSectionOpen, setInfoSectionOpen] = useState(true);
+
+  const vehicleTypeOptions = useMemo(
+    () =>
+      getSelectableCatalogOptions(
+        "vehicle_type",
+        catalogOptions?.vehicleTypes,
+        vehicle?.type,
+      ),
+    [catalogOptions?.vehicleTypes, vehicle?.type],
+  );
+  const defaultVehicleType = vehicleTypeOptions[0]?.value ?? "fund";
 
   const {
     register,
@@ -51,15 +66,15 @@ export function VehicleDrawer({
     formState: { errors },
   } = useForm<VehicleFormValues>({
     resolver: zodResolver(VehicleFormSchema),
-    defaultValues: getVehicleFormDefaults(vehicle),
+    defaultValues: getVehicleFormDefaults(vehicle, defaultVehicleType),
   });
 
   useEffect(() => {
     if (open) {
-      reset(getVehicleFormDefaults(vehicle));
+      reset(getVehicleFormDefaults(vehicle, defaultVehicleType));
       setInfoSectionOpen(true);
     }
-  }, [open, vehicle, reset]);
+  }, [open, vehicle, defaultVehicleType, reset]);
 
   const computedInformativeCents = computeInformativeTotalCents(
     watch("infoUnitsInput"),
@@ -133,6 +148,7 @@ export function VehicleDrawer({
           register={register}
           control={control}
           errors={errors}
+          vehicleTypeOptions={vehicleTypeOptions}
           onSelectYahooTicker={(symbol) =>
             setValue("yahooTicker", symbol, {
               shouldValidate: true,

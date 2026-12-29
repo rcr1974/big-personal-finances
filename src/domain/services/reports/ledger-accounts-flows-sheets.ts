@@ -10,8 +10,8 @@ import { BalanceCalculator } from "@/domain/services/BalanceCalculator";
 import { Money } from "@/domain/value-objects/Money";
 import type { YearMonth } from "@/domain/value-objects/YearMonth";
 import type { GetMonthlyFlowsResponseDto } from "@/shared/contracts/monthly-flows.contract";
+import { resolveAccountTypeLabel } from "@/shared/formatters";
 import {
-  ACCOUNT_TYPE_LABELS,
   boolCell,
   centsCell,
   dateCell,
@@ -29,6 +29,7 @@ export interface BuildAccountsSheetInput {
   readonly transactionsUpToAsOf: readonly CapitalTransaction[];
   readonly balancesByMonth: ReadonlyMap<string, GetMonthlyFlowsResponseDto>;
   readonly asOfMonth: YearMonth;
+  readonly accountTypeLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface BuildMonthlyFlowsSheetInput {
@@ -133,7 +134,9 @@ export function buildAccountsSheet(
           strCell(account.id),
           strCell(account.name),
           strCell(account.institution),
-          strCell(ACCOUNT_TYPE_LABELS[account.type]),
+          strCell(
+            resolveAccountTypeLabel(account.type, input.accountTypeLabels),
+          ),
           strCell(formatBucketLabel(account.bucketKey)),
           intCell(account.kidRiskLevel),
           strCell(account.startMonth),

@@ -5,6 +5,8 @@ import {
   Upload,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { useInstrumentQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
@@ -27,9 +29,11 @@ import {
 function AnalysisAnnualContent({
   data,
   actions,
+  catalogOptions,
 }: {
   readonly data: ReturnType<typeof useAnalysisComparisonData>;
   readonly actions: AnalysisPageActionsController;
+  readonly catalogOptions: ListCatalogOptionsResponseDto | undefined;
 }) {
   const navigate = useNavigate();
 
@@ -81,6 +85,7 @@ function AnalysisAnnualContent({
       <ComparisonExcelTable
         years={data.years}
         rows={data.filteredTableRows}
+        catalogOptions={catalogOptions}
         isLoading={data.isInitialLoading}
         searchQuery={data.filters.searchQuery}
         onClearSearch={() => data.filters.setSearchQuery("")}
@@ -111,6 +116,7 @@ function AnalysisAnnualContent({
 }
 
 export function AnalysisPage() {
+  const catalogQuery = useCatalogOptions();
   const data = useAnalysisComparisonData();
   const actions = useAnalysisPageActions({
     allRows: data.allRows,
@@ -249,13 +255,18 @@ export function AnalysisPage() {
           }
         />
       ) : (
-        <AnalysisAnnualContent data={data} actions={actions} />
+        <AnalysisAnnualContent
+          data={data}
+          actions={actions}
+          catalogOptions={catalogQuery.data}
+        />
       )}
 
       <AnalysisDrawersHost
         actions={actions}
         allInstruments={data.allInstruments}
         usedVehicleIds={data.usedVehicleIds}
+        catalogOptions={catalogQuery.data}
       />
     </div>
   );

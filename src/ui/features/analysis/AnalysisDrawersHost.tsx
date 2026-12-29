@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBatchDrawer";
@@ -12,12 +13,14 @@ export interface AnalysisDrawersHostProps {
   readonly actions: AnalysisPageActionsController;
   readonly allInstruments: readonly AnalysisInstrumentDto[];
   readonly usedVehicleIds: readonly string[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
 export function AnalysisDrawersHost({
   actions,
   allInstruments,
   usedVehicleIds,
+  catalogOptions,
 }: AnalysisDrawersHostProps) {
   const { overlays } = actions;
 
@@ -34,6 +37,7 @@ export function AnalysisDrawersHost({
         }}
         instrument={overlays.editingInstrument}
         usedVehicleIds={usedVehicleIds}
+        catalogOptions={catalogOptions}
         onSubmit={actions.handleSubmitInstrument}
         isSubmitting={actions.isFormSubmitting}
         submitError={overlays.instrumentSubmitError}
@@ -100,6 +104,7 @@ export function AnalysisDrawersHost({
           }
         }}
         instruments={allInstruments}
+        catalogOptions={catalogOptions}
         existingYears={actions.batchExistingYears}
         defaultYear={actions.defaultBatchYear}
         onSubmit={actions.handleSubmitBatchYear}

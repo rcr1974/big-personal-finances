@@ -1,3 +1,4 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
 import { formatCentsToEur } from "@/shared/formatters";
 import {
@@ -28,6 +29,7 @@ import {
 
 export interface SensitivityVehiclesTableProps {
   readonly vehicles: readonly StressTestVehicleImpactDto[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly hasUnassignedVehicles: boolean;
   readonly bucketFilter: StressBucketFilter;
   readonly sourceFilter: StressSourceFilter;
@@ -44,6 +46,7 @@ export interface SensitivityVehiclesTableProps {
 
 export function SensitivityVehiclesTable({
   vehicles,
+  catalogOptions,
   hasUnassignedVehicles,
   bucketFilter,
   sourceFilter,
@@ -137,6 +140,7 @@ export function SensitivityVehiclesTable({
               <SensitivityVehicleRow
                 key={vehicle.vehicleId}
                 vehicle={vehicle}
+                catalogOptions={catalogOptions}
                 onConfigureVehicle={onConfigureVehicle}
               />
             ))

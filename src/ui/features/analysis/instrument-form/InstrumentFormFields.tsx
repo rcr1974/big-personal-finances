@@ -6,6 +6,10 @@ import {
   useWatch,
 } from "react-hook-form";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
+import {
+  type CatalogSelectOption,
+  getSelectableCatalogOptions,
+} from "@/shared/formatters";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Input } from "@/ui/components/ui/input";
@@ -21,7 +25,6 @@ import {
   type InstrumentFormMode,
   type InstrumentFormValues,
   NO_LINKED_VEHICLE,
-  VEHICLE_INSTRUMENT_TYPE_OPTIONS,
 } from "@/ui/features/analysis/instrument-form/instrument-form.schema";
 import { cn } from "@/ui/lib/utils";
 
@@ -242,14 +245,19 @@ export function InstrumentMetadataFields({
   register,
   control,
   errors,
+  vehicleTypeOptions,
   onSelectYahooTicker,
 }: {
   isIndexMode: boolean;
   register: UseFormRegister<InstrumentFormValues>;
   control: Control<InstrumentFormValues>;
   errors: FieldErrors<InstrumentFormValues>;
+  vehicleTypeOptions?: readonly CatalogSelectOption[];
   onSelectYahooTicker: (symbol: string) => void;
 }) {
+  const options =
+    vehicleTypeOptions ?? getSelectableCatalogOptions("vehicle_type", undefined);
+
   return (
     <>
       <div className="space-y-1.5">
@@ -314,7 +322,7 @@ export function InstrumentMetadataFields({
                   <SelectValue placeholder="Selecciona un tipo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {VEHICLE_INSTRUMENT_TYPE_OPTIONS.map((option) => (
+                  {options.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>

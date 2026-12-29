@@ -1,3 +1,4 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { StressTestEstimationMode } from "@/shared/contracts/enums.contract";
 import type {
   StressTestProxyDefinitionDto,
@@ -40,6 +41,7 @@ export interface StressTestAssumptionDrawerProps {
   readonly open: boolean;
   readonly vehicle: StressTestVehicleImpactDto | null;
   readonly proxyCatalog: readonly StressTestProxyDefinitionDto[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -47,6 +49,7 @@ export function StressTestAssumptionDrawer({
   open,
   vehicle,
   proxyCatalog,
+  catalogOptions,
   onOpenChange,
 }: StressTestAssumptionDrawerProps) {
   const form = useStressTestAssumptionForm({
@@ -99,7 +102,10 @@ export function StressTestAssumptionDrawer({
       }
     >
       <div className="space-y-5">
-        <AssumptionDiagnosticsCard vehicle={vehicle} />
+        <AssumptionDiagnosticsCard
+          vehicle={vehicle}
+          catalogOptions={catalogOptions}
+        />
 
         <fieldset className="space-y-2.5">
           <legend className="text-[13px] font-semibold text-ink-primary">

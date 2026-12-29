@@ -7,6 +7,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
 import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
@@ -22,6 +23,7 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 
 export interface InstrumentDetailHeaderProps {
   instrument: AnalysisInstrumentDto | null;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isInitialLoading: boolean;
   onEditAnnual: () => void;
   onEditMonthly: () => void;
@@ -33,6 +35,7 @@ export interface InstrumentDetailHeaderProps {
 
 export function InstrumentDetailHeader({
   instrument,
+  catalogOptions,
   isInitialLoading,
   onEditAnnual,
   onEditMonthly,
@@ -55,7 +58,7 @@ export function InstrumentDetailHeader({
               {instrument.name}
             </h1>
             <Badge variant={instrument.isBenchmark ? "brand" : "neutral"}>
-              {getInstrumentBadgeLabel(instrument)}
+              {getInstrumentBadgeLabel(instrument, catalogOptions)}
             </Badge>
           </div>
 

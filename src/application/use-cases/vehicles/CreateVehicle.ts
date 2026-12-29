@@ -1,3 +1,8 @@
+import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
+import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
 import { createVehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type { VehicleRepository } from "@/domain/ports/repositories";
@@ -6,15 +11,20 @@ import {
   type CreateVehicleInput,
   type VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
-import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
 
 export class CreateVehicleUseCase {
   private readonly vehicleRepository: VehicleRepository;
   private readonly clock: Clock;
+  private readonly catalogOptionRepository: CatalogOptionSeedRepo | undefined;
 
-  constructor(vehicleRepository: VehicleRepository, clock: Clock) {
+  constructor(
+    vehicleRepository: VehicleRepository,
+    clock: Clock,
+    catalogOptionRepository?: CatalogOptionSeedRepo,
+  ) {
     this.vehicleRepository = vehicleRepository;
     this.clock = clock;
+    this.catalogOptionRepository = catalogOptionRepository;
   }
 
   async execute(
@@ -23,6 +33,14 @@ export class CreateVehicleUseCase {
   ): Promise<VehicleDto> {
     const parsed = CreateVehicleInputSchema.parse(input);
     const nowIso = this.clock.nowIso();
+
+    await assertCatalogKeyAllowed({
+      repo: this.catalogOptionRepository,
+      userId,
+      catalogType: "vehicle_type",
+      key: parsed.type,
+      nowIso,
+    });
 
     const vehicle = createVehicle({
       id: crypto.randomUUID(),

@@ -3,11 +3,45 @@ import type {
   ImportBackupResponseDto,
   PreviewBackupImportResponseDto,
 } from "@/shared/contracts/backup.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   AppSettingsDto,
   LoadDemoDataResponseDto,
   ResetAppDataResponseDto,
 } from "@/shared/contracts/settings.contract";
+
+export const DEFAULT_CATALOG_OPTIONS: ListCatalogOptionsResponseDto = {
+  accountTypes: [
+    {
+      id: "11111111-1111-4111-8111-111111111101",
+      catalogType: "account_type",
+      key: "checking",
+      label: "Corriente",
+      shortLabel: "Corriente",
+      sortOrder: 0,
+      isSystem: true,
+      isActive: true,
+      usageCount: 1,
+      createdAt: "2026-12-19T10:00:00.000Z",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+    },
+  ],
+  vehicleTypes: [
+    {
+      id: "22222222-2222-4222-8222-222222222201",
+      catalogType: "vehicle_type",
+      key: "fund_portfolio",
+      label: "Cartera de fondos",
+      shortLabel: "Cartera",
+      sortOrder: 0,
+      isSystem: true,
+      isActive: true,
+      usageCount: 0,
+      createdAt: "2026-12-19T10:00:00.000Z",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+    },
+  ],
+};
 
 export const DEFAULT_SETTINGS: AppSettingsDto = {
   currency: "EUR",
@@ -69,6 +103,7 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -90,6 +125,7 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   errors: [],
 };
@@ -118,6 +154,7 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -139,6 +176,7 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   errors: [],
 };
@@ -167,6 +205,7 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -188,6 +227,7 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   errors: [],
 };
@@ -216,6 +256,7 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -237,6 +278,7 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   errors: [],
 };
@@ -266,6 +308,7 @@ export const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -295,6 +338,7 @@ export const IMPORT_RESPONSE: ImportBackupResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
 };
 
@@ -320,6 +364,7 @@ export const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     instrumentDividendSnapshots: 0,
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
+    catalogOptions: 0,
   },
 };
 

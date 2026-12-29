@@ -33,14 +33,20 @@ import {
 } from "@/shared/contracts/instruments.contract";
 
 describe("Contratos Zod de análisis de instrumentos (S26)", () => {
-  it("valida los enums cerrados de Spec 12", () => {
-    expect(InstrumentTypeSchema.options).toEqual([
+  it("valida los tipos de instrumento y enums cerrados de Spec 12", () => {
+    for (const validType of [
       "fund",
+      "fund_portfolio",
       "etf",
       "stock",
       "pension_plan",
       "index",
-    ]);
+      "cartera_custom",
+    ]) {
+      expect(InstrumentTypeSchema.safeParse(validType).success).toBe(true);
+    }
+    expect(InstrumentTypeSchema.safeParse("liquidity").success).toBe(false);
+    expect(InstrumentTypeSchema.safeParse("Invalid-Type").success).toBe(false);
     expect(ReturnSourceSchema.options).toEqual([
       "manual",
       "csv",

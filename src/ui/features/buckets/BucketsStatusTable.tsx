@@ -3,6 +3,7 @@ import type {
   BucketRowDto,
   UnassignedBucketSummaryDto,
 } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import { formatCentsToEur, formatKidHundredths } from "@/shared/formatters";
 import {
   DataTable,
@@ -23,6 +24,7 @@ import { cn } from "@/ui/lib/utils";
 export interface BucketsStatusTableProps {
   buckets: readonly BucketRowDto[];
   unassigned: UnassignedBucketSummaryDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   totalPositiveAssetsCents: number;
   weightedKidHundredths: number | null;
   rebalanceRequiredCount: number;
@@ -32,6 +34,7 @@ export interface BucketsStatusTableProps {
 export function BucketsStatusTable({
   buckets,
   unassigned,
+  catalogOptions,
   totalPositiveAssetsCents,
   weightedKidHundredths,
   rebalanceRequiredCount,
@@ -83,6 +86,7 @@ export function BucketsStatusTable({
             <BucketStatusRow
               key={bucket.bucketKey}
               bucket={bucket}
+              catalogOptions={catalogOptions}
               isExpanded={expandedKeys.has(bucket.bucketKey)}
               onToggle={() => toggleRow(bucket.bucketKey)}
             />
@@ -91,6 +95,7 @@ export function BucketsStatusTable({
           {showUnassigned && (
             <UnassignedBucketRow
               unassigned={unassigned}
+              catalogOptions={catalogOptions}
               isExpanded={expandedKeys.has("unassigned")}
               onToggle={() => toggleRow("unassigned")}
             />

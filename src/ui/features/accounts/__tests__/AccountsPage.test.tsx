@@ -222,6 +222,9 @@ describe("AccountsPage", () => {
 
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
       if (url.includes("/api/monthly-flows/history")) {
         return createJsonResponse(EMPTY_HISTORY);
       }

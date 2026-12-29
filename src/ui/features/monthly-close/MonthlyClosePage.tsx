@@ -8,6 +8,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import type { GetMonthlyCloseDraftResponseDto } from "@/shared/contracts/monthly-close.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { MonthNavigator } from "@/ui/components/MonthNavigator";
@@ -246,6 +247,7 @@ function MonthlyCloseFooter({
 
 export function MonthlyClosePage() {
   const navigate = useNavigate();
+  const catalogQuery = useCatalogOptions();
   const wizard = useMonthlyCloseWizard();
   const { draftQuery, draft } = wizard;
 
@@ -328,6 +330,7 @@ export function MonthlyClosePage() {
           {wizard.currentStep === 2 && (
             <Step2AccountFlows
               rows={draft.accountFlows}
+              catalogOptions={catalogQuery.data}
               draftsByAccountId={wizard.flowOverrides}
               disabled={wizard.isBusy}
               onUpdateFlow={wizard.handleUpdateFlow}

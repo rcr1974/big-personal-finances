@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { AddYearBatchDrawer } from "@/ui/components/domain/historical/AddYearBatchDrawer";
@@ -13,12 +14,14 @@ export interface WatchlistDrawersHostProps {
   readonly actions: WatchlistPageActionsController;
   readonly allInstruments: readonly WatchlistInstrumentDto[];
   readonly availableTags: readonly string[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
 }
 
 export function WatchlistDrawersHost({
   actions,
   allInstruments,
   availableTags,
+  catalogOptions,
 }: WatchlistDrawersHostProps) {
   const { overlays } = actions;
 
@@ -36,6 +39,7 @@ export function WatchlistDrawersHost({
         instrument={overlays.editingInstrument}
         benchmarkOptions={actions.benchmarkOptions}
         availableTags={availableTags}
+        catalogOptions={catalogOptions}
         onSubmit={actions.handleSubmitInstrument}
         isSubmitting={actions.isFormSubmitting}
         submitError={overlays.formSubmitError}
@@ -112,6 +116,7 @@ export function WatchlistDrawersHost({
           }
         }}
         instruments={allInstruments}
+        catalogOptions={catalogOptions}
         existingYears={actions.batchExistingYears}
         defaultYear={actions.defaultBatchYear}
         onSubmit={actions.handleSubmitBatchYear}

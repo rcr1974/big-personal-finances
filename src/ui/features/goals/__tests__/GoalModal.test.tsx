@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
+import type { CatalogOptionDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CreateGoalInput,
   GoalDto,
@@ -427,5 +428,81 @@ describe("GoalModal", () => {
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(onRetryAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("muestra tipos de vehículo personalizados y preserva tipos ocultos seleccionados en ámbito vehicle_types", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateGoalInput) => void>();
+    const customVehicleTypes: CatalogOptionDto[] = [
+      {
+        id: "00000000-0000-4000-8000-000000000201",
+        catalogType: "vehicle_type",
+        key: "fund_portfolio",
+        label: "Cartera de fondos",
+        shortLabel: "Cartera",
+        sortOrder: 0,
+        isSystem: true,
+        isActive: true,
+        usageCount: 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000202",
+        catalogType: "vehicle_type",
+        key: "roboadvisor",
+        label: "Roboadvisor",
+        shortLabel: "Robo",
+        sortOrder: 1,
+        isSystem: false,
+        isActive: false,
+        usageCount: 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+
+    const existingGoal: GoalDto = {
+      ...EXISTING_GOAL,
+      id: "44444444-4444-4444-8444-444444444444",
+      name: "Meta carteras y robo",
+      scope: "vehicle_types",
+      scopeIds: ["roboadvisor"],
+      scopeLabels: ["Roboadvisor"],
+      targetCents: 600000,
+      priorAccumulatedCents: 0,
+    };
+
+    render(
+      <GoalModal
+        open={true}
+        onOpenChange={vi.fn()}
+        defaultYear={2026}
+        goal={existingGoal}
+        accounts={[ACCOUNT_1]}
+        vehicles={[VEHICLE_1]}
+        vehicleTypes={customVehicleTypes}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    expect(
+      screen.getByRole("checkbox", { name: /Roboadvisor \(Oculto\)/i }),
+    ).toBeChecked();
+
+    await user.click(
+      screen.getByRole("checkbox", { name: /Cartera de fondos/i }),
+    );
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: "vehicle_types",
+        scopeIds: ["roboadvisor", "fund_portfolio"],
+      }),
+    );
   });
 });

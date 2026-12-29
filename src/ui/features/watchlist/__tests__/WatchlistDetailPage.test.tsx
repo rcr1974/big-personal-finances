@@ -378,7 +378,12 @@ describe("WatchlistDetailPage (/watchlist/:id)", () => {
       deferred.resolve = resolve;
     });
 
-    const fetchMock = vi.fn(async () => pending);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
+      return pending;
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderWatchlistDetail();

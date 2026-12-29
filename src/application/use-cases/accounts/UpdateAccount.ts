@@ -1,4 +1,8 @@
 import { toAccountDto } from "@/application/use-cases/accounts/account-dto.mapper";
+import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
 import { updateAccount, type Account } from "@/domain/entities/Account";
 import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -22,6 +26,7 @@ export interface UpdateAccountRepositories {
   >;
   readonly monthlyFlows: Pick<MonthlyFlowRepository, "findByAccount">;
   readonly transactions: Pick<CapitalTransactionRepository, "findByAccount">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 function assertArchivedAccountMutableFields(
@@ -129,6 +134,17 @@ export class UpdateAccountUseCase {
         existing,
         parsed.startMonth,
       );
+
+      if (parsed.type !== undefined) {
+        await assertCatalogKeyAllowed({
+          repo: repos.catalogOptions,
+          userId,
+          catalogType: "account_type",
+          key: parsed.type,
+          nowIso,
+          allowedInactiveKeys: new Set([existing.type]),
+        });
+      }
 
       const updated = updateAccount(existing, parsed, nowIso);
       await repos.accounts.update(userId, updated);

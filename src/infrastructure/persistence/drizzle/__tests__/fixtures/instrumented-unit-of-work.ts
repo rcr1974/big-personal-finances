@@ -65,6 +65,11 @@ export function createInstrumentedUnitOfWork(
           options.executedSteps.push("upsert:settings");
         },
       },
+      catalogOptions: wrapBulkRepo(
+        "catalogOptions",
+        raw.catalogOptions,
+        options,
+      ),
       analysisInstruments: wrapBulkRepo(
         "analysisInstruments",
         raw.analysisInstruments,

@@ -1,6 +1,7 @@
 import { Money } from "@/domain/value-objects/Money";
 import type { DistributionSliceDto } from "@/shared/contracts/dashboard.contract";
 import type { VehicleType } from "@/shared/contracts/enums.contract";
+import { VEHICLE_TYPE_LABELS } from "@/shared/formatters";
 
 export type DistributionAssetTypeKey = "liquidity" | VehicleType;
 
@@ -21,13 +22,36 @@ export interface DistributionCalculationResult {
   readonly byInstitution: DistributionSliceDto[];
 }
 
-const ASSET_TYPE_LABELS: Readonly<Record<DistributionAssetTypeKey, string>> = {
+const ASSET_TYPE_LABELS: Readonly<Record<string, string | undefined>> = {
   liquidity: "Liquidez",
   fund: "Fondos de inversión",
+  fund_portfolio: "Carteras de fondos",
   etf: "ETFs",
   stock: "Acciones",
   pension_plan: "Planes de pensiones",
 };
+
+function resolveAssetTypeSliceLabel(
+  key: DistributionAssetTypeKey,
+  vehicleTypeLabels?: ReadonlyMap<string, string>,
+): string {
+  if (key === "liquidity") {
+    return "Liquidez";
+  }
+
+  const dynamicLabel = vehicleTypeLabels?.get(key);
+  const pluralDefault = ASSET_TYPE_LABELS[key];
+  const singularDefault = VEHICLE_TYPE_LABELS[key];
+
+  if (dynamicLabel !== undefined) {
+    if (pluralDefault !== undefined && dynamicLabel === singularDefault) {
+      return pluralDefault;
+    }
+    return dynamicLabel;
+  }
+
+  return pluralDefault ?? singularDefault ?? key;
+}
 
 function addToBucket<TKey extends string>(
   buckets: Map<TKey, Money>,
@@ -66,6 +90,7 @@ export class DistributionCalculator {
   static calculateDistribution(
     accountBalances: readonly DistributionAccountInput[],
     vehicleValues: readonly DistributionVehicleInput[],
+    vehicleTypeLabels?: ReadonlyMap<string, string>,
   ): DistributionCalculationResult {
     const assetTypeBuckets = new Map<DistributionAssetTypeKey, Money>();
     const institutionBuckets = new Map<string, Money>();
@@ -112,7 +137,7 @@ export class DistributionCalculator {
     const byAssetType = buildSortedSlices(
       assetTypeBuckets,
       totalPositiveAssets,
-      (key) => ASSET_TYPE_LABELS[key],
+      (key) => resolveAssetTypeSliceLabel(key, vehicleTypeLabels),
     );
 
     const byInstitution = buildSortedSlices(

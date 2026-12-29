@@ -6,6 +6,7 @@ import {
   buildSyntheticVehicles,
 } from "./sample-data/accounts-vehicles.mjs";
 import { buildSyntheticAnalysis } from "./sample-data/analysis.mjs";
+import { buildSyntheticCatalogOptions } from "./sample-data/catalog-options.mjs";
 import { buildSyntheticEnrichment } from "./sample-data/enrichment.mjs";
 import {
   buildSyntheticBucketTargets,
@@ -24,12 +25,13 @@ import { buildSyntheticValuations } from "./sample-data/valuations.mjs";
 import { buildSyntheticWatchlist } from "./sample-data/watchlist.mjs";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 7)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 8)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
- * cerrados completos + mes en curso abierto) cubriendo las 20 tablas, todos
- * los enums persistidos/calculados (incluidos yahooTicker, metadatos Watchlist v6,
- * snapshots X-Ray, dividendos/splits, source=yahoo_finance y supuestos/crisis de
- * Test de Estrés v7) y los casos borde de dominio.
+ * cerrados completos + mes en curso abierto) cubriendo las 21 tablas, todos
+ * los enums persistidos/calculados (incluidos catálogos configurables v8,
+ * yahooTicker, metadatos Watchlist v6, snapshots X-Ray, dividendos/splits,
+ * source=yahoo_finance y supuestos/crisis de Test de Estrés v7) y los casos
+ * borde de dominio.
  *
  * Uso:
  *   node scripts/generate-test-backup-5y.mjs
@@ -159,12 +161,15 @@ function buildSyntheticBackup(asOfDate, years) {
   const { stressTestAssumptions, stressTestCustomCrises } =
     buildSyntheticStressTest({ timeline, vehIds });
 
+  const catalogOptions = buildSyntheticCatalogOptions(timeline);
+
   return {
-    schemaVersion: 7,
+    schemaVersion: 8,
     exportedAt: timeline.exportedAt,
     appVersion: APP_VERSION,
     data: {
       settings,
+      catalogOptions,
       accounts,
       monthlyFlows,
       vehicles,
@@ -237,6 +242,7 @@ function printSummary(rootDir, backup, asOfDate, years, outputs, jsonText) {
   }
   console.log("Recuento por colección:");
   console.log(`  settings:                  1`);
+  console.log(`  catalogOptions:            ${data.catalogOptions.length}`);
   console.log(`  accounts:                  ${data.accounts.length}`);
   console.log(`  monthlyFlows:              ${data.monthlyFlows.length}`);
   console.log(`  vehicles:                  ${data.vehicles.length}`);

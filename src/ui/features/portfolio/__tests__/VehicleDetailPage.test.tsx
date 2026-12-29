@@ -184,18 +184,24 @@ describe("VehicleDetailPage", () => {
 
   it("muestra estado Error genérico con mensaje del servidor y permite reintentar", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        createJsonResponse(
+    let detailAttempts = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
+      detailAttempts += 1;
+      if (detailAttempts === 1) {
+        return createJsonResponse(
           {
             code: "INTERNAL_ERROR",
             message: "Fallo temporal al cargar la ficha",
           },
           500,
-        ),
-      )
-      .mockResolvedValueOnce(createJsonResponse(buildDetail()));
+        );
+      }
+      return createJsonResponse(buildDetail());
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderVehicleDetailPage();

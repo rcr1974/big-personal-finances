@@ -5,6 +5,7 @@ import type {
   AppSettings,
   BucketTarget,
   CapitalTransaction,
+  CatalogOption,
   CustomStressCrisis,
   InstrumentAnnualReturn,
   InstrumentDividendSnapshot,
@@ -31,10 +32,12 @@ import {
   mapEnrichmentBackupSnapshots,
   mapWatchlistBackupEntities,
 } from "./backup-restore-enrichment.mapper";
+import { mapCatalogOptionsBackupEntities } from "./backup-restore-catalog-options.mapper";
 import { mapStressTestBackupEntities } from "./backup-restore-stress-test.mapper";
 
 export interface RestoredBackupData {
   readonly settings: AppSettings;
+  readonly catalogOptions: CatalogOption[];
   readonly accounts: Account[];
   readonly vehicles: Vehicle[];
   readonly monthlyFlows: MonthlyFlow[];
@@ -107,7 +110,8 @@ function mapBackupVehicles(
   if (
     backup.schemaVersion === 5 ||
     backup.schemaVersion === 6 ||
-    backup.schemaVersion === 7
+    backup.schemaVersion === 7 ||
+    backup.schemaVersion === 8
   ) {
     return backup.data.vehicles.map((item) => ({
       ...item,
@@ -239,7 +243,8 @@ function mapAnalysisBackupEntities(
   const analysisInstruments: AnalysisInstrument[] =
     backup.schemaVersion === 5 ||
     backup.schemaVersion === 6 ||
-    backup.schemaVersion === 7
+    backup.schemaVersion === 7 ||
+    backup.schemaVersion === 8
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -300,6 +305,7 @@ export function buildRestoredBackupData(
   nowIso: string,
 ): RestoredBackupData {
   return {
+    ...mapCatalogOptionsBackupEntities(backup, userId, nowIso),
     ...mapCoreBackupEntities(backup, userId, nowIso),
     ...mapAnalysisBackupEntities(backup, userId, nowIso),
     ...mapWatchlistBackupEntities(backup, userId, nowIso),

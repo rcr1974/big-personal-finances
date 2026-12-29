@@ -42,11 +42,11 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 8 no soportado)
+    // 1. Fallo de esquema (schemaVersion: 9 no soportado)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
         ...validV4,
-        schemaVersion: 8,
+        schemaVersion: 9,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);
@@ -146,7 +146,9 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       "delete:goals",
       "delete:accounts",
       "delete:vehicles",
+      "delete:catalogOptions",
       "upsert:settings",
+      "insert:catalogOptions",
       "insert:accounts",
       "insert:vehicles",
       "insert:monthlyFlows",

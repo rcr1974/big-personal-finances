@@ -5,6 +5,7 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
@@ -31,6 +32,7 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleCustomStressCrisisRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCustomStressCrisisRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
@@ -54,6 +56,7 @@ export interface AppRepositories {
   readonly valuations: ValuationRepository;
   readonly goals: AnnualGoalRepository;
   readonly appSettings: AppSettingsRepository;
+  readonly catalogOptions: CatalogOptionRepository;
   readonly analysisInstruments: AnalysisInstrumentRepository;
   readonly instrumentAnnualReturns: InstrumentAnnualReturnRepository;
   readonly instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;
@@ -78,6 +81,7 @@ export function createRepositories(db: AppDatabase): AppRepositories {
     valuations: new DrizzleValuationRepository(db),
     goals: new DrizzleAnnualGoalRepository(db),
     appSettings: new DrizzleAppSettingsRepository(db),
+    catalogOptions: new DrizzleCatalogOptionRepository(db),
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(db),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(db),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(db),
@@ -106,6 +110,7 @@ export function createTransactionalRepositories(
     transactions: new DrizzleCapitalTransactionRepository(tx),
     goals: new DrizzleAnnualGoalRepository(tx),
     settings: new DrizzleAppSettingsRepository(tx),
+    catalogOptions: new DrizzleCatalogOptionRepository(tx),
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),

@@ -1,5 +1,6 @@
 import {
   assertGoalScopeIdsExist,
+  assertGoalVehicleTypesAllowed,
   loadGoalCalculationContext,
   type GoalContextDependencies,
 } from "@/application/use-cases/goals/goal-evaluation-context";
@@ -35,11 +36,19 @@ export class UpdateGoalUseCase {
       throw new NotFoundError("Objetivo anual no encontrado.", { goalId });
     }
 
-    const updated = updateAnnualGoal(
-      existing,
-      parsed,
-      this.deps.clock.nowIso(),
-    );
+    const nowIso = this.deps.clock.nowIso();
+    const updated = updateAnnualGoal(existing, parsed, nowIso);
+
+    await assertGoalVehicleTypesAllowed({
+      deps: this.deps,
+      userId,
+      goal: updated,
+      nowIso,
+      allowedInactiveKeys:
+        existing.scope === "vehicle_types"
+          ? new Set(existing.scopeIds)
+          : undefined,
+    });
 
     const context = await loadGoalCalculationContext(
       this.deps,

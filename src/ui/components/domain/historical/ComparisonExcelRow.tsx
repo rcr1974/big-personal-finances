@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { InstrumentAnnualCellDto } from "@/shared/contracts/instruments.contract";
 import { formatBpsToPercent, formatRatioToPercent } from "@/shared/formatters";
 import { DataTableCell, DataTableRow } from "@/ui/components/DataTableCard";
@@ -112,10 +113,12 @@ function buildInstrumentSubtitle(
 
 function ComparisonInstrumentCell({
   instrument,
+  catalogOptions,
   detailPath,
   onSelectTag,
 }: {
   instrument: HistoricalInstrumentLike;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   detailPath: string | null;
   onSelectTag?: ((tag: string) => void) | undefined;
 }) {
@@ -156,7 +159,7 @@ function ComparisonInstrumentCell({
             variant={instrument.isBenchmark ? "brand" : "neutral"}
             className="mt-0.5 shrink-0"
           >
-            {getInstrumentBadgeLabel(instrument)}
+            {getInstrumentBadgeLabel(instrument, catalogOptions)}
           </Badge>
         </div>
 
@@ -173,6 +176,7 @@ export interface ComparisonExcelRowProps<
   TInstrument extends HistoricalInstrumentLike,
 > {
   row: HistoricalComparisonRowLike<TInstrument>;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   yearsDescending: readonly number[];
   detailPath: string | null;
   viewDetailLabel: string;
@@ -200,6 +204,7 @@ export function ComparisonExcelRow<
   TInstrument extends HistoricalInstrumentLike,
 >({
   row,
+  catalogOptions,
   yearsDescending,
   detailPath,
   viewDetailLabel,
@@ -228,6 +233,7 @@ export function ComparisonExcelRow<
     <DataTableRow className="group">
       <ComparisonInstrumentCell
         instrument={instrument}
+        catalogOptions={catalogOptions}
         detailPath={detailPath}
         onSelectTag={onSelectTag}
       />
