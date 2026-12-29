@@ -27,10 +27,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5 o 6).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6 o 7).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
+
+const ZERO_STRESS_TEST_COUNTS = {
+  stressTestAssumptions: 0,
+  stressTestCustomCrises: 0,
+} as const;
 
 export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
   const baseCounts = {
@@ -56,6 +61,7 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       bucketTargets: 0,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
+      ...ZERO_STRESS_TEST_COUNTS,
     };
   }
 
@@ -77,6 +83,7 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       bucketTargets: 0,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
+      ...ZERO_STRESS_TEST_COUNTS,
     };
   }
 
@@ -96,6 +103,7 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       bucketTargets: 0,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
+      ...ZERO_STRESS_TEST_COUNTS,
     };
   }
 
@@ -107,6 +115,20 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
       bucketTargets: backup.data.bucketTargets.length,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
+      ...ZERO_STRESS_TEST_COUNTS,
+    };
+  }
+
+  if (backup.schemaVersion === 6) {
+    return {
+      ...baseCounts,
+      ...analysisCounts,
+      ...watchlistCounts,
+      bucketTargets: backup.data.bucketTargets.length,
+      instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
+      instrumentDividendSnapshots:
+        backup.data.instrumentDividendSnapshots.length,
+      ...ZERO_STRESS_TEST_COUNTS,
     };
   }
 
@@ -117,6 +139,8 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     bucketTargets: backup.data.bucketTargets.length,
     instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
     instrumentDividendSnapshots: backup.data.instrumentDividendSnapshots.length,
+    stressTestAssumptions: backup.data.stressTestAssumptions.length,
+    stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
   };
 }
 

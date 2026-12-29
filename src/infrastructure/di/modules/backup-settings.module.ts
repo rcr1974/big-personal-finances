@@ -79,6 +79,8 @@ export function createBackupSettingsModule(deps: BackupSettingsModuleDeps): {
         bucketTargets: repos.bucketTargets,
         instrumentXraySnapshots: repos.instrumentXraySnapshots,
         instrumentDividendSnapshots: repos.instrumentDividendSnapshots,
+        stressTestAssumptions: repos.stressTestAssumptions,
+        stressTestCustomCrises: repos.stressTestCustomCrises,
       }),
       importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },

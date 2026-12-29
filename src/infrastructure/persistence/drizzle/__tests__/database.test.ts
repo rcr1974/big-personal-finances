@@ -25,6 +25,8 @@ const EXPECTED_TABLES = [
   "instrument_monthly_returns",
   "instrument_xray_snapshots",
   "monthly_flows",
+  "stress_test_assumptions",
+  "stress_test_custom_crises",
   "valuations",
   "vehicles",
   "watchlist_annual_returns",

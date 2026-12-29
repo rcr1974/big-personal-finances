@@ -5,11 +5,13 @@ import type {
   AppSettings,
   BucketTarget,
   CapitalTransaction,
+  CustomStressCrisis,
   InstrumentAnnualReturn,
   InstrumentDividendSnapshot,
   InstrumentMonthlyReturn,
   InstrumentXRaySnapshot,
   MonthlyFlow,
+  StressTestAssumption,
   Valuation,
   Vehicle,
   WatchlistAnnualReturn,
@@ -29,6 +31,7 @@ import {
   mapEnrichmentBackupSnapshots,
   mapWatchlistBackupEntities,
 } from "./backup-restore-enrichment.mapper";
+import { mapStressTestBackupEntities } from "./backup-restore-stress-test.mapper";
 
 export interface RestoredBackupData {
   readonly settings: AppSettings;
@@ -49,6 +52,8 @@ export interface RestoredBackupData {
   readonly bucketTargets: BucketTarget[];
   readonly instrumentXraySnapshots: InstrumentXRaySnapshot[];
   readonly instrumentDividendSnapshots: InstrumentDividendSnapshot[];
+  readonly stressTestAssumptions: StressTestAssumption[];
+  readonly stressTestCustomCrises: CustomStressCrisis[];
 }
 
 function normalizeOptionalTrimmed(value: string | null): string | null {
@@ -93,9 +98,9 @@ function mapCoreBackupEntities(
   };
 
   const accounts: Account[] =
-    backup.schemaVersion === 4 ||
-    backup.schemaVersion === 5 ||
-    backup.schemaVersion === 6
+    backup.schemaVersion !== 1 &&
+    backup.schemaVersion !== 2 &&
+    backup.schemaVersion !== 3
       ? backup.data.accounts.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -114,7 +119,9 @@ function mapCoreBackupEntities(
         }));
 
   const vehicles: Vehicle[] =
-    backup.schemaVersion === 5 || backup.schemaVersion === 6
+    backup.schemaVersion === 5 ||
+    backup.schemaVersion === 6 ||
+    backup.schemaVersion === 7
       ? backup.data.vehicles.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -169,9 +176,9 @@ function mapCoreBackupEntities(
     scopeIds: Array.from(new Set(item.scopeIds)),
   }));
   const bucketTargets: BucketTarget[] =
-    backup.schemaVersion === 4 ||
-    backup.schemaVersion === 5 ||
-    backup.schemaVersion === 6
+    backup.schemaVersion !== 1 &&
+    backup.schemaVersion !== 2 &&
+    backup.schemaVersion !== 3
       ? sortBucketTargetsCanonical(
           backup.data.bucketTargets.map((item) => ({ ...item, userId })),
         )
@@ -213,7 +220,9 @@ function mapAnalysisBackupEntities(
   }
 
   const analysisInstruments: AnalysisInstrument[] =
-    backup.schemaVersion === 5 || backup.schemaVersion === 6
+    backup.schemaVersion === 5 ||
+    backup.schemaVersion === 6 ||
+    backup.schemaVersion === 7
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -278,5 +287,6 @@ export function buildRestoredBackupData(
     ...mapAnalysisBackupEntities(backup, userId, nowIso),
     ...mapWatchlistBackupEntities(backup, userId, nowIso),
     ...mapEnrichmentBackupSnapshots(backup, userId),
+    ...mapStressTestBackupEntities(backup, userId),
   };
 }

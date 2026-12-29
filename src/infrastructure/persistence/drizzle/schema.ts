@@ -18,6 +18,7 @@ import type {
   WatchlistLinkProvider,
   XRayCoverageStatus,
 } from "@/shared/contracts/enums.contract";
+import { createStressTestTables } from "./schema-stress-test";
 
 export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
@@ -442,6 +443,14 @@ export const instrumentDividendSnapshots = sqliteTable(
   ],
 );
 
+const stressTestTables = createStressTestTables({
+  defaultUserId: "local-user",
+  vehicleIdRef: () => vehicles.id,
+});
+
+export const stressTestAssumptions = stressTestTables.stressTestAssumptions;
+export const stressTestCustomCrises = stressTestTables.stressTestCustomCrises;
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -461,4 +470,6 @@ export const schema = {
   bucketTargets,
   instrumentXraySnapshots,
   instrumentDividendSnapshots,
+  stressTestAssumptions,
+  stressTestCustomCrises,
 };

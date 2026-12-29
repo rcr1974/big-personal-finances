@@ -16,11 +16,13 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCustomStressCrisisRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCustomStressCrisisRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleStressTestAssumptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleStressTestAssumptionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
@@ -80,6 +82,10 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
         const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
           tx,
         );
+        const stressAssumptionsRepo = new DrizzleStressTestAssumptionRepository(
+          tx,
+        );
+        const stressCrisesRepo = new DrizzleCustomStressCrisisRepository(tx);
 
         return {
           accounts: {
@@ -259,6 +265,26 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
               executedSteps.push("insert:instrumentDividendSnapshots");
             },
           },
+          stressTestAssumptions: {
+            deleteAllByUser: async (u) => {
+              await stressAssumptionsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestAssumptions");
+            },
+            insertMany: async (u, items) => {
+              await stressAssumptionsRepo.insertMany(u, items);
+              executedSteps.push("insert:stressTestAssumptions");
+            },
+          },
+          stressTestCustomCrises: {
+            deleteAllByUser: async (u) => {
+              await stressCrisesRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestCustomCrises");
+            },
+            insertMany: async (u, items) => {
+              await stressCrisesRepo.insertMany(u, items);
+              executedSteps.push("insert:stressTestCustomCrises");
+            },
+          },
         };
       },
     );
@@ -269,8 +295,10 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
       "Fallo controlado al insertar bucket_targets en el último paso",
     );
 
-    // Confirmar orden estricto de FKs sobre las 16 tablas
+    // Confirmar orden estricto de FKs sobre las 20 tablas
     expect(executedSteps).toEqual([
+      "delete:stressTestCustomCrises",
+      "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",
       "delete:instrumentXraySnapshots",
       "delete:bucketTargets",
@@ -377,6 +405,10 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
         const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
           tx,
         );
+        const stressAssumptionsRepo = new DrizzleStressTestAssumptionRepository(
+          tx,
+        );
+        const stressCrisesRepo = new DrizzleCustomStressCrisisRepository(tx);
 
         return {
           accounts: {
@@ -504,6 +536,18 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
               executedSteps.push("delete:instrumentDividendSnapshots");
             },
           },
+          stressTestAssumptions: {
+            deleteAllByUser: async (u) => {
+              await stressAssumptionsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestAssumptions");
+            },
+          },
+          stressTestCustomCrises: {
+            deleteAllByUser: async (u) => {
+              await stressCrisesRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestCustomCrises");
+            },
+          },
         };
       });
 
@@ -514,6 +558,8 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     );
 
     expect(executedSteps).toEqual([
+      "delete:stressTestCustomCrises",
+      "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",
       "delete:instrumentXraySnapshots",
       "delete:bucketTargets",

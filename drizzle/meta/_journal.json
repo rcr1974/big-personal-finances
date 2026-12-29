@@ -57,6 +57,13 @@
       "when": 1798322803830,
       "tag": "0007_curly_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798542286575,
+      "tag": "0008_last_random",
+      "breakpoints": true
     }
   ]
 }

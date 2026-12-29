@@ -10,11 +10,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -25,8 +27,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV6Schema,
-  type BackupFileV6Dto,
+  BackupFileV7Schema,
+  type BackupFileV7Dto,
 } from "@/shared/contracts/backup.contract";
 
 export interface ExportBackupRepositories {
@@ -66,6 +68,20 @@ export interface ExportBackupRepositories {
     InstrumentDividendSnapshotRepository,
     "findAll"
   >;
+  readonly stressTestAssumptions: Pick<
+    StressTestAssumptionRepository,
+    "findAll"
+  >;
+  readonly stressTestCustomCrises: Pick<
+    CustomStressCrisisRepository,
+    "findAll"
+  >;
+}
+
+function stripUserId<T extends { readonly userId: string }>(
+  items: readonly T[],
+): Array<Omit<T, "userId">> {
+  return items.map(({ userId: _userId, ...rest }) => rest);
 }
 
 export class ExportBackupJsonUseCase {
@@ -83,7 +99,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV6Dto> {
+  async execute(userId: string): Promise<BackupFileV7Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -106,6 +122,8 @@ export class ExportBackupJsonUseCase {
         bucketTargets,
         instrumentXraySnapshots,
         instrumentDividendSnapshots,
+        stressTestAssumptions,
+        stressTestCustomCrises,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -125,6 +143,8 @@ export class ExportBackupJsonUseCase {
         repos.bucketTargets.findAll(userId),
         repos.instrumentXraySnapshots.findAll(userId),
         repos.instrumentDividendSnapshots.findAll(userId),
+        repos.stressTestAssumptions.findAll(userId),
+        repos.stressTestCustomCrises.findAll(userId),
       ]);
 
       const baseSettings =
@@ -138,8 +158,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV6Schema.parse({
-        schemaVersion: 6,
+      return BackupFileV7Schema.parse({
+        schemaVersion: 7,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -148,52 +168,28 @@ export class ExportBackupJsonUseCase {
             anomalyThresholdPct: updatedSettings.anomalyThresholdPct,
             anomalyAlertsEnabled: updatedSettings.anomalyAlertsEnabled,
           },
-          accounts: accounts.map(({ userId: _userId, ...rest }) => rest),
-          monthlyFlows: monthlyFlows.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          vehicles: vehicles.map(({ userId: _userId, ...rest }) => rest),
-          valuations: valuations.map(({ userId: _userId, ...rest }) => rest),
-          transactions: transactions.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
+          accounts: stripUserId(accounts),
+          monthlyFlows: stripUserId(monthlyFlows),
+          vehicles: stripUserId(vehicles),
+          valuations: stripUserId(valuations),
+          transactions: stripUserId(transactions),
           goals: goals.map(({ userId: _userId, ...rest }) => ({
             ...rest,
             scopeIds: [...rest.scopeIds],
           })),
-          analysisInstruments: analysisInstruments.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          instrumentAnnualReturns: instrumentAnnualReturns.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          instrumentMonthlyReturns: instrumentMonthlyReturns.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          watchlistInstruments: watchlistInstruments.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          watchlistLinks: watchlistLinks.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          watchlistTags: watchlistTags.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          watchlistAnnualReturns: watchlistAnnualReturns.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          watchlistMonthlyReturns: watchlistMonthlyReturns.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          bucketTargets: bucketTargets.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          instrumentXraySnapshots: instrumentXraySnapshots.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
-          instrumentDividendSnapshots: instrumentDividendSnapshots.map(
-            ({ userId: _userId, ...rest }) => rest,
-          ),
+          analysisInstruments: stripUserId(analysisInstruments),
+          instrumentAnnualReturns: stripUserId(instrumentAnnualReturns),
+          instrumentMonthlyReturns: stripUserId(instrumentMonthlyReturns),
+          watchlistInstruments: stripUserId(watchlistInstruments),
+          watchlistLinks: stripUserId(watchlistLinks),
+          watchlistTags: stripUserId(watchlistTags),
+          watchlistAnnualReturns: stripUserId(watchlistAnnualReturns),
+          watchlistMonthlyReturns: stripUserId(watchlistMonthlyReturns),
+          bucketTargets: stripUserId(bucketTargets),
+          instrumentXraySnapshots: stripUserId(instrumentXraySnapshots),
+          instrumentDividendSnapshots: stripUserId(instrumentDividendSnapshots),
+          stressTestAssumptions: stripUserId(stressTestAssumptions),
+          stressTestCustomCrises: stripUserId(stressTestCustomCrises),
         },
       });
     });

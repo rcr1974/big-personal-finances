@@ -86,6 +86,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -105,6 +107,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [],
 };
@@ -129,6 +133,8 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
 };
 
@@ -152,6 +158,8 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
 };
 

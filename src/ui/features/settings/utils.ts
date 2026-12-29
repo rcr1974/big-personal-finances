@@ -27,6 +27,8 @@ export const BACKUP_COUNT_ITEMS: readonly BackupCountRowMeta[] = [
   { key: "watchlistMonthlyReturns", label: "Watchlist · Series mensuales" },
   { key: "instrumentXraySnapshots", label: "Snapshots X-Ray" },
   { key: "instrumentDividendSnapshots", label: "Snapshots de dividendos" },
+  { key: "stressTestAssumptions", label: "Test de estrés · Supuestos" },
+  { key: "stressTestCustomCrises", label: "Test de estrés · Crisis personalizadas" },
 ];
 
 const INTEGER_FORMATTER = new Intl.NumberFormat("es-ES", {

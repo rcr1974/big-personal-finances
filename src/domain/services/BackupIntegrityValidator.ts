@@ -13,9 +13,10 @@ import {
   validateValuations,
   validateVehicles,
 } from "./backup-validation/portfolio-goals.validator";
+import { validateStressTestSection } from "./backup-validation/stress-test.validator";
 import { validateWatchlistSection } from "./backup-validation/watchlist.validator";
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7]);
 
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
@@ -23,7 +24,7 @@ export class BackupIntegrityValidator {
 
     if (!SUPPORTED_SCHEMA_VERSIONS.has(backup.schemaVersion)) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5 o 6.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6 o 7.`,
       );
       return errors;
     }
@@ -37,53 +38,46 @@ export class BackupIntegrityValidator {
     validateTransactions(errors, data.transactions, { accountIds, vehicleIds });
     validateGoals(errors, data.goals, { accountIds, vehicleIds });
 
-    let analysisInstrumentIds = new Set<string>();
-    if (
-      backup.schemaVersion === 2 ||
-      backup.schemaVersion === 3 ||
-      backup.schemaVersion === 4 ||
-      backup.schemaVersion === 5 ||
-      backup.schemaVersion === 6
-    ) {
-      analysisInstrumentIds = validateAnalysisInstrumentsSection(
-        errors,
-        backup.data,
-        vehicleIds,
-      );
+    if (backup.schemaVersion === 1) {
+      return errors;
     }
+    const analysisInstrumentIds = validateAnalysisInstrumentsSection(
+      errors,
+      backup.data,
+      vehicleIds,
+    );
 
-    let watchlistInstrumentIds = new Set<string>();
-    if (
-      backup.schemaVersion === 3 ||
-      backup.schemaVersion === 4 ||
-      backup.schemaVersion === 5 ||
-      backup.schemaVersion === 6
-    ) {
-      watchlistInstrumentIds = validateWatchlistSection(
-        errors,
-        backup.data,
-        vehicleIds,
-      );
+    if (backup.schemaVersion === 2) {
+      return errors;
     }
+    const watchlistInstrumentIds = validateWatchlistSection(
+      errors,
+      backup.data,
+      vehicleIds,
+    );
 
-    if (
-      backup.schemaVersion === 4 ||
-      backup.schemaVersion === 5 ||
-      backup.schemaVersion === 6
-    ) {
-      validateBucketsSection(errors, backup.data);
+    if (backup.schemaVersion === 3) {
+      return errors;
     }
+    validateBucketsSection(errors, backup.data);
 
-    if (backup.schemaVersion === 5 || backup.schemaVersion === 6) {
-      validateV5YahooTickers(errors, backup.data);
+    if (backup.schemaVersion === 4) {
+      return errors;
     }
+    validateV5YahooTickers(errors, backup.data);
+
+    if (backup.schemaVersion === 5) {
+      return errors;
+    }
+    validateEnrichmentSection(errors, backup.data, {
+      analysisInstrumentIds,
+      watchlistInstrumentIds,
+    });
 
     if (backup.schemaVersion === 6) {
-      validateEnrichmentSection(errors, backup.data, {
-        analysisInstrumentIds,
-        watchlistInstrumentIds,
-      });
+      return errors;
     }
+    validateStressTestSection(errors, backup.data, { vehicleIds });
 
     return errors;
   }

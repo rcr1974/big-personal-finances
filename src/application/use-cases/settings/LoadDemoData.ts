@@ -6,11 +6,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -20,7 +22,10 @@ import type {
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
-import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
+import {
+  DemoDataBuilder,
+  type DemoDataSet,
+} from "@/domain/services/DemoDataBuilder";
 import {
   LoadDemoDataResponseSchema,
   type LoadDemoDataResponseDto,
@@ -87,6 +92,90 @@ export interface LoadDemoDataRepositories {
     InstrumentDividendSnapshotRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly stressTestAssumptions: Pick<
+    StressTestAssumptionRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly stressTestCustomCrises: Pick<
+    CustomStressCrisisRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+}
+
+async function replaceAllDemoTables(
+  repos: LoadDemoDataRepositories,
+  userId: string,
+  demo: DemoDataSet,
+): Promise<void> {
+  // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+  await repos.stressTestCustomCrises.deleteAllByUser(userId);
+  await repos.stressTestAssumptions.deleteAllByUser(userId);
+  await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
+  await repos.instrumentXraySnapshots.deleteAllByUser(userId);
+  await repos.bucketTargets.deleteAllByUser(userId);
+  await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
+  await repos.watchlistAnnualReturns.deleteAllByUser(userId);
+  await repos.watchlistTags.deleteAllByUser(userId);
+  await repos.watchlistLinks.deleteAllByUser(userId);
+  await repos.watchlistInstruments.deleteAllByUser(userId);
+  await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
+  await repos.instrumentAnnualReturns.deleteAllByUser(userId);
+  await repos.analysisInstruments.deleteAllByUser(userId);
+  await repos.transactions.deleteAllByUser(userId);
+  await repos.monthlyFlows.deleteAllByUser(userId);
+  await repos.valuations.deleteAllByUser(userId);
+  await repos.goals.deleteAllByUser(userId);
+  await repos.accounts.deleteAllByUser(userId);
+  await repos.vehicles.deleteAllByUser(userId);
+
+  // Orden estricto de inserción por FKs: padres -> hijos (20 tablas)
+  await repos.settings.upsert(userId, demo.settings);
+  await repos.accounts.insertMany(userId, demo.accounts);
+  await repos.vehicles.insertMany(userId, demo.vehicles);
+  await repos.monthlyFlows.insertMany(userId, demo.monthlyFlows);
+  await repos.valuations.insertMany(userId, demo.valuations);
+  await repos.transactions.insertMany(userId, demo.transactions);
+  await repos.goals.insertMany(userId, demo.goals);
+  await repos.analysisInstruments.insertMany(userId, demo.analysisInstruments);
+  await repos.instrumentAnnualReturns.insertMany(
+    userId,
+    demo.instrumentAnnualReturns,
+  );
+  await repos.instrumentMonthlyReturns.insertMany(
+    userId,
+    demo.instrumentMonthlyReturns,
+  );
+  await repos.watchlistInstruments.insertMany(
+    userId,
+    demo.watchlistInstruments,
+  );
+  await repos.watchlistLinks.insertMany(userId, demo.watchlistLinks);
+  await repos.watchlistTags.insertMany(userId, demo.watchlistTags);
+  await repos.watchlistAnnualReturns.insertMany(
+    userId,
+    demo.watchlistAnnualReturns,
+  );
+  await repos.watchlistMonthlyReturns.insertMany(
+    userId,
+    demo.watchlistMonthlyReturns,
+  );
+  await repos.bucketTargets.insertMany(userId, demo.bucketTargets);
+  await repos.instrumentXraySnapshots.insertMany(
+    userId,
+    demo.instrumentXraySnapshots,
+  );
+  await repos.instrumentDividendSnapshots.insertMany(
+    userId,
+    demo.instrumentDividendSnapshots,
+  );
+  await repos.stressTestAssumptions.insertMany(
+    userId,
+    demo.stressTestAssumptions,
+  );
+  await repos.stressTestCustomCrises.insertMany(
+    userId,
+    demo.stressTestCustomCrises,
+  );
 }
 
 export class LoadDemoDataUseCase {
@@ -101,70 +190,9 @@ export class LoadDemoDataUseCase {
   async execute(userId: string): Promise<LoadDemoDataResponseDto> {
     const demo = DemoDataBuilder.build(userId, this.clock);
 
-    await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (17 tablas de datos)
-      await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
-      await repos.instrumentXraySnapshots.deleteAllByUser(userId);
-      await repos.bucketTargets.deleteAllByUser(userId);
-      await repos.watchlistMonthlyReturns.deleteAllByUser(userId);
-      await repos.watchlistAnnualReturns.deleteAllByUser(userId);
-      await repos.watchlistTags.deleteAllByUser(userId);
-      await repos.watchlistLinks.deleteAllByUser(userId);
-      await repos.watchlistInstruments.deleteAllByUser(userId);
-      await repos.instrumentMonthlyReturns.deleteAllByUser(userId);
-      await repos.instrumentAnnualReturns.deleteAllByUser(userId);
-      await repos.analysisInstruments.deleteAllByUser(userId);
-      await repos.transactions.deleteAllByUser(userId);
-      await repos.monthlyFlows.deleteAllByUser(userId);
-      await repos.valuations.deleteAllByUser(userId);
-      await repos.goals.deleteAllByUser(userId);
-      await repos.accounts.deleteAllByUser(userId);
-      await repos.vehicles.deleteAllByUser(userId);
-
-      // Orden estricto de inserción por FKs: padres -> hijos (16 tablas)
-      await repos.settings.upsert(userId, demo.settings);
-      await repos.accounts.insertMany(userId, demo.accounts);
-      await repos.vehicles.insertMany(userId, demo.vehicles);
-      await repos.monthlyFlows.insertMany(userId, demo.monthlyFlows);
-      await repos.valuations.insertMany(userId, demo.valuations);
-      await repos.transactions.insertMany(userId, demo.transactions);
-      await repos.goals.insertMany(userId, demo.goals);
-      await repos.analysisInstruments.insertMany(
-        userId,
-        demo.analysisInstruments,
-      );
-      await repos.instrumentAnnualReturns.insertMany(
-        userId,
-        demo.instrumentAnnualReturns,
-      );
-      await repos.instrumentMonthlyReturns.insertMany(
-        userId,
-        demo.instrumentMonthlyReturns,
-      );
-      await repos.watchlistInstruments.insertMany(
-        userId,
-        demo.watchlistInstruments,
-      );
-      await repos.watchlistLinks.insertMany(userId, demo.watchlistLinks);
-      await repos.watchlistTags.insertMany(userId, demo.watchlistTags);
-      await repos.watchlistAnnualReturns.insertMany(
-        userId,
-        demo.watchlistAnnualReturns,
-      );
-      await repos.watchlistMonthlyReturns.insertMany(
-        userId,
-        demo.watchlistMonthlyReturns,
-      );
-      await repos.bucketTargets.insertMany(userId, demo.bucketTargets);
-      await repos.instrumentXraySnapshots.insertMany(
-        userId,
-        demo.instrumentXraySnapshots,
-      );
-      await repos.instrumentDividendSnapshots.insertMany(
-        userId,
-        demo.instrumentDividendSnapshots,
-      );
-    });
+    await this.unitOfWork.run((repos) =>
+      replaceAllDemoTables(repos, userId, demo),
+    );
 
     return LoadDemoDataResponseSchema.parse({
       loaded: true,
@@ -186,6 +214,8 @@ export class LoadDemoDataUseCase {
         bucketTargets: demo.bucketTargets.length,
         instrumentXraySnapshots: demo.instrumentXraySnapshots.length,
         instrumentDividendSnapshots: demo.instrumentDividendSnapshots.length,
+        stressTestAssumptions: demo.stressTestAssumptions.length,
+        stressTestCustomCrises: demo.stressTestCustomCrises.length,
       },
     });
   }

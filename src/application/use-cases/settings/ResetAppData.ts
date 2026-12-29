@@ -7,11 +7,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -70,6 +72,14 @@ export interface ResetAppDataRepositories {
     InstrumentDividendSnapshotRepository,
     "deleteAllByUser"
   >;
+  readonly stressTestAssumptions: Pick<
+    StressTestAssumptionRepository,
+    "deleteAllByUser"
+  >;
+  readonly stressTestCustomCrises: Pick<
+    CustomStressCrisisRepository,
+    "deleteAllByUser"
+  >;
 }
 
 export class ResetAppDataUseCase {
@@ -96,7 +106,9 @@ export class ResetAppDataUseCase {
     });
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (17 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+      await repos.stressTestCustomCrises.deleteAllByUser(userId);
+      await repos.stressTestAssumptions.deleteAllByUser(userId);
       await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
       await repos.instrumentXraySnapshots.deleteAllByUser(userId);
       await repos.bucketTargets.deleteAllByUser(userId);

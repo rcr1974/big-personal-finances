@@ -16,11 +16,13 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCustomStressCrisisRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCustomStressCrisisRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleStressTestAssumptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleStressTestAssumptionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
@@ -62,11 +64,11 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 7 no soportado)
+    // 1. Fallo de esquema (schemaVersion: 8 no soportado)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
         ...validV4,
-        schemaVersion: 7,
+        schemaVersion: 8,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);
@@ -150,6 +152,10 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
         const dividendRepo = new DrizzleInstrumentDividendSnapshotRepository(
           tx,
         );
+        const stressAssumptionsRepo = new DrizzleStressTestAssumptionRepository(
+          tx,
+        );
+        const stressCrisesRepo = new DrizzleCustomStressCrisisRepository(tx);
 
         return {
           accounts: {
@@ -329,6 +335,26 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
               executedSteps.push("insert:instrumentDividendSnapshots");
             },
           },
+          stressTestAssumptions: {
+            deleteAllByUser: async (u) => {
+              await stressAssumptionsRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestAssumptions");
+            },
+            insertMany: async (u, items) => {
+              await stressAssumptionsRepo.insertMany(u, items);
+              executedSteps.push("insert:stressTestAssumptions");
+            },
+          },
+          stressTestCustomCrises: {
+            deleteAllByUser: async (u) => {
+              await stressCrisesRepo.deleteAllByUser(u);
+              executedSteps.push("delete:stressTestCustomCrises");
+            },
+            insertMany: async (u, items) => {
+              await stressCrisesRepo.insertMany(u, items);
+              executedSteps.push("insert:stressTestCustomCrises");
+            },
+          },
         };
       },
     );
@@ -341,8 +367,10 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       "Fallo controlado de inserción en bucket_targets en backup v4",
     );
 
-    // Confirmar orden estricto de FKs sobre las 18 tablas antes del fallo
+    // Confirmar orden estricto de FKs sobre las 20 tablas antes del fallo
     expect(executedSteps).toEqual([
+      "delete:stressTestCustomCrises",
+      "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",
       "delete:instrumentXraySnapshots",
       "delete:bucketTargets",

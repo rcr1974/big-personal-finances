@@ -7,7 +7,7 @@ import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV6Schema,
+  BackupFileV7Schema,
 } from "@/shared/contracts/backup.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -341,10 +341,12 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
       first.instrumentXraySnapshots.some((s) => s.coverageStatus === "partial"),
     ).toBe(true);
     expect(first.instrumentDividendSnapshots).toHaveLength(2);
+    expect(first.stressTestAssumptions).toHaveLength(2);
+    expect(first.stressTestCustomCrises).toHaveLength(1);
 
-    // Integridad referencial y cumplimiento total con BackupFileV6Schema + BackupIntegrityValidator
-    const asBackupV6 = BackupFileV6Schema.parse({
-      schemaVersion: 6,
+    // Integridad referencial y cumplimiento total con BackupFileV7Schema + BackupIntegrityValidator
+    const asBackupV7 = BackupFileV7Schema.parse({
+      schemaVersion: 7,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -395,10 +397,16 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
         instrumentDividendSnapshots: first.instrumentDividendSnapshots.map(
           ({ userId: _u, ...rest }) => rest,
         ),
+        stressTestAssumptions: first.stressTestAssumptions.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
+        stressTestCustomCrises: first.stressTestCustomCrises.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV6).schemaVersion).toBe(6);
-    expect(BackupIntegrityValidator.validate(asBackupV6)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV7).schemaVersion).toBe(7);
+    expect(BackupIntegrityValidator.validate(asBackupV7)).toEqual([]);
   });
 
   it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {
@@ -435,6 +443,12 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     );
     expect(userA.instrumentDividendSnapshots[0]?.id).not.toBe(
       userB.instrumentDividendSnapshots[0]?.id,
+    );
+    expect(userA.stressTestAssumptions[0]?.id).not.toBe(
+      userB.stressTestAssumptions[0]?.id,
+    );
+    expect(userA.stressTestCustomCrises[0]?.id).not.toBe(
+      userB.stressTestCustomCrises[0]?.id,
     );
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02
