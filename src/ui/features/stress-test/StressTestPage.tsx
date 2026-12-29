@@ -1,6 +1,6 @@
+import { useState } from "react";
 import { ArrowRight, ShieldAlert } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import type {
   StressTestEpisodeDto,
   StressTestVehicleImpactDto,
@@ -16,6 +16,8 @@ import { SensitivityKpiRow } from "@/ui/features/stress-test/SensitivityKpiRow";
 import { SensitivityVehiclesTable } from "@/ui/features/stress-test/SensitivityVehiclesTable";
 import { VehicleConcentrationChartCard } from "@/ui/features/stress-test/VehicleConcentrationChartCard";
 import { CrisisReplayTabPanel } from "@/ui/features/stress-test/crisis/CrisisReplayTabPanel";
+import { CustomCrisisDialog } from "@/ui/features/stress-test/modals/CustomCrisisDialog";
+import { StressTestAssumptionDrawer } from "@/ui/features/stress-test/modals/StressTestAssumptionDrawer";
 import {
   type StressTestTab,
   getStressTestErrorMessage,
@@ -26,23 +28,32 @@ export function StressTestPage() {
   const navigate = useNavigate();
   const ctrl = useStressTestController();
   const { data, isLoading, isError, error, refetch } = ctrl.query;
+  const [configuringVehicleId, setConfiguringVehicleId] = useState<
+    string | null
+  >(null);
+  const [crisisDialogOpen, setCrisisDialogOpen] = useState(false);
+  const [editingEpisode, setEditingEpisode] =
+    useState<StressTestEpisodeDto | null>(null);
+
+  const configuringVehicle =
+    configuringVehicleId !== null
+      ? (data?.sensitivity.vehicles.find(
+          (v) => v.vehicleId === configuringVehicleId,
+        ) ?? null)
+      : null;
 
   function handleConfigureVehicle(vehicle: StressTestVehicleImpactDto) {
-    toast.info(
-      `Configuración de supuestos para ${vehicle.vehicleName} disponible en la siguiente sesión (S64).`,
-    );
+    setConfiguringVehicleId(vehicle.vehicleId);
   }
 
   function handleAddCustomCrisis() {
-    toast.info(
-      "El alta de episodios históricos personalizados se habilitará en la siguiente sesión (S64).",
-    );
+    setEditingEpisode(null);
+    setCrisisDialogOpen(true);
   }
 
   function handleEditCustomCrisis(episode: StressTestEpisodeDto) {
-    toast.info(
-      `La edición de «${episode.name}» se habilitará en la siguiente sesión (S64).`,
-    );
+    setEditingEpisode(episode);
+    setCrisisDialogOpen(true);
   }
 
   const hasUnassignedVehicles =
@@ -171,6 +182,29 @@ export function StressTestPage() {
               />
             </TabsContent>
           </Tabs>
+
+          <StressTestAssumptionDrawer
+            open={configuringVehicle !== null}
+            vehicle={configuringVehicle}
+            proxyCatalog={data.proxyCatalog}
+            onOpenChange={(open) => {
+              if (!open) {
+                setConfiguringVehicleId(null);
+              }
+            }}
+          />
+
+          <CustomCrisisDialog
+            open={crisisDialogOpen}
+            episode={editingEpisode}
+            maxYearMonth={data.asOfMonth}
+            onOpenChange={(open) => {
+              setCrisisDialogOpen(open);
+              if (!open) {
+                setEditingEpisode(null);
+              }
+            }}
+          />
         </>
       )}
     </div>
