@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`21` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`22` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S64`)** | Mapa de las 22 Specs, sesiones y capturas Stitch | `L18–L48` |
+| **1. Roadmap de Specs (`S01`–`S69`)** | Mapa de las 23 Specs, sesiones y capturas Stitch | `L18–L49` |
 | **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L49–L64` |
 | **3. Glosario de las 21 Tablas SQLite** | `accounts` (`3.1`) → `catalog_options` (`3.21`) | `L65–L415` |
 | **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L416–L465` |
@@ -15,9 +15,9 @@
 
 ---
 
-## 1. Roadmap de las 22 Specs y Plan de Sesiones Híbridas (`S01`–`S64`)
+## 1. Roadmap de las 23 Specs y Plan de Sesiones Híbridas (`S01`–`S69`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20` y `21` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21` y `22` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -43,6 +43,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **19** | `19-yahoo-enrichment-xray-dividends.md` | `S49` (A1), `S50` (A2), `S51` (A3), `S52` (B1), `S53` (B2), `S54` (B3) | **A1:** Migración `0007_*` (4 columnas enriquecidas en `watchlist_instruments` + tablas `instrument_xray_snapshots` y `instrument_dividend_snapshots`), Backup `schemaVersion: 6` (18 tablas, retrocompatible `v1`–`v5`) y ampliación de `MarketDataProvider` (`fetchInstrumentSummary`, `fetchDividendAndSplitEvents`, `priceMode: "raw"`). **A2:** Autocompletado Watchlist en 2 fases (`WatchlistProfileEnricher`) y sugerencias solo-lectura en `/monthly-close` (`MonthlyCloseValuationSuggester` en `BigInt`, filtro estricto `EUR`, precio `close`). **A3:** X-Ray individual (`XRayCoverageEvaluator`), Detector de solapamiento (`XRayOverlapCalculator` ponderado/equitativo), Dividendos/Splits (`DividendAnalyticsCalculator`), `CopyWatchlistToAnalysis`, Demo y `sample-data` `v6`. **B1:** `WatchlistYahooProfileDialog` + `MonthlyCloseYahooSuggestDialog` en Paso 3. **B2:** Detalle 4 pestañas «Radiografía (X-Ray)» (Gráfica 13) + «Dividendos y splits» (Gráfica 14). **B3:** 4.ª pestaña «Solapamiento (X-Ray)» en `/analysis` y `/watchlist`, Doc-Sync y E2E Playwright. | `23-watchlist-yahoo-profile-enrich.png`, `24-instrument-xray.png`, `25-instrument-dividends-splits.png`, `26-xray-overlap-detector.png`, `27-monthly-close-yahoo-suggest.png` |
 | **20** | `20-reports-and-export.md` | `S55` (A1), `S56` (A2), `S57` (B1), `S58` (B2) | **A1:** Contratos `reports.contract.ts`, `ExecutiveReportBuilder` puro (reutilizando `BalanceCalculator`, `PortfolioCalculator`, `DistributionCalculator`, `BucketsCalculator` y `GoalCalculator`), `GetReportsMetadata`, `GetExecutiveReport` y endpoints `GET /api/reports/metadata` + `GET /api/reports/executive` (bucket rate-limit `reports` 30 req/min). **A2:** Puerto `SpreadsheetGenerator` (celdas tipadas), `LedgerWorkbookBuilder` (8 pestañas), adaptador `WriteExcelSpreadsheetGenerator` (`write-excel-file/node` con defensa OWASP CWE-1236) y `GET /api/reports/ledger.xlsx`. **B1:** `apiDownloadBlob` autenticado, 9.º enlace **Informes** (`/reports`) en `AppShell` con configurador de 4 presets/4 bloques y descarga Excel. **B2:** Vista imprimible A4 `/reports/executive/print` fuera de `AppShell` (`@page` / `@media print`, gráficas Recharts estáticas), Doc-Sync y E2E Playwright. | `28-reports-overview.png`, `29-reports-executive-print.png` |
 | **21** | `21-stress-test.md` | `S59` (A1), `S60` (A2), `S61` (A3), `S62` (B1), `S63` (B2), `S64` (B3) | **A1:** Migración `0008_*` (`stress_test_assumptions`, `stress_test_custom_crises`), entidades, contratos Zod, repositorios Drizzle, Backup `schemaVersion: 7` (20 tablas, retrocompatible `v1`–`v6`), Demo y `sample-data`. **A2:** Motor puro `StressTestCalculator` en `BigInt` (6 proxies EUR, 4 crisis curadas EUR, cascada 3 niveles `Dato real → Proxy → Manual`, colchón de liquidez). **A3:** 6 casos de uso, módulo DI y rutas `/api/stress-test/*` (100 % local/offline). **B1:** 10.º enlace **Test de estrés** (`/stress-test`) y pestaña «Sensibilidad a caídas» (Gráficas 15 y 16 + desglose vehículo a vehículo). **B2:** Pestaña «Replay de crisis históricas» (Gráfica 17, comparador MSCI World EUR / 60-40 EUR y tabla resumen). **B3:** `StressTestAssumptionDrawer`, `CustomCrisisDialog` (guía 4 pasos y validación estricta `10/10`), Doc-Sync y E2E Playwright. | `30-stress-test-sensitivity.png`, `31-stress-test-crisis-replay.png`, `32-stress-test-assumption-drawer-1.png`, `32-stress-test-assumption-drawer-2.png`, `33-stress-test-custom-crisis-drawer.png` |
+| **22** | `22-catalog-options.md` | `S65` (A1), `S66` (A2), `S67` (A3), `S68` (B1), `S69` (B2) | **A1:** Migración `0009_*` (`catalog_options`, 21 tablas), 9 semillas sistema (incl. `fund_portfolio` = *Cartera de fondos*), CRUD y rutas `/api/settings/catalog-options`. **A2:** Contratos abiertos `AccountType`/`VehicleType`, validación en casos de uso de escritura (manteniendo `"index"` reservado) y etiquetas dinámicas en calculadoras e informes. **A3:** Backup `schemaVersion: 8` retrocompatible `v1`–`v7`, `BackupIntegrityValidator`, Demo y Reset. **B1:** `catalog-options.api.ts`, `catalog-labels.ts` y tarjeta `Catálogos de tipos` en `/settings`. **B2:** Conexión dinámica en todas las pantallas consumidoras, Doc-Sync, `sample-data` `v8` y E2E `catalog-options.spec.ts`. | `07-settings.png` |
 
 ---
 

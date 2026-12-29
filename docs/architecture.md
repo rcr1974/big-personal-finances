@@ -7,7 +7,7 @@ Este documento describe la arquitectura hexagonal, los flujos de ejecución y la
 ## 1. Principios Arquitectónicos
 
 1. **Arquitectura Hexagonal (Puertos y Adaptadores):** El núcleo de negocio (`src/domain/` + `src/application/`) desconoce por completo SQLite, Drizzle, Hono y React. Toda entrada/salida se abstrae tras puertos `async`.
-2. **Cortes Verticales (SDD):** Cada Spec (`00`–`21`) entrega funcionalidad real de extremo a extremo (Contrato Zod → Dominio → Aplicación → Infraestructura → UI conectada a la API), evitando capas muertas o datos *mock*.
+2. **Cortes Verticales (SDD):** Cada Spec (`00`–`22`) entrega funcionalidad real de extremo a extremo (Contrato Zod → Dominio → Aplicación → Infraestructura → UI conectada a la API), evitando capas muertas o datos *mock*.
 3. **Local-First con puerta abierta a evolución futura:** Aunque el MVP corre 100% en local (`127.0.0.1` + SQLite), todos los puertos son `async` y todas las tablas/consultas filtran por `userId` (`"local-user"`), permitiendo migrar en el futuro a un ejecutable Tauri o a un backend remoto (p. ej. Supabase/PostgreSQL) sustituyendo únicamente la capa `src/infrastructure/`.
 4. **Fronteras verificadas por máquina:** Las dependencias entre capas no dependen de disciplina manual; se imponen con `eslint-plugin-boundaries` en `eslint.config.js`.
 
