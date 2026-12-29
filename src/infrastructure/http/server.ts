@@ -40,6 +40,7 @@ import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.ro
 import { createReportsRoutes } from "@/infrastructure/http/routes/reports.routes";
 import { createSettingsRoutes } from "@/infrastructure/http/routes/settings.routes";
 import { createShutdownRoutes } from "@/infrastructure/http/routes/shutdown.routes";
+import { createStressTestRoutes } from "@/infrastructure/http/routes/stress-test.routes";
 import { createTransactionsRoutes } from "@/infrastructure/http/routes/transactions.routes";
 import { createValuationsRoutes } from "@/infrastructure/http/routes/valuations.routes";
 import { createVehiclesRoutes } from "@/infrastructure/http/routes/vehicles.routes";
@@ -145,6 +146,10 @@ function registerContainerApiRoutes(
     createMarketDataRoutes(container.useCases.marketData),
   );
   app.route("/api/reports", createReportsRoutes(container.useCases.reports));
+  app.route(
+    "/api/stress-test",
+    createStressTestRoutes(container.useCases.stressTest),
+  );
 }
 
 function decodeSafeStaticPath(reqPath: string): string | null {

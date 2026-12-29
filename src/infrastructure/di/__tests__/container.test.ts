@@ -68,6 +68,7 @@ describe("DI Container (createContainer)", () => {
       "portfolio",
       "reports",
       "settings",
+      "stressTest",
       "transactions",
       "valuations",
       "vehicles",

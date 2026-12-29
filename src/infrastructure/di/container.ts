@@ -58,6 +58,10 @@ import {
   type ReportsUseCases,
 } from "./modules/reports.module";
 import {
+  createStressTestModule,
+  type StressTestUseCases,
+} from "./modules/stress-test.module";
+import {
   createWatchlistModule,
   type WatchlistUseCases,
 } from "./modules/watchlist.module";
@@ -76,6 +80,7 @@ export type {
   PortfolioUseCases,
   ReportsUseCases,
   SettingsUseCases,
+  StressTestUseCases,
   TransactionsUseCases,
   ValuationsUseCases,
   VehiclesUseCases,
@@ -107,6 +112,7 @@ export interface AppUseCases {
   readonly buckets: BucketsUseCases;
   readonly marketData: MarketDataUseCases;
   readonly reports: ReportsUseCases;
+  readonly stressTest: StressTestUseCases;
 }
 
 export interface AppContainer {
@@ -201,6 +207,10 @@ export async function createContainer(
     reports: createReportsModule({
       clock,
       spreadsheetGenerator: options.spreadsheetGenerator,
+      repos: repositories,
+    }),
+    stressTest: createStressTestModule({
+      clock,
       repos: repositories,
     }),
   };
