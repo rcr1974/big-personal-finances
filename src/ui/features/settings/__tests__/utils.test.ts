@@ -65,6 +65,8 @@ describe("settings/utils", () => {
       "watchlistMonthlyReturns",
       "instrumentXraySnapshots",
       "instrumentDividendSnapshots",
+      "stressTestAssumptions",
+      "stressTestCustomCrises",
     ]);
   });
   it("buildBackupFilename genera el nombre finanzas-backup-YYYY-MM-DD.json", () => {

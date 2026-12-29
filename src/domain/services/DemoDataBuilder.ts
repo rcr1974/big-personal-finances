@@ -7,11 +7,13 @@ import {
 } from "@/domain/entities/AppSettings";
 import type { BucketTarget } from "@/domain/entities/BucketTarget";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
+import type { CustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
 import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
+import type { StressTestAssumption } from "@/domain/entities/StressTestAssumption";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import type { WatchlistAnnualReturn } from "@/domain/entities/WatchlistAnnualReturn";
@@ -26,6 +28,7 @@ import { createDemoContext } from "./demo-data/deterministic-ids";
 import { buildDemoEnrichmentData } from "./demo-data/enrichment.demo";
 import { buildDemoAnalysisData } from "./demo-data/instruments.demo";
 import { buildDemoPortfolioAndGoals } from "./demo-data/portfolio-goals.demo";
+import { buildDemoStressTestData } from "./demo-data/stress-test.demo";
 import { buildDemoWatchlistData } from "./demo-data/watchlist.demo";
 
 export interface DemoDataSet {
@@ -47,6 +50,8 @@ export interface DemoDataSet {
   readonly bucketTargets: readonly BucketTarget[];
   readonly instrumentXraySnapshots: readonly InstrumentXRaySnapshot[];
   readonly instrumentDividendSnapshots: readonly InstrumentDividendSnapshot[];
+  readonly stressTestAssumptions: readonly StressTestAssumption[];
+  readonly stressTestCustomCrises: readonly CustomStressCrisis[];
 }
 
 export class DemoDataBuilder {
@@ -77,6 +82,8 @@ export class DemoDataBuilder {
         analysisInstruments,
         watchlistInstruments,
       });
+    const { stressTestAssumptions, stressTestCustomCrises } =
+      buildDemoStressTestData({ ctx, vehicleRefs });
 
     return {
       settings,
@@ -97,6 +104,8 @@ export class DemoDataBuilder {
       bucketTargets,
       instrumentXraySnapshots,
       instrumentDividendSnapshots,
+      stressTestAssumptions,
+      stressTestCustomCrises,
     };
   }
 }

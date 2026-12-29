@@ -58,6 +58,41 @@ describe("AppShell — marca y flujo de apagado seguro", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
+  it("muestra el 10.º enlace Test de estrés (/stress-test) entre Análisis y Watchlist", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        createJsonResponse({
+          app: "cierre-personal-finances",
+          status: "ok",
+          version: "1.0.0",
+          timestamp: "2026-12-29T19:00:00.000Z",
+        }),
+      ),
+    );
+
+    renderAppShell();
+
+    const nav = screen.getByRole("navigation", {
+      name: "Navegación principal",
+    });
+    const links = within(nav).getAllByRole("link");
+    const labels = links.map((link) => link.textContent?.trim());
+
+    expect(links).toHaveLength(10);
+    expect(labels.indexOf("Test de estrés")).toBe(
+      labels.indexOf("Análisis") + 1,
+    );
+    expect(labels.indexOf("Watchlist")).toBe(
+      labels.indexOf("Test de estrés") + 1,
+    );
+
+    const stressLink = within(nav).getByRole("link", {
+      name: "Test de estrés",
+    });
+    expect(stressLink).toHaveAttribute("href", "/stress-test");
+  });
+
   it("abre ConfirmDialog al pulsar 'Apagar aplicación' sin llamar todavía a POST /api/shutdown", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

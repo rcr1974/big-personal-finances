@@ -5,11 +5,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -38,6 +40,8 @@ export interface TransactionalRepositories {
   bucketTargets: BucketTargetRepository;
   instrumentXraySnapshots: InstrumentXRaySnapshotRepository;
   instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
+  stressTestAssumptions: StressTestAssumptionRepository;
+  stressTestCustomCrises: CustomStressCrisisRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

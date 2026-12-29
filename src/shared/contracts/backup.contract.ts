@@ -7,6 +7,12 @@ import {
   type BackupInstrumentXRaySnapshotDto,
 } from "./backup-v6.contract";
 import {
+  BackupCustomStressCrisisSchema,
+  BackupStressTestAssumptionSchema,
+  type BackupCustomStressCrisisDto,
+  type BackupStressTestAssumptionDto,
+} from "./backup-v7.contract";
+import {
   BucketBpsSchema,
   KidRiskLevelSchema,
 } from "./buckets.contract";
@@ -50,6 +56,8 @@ const BACKUP_LIMITS = {
   tags: 7_500,
   bucketTargets: 20,
   snapshots: 1_000,
+  stressTestAssumptions: 500,
+  stressTestCustomCrises: 100,
   goalScopeIds: 100,
   goalScopeIdLength: 64,
   appVersionLength: 32,
@@ -380,44 +388,67 @@ export const BackupFileV5Schema = z.object({
 export type BackupFileV5Dto = z.infer<typeof BackupFileV5Schema>;
 
 export {
+  BackupCustomStressCrisisSchema,
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
+  BackupStressTestAssumptionSchema,
+  type BackupCustomStressCrisisDto,
   type BackupInstrumentDividendSnapshotDto,
   type BackupInstrumentXRaySnapshotDto,
+  type BackupStressTestAssumptionDto,
 };
 
 export const BackupWatchlistInstrumentV6Schema =
   BackupWatchlistInstrumentV5Schema.extend(BackupWatchlistV6FieldsShape);
 
+const BackupV6DataShape = {
+  ...BackupCommonDataShape,
+  accounts: z.array(BackupAccountV4Schema).max(BACKUP_LIMITS.accounts),
+  vehicles: z.array(BackupVehicleV5Schema).max(BACKUP_LIMITS.vehicles),
+  ...BackupAnalysisDataShape,
+  analysisInstruments: z
+    .array(BackupAnalysisInstrumentV5Schema)
+    .max(BACKUP_LIMITS.instruments),
+  ...BackupWatchlistDataShape,
+  watchlistInstruments: z
+    .array(BackupWatchlistInstrumentV6Schema)
+    .max(BACKUP_LIMITS.instruments),
+  bucketTargets: z
+    .array(BackupBucketTargetSchema)
+    .max(BACKUP_LIMITS.bucketTargets),
+  instrumentXraySnapshots: z
+    .array(BackupInstrumentXRaySnapshotSchema)
+    .max(BACKUP_LIMITS.snapshots),
+  instrumentDividendSnapshots: z
+    .array(BackupInstrumentDividendSnapshotSchema)
+    .max(BACKUP_LIMITS.snapshots),
+};
+
 export const BackupFileV6Schema = z.object({
   schemaVersion: z.literal(6),
   exportedAt: z.string().datetime(),
   appVersion: BackupAppVersionSchema,
-  data: z.object({
-    ...BackupCommonDataShape,
-    accounts: z.array(BackupAccountV4Schema).max(BACKUP_LIMITS.accounts),
-    vehicles: z.array(BackupVehicleV5Schema).max(BACKUP_LIMITS.vehicles),
-    ...BackupAnalysisDataShape,
-    analysisInstruments: z
-      .array(BackupAnalysisInstrumentV5Schema)
-      .max(BACKUP_LIMITS.instruments),
-    ...BackupWatchlistDataShape,
-    watchlistInstruments: z
-      .array(BackupWatchlistInstrumentV6Schema)
-      .max(BACKUP_LIMITS.instruments),
-    bucketTargets: z
-      .array(BackupBucketTargetSchema)
-      .max(BACKUP_LIMITS.bucketTargets),
-    instrumentXraySnapshots: z
-      .array(BackupInstrumentXRaySnapshotSchema)
-      .max(BACKUP_LIMITS.snapshots),
-    instrumentDividendSnapshots: z
-      .array(BackupInstrumentDividendSnapshotSchema)
-      .max(BACKUP_LIMITS.snapshots),
-  }),
+  data: z.object(BackupV6DataShape),
 });
 
 export type BackupFileV6Dto = z.infer<typeof BackupFileV6Schema>;
+
+export const BackupFileV7Schema = z.object({
+  schemaVersion: z.literal(7),
+  exportedAt: z.string().datetime(),
+  appVersion: BackupAppVersionSchema,
+  data: z.object({
+    ...BackupV6DataShape,
+    stressTestAssumptions: z
+      .array(BackupStressTestAssumptionSchema)
+      .max(BACKUP_LIMITS.stressTestAssumptions),
+    stressTestCustomCrises: z
+      .array(BackupCustomStressCrisisSchema)
+      .max(BACKUP_LIMITS.stressTestCustomCrises),
+  }),
+});
+
+export type BackupFileV7Dto = z.infer<typeof BackupFileV7Schema>;
 
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
@@ -426,6 +457,7 @@ export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV4Schema,
   BackupFileV5Schema,
   BackupFileV6Schema,
+  BackupFileV7Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

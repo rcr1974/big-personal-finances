@@ -12,6 +12,7 @@ import {
   buildSyntheticGoals,
 } from "./sample-data/goals-buckets.mjs";
 import { buildSyntheticTransactionsAndFlows } from "./sample-data/monthly-flows.mjs";
+import { buildSyntheticStressTest } from "./sample-data/stress-test.mjs";
 import { buildSyntheticTimeline } from "./sample-data/timeline.mjs";
 import {
   APP_VERSION,
@@ -23,12 +24,12 @@ import { buildSyntheticValuations } from "./sample-data/valuations.mjs";
 import { buildSyntheticWatchlist } from "./sample-data/watchlist.mjs";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 6)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 7)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
- * cerrados completos + mes en curso abierto) cubriendo las 18 tablas, todos
+ * cerrados completos + mes en curso abierto) cubriendo las 20 tablas, todos
  * los enums persistidos/calculados (incluidos yahooTicker, metadatos Watchlist v6,
- * snapshots X-Ray, dividendos/splits y source=yahoo_finance)
- * y los casos borde de dominio.
+ * snapshots X-Ray, dividendos/splits, source=yahoo_finance y supuestos/crisis de
+ * Test de Estrés v7) y los casos borde de dominio.
  *
  * Uso:
  *   node scripts/generate-test-backup-5y.mjs
@@ -155,8 +156,11 @@ function buildSyntheticBackup(asOfDate, years) {
   const { instrumentXraySnapshots, instrumentDividendSnapshots } =
     buildSyntheticEnrichment({ timeline, aiIds, wlIds });
 
+  const { stressTestAssumptions, stressTestCustomCrises } =
+    buildSyntheticStressTest({ timeline, vehIds });
+
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     exportedAt: timeline.exportedAt,
     appVersion: APP_VERSION,
     data: {
@@ -178,6 +182,8 @@ function buildSyntheticBackup(asOfDate, years) {
       bucketTargets,
       instrumentXraySnapshots,
       instrumentDividendSnapshots,
+      stressTestAssumptions,
+      stressTestCustomCrises,
     },
   };
 }
@@ -248,6 +254,8 @@ function printSummary(rootDir, backup, asOfDate, years, outputs, jsonText) {
   console.log(`  bucketTargets:             ${data.bucketTargets.length}`);
   console.log(`  instrumentXraySnapshots:   ${data.instrumentXraySnapshots.length}`);
   console.log(`  instrumentDividendSnaps:   ${data.instrumentDividendSnapshots.length}`);
+  console.log(`  stressTestAssumptions:     ${data.stressTestAssumptions.length}`);
+  console.log(`  stressTestCustomCrises:    ${data.stressTestCustomCrises.length}`);
 }
 
 function main() {

@@ -51,6 +51,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
       bucketTargets: 4,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
+      stressTestAssumptions: 1,
+      stressTestCustomCrises: 1,
     };
 
     const previewV1 = await container.useCases.backup.previewImport.execute(
@@ -80,6 +82,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         bucketTargets: 0,
         instrumentXraySnapshots: 0,
         instrumentDividendSnapshots: 0,
+        stressTestAssumptions: 0,
+        stressTestCustomCrises: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -112,6 +116,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         bucketTargets: 0,
         instrumentXraySnapshots: 0,
         instrumentDividendSnapshots: 0,
+        stressTestAssumptions: 0,
+        stressTestCustomCrises: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -144,6 +150,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         bucketTargets: 0,
         instrumentXraySnapshots: 0,
         instrumentDividendSnapshots: 0,
+        stressTestAssumptions: 0,
+        stressTestCustomCrises: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -176,6 +184,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         bucketTargets: 4,
         instrumentXraySnapshots: 0,
         instrumentDividendSnapshots: 0,
+        stressTestAssumptions: 0,
+        stressTestCustomCrises: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -208,6 +218,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         bucketTargets: 4,
         instrumentXraySnapshots: 0,
         instrumentDividendSnapshots: 0,
+        stressTestAssumptions: 0,
+        stressTestCustomCrises: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -227,13 +239,13 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
     await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "invalid-preview-v4");
 
-    // 1. schemaVersion: 7
+    // 1. schemaVersion: 8
     const badVersion = await container.useCases.backup.previewImport.execute(
       USER_A,
-      { ...validV4, schemaVersion: 7 },
+      { ...validV4, schemaVersion: 8 },
     );
     expect(badVersion.isValid).toBe(false);
-    expect(badVersion.schemaVersion).toBe(7);
+    expect(badVersion.schemaVersion).toBe(8);
     expect(badVersion.incomingCounts).toBeNull();
     expect(badVersion.currentCounts.watchlistInstruments).toBe(1);
     expect(badVersion.currentCounts.bucketTargets).toBe(4);

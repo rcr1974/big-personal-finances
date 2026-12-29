@@ -5,4 +5,5 @@ export * from "./repositories/goals.ports";
 export * from "./repositories/instruments.ports";
 export * from "./repositories/portfolio.ports";
 export * from "./repositories/settings.ports";
+export * from "./repositories/stress-test.ports";
 export * from "./repositories/watchlist.ports";

@@ -12,11 +12,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -92,6 +94,14 @@ export interface ImportBackupRepositories {
     InstrumentDividendSnapshotRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly stressTestAssumptions: Pick<
+    StressTestAssumptionRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly stressTestCustomCrises: Pick<
+    CustomStressCrisisRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 async function replaceAllBackupTables(
@@ -99,7 +109,9 @@ async function replaceAllBackupTables(
   userId: string,
   restored: RestoredBackupData,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (17 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+  await repos.stressTestCustomCrises.deleteAllByUser(userId);
+  await repos.stressTestAssumptions.deleteAllByUser(userId);
   await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
   await repos.instrumentXraySnapshots.deleteAllByUser(userId);
   await repos.bucketTargets.deleteAllByUser(userId);
@@ -118,7 +130,7 @@ async function replaceAllBackupTables(
   await repos.accounts.deleteAllByUser(userId);
   await repos.vehicles.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (18 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (20 tablas)
   await repos.settings.upsert(userId, restored.settings);
   await repos.accounts.insertMany(userId, restored.accounts);
   await repos.vehicles.insertMany(userId, restored.vehicles);
@@ -160,6 +172,14 @@ async function replaceAllBackupTables(
   await repos.instrumentDividendSnapshots.insertMany(
     userId,
     restored.instrumentDividendSnapshots,
+  );
+  await repos.stressTestAssumptions.insertMany(
+    userId,
+    restored.stressTestAssumptions,
+  );
+  await repos.stressTestCustomCrises.insertMany(
+    userId,
+    restored.stressTestCustomCrises,
   );
 }
 

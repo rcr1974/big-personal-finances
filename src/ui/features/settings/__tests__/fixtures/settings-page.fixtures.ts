@@ -67,6 +67,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -86,6 +88,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [],
 };
@@ -112,6 +116,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -131,6 +137,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [],
 };
@@ -157,6 +165,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -176,6 +186,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [],
 };
@@ -202,6 +214,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -221,6 +235,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [],
 };
@@ -248,6 +264,8 @@ export const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     bucketTargets: 0,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -275,6 +293,8 @@ export const IMPORT_RESPONSE: ImportBackupResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
 };
 
@@ -298,6 +318,8 @@ export const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     bucketTargets: 4,
     instrumentXraySnapshots: 0,
     instrumentDividendSnapshots: 0,
+    stressTestAssumptions: 0,
+    stressTestCustomCrises: 0,
   },
 };
 

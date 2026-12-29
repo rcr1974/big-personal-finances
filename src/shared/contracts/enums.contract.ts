@@ -225,3 +225,43 @@ export const MonthlyCloseSuggestionExclusionReasonSchema = z.enum([
 export type MonthlyCloseSuggestionExclusionReason = z.infer<
   typeof MonthlyCloseSuggestionExclusionReasonSchema
 >;
+
+export const StressTestEstimationModeSchema = z.enum([
+  "auto",
+  "proxy",
+  "manual",
+]);
+export type StressTestEstimationMode = z.infer<
+  typeof StressTestEstimationModeSchema
+>;
+
+export const StressTestResolvedSourceSchema = z.enum([
+  "real_data",
+  "category_proxy",
+  "manual_override",
+]);
+export type StressTestResolvedSource = z.infer<
+  typeof StressTestResolvedSourceSchema
+>;
+
+export const StressTestProxyKeySchema = z.enum([
+  "equity_global_eur",
+  "bond_eur_aggregate",
+  "cash_money_market_eur",
+  "mixed_balanced_eur",
+  "gold_eur",
+  "alternatives_illiquid",
+]);
+export type StressTestProxyKey = z.infer<typeof StressTestProxyKeySchema>;
+
+export const StressTestDegradationReasonSchema = z.enum([
+  "no_analysis_instrument",
+  "insufficient_sample",
+  "low_r_squared",
+  "missing_capture_ratio",
+  "incomplete_crisis_window",
+  "forced_proxy",
+]);
+export type StressTestDegradationReason = z.infer<
+  typeof StressTestDegradationReasonSchema
+>;

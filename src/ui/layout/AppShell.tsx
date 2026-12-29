@@ -13,6 +13,7 @@ import {
   PieChart,
   Power,
   Settings,
+  ShieldAlert,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
@@ -45,6 +46,7 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/goals", label: "Objetivos", icon: Flag },
   { to: "/buckets", label: "Cubos", icon: Layers },
   { to: "/analysis", label: "Análisis", icon: ChartNoAxesCombined },
+  { to: "/stress-test", label: "Test de estrés", icon: ShieldAlert },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
   { to: "/reports", label: "Informes", icon: FileText },
 ];

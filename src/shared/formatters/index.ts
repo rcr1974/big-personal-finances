@@ -21,6 +21,7 @@ export {
   formatCentsToEur,
   parseEurInputToCents,
 } from "./money";
+export { normalizeOptionalZero, normalizeZero } from "./number";
 export {
   formatBpsToInput,
   formatBpsToPercent,

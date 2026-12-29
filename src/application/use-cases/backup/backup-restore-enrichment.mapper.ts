@@ -80,7 +80,7 @@ function mapWatchlistInstrumentRows(
   backup: Exclude<BackupFileDto, { schemaVersion: 1 | 2 }>,
   userId: string,
 ): WatchlistInstrument[] {
-  if (backup.schemaVersion === 6) {
+  if (backup.schemaVersion === 6 || backup.schemaVersion === 7) {
     return backup.data.watchlistInstruments.map((item) => ({
       ...item,
       name: item.name.trim(),
@@ -227,7 +227,7 @@ export function mapEnrichmentBackupSnapshots(
   backup: BackupFileDto,
   userId: string,
 ): RestoredEnrichmentSnapshots {
-  if (backup.schemaVersion !== 6) {
+  if (backup.schemaVersion !== 6 && backup.schemaVersion !== 7) {
     return {
       instrumentXraySnapshots: [],
       instrumentDividendSnapshots: [],

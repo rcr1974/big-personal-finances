@@ -15,6 +15,7 @@ import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { ReportsPage } from "@/ui/features/reports/ReportsPage";
 import { ExecutivePrintPage } from "@/ui/features/reports/print/ExecutivePrintPage";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
+import { StressTestPage } from "@/ui/features/stress-test/StressTestPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
 import { WatchlistDetailPage } from "@/ui/features/watchlist/WatchlistDetailPage";
 import { WatchlistPage } from "@/ui/features/watchlist/WatchlistPage";
@@ -84,6 +85,7 @@ export function App() {
             <Route path="/buckets" element={<BucketsPage />} />
             <Route path="/analysis" element={<AnalysisPage />} />
             <Route path="/analysis/:id" element={<InstrumentDetailPage />} />
+            <Route path="/stress-test" element={<StressTestPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/watchlist/:id" element={<WatchlistDetailPage />} />
             <Route path="/reports" element={<ReportsPage />} />

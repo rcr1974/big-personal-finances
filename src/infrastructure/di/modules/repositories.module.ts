@@ -5,11 +5,13 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
   WatchlistAnnualReturnRepository,
@@ -29,11 +31,13 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleAppSettingsRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAppSettingsRepository";
 import { DrizzleBucketTargetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleBucketTargetRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCustomStressCrisisRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCustomStressCrisisRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleStressTestAssumptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleStressTestAssumptionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
@@ -61,6 +65,8 @@ export interface AppRepositories {
   readonly bucketTargets: BucketTargetRepository;
   readonly instrumentXraySnapshots: InstrumentXRaySnapshotRepository;
   readonly instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
+  readonly stressTestAssumptions: StressTestAssumptionRepository;
+  readonly stressTestCustomCrises: CustomStressCrisisRepository;
 }
 
 export function createRepositories(db: AppDatabase): AppRepositories {
@@ -84,6 +90,8 @@ export function createRepositories(db: AppDatabase): AppRepositories {
     instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(db),
     instrumentDividendSnapshots:
       new DrizzleInstrumentDividendSnapshotRepository(db),
+    stressTestAssumptions: new DrizzleStressTestAssumptionRepository(db),
+    stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(db),
   };
 }
 
@@ -110,5 +118,7 @@ export function createTransactionalRepositories(
     instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
     instrumentDividendSnapshots:
       new DrizzleInstrumentDividendSnapshotRepository(tx),
+    stressTestAssumptions: new DrizzleStressTestAssumptionRepository(tx),
+    stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(tx),
   };
 }

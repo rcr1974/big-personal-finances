@@ -1,5 +1,8 @@
 import type { AppContainer } from "@/infrastructure/di/container";
-import type { BackupFileV6Dto } from "@/shared/contracts/backup.contract";
+import type {
+  BackupFileV6Dto,
+  BackupFileV7Dto,
+} from "@/shared/contracts/backup.contract";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -10,7 +13,7 @@ function assert(condition: boolean, message: string): void {
 export async function validateEnrichmentSampleData(params: {
   readonly container: AppContainer;
   readonly userId: string;
-  readonly backup: BackupFileV6Dto;
+  readonly backup: BackupFileV6Dto | BackupFileV7Dto;
   readonly assertNoBadNumbers: (value: unknown, pathLabel: string) => void;
 }): Promise<void> {
   const { container, userId, backup, assertNoBadNumbers } = params;
