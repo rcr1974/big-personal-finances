@@ -1,0 +1,156 @@
+import { ArrowRight, ShieldAlert } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
+import { EmptyState } from "@/ui/components/EmptyState";
+import { InlineBanner } from "@/ui/components/InlineBanner";
+import { TableSkeleton } from "@/ui/components/TableSkeleton";
+import { Button } from "@/ui/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
+import { BucketImpactChartCard } from "@/ui/features/stress-test/BucketImpactChartCard";
+import { SensitivityControlsBar } from "@/ui/features/stress-test/SensitivityControlsBar";
+import { SensitivityKpiRow } from "@/ui/features/stress-test/SensitivityKpiRow";
+import { SensitivityVehiclesTable } from "@/ui/features/stress-test/SensitivityVehiclesTable";
+import { VehicleConcentrationChartCard } from "@/ui/features/stress-test/VehicleConcentrationChartCard";
+import {
+  type StressTestTab,
+  getStressTestErrorMessage,
+} from "@/ui/features/stress-test/stress-test.helpers";
+import { useStressTestController } from "@/ui/features/stress-test/useStressTestController";
+
+export function StressTestPage() {
+  const navigate = useNavigate();
+  const ctrl = useStressTestController();
+  const { data, isLoading, isError, error, refetch } = ctrl.query;
+
+  function handleConfigureVehicle(vehicle: StressTestVehicleImpactDto) {
+    toast.info(
+      `Configuración de supuestos para ${vehicle.vehicleName} disponible en la siguiente sesión (S64).`,
+    );
+  }
+
+  const hasUnassignedVehicles =
+    data?.sensitivity.vehicles.some((v) => v.bucketKey === null) ?? false;
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            Test de estrés histórico
+          </h1>
+          <p className="text-[13px] text-ink-secondary">
+            Simulación no destructiva de sensibilidad a caídas y crisis reales en EUR sobre tu patrimonio actual.
+          </p>
+        </div>
+        <Button asChild variant="secondary">
+          <Link to="/analysis">
+            Completar históricos en Análisis
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </Button>
+      </header>
+
+      <InlineBanner
+        variant="warning"
+        message="Simulación orientativa basada en comportamiento histórico y supuestos configurados. No modifica tus saldos reales ni garantiza caídas o recuperaciones futuras."
+      />
+
+      {isError && (
+        <InlineBanner
+          variant="error"
+          title="No se pudo calcular el test de estrés"
+          message={getStressTestErrorMessage(error, "No se pudo completar la evaluación con el servidor local.")}
+          onRetry={() => void refetch()}
+        />
+      )}
+
+      {isLoading && data === undefined && (
+        <div className="space-y-6">
+          <SensitivityKpiRow isLoading />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <BucketImpactChartCard buckets={[]} shockBps={-2000} isLoading />
+            <VehicleConcentrationChartCard vehicles={[]} totalImpactCents={0} topTwoLossShareBps={0} isLoading />
+          </div>
+          <TableSkeleton rows={5} columns={6} />
+        </div>
+      )}
+
+      {!isLoading && !isError && data !== undefined && !data.hasData && (
+        <EmptyState
+          icon={<ShieldAlert className="h-5 w-5" />}
+          title="Aún no tienes patrimonio activo para simular"
+          description="Registra tus cuentas bancarias o vehículos de inversión con saldo positivo para evaluar su sensibilidad ante caídas de mercado."
+          action={{ label: "Ir a Cartera", onClick: () => void navigate("/portfolio") }}
+        />
+      )}
+
+      {data !== undefined && data.hasData && (
+        <>
+          {data.warnings.map((warning) => (
+            <InlineBanner key={warning} variant="info" message={warning} />
+          ))}
+
+          <Tabs
+            value={ctrl.activeTab}
+            onValueChange={(value) => ctrl.setActiveTab(value as StressTestTab)}
+          >
+            <div className="border-b border-border">
+              <TabsList>
+                <TabsTrigger value="sensitivity">Sensibilidad a caídas</TabsTrigger>
+                <TabsTrigger value="crisis">Replay de crisis históricas</TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="sensitivity" className="space-y-6">
+              <SensitivityControlsBar
+                shockBps={ctrl.shockBps}
+                customShockDraft={ctrl.customShockDraft}
+                customShockError={ctrl.customShockError}
+                customMonthlyExpenseCents={ctrl.customMonthlyExpenseCents}
+                customExpenseError={ctrl.customExpenseError}
+                runway={data.runway}
+                onSelectPresetShock={ctrl.selectPresetShock}
+                onCustomShockChange={ctrl.handleCustomShockChange}
+                onExpenseChange={ctrl.handleExpenseChange}
+                onResetExpense={ctrl.handleResetExpense}
+              />
+              <SensitivityKpiRow sensitivity={data.sensitivity} runway={data.runway} />
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <BucketImpactChartCard buckets={data.sensitivity.buckets} shockBps={data.sensitivity.shockBps} />
+                <VehicleConcentrationChartCard
+                  vehicles={data.sensitivity.vehicles}
+                  totalImpactCents={data.sensitivity.estimatedImpactCents}
+                  topTwoLossShareBps={data.sensitivity.topTwoLossShareBps}
+                />
+              </div>
+              <SensitivityVehiclesTable
+                vehicles={ctrl.filteredVehicles}
+                hasUnassignedVehicles={hasUnassignedVehicles}
+                bucketFilter={ctrl.bucketFilter}
+                sourceFilter={ctrl.sourceFilter}
+                sortBy={ctrl.sortBy}
+                cashAccountsTotalCents={data.sensitivity.cashAccountsTotalCents}
+                analyzedPortfolioCents={data.sensitivity.analyzedPortfolioCents}
+                excludedZeroValueVehiclesCount={data.excludedZeroValueVehiclesCount}
+                onBucketFilterChange={ctrl.setBucketFilter}
+                onSourceFilterChange={ctrl.setSourceFilter}
+                onSortByChange={ctrl.setSortBy}
+                onResetFilters={ctrl.resetTableFilters}
+                onConfigureVehicle={handleConfigureVehicle}
+              />
+            </TabsContent>
+
+            <TabsContent value="crisis">
+              <EmptyState
+                icon={<ShieldAlert className="h-5 w-5" />}
+                title="Replay de crisis históricas"
+                description="La vista interactiva de episodios históricos en EUR y comparador 60/40 se habilitará en la sesión S63."
+              />
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
+    </div>
+  );
+}
