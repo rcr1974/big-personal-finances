@@ -3,41 +3,20 @@ import type {
   StressTestSensitivityResultDto,
 } from "@/shared/contracts/stress-test.contract";
 import { formatBpsToPercent, formatCentsToEur } from "@/shared/formatters";
-import { KpiCard, type KpiCardTone } from "@/ui/components/KpiCard";
-import {
-  PercentBadge,
-  type PercentBadgeVariant,
-} from "@/ui/components/PercentBadge";
+import { KpiCard } from "@/ui/components/KpiCard";
+import { PercentBadge } from "@/ui/components/PercentBadge";
 import {
   countTotalAccounts,
   formatRunwayMonths,
   formatRunwayYears,
+  getDrawdownBadgeVariant,
+  getSignedKpiTone,
 } from "@/ui/features/stress-test/stress-test.helpers";
 
 export interface SensitivityKpiRowProps {
   readonly sensitivity?: StressTestSensitivityResultDto | undefined;
   readonly runway?: StressTestRunwayDto | undefined;
   readonly isLoading?: boolean;
-}
-
-function getImpactTone(impactCents: number): KpiCardTone {
-  if (impactCents < 0) {
-    return "negative";
-  }
-  if (impactCents > 0) {
-    return "positive";
-  }
-  return "default";
-}
-
-function getDrawdownBadgeVariant(drawdownBps: number): PercentBadgeVariant {
-  if (drawdownBps < 0) {
-    return "negative";
-  }
-  if (drawdownBps > 0) {
-    return "positive";
-  }
-  return "neutral";
 }
 
 export function SensitivityKpiRow({
@@ -84,7 +63,7 @@ export function SensitivityKpiRow({
         value={formatCentsToEur(sensitivity.estimatedImpactCents, {
           showSign: sensitivity.estimatedImpactCents !== 0,
         })}
-        tone={getImpactTone(sensitivity.estimatedImpactCents)}
+        tone={getSignedKpiTone(sensitivity.estimatedImpactCents)}
         badge={
           <PercentBadge
             variant={getDrawdownBadgeVariant(sensitivity.estimatedDrawdownBps)}

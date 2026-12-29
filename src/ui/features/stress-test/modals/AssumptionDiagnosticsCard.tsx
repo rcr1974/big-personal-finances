@@ -23,6 +23,10 @@ export function AssumptionDiagnosticsCard({
 }: AssumptionDiagnosticsCardProps) {
   const presentation = getVehicleDiagnosticsPresentation(vehicle);
   const { diagnostics } = vehicle;
+  const isConservativeAlert =
+    vehicle.isHighRiskContributor &&
+    (vehicle.bucketKey === "safety_liquidity" ||
+      vehicle.bucketKey === "defensive_income");
 
   return (
     <div className="space-y-4">
@@ -36,7 +40,10 @@ export function AssumptionDiagnosticsCard({
               {VEHICLE_TYPE_SHORT_LABELS[vehicle.vehicleType]} ·{" "}
               {vehicle.institution}
             </span>
-            <Badge variant="warning" className="text-[10px]">
+            <Badge
+              variant={isConservativeAlert ? "warning" : "neutral"}
+              className="text-[10px]"
+            >
               {getStressBucketShortLabel(vehicle.bucketKey)}
             </Badge>
           </div>

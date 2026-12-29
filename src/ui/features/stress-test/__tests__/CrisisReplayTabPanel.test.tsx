@@ -1,9 +1,6 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StressTestPage } from "@/ui/features/stress-test/StressTestPage";
 import {
   SAMPLE_ALL_EPISODES,
   SAMPLE_CUSTOM_CRISIS_ID,
@@ -12,6 +9,10 @@ import {
   SAMPLE_EPISODE_GFC,
   SAMPLE_STRESS_TEST_RESPONSE,
 } from "@/ui/features/stress-test/__tests__/fixtures";
+import {
+  createJsonResponse,
+  renderStressTestPage,
+} from "@/ui/features/stress-test/__tests__/test-utils";
 import {
   formatDeltaPp,
   formatEpisodeWindow,
@@ -24,30 +25,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function renderStressTestPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/stress-test"]}>
-        <StressTestPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
 
 describe("crisis-replay.helpers", () => {
   it("formatea diferenciales en puntos porcentuales sin coma flotante", () => {
@@ -377,9 +354,13 @@ describe("CrisisReplayTabPanel — Pestaña Replay de crisis históricas", () =>
     expect(configureButtons).toHaveLength(5);
   });
 
-  it("resetea crisisId al eliminar el episodio personalizado que estaba activo", async () => {
+  it("resetea crisisId sin disparar evaluate sobre el ID borrado al eliminar el episodio activo", async () => {
     const user = userEvent.setup();
-    const evaluateBodies: unknown[] = [];
+    const evaluateBodies: Array<{ shockBps?: number; crisisId?: string }> = [];
+    const postDeleteEvaluateBodies: Array<{
+      shockBps?: number;
+      crisisId?: string;
+    }> = [];
     let isDeleted = false;
 
     vi.stubGlobal(
@@ -389,11 +370,20 @@ describe("CrisisReplayTabPanel — Pestaña Replay de crisis históricas", () =>
           isDeleted = true;
           return new Response(null, { status: 204 });
         }
-        const parsed: { crisisId?: string } =
+        const parsed: { shockBps?: number; crisisId?: string } =
           typeof init?.body === "string"
-            ? (JSON.parse(init.body) as { crisisId?: string })
+            ? (JSON.parse(init.body) as { shockBps?: number; crisisId?: string })
             : {};
         evaluateBodies.push(parsed);
+        if (isDeleted) {
+          postDeleteEvaluateBodies.push(parsed);
+          if (parsed.crisisId === SAMPLE_CUSTOM_CRISIS_ID) {
+            return createJsonResponse(
+              { code: "NOT_FOUND", message: "Episodio no encontrado" },
+              404,
+            );
+          }
+        }
         const episodes = isDeleted
           ? SAMPLE_ALL_EPISODES.filter((ep) => ep.id !== SAMPLE_CUSTOM_CRISIS_ID)
           : SAMPLE_ALL_EPISODES;
@@ -452,5 +442,47 @@ describe("CrisisReplayTabPanel — Pestaña Replay de crisis históricas", () =>
     await waitFor(() => {
       expect(evaluateBodies.at(-1)).toEqual({ shockBps: -2000 });
     });
+    expect(
+      postDeleteEvaluateBodies.some(
+        (body) => body.crisisId === SAMPLE_CUSTOM_CRISIS_ID,
+      ),
+    ).toBe(false);
+  });
+
+  it("muestra 0,0% en el pie de peso de pérdida cuando ningún vehículo sufre pérdida", async () => {
+    const user = userEvent.setup();
+    const noLossResponse = {
+      ...SAMPLE_STRESS_TEST_RESPONSE,
+      crisisReplay: {
+        ...SAMPLE_STRESS_TEST_RESPONSE.crisisReplay,
+        estimatedImpactCents: 25_000,
+        estimatedDrawdownBps: 150,
+        vehicles: SAMPLE_STRESS_TEST_RESPONSE.crisisReplay.vehicles.map((v) => ({
+          ...v,
+          estimatedShockBps: 150,
+          estimatedImpactCents: 5_000,
+          lossContributionBps: 0,
+        })),
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => createJsonResponse(noLossResponse)),
+    );
+
+    renderStressTestPage();
+    await screen.findByText("Patrimonio analizado");
+    await user.click(
+      screen.getByRole("tab", { name: "Replay de crisis históricas" }),
+    );
+
+    const vehiclesTable = await screen.findByRole("table", {
+      name: /Impacto vehículo a vehículo en/i,
+    });
+    const totalRow = within(vehiclesTable)
+      .getByText("Total cartera analizada")
+      .closest("tr");
+    expect(totalRow).not.toBeNull();
+    expect(within(totalRow!).getByText("0,0%")).toBeInTheDocument();
   });
 });

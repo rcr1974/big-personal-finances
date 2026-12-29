@@ -215,22 +215,89 @@ export function buildBucketImpacts(params: {
   });
 }
 
+interface AppliedVehicleShock {
+  readonly entry: EvaluatedVehicleShockInput;
+  readonly estimatedImpactCents: number;
+  readonly postStressValueCents: number;
+}
+
+function buildVehicleImpactDto(
+  applied: AppliedVehicleShock,
+  analyzedPortfolioCents: number,
+  totalNegativeVehicleLossAbsCents: number,
+): StressTestVehicleImpactDto {
+  const { entry, estimatedImpactCents, postStressValueCents } = applied;
+  const { context } = entry;
+  const lossContributionBps = computeLossContributionBps(
+    estimatedImpactCents,
+    totalNegativeVehicleLossAbsCents,
+  );
+  const isHighRiskContributor =
+    (isConservativeBucket(context.bucketKey) &&
+      entry.estimatedShockBps < HIGH_RISK_CONSERVATIVE_SHOCK_THRESHOLD_BPS) ||
+    lossContributionBps >= HIGH_RISK_LOSS_CONCENTRATION_BPS;
+
+  return {
+    vehicleId: context.vehicleId,
+    vehicleName: context.vehicleName,
+    vehicleType: context.vehicleType,
+    institution: context.institution,
+    bucketKey: context.bucketKey,
+    kidRiskLevel: context.kidRiskLevel,
+    currentValueCents: context.currentValueCents,
+    portfolioWeightBps: computeWeightBps(
+      context.currentValueCents,
+      analyzedPortfolioCents,
+    ),
+    assumptionMode: context.assumptionMode,
+    effectiveProxyKey: context.effectiveProxyKey,
+    resolvedSource: entry.resolvedSource,
+    degradationReason: entry.degradationReason,
+    effectiveSensitivityBps: entry.effectiveSensitivityBps,
+    estimatedShockBps: normalizeZero(entry.estimatedShockBps),
+    estimatedImpactCents,
+    postStressValueCents,
+    lossContributionBps,
+    isHighRiskContributor,
+    diagnostics: context.diagnostics,
+    assumption: context.assumption,
+  };
+}
+
+function computeTopTwoLossShareBps(
+  sortedVehicles: readonly StressTestVehicleImpactDto[],
+  totalNegativeVehicleLossAbsCents: number,
+): number {
+  let topTwoNegativeImpactCents = 0;
+  let negativeTaken = 0;
+  for (const vehicle of sortedVehicles) {
+    if (vehicle.estimatedImpactCents < 0 && negativeTaken < 2) {
+      topTwoNegativeImpactCents += vehicle.estimatedImpactCents;
+      negativeTaken += 1;
+    }
+  }
+  return computeLossContributionBps(
+    topTwoNegativeImpactCents,
+    totalNegativeVehicleLossAbsCents,
+  );
+}
+
 export function aggregateScenarioImpacts(params: {
   readonly evaluatedVehicles: readonly EvaluatedVehicleShockInput[];
   readonly positiveAccounts: readonly AnalyzedAccountPosition[];
 }): AggregatedScenarioResult {
   const { evaluatedVehicles, positiveAccounts } = params;
 
-  let cashAccountsTotalCents = 0;
-  for (const account of positiveAccounts) {
-    cashAccountsTotalCents += account.currentValueCents;
-  }
+  const cashAccountsTotalCents = positiveAccounts.reduce(
+    (sum, account) => sum + account.currentValueCents,
+    0,
+  );
 
   let vehiclesTotalCents = 0;
   let totalImpactCents = 0;
   let totalNegativeVehicleLossAbsCents = 0;
 
-  const appliedList = evaluatedVehicles.map((entry) => {
+  const appliedList: AppliedVehicleShock[] = evaluatedVehicles.map((entry) => {
     const { estimatedImpactCents, postStressValueCents } = applyShockCents(
       entry.context.currentValueCents,
       entry.estimatedShockBps,
@@ -244,66 +311,15 @@ export function aggregateScenarioImpacts(params: {
   });
 
   const analyzedPortfolioCents = cashAccountsTotalCents + vehiclesTotalCents;
-
-  const vehicles: StressTestVehicleImpactDto[] = appliedList
-    .map(({ entry, estimatedImpactCents, postStressValueCents }) => {
-      const { context } = entry;
-      const lossContributionBps = computeLossContributionBps(
-        estimatedImpactCents,
+  const vehicles = appliedList
+    .map((applied) =>
+      buildVehicleImpactDto(
+        applied,
+        analyzedPortfolioCents,
         totalNegativeVehicleLossAbsCents,
-      );
-      const isHighRiskContributor =
-        (isConservativeBucket(context.bucketKey) &&
-          entry.estimatedShockBps < HIGH_RISK_CONSERVATIVE_SHOCK_THRESHOLD_BPS) ||
-        lossContributionBps >= HIGH_RISK_LOSS_CONCENTRATION_BPS;
-
-      return {
-        vehicleId: context.vehicleId,
-        vehicleName: context.vehicleName,
-        vehicleType: context.vehicleType,
-        institution: context.institution,
-        bucketKey: context.bucketKey,
-        kidRiskLevel: context.kidRiskLevel,
-        currentValueCents: context.currentValueCents,
-        portfolioWeightBps: computeWeightBps(
-          context.currentValueCents,
-          analyzedPortfolioCents,
-        ),
-        assumptionMode: context.assumptionMode,
-        effectiveProxyKey: context.effectiveProxyKey,
-        resolvedSource: entry.resolvedSource,
-        degradationReason: entry.degradationReason,
-        effectiveSensitivityBps: entry.effectiveSensitivityBps,
-        estimatedShockBps: normalizeZero(entry.estimatedShockBps),
-        estimatedImpactCents,
-        postStressValueCents,
-        lossContributionBps,
-        isHighRiskContributor,
-        diagnostics: context.diagnostics,
-        assumption: context.assumption,
-      };
-    })
+      ),
+    )
     .sort(compareVehicleImpacts);
-
-  let topTwoNegativeImpactCents = 0;
-  let negativeTaken = 0;
-  for (const vehicle of vehicles) {
-    if (vehicle.estimatedImpactCents < 0 && negativeTaken < 2) {
-      topTwoNegativeImpactCents += vehicle.estimatedImpactCents;
-      negativeTaken += 1;
-    }
-  }
-
-  const topTwoLossShareBps = computeLossContributionBps(
-    topTwoNegativeImpactCents,
-    totalNegativeVehicleLossAbsCents,
-  );
-
-  const buckets = buildBucketImpacts({
-    vehicles,
-    positiveAccounts,
-    analyzedPortfolioCents,
-  });
 
   return {
     analyzedPortfolioCents,
@@ -316,9 +332,16 @@ export function aggregateScenarioImpacts(params: {
       Math.max(0, analyzedPortfolioCents + totalImpactCents),
     ),
     cashAccountsTotalCents,
-    topTwoLossShareBps,
+    topTwoLossShareBps: computeTopTwoLossShareBps(
+      vehicles,
+      totalNegativeVehicleLossAbsCents,
+    ),
     sourceBreakdown: buildSourceBreakdown(vehicles),
-    buckets,
+    buckets: buildBucketImpacts({
+      vehicles,
+      positiveAccounts,
+      analyzedPortfolioCents,
+    }),
     vehicles,
   };
 }

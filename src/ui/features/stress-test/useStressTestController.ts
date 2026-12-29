@@ -12,13 +12,41 @@ import {
   validateCustomExpenseCents,
 } from "@/ui/features/stress-test/stress-test.helpers";
 
+interface SensitivityTableFilterState {
+  readonly bucketFilter: StressBucketFilter;
+  readonly sourceFilter: StressSourceFilter;
+  readonly sortBy: SensitivitySortKey;
+}
+
+const DEFAULT_TABLE_FILTERS: SensitivityTableFilterState = {
+  bucketFilter: "all",
+  sourceFilter: "all",
+  sortBy: "loss_desc",
+};
+
+function buildEvaluateInput(params: {
+  readonly shockBps: number;
+  readonly selectedCrisisId: string | undefined;
+  readonly customMonthlyExpenseCents: number | null;
+}): EvaluateStressTestInput {
+  return {
+    shockBps: params.shockBps,
+    ...(params.selectedCrisisId !== undefined
+      ? { crisisId: params.selectedCrisisId }
+      : {}),
+    ...(params.customMonthlyExpenseCents !== null
+      ? { customMonthlyExpenseCents: params.customMonthlyExpenseCents }
+      : {}),
+  };
+}
+
 export function useStressTestController() {
   const [activeTab, setActiveTab] = useState<StressTestTab>("sensitivity");
   const [shockBps, setShockBps] = useState<number>(DEFAULT_STRESS_SHOCK_BPS);
   const [selectedCrisisId, setSelectedCrisisId] = useState<string | undefined>(
     undefined,
   );
-  const [customShockDraft, setCustomShockDraft] = useState<string>("");
+  const [customShockDraft, setCustomShockDraft] = useState("");
   const [customShockError, setCustomShockError] = useState<string | null>(null);
   const [customMonthlyExpenseCents, setCustomMonthlyExpenseCents] = useState<
     number | null
@@ -26,64 +54,29 @@ export function useStressTestController() {
   const [customExpenseError, setCustomExpenseError] = useState<string | null>(
     null,
   );
-  const [bucketFilter, setBucketFilter] = useState<StressBucketFilter>("all");
-  const [sourceFilter, setSourceFilter] = useState<StressSourceFilter>("all");
-  const [sortBy, setSortBy] = useState<SensitivitySortKey>("loss_desc");
+  const [tableFilters, setTableFilters] = useState<SensitivityTableFilterState>(
+    DEFAULT_TABLE_FILTERS,
+  );
 
-  const evaluateInput = useMemo<EvaluateStressTestInput>(
-    () => ({
-      shockBps,
-      ...(selectedCrisisId !== undefined ? { crisisId: selectedCrisisId } : {}),
-      ...(customMonthlyExpenseCents !== null
-        ? { customMonthlyExpenseCents }
-        : {}),
-    }),
+  const evaluateInput = useMemo(
+    () =>
+      buildEvaluateInput({
+        shockBps,
+        selectedCrisisId,
+        customMonthlyExpenseCents,
+      }),
     [shockBps, selectedCrisisId, customMonthlyExpenseCents],
   );
 
   const query = useStressTestEvaluate(evaluateInput);
-
-  const filteredVehicles = useMemo(() => {
-    const vehicles = query.data?.sensitivity.vehicles ?? [];
-    return filterAndSortSensitivityVehicles(vehicles, {
-      bucketFilter,
-      sourceFilter,
-      sortBy,
-    });
-  }, [query.data?.sensitivity.vehicles, bucketFilter, sourceFilter, sortBy]);
-
-  function selectPresetShock(nextShockBps: number) {
-    setShockBps(nextShockBps);
-    setCustomShockDraft("");
-    setCustomShockError(null);
-  }
-
-  function handleCustomShockChange(rawValue: string) {
-    setCustomShockDraft(rawValue);
-    const parsed = parseAndValidateCustomShockInput(rawValue);
-    setCustomShockError(parsed.error);
-    if (parsed.shockBps !== null) {
-      setShockBps(parsed.shockBps);
-    }
-  }
-
-  function handleExpenseChange(cents: number | null) {
-    const validationError = validateCustomExpenseCents(cents);
-    setCustomExpenseError(validationError);
-    if (validationError === null) {
-      setCustomMonthlyExpenseCents(cents);
-    }
-  }
-
-  function handleResetExpense() {
-    setCustomMonthlyExpenseCents(null);
-    setCustomExpenseError(null);
-  }
-
-  function resetTableFilters() {
-    setBucketFilter("all");
-    setSourceFilter("all");
-  }
+  const filteredVehicles = useMemo(
+    () =>
+      filterAndSortSensitivityVehicles(
+        query.data?.sensitivity.vehicles ?? [],
+        tableFilters,
+      ),
+    [query.data?.sensitivity.vehicles, tableFilters],
+  );
 
   return {
     activeTab,
@@ -95,18 +88,38 @@ export function useStressTestController() {
     customShockError,
     customMonthlyExpenseCents,
     customExpenseError,
-    bucketFilter,
-    setBucketFilter,
-    sourceFilter,
-    setSourceFilter,
-    sortBy,
-    setSortBy,
+    bucketFilter: tableFilters.bucketFilter,
+    setBucketFilter: (bucketFilter: StressBucketFilter) =>
+      setTableFilters((prev) => ({ ...prev, bucketFilter })),
+    sourceFilter: tableFilters.sourceFilter,
+    setSourceFilter: (sourceFilter: StressSourceFilter) =>
+      setTableFilters((prev) => ({ ...prev, sourceFilter })),
+    sortBy: tableFilters.sortBy,
+    setSortBy: (sortBy: SensitivitySortKey) =>
+      setTableFilters((prev) => ({ ...prev, sortBy })),
     filteredVehicles,
     query,
-    selectPresetShock,
-    handleCustomShockChange,
-    handleExpenseChange,
-    handleResetExpense,
-    resetTableFilters,
+    selectPresetShock: (nextShockBps: number) => {
+      setShockBps(nextShockBps);
+      setCustomShockDraft("");
+      setCustomShockError(null);
+    },
+    handleCustomShockChange: (rawValue: string) => {
+      setCustomShockDraft(rawValue);
+      const parsed = parseAndValidateCustomShockInput(rawValue);
+      setCustomShockError(parsed.error);
+      if (parsed.shockBps !== null) setShockBps(parsed.shockBps);
+    },
+    handleExpenseChange: (cents: number | null) => {
+      const validationError = validateCustomExpenseCents(cents);
+      setCustomExpenseError(validationError);
+      if (validationError === null) setCustomMonthlyExpenseCents(cents);
+    },
+    handleResetExpense: () => {
+      setCustomMonthlyExpenseCents(null);
+      setCustomExpenseError(null);
+    },
+    resetTableFilters: () =>
+      setTableFilters((prev) => ({ ...prev, bucketFilter: "all", sourceFilter: "all" })),
   };
 }

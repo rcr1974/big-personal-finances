@@ -54,7 +54,71 @@ export async function validateStressTestSampleData(params: {
     );
   }
 
+  const evalDefault = await container.useCases.stressTest.evaluate.execute(
+    userId,
+    { shockBps: -2000 },
+  );
+  assertNoBadNumbers(evalDefault, "stressTest.evaluate.default");
+
+  assert(
+    evalDefault.hasData && evalDefault.sensitivity.analyzedPortfolioCents > 0,
+    "EvaluateStressTest debe devolver hasData=true y patrimonio positivo en el dataset 5y",
+  );
+  assert(
+    evalDefault.episodes.length === 4 + persistedCrises.length,
+    `Se esperaban ${4 + persistedCrises.length} episodios (4 curados + personalizados), recibidos ${evalDefault.episodes.length}`,
+  );
+
+  const sumVehicleImpact = evalDefault.sensitivity.vehicles.reduce(
+    (acc, vehicle) => acc + vehicle.estimatedImpactCents,
+    0,
+  );
+  assert(
+    sumVehicleImpact === evalDefault.sensitivity.estimatedImpactCents,
+    `La suma de impactos de vehículos (${sumVehicleImpact}) no cuadra con estimatedImpactCents (${evalDefault.sensitivity.estimatedImpactCents})`,
+  );
+
+  const sumBucketCurrent = evalDefault.sensitivity.buckets.reduce(
+    (acc, bucket) => acc + bucket.currentValueCents,
+    0,
+  );
+  assert(
+    sumBucketCurrent === evalDefault.sensitivity.analyzedPortfolioCents,
+    `La suma de cubos (${sumBucketCurrent}) no cuadra con analyzedPortfolioCents (${evalDefault.sensitivity.analyzedPortfolioCents})`,
+  );
+
+  const resolvedSources = new Set(
+    evalDefault.sensitivity.vehicles.map((vehicle) => vehicle.resolvedSource),
+  );
+  assert(
+    resolvedSources.has("manual_override") &&
+      resolvedSources.has("category_proxy"),
+    "EvaluateStressTest debe resolver al menos manual_override y category_proxy en el dataset 5y",
+  );
+
+  const firstCustom = persistedCrises[0];
+  assert(firstCustom !== undefined, "Debe existir al menos una crisis personalizada");
+  const evalCustom = await container.useCases.stressTest.evaluate.execute(
+    userId,
+    {
+      shockBps: -3000,
+      crisisId: firstCustom.id,
+      customMonthlyExpenseCents: 250_000,
+    },
+  );
+  assertNoBadNumbers(evalCustom, "stressTest.evaluate.custom");
+  assert(
+    evalCustom.crisisReplay.activeEpisode.id === firstCustom.id &&
+      !evalCustom.crisisReplay.activeEpisode.isSystem,
+    "El replay con crisis personalizada no seleccionó el episodio solicitado",
+  );
+  assert(
+    evalCustom.runway.isCustomMonthlyExpense &&
+      evalCustom.runway.effectiveMonthlyExpenseCents === 250_000,
+    "El override de gasto mensual de referencia del colchón no se aplicó correctamente",
+  );
+
   console.log(
-    `[OK] Test de Estrés Spec 21 (S59): ${persistedAssumptions.length} supuestos (auto/proxy/manual) y ${persistedCrises.length} crisis personalizadas EUR verificadas`,
+    `[OK] Test de Estrés Spec 21: ${persistedAssumptions.length} supuestos, ${persistedCrises.length} crisis personalizadas, EvaluateStressTest (-20%/-30%, replay personalizado, colchón y cuadre al céntimo) verificados`,
   );
 }

@@ -19,10 +19,54 @@ import { CrisisReplayTabPanel } from "@/ui/features/stress-test/crisis/CrisisRep
 import { CustomCrisisDialog } from "@/ui/features/stress-test/modals/CustomCrisisDialog";
 import { StressTestAssumptionDrawer } from "@/ui/features/stress-test/modals/StressTestAssumptionDrawer";
 import {
+  DEFAULT_STRESS_SHOCK_BPS,
   type StressTestTab,
   getStressTestErrorMessage,
 } from "@/ui/features/stress-test/stress-test.helpers";
 import { useStressTestController } from "@/ui/features/stress-test/useStressTestController";
+
+function StressTestPageHeader() {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="space-y-1">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+          Test de estrés histórico
+        </h1>
+        <p className="text-[13px] text-ink-secondary">
+          Simulación no destructiva de sensibilidad a caídas y crisis reales en EUR sobre tu patrimonio actual.
+        </p>
+      </div>
+      <Button asChild variant="secondary">
+        <Link to="/analysis">
+          Completar históricos en Análisis
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </Button>
+    </header>
+  );
+}
+
+function StressTestLoadingSkeleton() {
+  return (
+    <div className="space-y-6">
+      <SensitivityKpiRow isLoading />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <BucketImpactChartCard
+          buckets={[]}
+          shockBps={DEFAULT_STRESS_SHOCK_BPS}
+          isLoading
+        />
+        <VehicleConcentrationChartCard
+          vehicles={[]}
+          totalImpactCents={0}
+          topTwoLossShareBps={0}
+          isLoading
+        />
+      </div>
+      <TableSkeleton rows={5} columns={6} />
+    </div>
+  );
+}
 
 export function StressTestPage() {
   const navigate = useNavigate();
@@ -61,22 +105,7 @@ export function StressTestPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Test de estrés histórico
-          </h1>
-          <p className="text-[13px] text-ink-secondary">
-            Simulación no destructiva de sensibilidad a caídas y crisis reales en EUR sobre tu patrimonio actual.
-          </p>
-        </div>
-        <Button asChild variant="secondary">
-          <Link to="/analysis">
-            Completar históricos en Análisis
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </Button>
-      </header>
+      <StressTestPageHeader />
 
       <InlineBanner
         variant="warning"
@@ -92,16 +121,7 @@ export function StressTestPage() {
         />
       )}
 
-      {isLoading && data === undefined && (
-        <div className="space-y-6">
-          <SensitivityKpiRow isLoading />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <BucketImpactChartCard buckets={[]} shockBps={-2000} isLoading />
-            <VehicleConcentrationChartCard vehicles={[]} totalImpactCents={0} topTwoLossShareBps={0} isLoading />
-          </div>
-          <TableSkeleton rows={5} columns={6} />
-        </div>
-      )}
+      {isLoading && data === undefined && <StressTestLoadingSkeleton />}
 
       {!isLoading && !isError && data !== undefined && !data.hasData && (
         <EmptyState

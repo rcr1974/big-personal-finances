@@ -1,4 +1,7 @@
 import { ValidationError } from "@/domain/errors/DomainError";
+import { normalizeZero } from "@/shared/formatters";
+
+export { normalizeZero };
 
 export const BPS_SCALE_BIGINT = 10_000n;
 export const TENTHS_SCALE_BIGINT = 10n;
@@ -8,10 +11,6 @@ export const MAX_VEHICLE_SHOCK_BPS = 5000;
 export interface AppliedShockCents {
   readonly estimatedImpactCents: number;
   readonly postStressValueCents: number;
-}
-
-export function normalizeZero(value: number): number {
-  return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
 export function clampInt(value: number, min: number, max: number): number {

@@ -3,41 +3,22 @@ import type {
   StressTestRunwayDto,
 } from "@/shared/contracts/stress-test.contract";
 import { formatBpsToPercent, formatCentsToEur } from "@/shared/formatters";
-import { KpiCard, type KpiCardTone } from "@/ui/components/KpiCard";
-import {
-  PercentBadge,
-  type PercentBadgeVariant,
-} from "@/ui/components/PercentBadge";
+import { KpiCard } from "@/ui/components/KpiCard";
+import { PercentBadge } from "@/ui/components/PercentBadge";
 import { Badge } from "@/ui/components/ui/badge";
 import {
   formatDeltaPp,
   formatRunwayVsRecovery,
 } from "@/ui/features/stress-test/crisis/crisis-replay.helpers";
+import {
+  getDrawdownBadgeVariant,
+  getSignedKpiTone,
+} from "@/ui/features/stress-test/stress-test.helpers";
 
 export interface CrisisKpiRowProps {
   readonly crisisReplay?: StressTestCrisisReplayResultDto | undefined;
   readonly runway?: StressTestRunwayDto | undefined;
   readonly isLoading?: boolean;
-}
-
-function getSignedTone(value: number): KpiCardTone {
-  if (value < 0) {
-    return "negative";
-  }
-  if (value > 0) {
-    return "positive";
-  }
-  return "default";
-}
-
-function getDrawdownBadgeVariant(drawdownBps: number): PercentBadgeVariant {
-  if (drawdownBps < 0) {
-    return "negative";
-  }
-  if (drawdownBps > 0) {
-    return "positive";
-  }
-  return "neutral";
 }
 
 export function CrisisKpiRow({
@@ -75,7 +56,7 @@ export function CrisisKpiRow({
         value={formatCentsToEur(crisisReplay.estimatedImpactCents, {
           showSign: crisisReplay.estimatedImpactCents !== 0,
         })}
-        tone={getSignedTone(crisisReplay.estimatedImpactCents)}
+        tone={getSignedKpiTone(crisisReplay.estimatedImpactCents)}
         badge={
           <PercentBadge
             variant={getDrawdownBadgeVariant(crisisReplay.estimatedDrawdownBps)}
@@ -92,14 +73,14 @@ export function CrisisKpiRow({
       <KpiCard
         title="Vs. MSCI World (EUR)"
         value={formatDeltaPp(crisisReplay.deltaVsMsciWorldBps)}
-        tone={getSignedTone(crisisReplay.deltaVsMsciWorldBps)}
+        tone={getSignedKpiTone(crisisReplay.deltaVsMsciWorldBps)}
         subtitle={`MSCI World EUR cayó ${formatBpsToPercent(activeEpisode.msciWorldDrawdownBps, { decimals: 1 })}`}
       />
 
       <KpiCard
         title="Vs. Cartera 60/40 (EUR)"
         value={formatDeltaPp(crisisReplay.deltaVsBalanced6040Bps)}
-        tone={getSignedTone(crisisReplay.deltaVsBalanced6040Bps)}
+        tone={getSignedKpiTone(crisisReplay.deltaVsBalanced6040Bps)}
         subtitle={`Referencia 60/40 EUR cayó ${formatBpsToPercent(activeEpisode.balanced6040DrawdownBps, { decimals: 1 })}`}
       />
 

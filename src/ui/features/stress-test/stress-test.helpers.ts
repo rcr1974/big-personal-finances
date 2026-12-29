@@ -4,6 +4,7 @@ import type {
   StressTestResolvedSource,
 } from "@/shared/contracts/enums.contract";
 import {
+  DEFAULT_STRESS_SHOCK_BPS,
   EvaluateStressTestInputSchema,
   type StressTestBucketImpactDto,
   type StressTestRunwayDto,
@@ -13,13 +14,14 @@ import {
   formatBpsToPercent,
   parsePercentInputToBps,
 } from "@/shared/formatters";
+import type { KpiCardTone } from "@/ui/components/KpiCard";
+import type { PercentBadgeVariant } from "@/ui/components/PercentBadge";
 
+export { DEFAULT_STRESS_SHOCK_BPS };
 export type StressTestTab = "sensitivity" | "crisis";
 export type StressBucketFilter = "all" | PatrimonialBucket | "unassigned";
 export type StressSourceFilter = "all" | StressTestResolvedSource;
 export type SensitivitySortKey = "loss_desc" | "shock_desc" | "value_desc";
-
-export const DEFAULT_STRESS_SHOCK_BPS = -2000;
 
 export const SENSITIVITY_SHOCK_PRESETS = [
   { shockBps: -1000, label: "-10%" },
@@ -145,7 +147,7 @@ export function getExpenseHelperText(
   return "Sin meses cerrados · introduce un gasto";
 }
 
-function formatTenthsSpanish(tenths: number): string {
+export function formatTenthsSpanish(tenths: number): string {
   const safe = Math.max(0, Math.trunc(tenths));
   return `${Math.floor(safe / 10)},${safe % 10}`;
 }
@@ -162,9 +164,50 @@ export function formatRunwayYears(tenths: number | null): string | null {
   if (tenths === null) {
     return null;
   }
-  const yearTenths = Math.round(tenths / 12);
+  const yearTenths = Math.floor((Math.max(0, Math.trunc(tenths)) + 6) / 12);
   const formatted = formatTenthsSpanish(yearTenths);
   return yearTenths === 10 ? `${formatted} año` : `${formatted} años`;
+}
+
+export function sortBucketsCanonical<
+  T extends { readonly bucketKey: PatrimonialBucket | null },
+>(buckets: readonly T[]): T[] {
+  const orderMap = new Map<PatrimonialBucket, number>(
+    BUCKET_ORDER_KEYS.map((key, index) => [key, index]),
+  );
+  const fallbackOrder = BUCKET_ORDER_KEYS.length;
+  const unassignedOrder = fallbackOrder + 1;
+  return [...buckets].sort((a, b) => {
+    const aOrder =
+      a.bucketKey === null
+        ? unassignedOrder
+        : (orderMap.get(a.bucketKey) ?? fallbackOrder);
+    const bOrder =
+      b.bucketKey === null
+        ? unassignedOrder
+        : (orderMap.get(b.bucketKey) ?? fallbackOrder);
+    return aOrder - bOrder;
+  });
+}
+
+export function getSignedKpiTone(value: number): KpiCardTone {
+  if (value < 0) {
+    return "negative";
+  }
+  if (value > 0) {
+    return "positive";
+  }
+  return "default";
+}
+
+export function getDrawdownBadgeVariant(drawdownBps: number): PercentBadgeVariant {
+  if (drawdownBps < 0) {
+    return "negative";
+  }
+  if (drawdownBps > 0) {
+    return "positive";
+  }
+  return "neutral";
 }
 
 export function formatDegradationReason(
@@ -275,10 +318,3 @@ export function getStressTestErrorMessage(
     ? error.message
     : fallback;
 }
-
-export {
-  buildBucketChartData,
-  buildVehicleConcentrationData,
-  type BucketImpactChartDatum,
-  type VehicleConcentrationChartDatum,
-} from "./stress-test-charts.helpers";

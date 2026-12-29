@@ -14,6 +14,7 @@ import {
   STRESS_RECOVERY_MONTHS_MAX,
   STRESS_RECOVERY_MONTHS_MIN,
 } from "@/shared/contracts/stress-test.contract";
+import { normalizeZero } from "@/shared/formatters";
 
 const MIN_CRISIS_YEAR_MONTH = YearMonth.of(MIN_VALID_YEAR, 1);
 
@@ -53,10 +54,6 @@ export interface CreateCustomStressCrisisParams {
   readonly updatedAt?: string | undefined;
   readonly nowIso?: string | undefined;
   readonly maxYearMonth?: YearMonth | undefined;
-}
-
-function normalizeZero(value: number): number {
-  return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
 function validateCrisisName(raw: string): string {

@@ -159,6 +159,71 @@ function omitErrorKey(
   return rest;
 }
 
+function computeLivePreview(rawSensitivityDraft: string): string {
+  const parsed = parseStressPercentToBps(rawSensitivityDraft, {
+    min: STRESS_MANUAL_SENSITIVITY_MIN_BPS,
+    max: STRESS_MANUAL_SENSITIVITY_MAX_BPS,
+  });
+  return formatLiveSensitivityPreviewText(parsed);
+}
+
+async function executeAssumptionReset(params: {
+  readonly vehicle: StressTestVehicleImpactDto | null;
+  readonly mutateAsync: (vehicleId: string) => Promise<void>;
+  readonly onOpenChange: (open: boolean) => void;
+}): Promise<void> {
+  const { vehicle, mutateAsync, onOpenChange } = params;
+  if (vehicle === null || vehicle.assumption === null) return;
+  try {
+    await mutateAsync(vehicle.vehicleId);
+    toast.success(
+      `Supuesto de ${vehicle.vehicleName} restablecido al modo automático.`,
+    );
+    onOpenChange(false);
+  } catch (error) {
+    toast.error(
+      getStressTestErrorMessage(
+        error,
+        "No se pudo restablecer el supuesto por defecto.",
+      ),
+    );
+  }
+}
+
+async function executeAssumptionSubmit(params: {
+  readonly vehicle: StressTestVehicleImpactDto | null;
+  readonly draft: AssumptionDraftState;
+  readonly setErrors: (errors: AssumptionFieldErrors) => void;
+  readonly mutateAsync: (vars: {
+    readonly vehicleId: string;
+    readonly input: UpsertStressTestAssumptionInput;
+  }) => Promise<unknown>;
+  readonly onOpenChange: (open: boolean) => void;
+}): Promise<void> {
+  const { vehicle, draft, setErrors, mutateAsync, onOpenChange } = params;
+  if (vehicle === null) return;
+  const validated = validateAndBuildPayload(draft);
+  if (validated.payload === null) {
+    setErrors(validated.errors);
+    return;
+  }
+  try {
+    await mutateAsync({
+      vehicleId: vehicle.vehicleId,
+      input: validated.payload,
+    });
+    toast.success(`Supuesto de estrés guardado para ${vehicle.vehicleName}.`);
+    onOpenChange(false);
+  } catch (error) {
+    toast.error(
+      getStressTestErrorMessage(
+        error,
+        "No se pudo guardar el supuesto de estrés.",
+      ),
+    );
+  }
+}
+
 export function useStressTestAssumptionForm({
   open,
   vehicle,
@@ -169,7 +234,6 @@ export function useStressTestAssumptionForm({
     buildInitialDraft(vehicle),
   );
   const [errors, setErrors] = useState<AssumptionFieldErrors>({});
-
   const upsertMutation = useUpsertStressTestAssumption();
   const deleteMutation = useDeleteStressTestAssumption();
 
@@ -187,14 +251,10 @@ export function useStressTestAssumptionForm({
       null,
     [proxyCatalog, draft.proxyKey],
   );
-
-  const livePreviewText = useMemo(() => {
-    const parsed = parseStressPercentToBps(draft.manualSensitivityDraft, {
-      min: STRESS_MANUAL_SENSITIVITY_MIN_BPS,
-      max: STRESS_MANUAL_SENSITIVITY_MAX_BPS,
-    });
-    return formatLiveSensitivityPreviewText(parsed);
-  }, [draft.manualSensitivityDraft]);
+  const livePreviewText = useMemo(
+    () => computeLivePreview(draft.manualSensitivityDraft),
+    [draft.manualSensitivityDraft],
+  );
 
   function updateField<K extends keyof AssumptionDraftState>(
     field: K,
@@ -204,42 +264,6 @@ export function useStressTestAssumptionForm({
     setDraft((prev) => ({ ...prev, [field]: value }));
     if (errorKey !== undefined) {
       setErrors((prev) => omitErrorKey(prev, errorKey));
-    }
-  }
-
-  async function handleSubmit() {
-    if (vehicle === null) return;
-    const validated = validateAndBuildPayload(draft);
-    if (validated.payload === null) {
-      setErrors(validated.errors);
-      return;
-    }
-    try {
-      await upsertMutation.mutateAsync({
-        vehicleId: vehicle.vehicleId,
-        input: validated.payload,
-      });
-      toast.success(`Supuesto de estrés guardado para ${vehicle.vehicleName}.`);
-      onOpenChange(false);
-    } catch (error) {
-      toast.error(
-        getStressTestErrorMessage(error, "No se pudo guardar el supuesto de estrés."),
-      );
-    }
-  }
-
-  async function handleResetDefault() {
-    if (vehicle === null || vehicle.assumption === null) return;
-    try {
-      await deleteMutation.mutateAsync(vehicle.vehicleId);
-      toast.success(
-        `Supuesto de ${vehicle.vehicleName} restablecido al modo automático.`,
-      );
-      onOpenChange(false);
-    } catch (error) {
-      toast.error(
-        getStressTestErrorMessage(error, "No se pudo restablecer el supuesto por defecto."),
-      );
     }
   }
 
@@ -265,7 +289,19 @@ export function useStressTestAssumptionForm({
     setManualCrisisShockDraft: (value: string) =>
       updateField("manualCrisisShockDraft", value, "manualCrisisShock"),
     setNotes: (value: string) => updateField("notes", value, "notes"),
-    handleSubmit,
-    handleResetDefault,
+    handleSubmit: () =>
+      executeAssumptionSubmit({
+        vehicle,
+        draft,
+        setErrors,
+        mutateAsync: upsertMutation.mutateAsync,
+        onOpenChange,
+      }),
+    handleResetDefault: () =>
+      executeAssumptionReset({
+        vehicle,
+        mutateAsync: deleteMutation.mutateAsync,
+        onOpenChange,
+      }),
   };
 }

@@ -248,6 +248,18 @@ function evaluateProxyPercentFields(draft: CustomCrisisDraft) {
   };
 }
 
+function collectFieldErrors(
+  entries: ReadonlyArray<readonly [CustomCrisisField, string | undefined]>,
+): CustomCrisisFieldErrors {
+  const errors: Partial<Record<CustomCrisisField, string>> = {};
+  for (const [field, message] of entries) {
+    if (message !== undefined) {
+      errors[field] = message;
+    }
+  }
+  return errors;
+}
+
 export function evaluateCustomCrisisDraft(
   draft: CustomCrisisDraft,
   maxYearMonth: string,
@@ -278,23 +290,23 @@ export function evaluateCustomCrisisDraft(
     alternativesDrawdown: alternatives.value !== null,
   };
 
-  const errors: Partial<Record<CustomCrisisField, string>> = {};
-  if (!nameParsed.success) {
-    errors.name =
-      nameParsed.error.issues[0]?.message ?? "El nombre es obligatorio.";
-  }
-  if (peak.error !== undefined) errors.peakMonth = peak.error;
-  if (trough.error !== undefined) errors.troughMonth = trough.error;
-  if (recovery.error !== undefined) errors.recoveryMonths = recovery.error;
-  if (msci.error !== undefined) errors.msciWorldDrawdown = msci.error;
-  if (balanced.error !== undefined) errors.balanced6040Drawdown = balanced.error;
-  if (bond.error !== undefined) errors.bondEurDrawdown = bond.error;
-  if (cash.error !== undefined) errors.cashEurDrawdown = cash.error;
-  if (gold.error !== undefined) errors.goldEurDrawdown = gold.error;
-  if (alternatives.error !== undefined) {
-    errors.alternativesDrawdown = alternatives.error;
-  }
-  if (descriptionError !== undefined) errors.description = descriptionError;
+  const nameError = nameParsed.success
+    ? undefined
+    : (nameParsed.error.issues[0]?.message ?? "El nombre es obligatorio.");
+
+  const errors = collectFieldErrors([
+    ["name", nameError],
+    ["peakMonth", peak.error],
+    ["troughMonth", trough.error],
+    ["recoveryMonths", recovery.error],
+    ["msciWorldDrawdown", msci.error],
+    ["balanced6040Drawdown", balanced.error],
+    ["bondEurDrawdown", bond.error],
+    ["cashEurDrawdown", cash.error],
+    ["goldEurDrawdown", gold.error],
+    ["alternativesDrawdown", alternatives.error],
+    ["description", descriptionError],
+  ]);
 
   const completedCount = Object.values(validFields).filter(Boolean).length;
   if (

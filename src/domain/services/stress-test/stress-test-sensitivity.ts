@@ -9,10 +9,13 @@ import type {
   StressTestDegradationReason,
   StressTestResolvedSource,
 } from "@/shared/contracts/enums.contract";
-import type {
-  StressTestBenchmarkSeriesSource,
-  StressTestSensitivityResultDto,
-  StressTestVehicleDiagnosticsDto,
+import {
+  STRESS_MIN_COMMON_MONTHS,
+  STRESS_MIN_DOWN_MONTHS,
+  STRESS_MIN_RSQUARED_BPS,
+  type StressTestBenchmarkSeriesSource,
+  type StressTestSensitivityResultDto,
+  type StressTestVehicleDiagnosticsDto,
 } from "@/shared/contracts/stress-test.contract";
 import {
   aggregateScenarioImpacts,
@@ -26,9 +29,11 @@ import {
   getSystemMsciWorldEurMonthlySeries,
 } from "./stress-test-presets";
 
-export const STRESS_MIN_COMMON_MONTHS = 24;
-export const STRESS_MIN_DOWN_MONTHS = 6;
-export const STRESS_MIN_RSQUARED_BPS = 3000;
+export {
+  STRESS_MIN_COMMON_MONTHS,
+  STRESS_MIN_DOWN_MONTHS,
+  STRESS_MIN_RSQUARED_BPS,
+};
 const STRESS_RISK_FREE_RATE_BPS = 0;
 
 export interface ResolvedBenchmarkSeriesResult {

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,10 @@ import {
   SAMPLE_VEHICLE_PENSION_ID,
   SAMPLE_VEHICLE_VANGUARD_ID,
 } from "@/ui/features/stress-test/__tests__/fixtures";
+import {
+  createJsonResponse,
+  createTestQueryClient,
+} from "@/ui/features/stress-test/__tests__/test-utils";
 import { StressTestAssumptionDrawer } from "@/ui/features/stress-test/modals/StressTestAssumptionDrawer";
 
 afterEach(() => {
@@ -16,13 +20,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 function findSampleVehicle(vehicleId: string): StressTestVehicleImpactDto {
   const found = SAMPLE_STRESS_TEST_RESPONSE.sensitivity.vehicles.find(
@@ -38,12 +35,7 @@ function renderDrawer(
   vehicle: StressTestVehicleImpactDto,
   onOpenChange: (open: boolean) => void = vi.fn(),
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = createTestQueryClient();
 
   return {
     onOpenChange,
@@ -266,5 +258,35 @@ describe("StressTestAssumptionDrawer", () => {
       );
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("mantiene abierto el drawer si la API devuelve error al guardar o restablecer", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        createJsonResponse(
+          { code: "INTERNAL_ERROR", message: "Fallo temporal SQLite" },
+          500,
+        ),
+      ),
+    );
+
+    const pension = findSampleVehicle(SAMPLE_VEHICLE_PENSION_ID);
+    renderDrawer(pension, onOpenChange);
+
+    const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Guardar supuesto" }),
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Restablecer por defecto" }),
+    );
+
+    await waitFor(() => {
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    });
   });
 });

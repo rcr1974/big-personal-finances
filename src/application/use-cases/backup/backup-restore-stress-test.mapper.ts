@@ -3,6 +3,7 @@ import type {
   StressTestAssumption,
 } from "@/domain/entities";
 import type { BackupFileDto } from "@/shared/contracts/backup.contract";
+import { normalizeOptionalZero, normalizeZero } from "@/shared/formatters";
 
 export interface RestoredStressTestEntities {
   readonly stressTestAssumptions: StressTestAssumption[];
@@ -15,17 +16,6 @@ function normalizeOptionalTrimmed(value: string | null): string | null {
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function normalizeOptionalZero(value: number | null): number | null {
-  if (value === null) {
-    return null;
-  }
-  return Object.is(value, -0) || value === 0 ? 0 : value;
-}
-
-function normalizeZero(value: number): number {
-  return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
 export function mapStressTestBackupEntities(

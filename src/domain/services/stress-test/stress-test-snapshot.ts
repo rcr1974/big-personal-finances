@@ -3,7 +3,10 @@ import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
-import type { StressTestAssumption } from "@/domain/entities/StressTestAssumption";
+import {
+  mapStressTestAssumptionToDto,
+  type StressTestAssumption,
+} from "@/domain/entities/StressTestAssumption";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import { PortfolioCalculator } from "@/domain/services/PortfolioCalculator";
@@ -17,7 +20,6 @@ import {
   type ResolvedMonthlySeries,
 } from "@/domain/services/quantitative/MonthlyReturnSeriesResolver";
 import type { YearMonth } from "@/domain/value-objects/YearMonth";
-import type { StressTestAssumptionDto } from "@/shared/contracts/stress-test.contract";
 import type {
   AnalyzedAccountPosition,
   AnalyzedVehicleContext,
@@ -45,21 +47,6 @@ export interface SnapshotVehiclesResult {
   readonly excludedZeroValueVehiclesCount: number;
   readonly safetyVehiclesCents: number;
   readonly unassignedVehiclesCount: number;
-}
-
-function mapAssumptionToDto(
-  assumption: StressTestAssumption,
-): StressTestAssumptionDto {
-  return {
-    id: assumption.id,
-    vehicleId: assumption.vehicleId,
-    mode: assumption.mode,
-    proxyKey: assumption.proxyKey,
-    manualSensitivityBps: assumption.manualSensitivityBps,
-    manualCrisisShockBps: assumption.manualCrisisShockBps,
-    notes: assumption.notes,
-    updatedAt: assumption.updatedAt,
-  };
 }
 
 export function snapshotActiveAccounts(params: {
@@ -245,7 +232,8 @@ export function buildVehicleContexts(params: {
       currentValueCents,
       assumptionMode: assumption?.mode ?? "auto",
       effectiveProxyKey,
-      assumption: assumption !== null ? mapAssumptionToDto(assumption) : null,
+      assumption:
+        assumption !== null ? mapStressTestAssumptionToDto(assumption) : null,
       diagnostics,
     };
   });

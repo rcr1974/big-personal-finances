@@ -7,7 +7,7 @@ import {
   CreateCustomStressCrisisInputSchema,
   EvaluateStressTestInputSchema,
   UpsertStressTestAssumptionInputSchema,
-} from "@/shared/contracts/index";
+} from "@/shared/contracts/stress-test.contract";
 
 const USER_ID = "user-s59";
 const VEHICLE_ID = "11111111-1111-4111-8111-111111111111";

@@ -158,7 +158,29 @@ export function useUpdateCustomStressCrisis() {
   });
 }
 
-export function useDeleteCustomStressCrisis() {
+export interface UseDeleteCustomStressCrisisOptions {
+  readonly onBeforeInvalidate?: (deletedId: string) => void;
+}
+
+function isDeletedCrisisEvaluateQuery(
+  queryKey: readonly unknown[],
+  deletedId: string,
+): boolean {
+  if (queryKey[0] !== "stress-test" || queryKey[1] !== "evaluate") {
+    return false;
+  }
+  const input = queryKey[2];
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "crisisId" in input &&
+    input.crisisId === deletedId
+  );
+}
+
+export function useDeleteCustomStressCrisis(
+  options?: UseDeleteCustomStressCrisisOptions,
+) {
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, string>({
@@ -170,8 +192,18 @@ export function useDeleteCustomStressCrisis() {
           method: "DELETE",
         },
       ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: stressTestKeys.all });
+    onSuccess: async (_data, deletedId) => {
+      options?.onBeforeInvalidate?.(deletedId);
+      queryClient.removeQueries({
+        queryKey: stressTestKeys.all,
+        predicate: (query) =>
+          isDeletedCrisisEvaluateQuery(query.queryKey, deletedId),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: stressTestKeys.all,
+        predicate: (query) =>
+          !isDeletedCrisisEvaluateQuery(query.queryKey, deletedId),
+      });
     },
   });
 }

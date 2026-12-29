@@ -61,7 +61,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
       stressTestCustomCrises: 1,
     });
 
-    // Verificar countByUser en los 16 repositorios para USER_A
+    // Verificar countByUser en los 20 repositorios para USER_A
     expect(await container.repositories.accounts.countByUser(USER_A)).toBe(3);
     expect(await container.repositories.monthlyFlows.countByUser(USER_A)).toBe(
       18,

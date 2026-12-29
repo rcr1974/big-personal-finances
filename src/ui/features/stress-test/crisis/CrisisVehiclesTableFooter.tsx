@@ -16,6 +16,9 @@ export interface CrisisVehiclesTableFooterProps {
 export function CrisisVehiclesTableFooter({
   crisisReplay,
 }: CrisisVehiclesTableFooterProps) {
+  const hasAnyVehicleLoss = crisisReplay.vehicles.some(
+    (vehicle) => vehicle.lossContributionBps > 0,
+  );
   const totalImpactTone =
     crisisReplay.estimatedImpactCents < 0
       ? "text-negative"
@@ -76,7 +79,7 @@ export function CrisisVehiclesTableFooter({
           {formatCentsToEur(crisisReplay.postStressPortfolioCents)}
         </DataTableCell>
         <DataTableCell align="right" className="py-3.5 text-xs font-semibold text-ink-primary tabular-nums">
-          100,0%
+          {hasAnyVehicleLoss ? "100,0%" : "0,0%"}
         </DataTableCell>
         <DataTableCell align="right" className="py-3.5" />
       </DataTableRow>

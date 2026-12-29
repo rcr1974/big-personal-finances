@@ -1,40 +1,17 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StressTestPage } from "@/ui/features/stress-test/StressTestPage";
 import { SAMPLE_STRESS_TEST_RESPONSE } from "@/ui/features/stress-test/__tests__/fixtures";
+import {
+  createJsonResponse,
+  renderStressTestPage,
+} from "@/ui/features/stress-test/__tests__/test-utils";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function renderStressTestPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/stress-test"]}>
-        <StressTestPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
 
 describe("StressTestPage — Pestaña Sensibilidad a caídas", () => {
   it("renderiza cabecera, enlace a /analysis, aviso metodológico, 4 KPIs, gráficas y desglose vehículo a vehículo con pie de efectivo", async () => {

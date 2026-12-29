@@ -1,12 +1,11 @@
-import type { PatrimonialBucket } from "@/shared/contracts/enums.contract";
 import type {
   StressTestBucketImpactDto,
   StressTestVehicleImpactDto,
 } from "@/shared/contracts/stress-test.contract";
 import { formatBpsToPercent, formatCentsToEur } from "@/shared/formatters";
 import {
-  BUCKET_ORDER_KEYS,
   getStressBucketFullLabel,
+  sortBucketsCanonical,
 } from "@/ui/features/stress-test/stress-test.helpers";
 
 export interface BucketImpactChartDatum {
@@ -21,15 +20,7 @@ export interface BucketImpactChartDatum {
 export function buildBucketChartData(
   buckets: readonly StressTestBucketImpactDto[],
 ): BucketImpactChartDatum[] {
-  const orderMap = new Map<PatrimonialBucket, number>(
-    BUCKET_ORDER_KEYS.map((key, idx) => [key, idx]),
-  );
-
-  const ordered = [...buckets].sort((a, b) => {
-    const aOrder = a.bucketKey === null ? 99 : (orderMap.get(a.bucketKey) ?? 98);
-    const bOrder = b.bucketKey === null ? 99 : (orderMap.get(b.bucketKey) ?? 98);
-    return aOrder - bOrder;
-  });
+  const ordered = sortBucketsCanonical(buckets);
 
   return ordered.map((bucket) => {
     const shockText = formatBpsToPercent(bucket.estimatedShockBps, {

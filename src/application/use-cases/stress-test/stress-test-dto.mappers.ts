@@ -1,24 +1,8 @@
 import type { CustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
-import type { StressTestAssumption } from "@/domain/entities/StressTestAssumption";
-import type {
-  CustomStressCrisisDto,
-  StressTestAssumptionDto,
-} from "@/shared/contracts/stress-test.contract";
+import { mapStressTestAssumptionToDto } from "@/domain/entities/StressTestAssumption";
+import type { CustomStressCrisisDto } from "@/shared/contracts/stress-test.contract";
 
-export function toStressTestAssumptionDto(
-  entity: StressTestAssumption,
-): StressTestAssumptionDto {
-  return {
-    id: entity.id,
-    vehicleId: entity.vehicleId,
-    mode: entity.mode,
-    proxyKey: entity.proxyKey,
-    manualSensitivityBps: entity.manualSensitivityBps,
-    manualCrisisShockBps: entity.manualCrisisShockBps,
-    notes: entity.notes,
-    updatedAt: entity.updatedAt,
-  };
-}
+export const toStressTestAssumptionDto = mapStressTestAssumptionToDto;
 
 export function toCustomStressCrisisDto(
   entity: CustomStressCrisis,

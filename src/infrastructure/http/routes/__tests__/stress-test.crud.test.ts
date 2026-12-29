@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createCustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
@@ -15,6 +16,7 @@ import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import {
   CustomStressCrisisDtoSchema,
   EvaluateStressTestResponseSchema,
+  STRESS_MAX_CUSTOM_CRISES,
   StressTestAssumptionDtoSchema,
 } from "@/shared/contracts/stress-test.contract";
 import { VehicleDtoSchema } from "@/shared/contracts/vehicles.contract";
@@ -129,6 +131,18 @@ describe("Rutas HTTP CRUD /api/stress-test/assumptions y /custom-crises (S61)", 
       "VALIDATION_ERROR",
     );
 
+    const badDeleteUuidRes = await app.request(
+      "/api/stress-test/assumptions/not-a-uuid",
+      {
+        method: "DELETE",
+        headers: authHeaders(),
+      },
+    );
+    expect(badDeleteUuidRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await badDeleteUuidRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
+
     const badJsonRes = await app.request("/api/stress-test/custom-crises", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -179,6 +193,9 @@ describe("Rutas HTTP CRUD /api/stress-test/assumptions y /custom-crises (S61)", 
         },
       );
       expect(notFoundDel.status).toBe(404);
+      expect(ApiErrorSchema.parse(await notFoundDel.json()).code).toBe(
+        "NOT_FOUND",
+      );
     }
 
     // 400 cuando faltan campos obligatorios según el modo
@@ -414,12 +431,18 @@ describe("Rutas HTTP CRUD /api/stress-test/assumptions y /custom-crises (S61)", 
       },
     );
     expect(patchSystem.status).toBe(400);
+    expect(ApiErrorSchema.parse(await patchSystem.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
 
     const deleteSystem = await app.request(
       "/api/stress-test/custom-crises/gfc_2007_2009",
       { method: "DELETE", headers: authHeaders() },
     );
     expect(deleteSystem.status).toBe(400);
+    expect(ApiErrorSchema.parse(await deleteSystem.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
 
     const otherCrisis =
       await container.useCases.stressTest.createCustomCrisis.execute(
@@ -436,12 +459,18 @@ describe("Rutas HTTP CRUD /api/stress-test/assumptions y /custom-crises (S61)", 
         },
       );
       expect(patchForeign.status).toBe(404);
+      expect(ApiErrorSchema.parse(await patchForeign.json()).code).toBe(
+        "NOT_FOUND",
+      );
 
       const deleteForeign = await app.request(
         `/api/stress-test/custom-crises/${targetId}`,
         { method: "DELETE", headers: authHeaders() },
       );
       expect(deleteForeign.status).toBe(404);
+      expect(ApiErrorSchema.parse(await deleteForeign.json()).code).toBe(
+        "NOT_FOUND",
+      );
     }
 
     // 5. Borrado propio (204) y desaparición en /evaluate
@@ -460,5 +489,31 @@ describe("Rutas HTTP CRUD /api/stress-test/assumptions y /custom-crises (S61)", 
       ).json(),
     );
     expect(evalAfterDelete.episodes).toHaveLength(4);
+
+    // 6. Tope de 100 episodios personalizados coherente con BackupFileV7Schema
+    const bulkCrises = Array.from(
+      { length: STRESS_MAX_CUSTOM_CRISES },
+      (_, index) =>
+        createCustomStressCrisis({
+          id: crypto.randomUUID(),
+          userId: "local-user",
+          ...VALID_CUSTOM_CRISIS_PAYLOAD,
+          name: `Crisis lote ${index + 1}`,
+          nowIso: clock.nowIso(),
+        }),
+    );
+    await container.repositories.stressTestCustomCrises.insertMany(
+      "local-user",
+      bulkCrises,
+    );
+    const overLimitRes = await app.request("/api/stress-test/custom-crises", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(VALID_CUSTOM_CRISIS_PAYLOAD),
+    });
+    expect(overLimitRes.status).toBe(400);
+    expect(ApiErrorSchema.parse(await overLimitRes.json()).code).toBe(
+      "VALIDATION_ERROR",
+    );
   });
 });

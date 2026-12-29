@@ -9,12 +9,13 @@ import type {
   StressTestProxyKey,
   VehicleType,
 } from "@/shared/contracts/enums.contract";
-import type {
-  StressTestEpisodeDto,
-  StressTestProxyDefinitionDto,
+import {
+  DEFAULT_STRESS_SHOCK_BPS,
+  type StressTestEpisodeDto,
+  type StressTestProxyDefinitionDto,
 } from "@/shared/contracts/stress-test.contract";
 
-export const DEFAULT_STRESS_SHOCK_BPS = -2000;
+export { DEFAULT_STRESS_SHOCK_BPS };
 export const DEFAULT_SYSTEM_CRISIS_ID = "gfc_2007_2009" as const;
 export const SYSTEM_MSCI_WORLD_SERIES_ID = "system_msci_world_eur" as const;
 

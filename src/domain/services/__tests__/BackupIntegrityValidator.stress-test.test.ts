@@ -121,6 +121,26 @@ describe("BackupIntegrityValidator — schemaVersion 7 (Spec 21 — S59)", () =>
       ),
     ).toBe(true);
 
+    const dupId = structuredClone(buildValidV7Backup());
+    dupId.data.stressTestAssumptions.push({
+      ...dupId.data.stressTestAssumptions[0]!,
+      vehicleId: "11111111-1111-4111-8111-111111111112",
+    });
+    expect(
+      BackupIntegrityValidator.validate(dupId).some((e) =>
+        e.includes("duplicado con id"),
+      ),
+    ).toBe(true);
+
+    const brokenProxy = structuredClone(buildValidV7Backup());
+    brokenProxy.data.stressTestAssumptions[0]!.mode = "proxy";
+    brokenProxy.data.stressTestAssumptions[0]!.proxyKey = null;
+    expect(
+      BackupIntegrityValidator.validate(brokenProxy).some((e) =>
+        e.includes("proxy de categoría es obligatorio"),
+      ),
+    ).toBe(true);
+
     const brokenManual = structuredClone(buildValidV7Backup());
     brokenManual.data.stressTestAssumptions[0]!.manualCrisisShockBps = null;
     expect(BackupIntegrityValidator.validate(brokenManual).length).toBeGreaterThan(

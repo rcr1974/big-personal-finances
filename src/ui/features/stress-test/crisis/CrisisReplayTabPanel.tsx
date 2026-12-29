@@ -47,7 +47,16 @@ export function CrisisReplayTabPanel({
   const [sourceFilter, setSourceFilter] = useState<StressSourceFilter>("all");
   const [sortBy, setSortBy] = useState<SensitivitySortKey>("loss_desc");
 
-  const deleteCustomCrisis = useDeleteCustomStressCrisis();
+  const deleteCustomCrisis = useDeleteCustomStressCrisis({
+    onBeforeInvalidate: (deletedId) => {
+      if (
+        selectedCrisisId === deletedId ||
+        crisisReplay.activeEpisode.id === deletedId
+      ) {
+        onSelectCrisis(undefined);
+      }
+    },
+  });
 
   const filteredVehicles = useMemo(
     () =>
@@ -73,12 +82,6 @@ export function CrisisReplayTabPanel({
   async function handleDeleteCustomCrisis(episodeId: string) {
     try {
       await deleteCustomCrisis.mutateAsync(episodeId);
-      if (
-        selectedCrisisId === episodeId ||
-        crisisReplay.activeEpisode.id === episodeId
-      ) {
-        onSelectCrisis(undefined);
-      }
       toast.success("Episodio personalizado eliminado.");
     } catch (error) {
       toast.error(

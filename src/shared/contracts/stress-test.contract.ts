@@ -11,21 +11,9 @@ import {
 } from "./enums.contract";
 import { NonNegativeCentsSchema } from "./vehicles.contract";
 
-export const STRESS_SHOCK_MIN_BPS = -9000;
-export const STRESS_SHOCK_MAX_BPS = -100;
-export const STRESS_MANUAL_SENSITIVITY_MIN_BPS = -20000;
-export const STRESS_MANUAL_SENSITIVITY_MAX_BPS = 30000;
-export const STRESS_CRISIS_DRAWDOWN_MIN_BPS = -9900;
-export const STRESS_CRISIS_DRAWDOWN_MAX_BPS = 5000;
-export const STRESS_MSCI_WORLD_DRAWDOWN_MAX_BPS = -1;
-export const STRESS_CASH_DRAWDOWN_MIN_BPS = -2000;
-export const STRESS_CASH_DRAWDOWN_MAX_BPS = 2000;
-export const STRESS_GOLD_DRAWDOWN_MAX_BPS = 15000;
-export const STRESS_RECOVERY_MONTHS_MIN = 1;
-export const STRESS_RECOVERY_MONTHS_MAX = 240;
-export const STRESS_CRISIS_NAME_MIN_LENGTH = 3;
-export const STRESS_CRISIS_NAME_MAX_LENGTH = 80;
-export const STRESS_NOTES_MAX_LENGTH = 400;
+import * as C from "./stress-test.constants";
+
+export * from "./stress-test.constants";
 
 export const StressTestBenchmarkSeriesSourceSchema = z.enum([
   "user_monthly_series",
@@ -38,14 +26,14 @@ export type StressTestBenchmarkSeriesSource = z.infer<
 export const ManualSensitivityBpsSchema = z
   .number()
   .int("La sensibilidad manual debe ser un entero en puntos básicos.")
-  .min(STRESS_MANUAL_SENSITIVITY_MIN_BPS)
-  .max(STRESS_MANUAL_SENSITIVITY_MAX_BPS);
+  .min(C.STRESS_MANUAL_SENSITIVITY_MIN_BPS)
+  .max(C.STRESS_MANUAL_SENSITIVITY_MAX_BPS);
 
 export const ManualCrisisShockBpsSchema = z
   .number()
   .int("La caída manual en crisis debe ser un entero en puntos básicos.")
-  .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
-  .max(STRESS_CRISIS_DRAWDOWN_MAX_BPS);
+  .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+  .max(C.STRESS_CRISIS_DRAWDOWN_MAX_BPS);
 
 export const StressTestAssumptionDtoSchema = z.object({
   id: UuidParamSchema,
@@ -54,7 +42,7 @@ export const StressTestAssumptionDtoSchema = z.object({
   proxyKey: StressTestProxyKeySchema.nullable(),
   manualSensitivityBps: ManualSensitivityBpsSchema.nullable(),
   manualCrisisShockBps: ManualCrisisShockBpsSchema.nullable(),
-  notes: z.string().max(STRESS_NOTES_MAX_LENGTH).nullable(),
+  notes: z.string().max(C.STRESS_NOTES_MAX_LENGTH).nullable(),
   updatedAt: z.string().datetime(),
 });
 export type StressTestAssumptionDto = z.infer<
@@ -67,7 +55,7 @@ export const UpsertStressTestAssumptionInputSchema = z
     proxyKey: StressTestProxyKeySchema.nullable().optional(),
     manualSensitivityBps: ManualSensitivityBpsSchema.nullable().optional(),
     manualCrisisShockBps: ManualCrisisShockBpsSchema.nullable().optional(),
-    notes: z.string().trim().max(STRESS_NOTES_MAX_LENGTH).nullable().optional(),
+    notes: z.string().trim().max(C.STRESS_NOTES_MAX_LENGTH).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.mode === "proxy" && (data.proxyKey === undefined || data.proxyKey === null)) {
@@ -103,57 +91,57 @@ export const CustomStressCrisisFieldsShape = {
     .string()
     .trim()
     .min(
-      STRESS_CRISIS_NAME_MIN_LENGTH,
-      `El nombre debe tener al menos ${STRESS_CRISIS_NAME_MIN_LENGTH} caracteres.`,
+      C.STRESS_CRISIS_NAME_MIN_LENGTH,
+      `El nombre debe tener al menos ${C.STRESS_CRISIS_NAME_MIN_LENGTH} caracteres.`,
     )
     .max(
-      STRESS_CRISIS_NAME_MAX_LENGTH,
-      `El nombre no puede superar ${STRESS_CRISIS_NAME_MAX_LENGTH} caracteres.`,
+      C.STRESS_CRISIS_NAME_MAX_LENGTH,
+      `El nombre no puede superar ${C.STRESS_CRISIS_NAME_MAX_LENGTH} caracteres.`,
     ),
   peakMonth: YearMonthSchema,
   troughMonth: YearMonthSchema,
   recoveryMonths: z
     .number()
     .int("Los meses de recuperación deben ser un número entero.")
-    .min(STRESS_RECOVERY_MONTHS_MIN)
-    .max(STRESS_RECOVERY_MONTHS_MAX),
+    .min(C.STRESS_RECOVERY_MONTHS_MIN)
+    .max(C.STRESS_RECOVERY_MONTHS_MAX),
   msciWorldDrawdownBps: z
     .number()
     .int("La caída de MSCI World (EUR) debe ser un entero en puntos básicos.")
-    .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+    .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
     .max(
-      STRESS_MSCI_WORLD_DRAWDOWN_MAX_BPS,
+      C.STRESS_MSCI_WORLD_DRAWDOWN_MAX_BPS,
       "La caída de MSCI World (EUR) debe ser estrictamente negativa.",
     ),
   balanced6040DrawdownBps: z
     .number()
     .int()
-    .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
-    .max(STRESS_CRISIS_DRAWDOWN_MAX_BPS),
+    .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+    .max(C.STRESS_CRISIS_DRAWDOWN_MAX_BPS),
   bondEurDrawdownBps: z
     .number()
     .int()
-    .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
-    .max(STRESS_CRISIS_DRAWDOWN_MAX_BPS),
+    .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+    .max(C.STRESS_CRISIS_DRAWDOWN_MAX_BPS),
   cashEurDrawdownBps: z
     .number()
     .int()
-    .min(STRESS_CASH_DRAWDOWN_MIN_BPS)
-    .max(STRESS_CASH_DRAWDOWN_MAX_BPS),
+    .min(C.STRESS_CASH_DRAWDOWN_MIN_BPS)
+    .max(C.STRESS_CASH_DRAWDOWN_MAX_BPS),
   goldEurDrawdownBps: z
     .number()
     .int()
-    .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
-    .max(STRESS_GOLD_DRAWDOWN_MAX_BPS),
+    .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+    .max(C.STRESS_GOLD_DRAWDOWN_MAX_BPS),
   alternativesDrawdownBps: z
     .number()
     .int()
-    .min(STRESS_CRISIS_DRAWDOWN_MIN_BPS)
-    .max(STRESS_CRISIS_DRAWDOWN_MAX_BPS),
+    .min(C.STRESS_CRISIS_DRAWDOWN_MIN_BPS)
+    .max(C.STRESS_CRISIS_DRAWDOWN_MAX_BPS),
   description: z
     .string()
     .trim()
-    .max(STRESS_NOTES_MAX_LENGTH)
+    .max(C.STRESS_NOTES_MAX_LENGTH)
     .nullable()
     .optional(),
 };
@@ -177,7 +165,7 @@ export type UpdateCustomStressCrisisInput = z.infer<
 export const CustomStressCrisisDtoSchema = z.object({
   id: UuidParamSchema,
   ...CustomStressCrisisFieldsShape,
-  description: z.string().max(STRESS_NOTES_MAX_LENGTH).nullable(),
+  description: z.string().max(C.STRESS_NOTES_MAX_LENGTH).nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -187,8 +175,8 @@ export const EvaluateStressTestInputSchema = z.object({
   shockBps: z
     .number()
     .int("El escenario de caída debe ser un entero en puntos básicos.")
-    .min(STRESS_SHOCK_MIN_BPS)
-    .max(STRESS_SHOCK_MAX_BPS)
+    .min(C.STRESS_SHOCK_MIN_BPS)
+    .max(C.STRESS_SHOCK_MAX_BPS)
     .optional(),
   crisisId: z.string().trim().min(1).max(80).optional(),
   customMonthlyExpenseCents: CentsSchema.min(1).nullable().optional(),
@@ -322,7 +310,11 @@ export type StressTestEpisodeSummaryRowDto = z.infer<
 >;
 
 export const StressTestSensitivityResultDtoSchema = z.object({
-  shockBps: z.number().int().min(STRESS_SHOCK_MIN_BPS).max(STRESS_SHOCK_MAX_BPS),
+  shockBps: z
+    .number()
+    .int()
+    .min(C.STRESS_SHOCK_MIN_BPS)
+    .max(C.STRESS_SHOCK_MAX_BPS),
   analyzedPortfolioCents: NonNegativeCentsSchema,
   estimatedImpactCents: CentsSchema,
   estimatedDrawdownBps: z.number().int(),

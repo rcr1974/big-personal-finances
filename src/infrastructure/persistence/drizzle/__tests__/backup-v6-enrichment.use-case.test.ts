@@ -28,7 +28,7 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
     await container.close();
   });
 
-  it("ExportBackupJson exporta schemaVersion=6 con snapshots X-Ray/dividendos y metadatos Watchlist +4, y round-trip en ImportBackupJson + PreviewBackupImport + ResetAppData", async () => {
+  it("ExportBackupJson exporta schemaVersion=7 con snapshots X-Ray/dividendos, metadatos Watchlist +4 y Test de Estrés, y round-trip en ImportBackupJson + PreviewBackupImport + ResetAppData", async () => {
     // Sembrar datos en USER_A y USER_B
     await container.useCases.settings.loadDemoData.execute(USER_A);
     await container.useCases.settings.loadDemoData.execute(USER_B);

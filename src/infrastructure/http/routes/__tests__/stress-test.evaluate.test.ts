@@ -133,6 +133,7 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
       body: "{}",
     });
     expect(badHost.status).toBe(403);
+    expect(ApiErrorSchema.parse(await badHost.json()).code).toBe("FORBIDDEN");
 
     // 403 con Origin externo (anti CSRF)
     const badOrigin = await app.request("/api/stress-test/evaluate", {
@@ -144,6 +145,7 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
       body: "{}",
     });
     expect(badOrigin.status).toBe(403);
+    expect(ApiErrorSchema.parse(await badOrigin.json()).code).toBe("FORBIDDEN");
 
     // 400 sin stack por JSON inválido, shock positivo y gasto <= 0
     for (const badBody of [
@@ -346,6 +348,30 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
     expect(bondRes.status).toBe(201);
     const bondVehicle = VehicleDtoSchema.parse(await bondRes.json());
 
+    // 2b. Transacción real (buy 200k desde cuenta -> efectivo 800k) y valoración real (2.500k sustituye inicial 2.000k)
+    const txRes = await app.request("/api/transactions", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        date: "2026-05-10",
+        type: "buy",
+        sourceAccountId: account.id,
+        targetVehicleId: equityVehicle.id,
+        amountCents: 200_000,
+      }),
+    });
+    expect(txRes.status).toBe(201);
+
+    const valRes = await app.request(
+      `/api/valuations/${equityVehicle.id}/2026-05`,
+      {
+        method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ totalValueCents: 2_500_000 }),
+      },
+    );
+    expect(valRes.status).toBe(200);
+
     // 3. Sembrar benchmark MSCI World EUR del usuario + instrumento vinculado con 30 meses
     const benchmark =
       await container.useCases.instruments.ensureDefaultBenchmark.execute(
@@ -397,10 +423,10 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
     expect(result.hasData).toBe(true);
     expect(result.benchmarkSeriesSource).toBe("user_monthly_series");
 
-    // Patrimonio analizado: 1.000k efectivo + 2.000k RV + 1.000k RF = 4.000k
+    // Patrimonio analizado: 800k efectivo (1.000k - buy 200k) + 2.500k RV (valoración 2026-05) + 1.000k RF = 4.300k
     expect(result.sensitivity.shockBps).toBe(-3000);
-    expect(result.sensitivity.analyzedPortfolioCents).toBe(4_000_000);
-    expect(result.sensitivity.cashAccountsTotalCents).toBe(1_000_000);
+    expect(result.sensitivity.analyzedPortfolioCents).toBe(4_300_000);
+    expect(result.sensitivity.cashAccountsTotalCents).toBe(800_000);
 
     const equityImpact = result.sensitivity.vehicles.find(
       (v) => v.vehicleId === equityVehicle.id,
@@ -408,6 +434,7 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
     const bondImpact = result.sensitivity.vehicles.find(
       (v) => v.vehicleId === bondVehicle.id,
     );
+    expect(equityImpact?.currentValueCents).toBe(2_500_000);
     expect(equityImpact?.resolvedSource).toBe("real_data");
     expect(equityImpact?.diagnostics.commonMonthsCount).toBe(30);
     expect(bondImpact?.resolvedSource).toBe("category_proxy");
@@ -420,13 +447,13 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
     );
     expect(crisisEquity?.resolvedSource).toBe("real_data");
 
-    // Colchón: 1.000.000 / 250.000 = 4,0 meses (40 décimas); media real cerrada = 200.000
-    expect(result.runway.safetyBucketCents).toBe(1_000_000);
+    // Colchón: 800.000 / 250.000 = 3,2 meses (32 décimas); media real cerrada = 200.000
+    expect(result.runway.safetyBucketCents).toBe(800_000);
     expect(result.runway.averageClosedMonthlyExpenseCents).toBe(200_000);
     expect(result.runway.closedMonthsSampleCount).toBe(2);
     expect(result.runway.effectiveMonthlyExpenseCents).toBe(250_000);
     expect(result.runway.isCustomMonthlyExpense).toBe(true);
-    expect(result.runway.runwayMonthsTenths).toBe(40);
+    expect(result.runway.runwayMonthsTenths).toBe(32);
 
     // 6. Segunda evaluación con defaults y comprobación estricta de cero escrituras en SQLite
     const defaultRes = await app.request("/api/stress-test/evaluate", {
@@ -439,7 +466,7 @@ describe("Rutas HTTP POST /api/stress-test/evaluate (S61)", () => {
       await defaultRes.json(),
     );
     expect(defaultResult.runway.isCustomMonthlyExpense).toBe(false);
-    expect(defaultResult.runway.runwayMonthsTenths).toBe(50);
+    expect(defaultResult.runway.runwayMonthsTenths).toBe(40);
 
     const afterCounts = await snapshotTableCounts(container, "local-user");
     expect(afterCounts).toEqual(beforeCounts);

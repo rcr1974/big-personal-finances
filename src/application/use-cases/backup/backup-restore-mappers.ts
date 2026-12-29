@@ -73,6 +73,77 @@ function normalizeZeroBps(value: number): number {
   return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
+function mapBackupAccounts(
+  backup: BackupFileDto,
+  userId: string,
+): Account[] {
+  const hasBuckets =
+    backup.schemaVersion !== 1 &&
+    backup.schemaVersion !== 2 &&
+    backup.schemaVersion !== 3;
+  return hasBuckets
+    ? backup.data.accounts.map((item) => ({
+        ...item,
+        name: item.name.trim(),
+        institution: item.institution.trim(),
+        bucketKey: item.bucketKey,
+        kidRiskLevel: item.kidRiskLevel,
+        userId,
+      }))
+    : backup.data.accounts.map((item) => ({
+        ...item,
+        name: item.name.trim(),
+        institution: item.institution.trim(),
+        bucketKey: null,
+        kidRiskLevel: null,
+        userId,
+      }));
+}
+
+function mapBackupVehicles(
+  backup: BackupFileDto,
+  userId: string,
+): Vehicle[] {
+  if (
+    backup.schemaVersion === 5 ||
+    backup.schemaVersion === 6 ||
+    backup.schemaVersion === 7
+  ) {
+    return backup.data.vehicles.map((item) => ({
+      ...item,
+      name: item.name.trim(),
+      institution: item.institution.trim(),
+      isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+      yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
+      bucketKey: item.bucketKey,
+      kidRiskLevel: item.kidRiskLevel,
+      userId,
+    }));
+  }
+  if (backup.schemaVersion === 4) {
+    return backup.data.vehicles.map((item) => ({
+      ...item,
+      name: item.name.trim(),
+      institution: item.institution.trim(),
+      isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+      yahooTicker: null,
+      bucketKey: item.bucketKey,
+      kidRiskLevel: item.kidRiskLevel,
+      userId,
+    }));
+  }
+  return backup.data.vehicles.map((item) => ({
+    ...item,
+    name: item.name.trim(),
+    institution: item.institution.trim(),
+    isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
+    yahooTicker: null,
+    bucketKey: null,
+    kidRiskLevel: null,
+    userId,
+  }));
+}
+
 function mapCoreBackupEntities(
   backup: BackupFileDto,
   userId: string,
@@ -97,62 +168,8 @@ function mapCoreBackupEntities(
     updatedAt: nowIso,
   };
 
-  const accounts: Account[] =
-    backup.schemaVersion !== 1 &&
-    backup.schemaVersion !== 2 &&
-    backup.schemaVersion !== 3
-      ? backup.data.accounts.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          institution: item.institution.trim(),
-          bucketKey: item.bucketKey,
-          kidRiskLevel: item.kidRiskLevel,
-          userId,
-        }))
-      : backup.data.accounts.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          institution: item.institution.trim(),
-          bucketKey: null,
-          kidRiskLevel: null,
-          userId,
-        }));
-
-  const vehicles: Vehicle[] =
-    backup.schemaVersion === 5 ||
-    backup.schemaVersion === 6 ||
-    backup.schemaVersion === 7
-      ? backup.data.vehicles.map((item) => ({
-          ...item,
-          name: item.name.trim(),
-          institution: item.institution.trim(),
-          isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-          yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
-          bucketKey: item.bucketKey,
-          kidRiskLevel: item.kidRiskLevel,
-          userId,
-        }))
-      : backup.schemaVersion === 4
-        ? backup.data.vehicles.map((item) => ({
-            ...item,
-            name: item.name.trim(),
-            institution: item.institution.trim(),
-            isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-            yahooTicker: null,
-            bucketKey: item.bucketKey,
-            kidRiskLevel: item.kidRiskLevel,
-            userId,
-          }))
-        : backup.data.vehicles.map((item) => ({
-            ...item,
-            name: item.name.trim(),
-            institution: item.institution.trim(),
-            isinOrTicker: normalizeOptionalUppercase(item.isinOrTicker),
-            yahooTicker: null,
-            bucketKey: null,
-            kidRiskLevel: null,
-            userId,
-          }));
+  const accounts = mapBackupAccounts(backup, userId);
+  const vehicles = mapBackupVehicles(backup, userId);
 
   const monthlyFlows: MonthlyFlow[] = backup.data.monthlyFlows.map((item) => ({
     ...item,

@@ -11,7 +11,9 @@ import {
   STRESS_MANUAL_SENSITIVITY_MAX_BPS,
   STRESS_MANUAL_SENSITIVITY_MIN_BPS,
   STRESS_NOTES_MAX_LENGTH,
+  type StressTestAssumptionDto,
 } from "@/shared/contracts/stress-test.contract";
+import { normalizeZero } from "@/shared/formatters";
 
 export interface StressTestAssumption {
   readonly id: string;
@@ -35,10 +37,6 @@ export interface CreateStressTestAssumptionParams {
   readonly manualCrisisShockBps?: number | null | undefined;
   readonly notes?: string | null | undefined;
   readonly updatedAt: string;
-}
-
-function normalizeZero(value: number): number {
-  return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
 function normalizeOptionalNotes(raw: string | null | undefined): string | null {
@@ -165,5 +163,20 @@ export function createStressTestAssumption(
     manualCrisisShockBps,
     notes: normalizeOptionalNotes(params.notes),
     updatedAt: params.updatedAt,
+  };
+}
+
+export function mapStressTestAssumptionToDto(
+  entity: StressTestAssumption,
+): StressTestAssumptionDto {
+  return {
+    id: entity.id,
+    vehicleId: entity.vehicleId,
+    mode: entity.mode,
+    proxyKey: entity.proxyKey,
+    manualSensitivityBps: entity.manualSensitivityBps,
+    manualCrisisShockBps: entity.manualCrisisShockBps,
+    notes: entity.notes,
+    updatedAt: entity.updatedAt,
   };
 }

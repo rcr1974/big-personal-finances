@@ -13,6 +13,8 @@ export async function seedCustomUserData(
   transactionId: string;
   instrumentId: string;
   watchlistInstrumentId: string;
+  stressAssumptionId: string;
+  stressCustomCrisisId: string;
 }> {
   const account = await container.useCases.accounts.create.execute(userId, {
     name: `Cuenta Custom ${userId}`,
@@ -144,6 +146,31 @@ export async function seedCustomUserData(
     ],
   });
 
+  const stressAssumption =
+    await container.useCases.stressTest.upsertAssumption.execute(
+      userId,
+      vehicle.id,
+      {
+        mode: "proxy",
+        proxyKey: "mixed_balanced_eur",
+        notes: `Supuesto Custom ${userId}`,
+      },
+    );
+  const stressCustomCrisis =
+    await container.useCases.stressTest.createCustomCrisis.execute(userId, {
+      name: `Crisis Custom ${userId}`,
+      peakMonth: "2011-05",
+      troughMonth: "2011-09",
+      recoveryMonths: 14,
+      msciWorldDrawdownBps: -1720,
+      balanced6040DrawdownBps: -910,
+      bondEurDrawdownBps: 120,
+      cashEurDrawdownBps: 20,
+      goldEurDrawdownBps: 1180,
+      alternativesDrawdownBps: -950,
+      description: `Crisis personalizada previa ${userId}`,
+    });
+
   return {
     accountId: account.id,
     vehicleId: vehicle.id,
@@ -151,5 +178,7 @@ export async function seedCustomUserData(
     transactionId: tx.id,
     instrumentId: instrument.id,
     watchlistInstrumentId: wlInstrument.id,
+    stressAssumptionId: stressAssumption.id,
+    stressCustomCrisisId: stressCustomCrisis.id,
   };
 }

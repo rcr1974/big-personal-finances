@@ -8,10 +8,10 @@
 |---|---|---|
 | **1. Roadmap de Specs (`S01`–`S64`)** | Mapa de las 22 Specs, sesiones y capturas Stitch | `L18–L48` |
 | **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L49–L64` |
-| **3. Glosario de las 20 Tablas SQLite** | `accounts` (`3.1`) → `stress_test_custom_crises` (`3.20`) | `L65–L399` |
-| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L400–L441` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L442–L568` |
-| **6. Contratos de Series Históricas** | Las 17 gráficas Recharts y contratos de series | `L569–fin` |
+| **3. Glosario de las 20 Tablas SQLite** | `accounts` (`3.1`) → `stress_test_custom_crises` (`3.20`) | `L65–L393` |
+| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L394–L435` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L436–L560` |
+| **6. Contratos de Series Históricas** | Las 17 gráficas Recharts y contratos de series | `L561–fin` |
 
 ---
 
@@ -51,7 +51,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
 - **Usuario local:** Columna `user_id` obligatoria en las 20 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
-- **Porcentajes exactos, rentabilidades, TER y cubos (Specs 12–16):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
+- **Porcentajes exactos, rentabilidades, TER, cubos y estrés (Specs 12–21):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
   - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
@@ -376,8 +376,8 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `id` | `id` | `TEXT` | `PRIMARY KEY` |
 | `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
 | `name` | `name` | `TEXT` | `NOT NULL` (`3..80` chars) |
-| `peak_month` | `peakMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`, `>= 1970-01`) |
-| `trough_month` | `troughMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`, `>= peak_month`) |
+| `peak_month` | `peakMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`, `1970-01..mes actual`) |
+| `trough_month` | `troughMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`, `>= peak_month` y `<= mes actual`) |
 | `recovery_months` | `recoveryMonths` | `INTEGER` | `NOT NULL` (`1..240`) |
 | `msci_world_drawdown_bps` | `msciWorldDrawdownBps` | `INTEGER` | `NOT NULL` (`-9900..-1`, estrictamente negativo) |
 | `balanced_6040_drawdown_bps` | `balanced6040DrawdownBps` | `INTEGER` | `NOT NULL` (`-9900..5000`) |
@@ -430,6 +430,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `StressTestResolvedSource` | `real_data`, `category_proxy`, `manual_override` | Dato real, Proxy de categoría, Manual |
 | `StressTestProxyKey` | `equity_global_eur`, `bond_eur_aggregate`, `cash_money_market_eur`, `mixed_balanced_eur`, `gold_eur`, `alternatives_illiquid` | Renta variable global (EUR), Renta fija agregada (EUR), Monetario y liquidez (EUR), Mixto equilibrado 60/40 (EUR), Oro / materias primas refugio (EUR), Alternativos e ilíquidos |
 | `StressTestDegradationReason` | `no_analysis_instrument`, `insufficient_sample`, `low_r_squared`, `missing_capture_ratio`, `incomplete_crisis_window`, `forced_proxy` | Sin histórico en Análisis, Muestra insuficiente (< 24m o < 6 baj.), R² < 30%, Sin Downside Capture, Ventana incompleta, Proxy manual configurado |
+| `StressTestBenchmarkSeriesSource` *(en `stress-test.contract.ts`)* | `user_monthly_series`, `system_reference_series` | Serie mensual propia del usuario (≥ 24 m), Serie mensual de referencia local-first del sistema (`2007-01`–`2025-12`) |
 
 ---
 
@@ -490,11 +491,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 6` (18 tablas con columnas Watchlist enriquecidas y snapshots X-Ray/dividendos desde Spec 19) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4`, `5` y `6`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v5` y `v6`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos demo (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 18 tablas (`UnitOfWork`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 7` (20 tablas con columnas Watchlist enriquecidas, snapshots X-Ray/dividendos y Test de Estrés desde Spec 21) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4`, `5`, `6` y `7`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v6` y `v7`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + supuestos y crisis personalizada demo de Test de Estrés (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 20 tablas (`UnitOfWork`, limpiando las 19 tablas de datos y restableciendo `app_settings`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |
@@ -549,10 +550,10 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **20** | `GET /api/reports/metadata` | `GetReportsMetadata` | 100 % local/offline; devuelve `currentMonth`, `latestClosedMonth`, `earliestMonth`, `availableYears` y `hasData` para poblar `/reports`. |
 | **20** | `GET /api/reports/executive` | `GetExecutiveReport` | `?fromMonth=YYYY-MM&toMonth=YYYY-MM` (máx. 240 meses, sin fechas futuras); devuelve el DTO completo precalculado para `/reports/executive/print` (KPIs, series, distribución, cubos, cuentas, vehículos, liquidaciones del periodo y objetivos). |
 | **20** | `GET /api/reports/ledger.xlsx` | `GenerateLedgerWorkbook` | `?asOfMonth=YYYY-MM` (opcional, default mes actual); descarga binaria OOXML (`fintrack-libro-contable-YYYY-MM.xlsx`) de 8 pestañas con celdas numéricas/fechas reales, cabeceras congeladas y sanitización OWASP CWE-1236. |
-| **21** | `POST /api/stress-test/evaluate` | `EvaluateStressTest` | **Solo lectura** (cero escrituras en BD, 100 % local/offline). Body opcional `{ shockBps?, crisisId?, customMonthlyExpenseCents? }`; devuelve sensibilidad, replay de crisis, comparativa MSCI World / 60-40 EUR, desglose por cubos y vehículos, colchón de liquidez y catálogo de 6 proxies. |
-| **21** | `PUT /api/stress-test/assumptions/:vehicleId` | `UpsertStressTestAssumption` | Persiste supuesto de estrés (`auto \| proxy \| manual`, proxy, shocks manuales y notas) para un vehículo del `userId`. |
-| **21** | `DELETE /api/stress-test/assumptions/:vehicleId` | `DeleteStressTestAssumption` | HTTP `204`; elimina el supuesto personalizado del vehículo y lo devuelve al comportamiento automático por defecto. |
-| **21** | `POST /api/stress-test/custom-crises` | `CreateCustomStressCrisis` | HTTP `201`; alta con validación estricta de completitud de los 10 campos obligatorios en EUR (`400` si falta alguno o hay incoherencia temporal/signo). |
+| **21** | `POST /api/stress-test/evaluate` | `EvaluateStressTest` | **Solo lectura** (cero escrituras en BD, 100 % local/offline). Body opcional `{ shockBps?, crisisId?, customMonthlyExpenseCents? }` (`404` si `crisisId` no existe); devuelve sensibilidad, replay de crisis, comparativa MSCI World / 60-40 EUR, desglose por cubos y vehículos, colchón de liquidez y catálogo de 6 proxies. |
+| **21** | `PUT /api/stress-test/assumptions/:vehicleId` | `UpsertStressTestAssumption` | Persiste supuesto de estrés (`auto \| proxy \| manual`, proxy, shocks manuales y notas) para un vehículo del `userId` (`404` si el vehículo no existe o es ajeno). |
+| **21** | `DELETE /api/stress-test/assumptions/:vehicleId` | `DeleteStressTestAssumption` | HTTP `204`; elimina el supuesto personalizado del vehículo y lo devuelve al comportamiento automático por defecto (`404` si el vehículo no existe o es ajeno). |
+| **21** | `POST /api/stress-test/custom-crises` | `CreateCustomStressCrisis` | HTTP `201`; alta con validación estricta de completitud de los 10 campos obligatorios en EUR (`400` si falta alguno, hay incoherencia temporal/signo o se supera el límite de 100 episodios). |
 | **21** | `PATCH /api/stress-test/custom-crises/:id` | `UpdateCustomStressCrisis` | Actualización completa de un episodio personalizado del `userId` (`404` si no existe o es ajeno). |
 | **21** | `DELETE /api/stress-test/custom-crises/:id` | `DeleteCustomStressCrisis` | HTTP `204`; elimina un episodio personalizado del `userId` (los 4 episodios curados del sistema son inmutables). |
 
@@ -595,6 +596,6 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
 16. **Gráfica 16 — Concentración de riesgo por vehículo (`Spec 21`, en `POST /api/stress-test/evaluate`):**
     Top 6 vehículos de `sensitivity.vehicles` ordenados por `lossContributionBps` descendente + `sensitivity.topTwoLossShareBps` — `BarChart` horizontal (`layout="vertical"`) destacando en `--color-warning` los vehículos conservadores con caída `> 10%`.
 17. **Gráfica 17 — Comparativa del episodio histórico (`Spec 21`, en `POST /api/stress-test/evaluate`):**
-    `crisisReplay` (`estimatedDrawdownBps`, `activeEpisode.msciWorldDrawdownBps`, `activeEpisode.balanced6040DrawdownBps`, `crisisReplay.buckets[]`) — doble `BarChart` horizontal comparando *Tu cartera* frente a *MSCI World EUR* y *Cartera 60/40 EUR*, seguido del desglose por los 4 cubos patrimoniales y nota contextual del episodio.
+    `crisisReplay` (`estimatedDrawdownBps`, `activeEpisode.msciWorldDrawdownBps`, `activeEpisode.balanced6040DrawdownBps`, `crisisReplay.buckets[]`) — doble `BarChart` horizontal comparando *Mi cartera* frente a *MSCI World EUR* y *Cartera 60/40 EUR*, seguido del desglose por los cubos patrimoniales (incluyendo `Sin asignar` si existen activos sin cubo) y nota contextual del episodio.
 
 > **Reutilización en el Dossier Imprimible A4 (`Spec 20`, `GET /api/reports/executive`):** El dossier en `/reports/executive/print` reutiliza sin duplicar lógica los contratos de series de las **Gráficas 1** (`netWorthSeries`), **2** (`savingsSeries`) y **8** (`buckets.buckets`), renderizados en componentes Recharts estáticos con dimensiones explícitas (`width`/`height`), `isAnimationActive={false}` y sin `ResponsiveContainer` para garantizar exportación limpia a PDF vía `@media print`.

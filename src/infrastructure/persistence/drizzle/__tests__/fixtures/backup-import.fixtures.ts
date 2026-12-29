@@ -7,6 +7,7 @@ import type {
   BackupFileV3Dto,
   BackupFileV4Dto,
   BackupFileV5Dto,
+  BackupFileV7Dto,
 } from "@/shared/contracts/backup.contract";
 
 export const USER_A = "user-s36-backup-a";
@@ -22,6 +23,8 @@ export async function seedExistingUserData(
   transactionId: string;
   instrumentId: string;
   watchlistInstrumentId: string;
+  stressAssumptionId: string;
+  stressCustomCrisisId: string;
 }> {
   const acc1 = await container.useCases.accounts.create.execute(userId, {
     name: `Cuenta 1 ${userId}`,
@@ -171,6 +174,33 @@ export async function seedExistingUserData(
     ],
   });
 
+  const stressAssumption =
+    await container.useCases.stressTest.upsertAssumption.execute(
+      userId,
+      veh1.id,
+      {
+        mode: "manual",
+        proxyKey: "equity_global_eur",
+        manualSensitivityBps: 11500,
+        manualCrisisShockBps: -3800,
+        notes: `Supuesto Original ${userId}`,
+      },
+    );
+  const stressCustomCrisis =
+    await container.useCases.stressTest.createCustomCrisis.execute(userId, {
+      name: `Crisis Original ${userId}`,
+      peakMonth: "2011-04",
+      troughMonth: "2011-09",
+      recoveryMonths: 15,
+      msciWorldDrawdownBps: -1850,
+      balanced6040DrawdownBps: -980,
+      bondEurDrawdownBps: 150,
+      cashEurDrawdownBps: 40,
+      goldEurDrawdownBps: 1350,
+      alternativesDrawdownBps: -1100,
+      description: `Descripción Original ${userId}`,
+    });
+
   return {
     accountIds: [acc1.id, acc2.id],
     vehicleIds: [veh1.id, veh2.id],
@@ -178,6 +208,8 @@ export async function seedExistingUserData(
     transactionId: tx.id,
     instrumentId: instrument.id,
     watchlistInstrumentId: wlInstrument.id,
+    stressAssumptionId: stressAssumption.id,
+    stressCustomCrisisId: stressCustomCrisis.id,
   };
 }
 
@@ -442,6 +474,45 @@ export function buildPortableBackupV5(
         ({ userId: _userId, ...rest }) => rest,
       ),
       bucketTargets: demo.bucketTargets.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+    },
+  };
+}
+
+export function buildPortableBackupV7(
+  clock: FakeClock,
+  seedKey: string,
+): BackupFileV7Dto {
+  const v5 = buildPortableBackupV5(clock, seedKey);
+  const demo = DemoDataBuilder.build(seedKey, clock);
+  return {
+    schemaVersion: 7,
+    exportedAt: v5.exportedAt,
+    appVersion: v5.appVersion,
+    data: {
+      ...v5.data,
+      watchlistInstruments: demo.watchlistInstruments.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      instrumentXraySnapshots: demo.instrumentXraySnapshots.map(
+        ({ userId: _userId, ...rest }) => ({
+          ...rest,
+          topHoldings: [...rest.topHoldings],
+          sectorWeights: [...rest.sectorWeights],
+        }),
+      ),
+      instrumentDividendSnapshots: demo.instrumentDividendSnapshots.map(
+        ({ userId: _userId, ...rest }) => ({
+          ...rest,
+          dividends: [...rest.dividends],
+          splits: [...rest.splits],
+        }),
+      ),
+      stressTestAssumptions: demo.stressTestAssumptions.map(
+        ({ userId: _userId, ...rest }) => rest,
+      ),
+      stressTestCustomCrises: demo.stressTestCustomCrises.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
     },

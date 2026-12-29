@@ -14,24 +14,22 @@ interface StressTestReferenceContext {
 
 const VALIDATION_PLACEHOLDER_USER_ID = "backup-validation";
 
-export function validateStressTestSection(
+function validateStressAssumptions(
   errors: string[],
-  data: StressTestBackupData,
-  refs: StressTestReferenceContext,
+  items: StressTestBackupData["stressTestAssumptions"],
+  vehicleIds: ReadonlySet<string>,
 ): void {
   const seenAssumptionIds = new Set<string>();
   const seenVehicleIds = new Set<string>();
 
-  for (const item of data.stressTestAssumptions) {
+  for (const item of items) {
     if (seenAssumptionIds.has(item.id)) {
-      errors.push(
-        `Supuesto de test de estrés duplicado con id "${item.id}".`,
-      );
+      errors.push(`Supuesto de test de estrés duplicado con id "${item.id}".`);
     } else {
       seenAssumptionIds.add(item.id);
     }
 
-    if (!refs.vehicleIds.has(item.vehicleId)) {
+    if (!vehicleIds.has(item.vehicleId)) {
       errors.push(
         `Supuesto de test de estrés "${item.id}" referencia un vehículo inexistente ("${item.vehicleId}").`,
       );
@@ -65,9 +63,15 @@ export function validateStressTestSection(
       }
     }
   }
+}
 
+function validateCustomCrises(
+  errors: string[],
+  items: StressTestBackupData["stressTestCustomCrises"],
+): void {
   const seenCrisisIds = new Set<string>();
-  for (const crisis of data.stressTestCustomCrises) {
+
+  for (const crisis of items) {
     if (seenCrisisIds.has(crisis.id)) {
       errors.push(`Crisis personalizada duplicada con id "${crisis.id}".`);
     } else {
@@ -100,4 +104,13 @@ export function validateStressTestSection(
       }
     }
   }
+}
+
+export function validateStressTestSection(
+  errors: string[],
+  data: StressTestBackupData,
+  refs: StressTestReferenceContext,
+): void {
+  validateStressAssumptions(errors, data.stressTestAssumptions, refs.vehicleIds);
+  validateCustomCrises(errors, data.stressTestCustomCrises);
 }

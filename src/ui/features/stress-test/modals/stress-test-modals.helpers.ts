@@ -1,12 +1,18 @@
-import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
-import { formatBpsToPercent } from "@/shared/formatters";
+import {
+  DEFAULT_STRESS_SHOCK_BPS,
+  STRESS_CRISIS_DRAWDOWN_MAX_BPS,
+  STRESS_CRISIS_DRAWDOWN_MIN_BPS,
+  STRESS_MIN_COMMON_MONTHS,
+  STRESS_MIN_DOWN_MONTHS,
+  STRESS_MIN_RSQUARED_BPS,
+  type StressTestVehicleImpactDto,
+} from "@/shared/contracts/stress-test.contract";
+import { formatBpsToPercent, normalizeZero } from "@/shared/formatters";
 
-export const STRESS_DRAWER_MIN_COMMON_MONTHS = 24;
-export const STRESS_DRAWER_MIN_DOWN_MONTHS = 6;
-export const STRESS_DRAWER_MIN_RSQUARED_BPS = 3000;
-const REFERENCE_EQUITY_SHOCK_BPS = -2000n;
-const LIVE_PREVIEW_MIN_BPS = -9900;
-const LIVE_PREVIEW_MAX_BPS = 5000;
+export const STRESS_DRAWER_MIN_COMMON_MONTHS = STRESS_MIN_COMMON_MONTHS;
+export const STRESS_DRAWER_MIN_DOWN_MONTHS = STRESS_MIN_DOWN_MONTHS;
+export const STRESS_DRAWER_MIN_RSQUARED_BPS = STRESS_MIN_RSQUARED_BPS;
+const REFERENCE_EQUITY_SHOCK_BPS = BigInt(DEFAULT_STRESS_SHOCK_BPS);
 const MAX_INPUT_LENGTH = 32;
 
 export const PROXY_PREVIEW_EPISODES = [
@@ -25,9 +31,11 @@ function roundHalfAwayFromZero(numerator: bigint, denominator: bigint): bigint {
   if (numerator === 0n) {
     return 0n;
   }
+  const isNegative = (numerator < 0n) !== (denominator < 0n);
   const absNum = numerator < 0n ? -numerator : numerator;
-  const quotient = (absNum + denominator / 2n) / denominator;
-  return numerator < 0n ? -quotient : quotient;
+  const absDen = denominator < 0n ? -denominator : denominator;
+  const roundedAbs = (absNum * 2n + absDen) / (2n * absDen);
+  return isNegative ? -roundedAbs : roundedAbs;
 }
 
 function parseUnsignedPercentBody(
@@ -54,6 +62,46 @@ function parseUnsignedPercentBody(
   return { integerDigits: integerPart, fractionDigits: fractionPart };
 }
 
+function stripPercentAndSign(
+  raw: string,
+): { readonly sign: bigint; readonly unsignedBody: string } | null {
+  if (raw.length > MAX_INPUT_LENGTH) {
+    return null;
+  }
+  const normalized = raw.trim().replaceAll("\u2212", "-");
+  if (normalized.length === 0) {
+    return null;
+  }
+  let body = normalized.endsWith("%")
+    ? normalized.slice(0, -1).trim()
+    : normalized;
+  if (body.length === 0 || body.includes("%")) {
+    return null;
+  }
+  let sign = 1n;
+  if (body.startsWith("+") || body.startsWith("-")) {
+    sign = body.startsWith("-") ? -1n : 1n;
+    body = body.slice(1).trim();
+  }
+  if (body.startsWith("+") || body.startsWith("-")) {
+    return null;
+  }
+  return { sign, unsignedBody: body };
+}
+
+function computeRoundedAbsBps(parts: {
+  readonly integerDigits: string;
+  readonly fractionDigits: string;
+}): bigint {
+  const firstTwoDecimals = parts.fractionDigits.padEnd(2, "0").slice(0, 2);
+  const thirdDecimal = parts.fractionDigits[2];
+  let absBps = BigInt(parts.integerDigits) * 100n + BigInt(firstTwoDecimals);
+  if (thirdDecimal !== undefined && Number(thirdDecimal) >= 5) {
+    absBps += 1n;
+  }
+  return absBps;
+}
+
 /**
  * Parsea un porcentaje en formato español/estándar a puntos básicos enteros (bps)
  * usando aritmética entera BigInt (admite rangos amplios como -200%..+300%).
@@ -62,53 +110,25 @@ export function parseStressPercentToBps(
   raw: string,
   bounds?: StressPercentBounds,
 ): number | null {
-  if (raw.length > MAX_INPUT_LENGTH) {
+  const stripped = stripPercentAndSign(raw);
+  if (stripped === null) {
     return null;
   }
-  const normalized = raw.trim().replaceAll("\u2212", "-");
-  if (normalized.length === 0) {
-    return null;
-  }
-
-  let body = normalized.endsWith("%") ? normalized.slice(0, -1).trim() : normalized;
-  if (body.length === 0 || body.includes("%")) {
-    return null;
-  }
-
-  let sign = 1n;
-  if (body.startsWith("+")) {
-    body = body.slice(1).trim();
-  } else if (body.startsWith("-")) {
-    sign = -1n;
-    body = body.slice(1).trim();
-  }
-  if (body.startsWith("+") || body.startsWith("-")) {
-    return null;
-  }
-
-  const parts = parseUnsignedPercentBody(body);
+  const parts = parseUnsignedPercentBody(stripped.unsignedBody);
   if (parts === null || parts.integerDigits.length > 5) {
     return null;
   }
-
-  const firstTwoDecimals = parts.fractionDigits.padEnd(2, "0").slice(0, 2);
-  const thirdDecimal = parts.fractionDigits[2];
-  let absBps = BigInt(parts.integerDigits) * 100n + BigInt(firstTwoDecimals);
-  if (thirdDecimal !== undefined && Number(thirdDecimal) >= 5) {
-    absBps += 1n;
-  }
-
-  const signedBps = Number(absBps === 0n ? 0n : sign * absBps);
-  const normalizedResult =
-    Object.is(signedBps, -0) || signedBps === 0 ? 0 : signedBps;
-
+  const absBps = computeRoundedAbsBps(parts);
+  const result = normalizeZero(
+    Number(absBps === 0n ? 0n : stripped.sign * absBps),
+  );
   if (
     bounds !== undefined &&
-    (normalizedResult < bounds.min || normalizedResult > bounds.max)
+    (result < bounds.min || result > bounds.max)
   ) {
     return null;
   }
-  return normalizedResult;
+  return result;
 }
 
 export function formatBpsForModalInput(
@@ -134,7 +154,10 @@ export function computeLiveSensitivityPreviewBps(
       10000n,
     ),
   );
-  return Math.max(LIVE_PREVIEW_MIN_BPS, Math.min(LIVE_PREVIEW_MAX_BPS, rawShock));
+  return Math.max(
+    STRESS_CRISIS_DRAWDOWN_MIN_BPS,
+    Math.min(STRESS_CRISIS_DRAWDOWN_MAX_BPS, rawShock),
+  );
 }
 
 export function formatLiveSensitivityPreviewText(
@@ -167,11 +190,11 @@ export function getVehicleDiagnosticsPresentation(
   const { diagnostics } = vehicle;
   const hasInstrument = diagnostics.linkedAnalysisInstrumentId !== null;
   const sampleHealthy =
-    diagnostics.commonMonthsCount >= STRESS_DRAWER_MIN_COMMON_MONTHS &&
-    diagnostics.downMonthsCount >= STRESS_DRAWER_MIN_DOWN_MONTHS;
+    diagnostics.commonMonthsCount >= STRESS_MIN_COMMON_MONTHS &&
+    diagnostics.downMonthsCount >= STRESS_MIN_DOWN_MONTHS;
   const rSquaredHealthy =
     diagnostics.rSquaredBps !== null &&
-    diagnostics.rSquaredBps >= STRESS_DRAWER_MIN_RSQUARED_BPS;
+    diagnostics.rSquaredBps >= STRESS_MIN_RSQUARED_BPS;
   const hasCapture = diagnostics.downsideCaptureBps !== null;
 
   if (!hasInstrument) {

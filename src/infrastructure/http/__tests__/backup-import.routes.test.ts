@@ -27,6 +27,7 @@ import {
   InstrumentComparisonResponseSchema,
   ListAnalysisInstrumentsResponseSchema,
 } from "@/shared/contracts/instruments.contract";
+import { EvaluateStressTestResponseSchema } from "@/shared/contracts/stress-test.contract";
 import {
   ListWatchlistInstrumentsResponseSchema,
   WatchlistComparisonResponseSchema,
@@ -81,6 +82,15 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       await (
         await app.request("/api/watchlist/comparison", {
           headers: authHeaders(),
+        })
+      ).json(),
+    );
+    const stressTestBefore = EvaluateStressTestResponseSchema.parse(
+      await (
+        await app.request("/api/stress-test/evaluate", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({}),
         })
       ).json(),
     );
@@ -204,6 +214,17 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         ).json(),
       ),
     ).toEqual(bucketsBefore);
+    expect(
+      EvaluateStressTestResponseSchema.parse(
+        await (
+          await app.request("/api/stress-test/evaluate", {
+            method: "POST",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({}),
+          })
+        ).json(),
+      ),
+    ).toEqual(stressTestBefore);
     expect(
       InstrumentComparisonResponseSchema.parse(
         await (

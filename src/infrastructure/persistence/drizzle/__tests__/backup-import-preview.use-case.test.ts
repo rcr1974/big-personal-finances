@@ -51,8 +51,8 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
       bucketTargets: 4,
       instrumentXraySnapshots: 0,
       instrumentDividendSnapshots: 0,
-      stressTestAssumptions: 0,
-      stressTestCustomCrises: 0,
+      stressTestAssumptions: 1,
+      stressTestCustomCrises: 1,
     };
 
     const previewV1 = await container.useCases.backup.previewImport.execute(
