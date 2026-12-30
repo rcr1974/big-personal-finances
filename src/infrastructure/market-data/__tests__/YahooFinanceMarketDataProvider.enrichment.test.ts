@@ -333,4 +333,58 @@ describe("YahooFinanceMarketDataProvider — Enriquecimiento, X-Ray, Dividendos/
     expect(fake.summaryCalls).toHaveLength(4);
     expect(fake.eventCalls).toHaveLength(2);
   });
+
+  it("fetchInstrumentSummary normaliza sectorWeights y assetAllocation cuando Yahoo suma > 100,00% por redondeo", async () => {
+    const quoteSummaryMock = vi.fn().mockResolvedValue({
+      price: { shortName: "Azvalor Internacional FI", currency: "EUR" },
+      topHoldings: {
+        stockPosition: 0.9968,
+        bondPosition: 0,
+        cashPosition: 0.0033,
+        otherPosition: 0,
+        sectorWeightings: [
+          { energy: 0.5512 },
+          { basic_materials: 0.1485 },
+          { consumer_defensive: 0.071 },
+          { consumer_cyclical: 0.065 },
+          { financial_services: 0.042 },
+          { industrials: 0.041 },
+          { realestate: 0.025 },
+          { utilities: 0.021 },
+          { communication_services: 0.016 },
+          { healthcare: 0.0105 },
+          { technology: 0.009 },
+        ],
+        holdings: [
+          { symbol: "SLB", holdingName: "SLB Ltd", holdingPercent: 0.0595 },
+          { symbol: "GLEN.L", holdingName: "Glencore PLC", holdingPercent: 0.0497 },
+        ],
+      },
+    });
+
+    const provider = new YahooFinanceMarketDataProvider({
+      client: { chart: vi.fn(), quoteSummary: quoteSummaryMock },
+    });
+
+    const summary = await provider.fetchInstrumentSummary({
+      symbol: "0P000171H9.F",
+    });
+
+    const sectorsTotal = summary.xray.sectorWeights.reduce(
+      (sum, item) => sum + item.weightBps,
+      0,
+    );
+    const allocationTotal =
+      (summary.xray.stockBps ?? 0) +
+      (summary.xray.bondBps ?? 0) +
+      (summary.xray.cashBps ?? 0) +
+      (summary.xray.otherBps ?? 0);
+
+    expect(sectorsTotal).toBe(10_000);
+    expect(allocationTotal).toBe(10_000);
+    expect(summary.xray.topHoldings).toEqual([
+      { symbol: "SLB", name: "SLB Ltd", weightBps: 595 },
+      { symbol: "GLEN.L", name: "Glencore PLC", weightBps: 497 },
+    ]);
+  });
 });

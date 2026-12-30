@@ -3,6 +3,10 @@ import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import { XRayCompositionMerger } from "@/domain/services/enrichment/XRayCompositionMerger";
 import { XRayCoverageEvaluator } from "@/domain/services/enrichment/XRayCoverageEvaluator";
 import {
+  normalizeAssetAllocationToCap,
+  normalizeSectorWeightsToCap,
+} from "@/domain/services/enrichment/xray-weight-normalizer";
+import {
   PreviewYahooXRayInputSchema,
   PreviewYahooXRayResponseSchema,
   type PreviewYahooXRayInput,
@@ -37,12 +41,20 @@ export class PreviewYahooXRayUseCase {
       summary.xray.topHoldings,
     );
 
-    const sectorWeights = [...summary.xray.sectorWeights].sort(
-      (a, b) => b.weightBps - a.weightBps || a.sector.localeCompare(b.sector),
+    const sectorWeights = normalizeSectorWeightsToCap(
+      summary.xray.sectorWeights,
     );
+
+    const assetAllocation = normalizeAssetAllocationToCap({
+      stockBps: summary.xray.stockBps,
+      bondBps: summary.xray.bondBps,
+      cashBps: summary.xray.cashBps,
+      otherBps: summary.xray.otherBps,
+    });
 
     const coverageStatus = XRayCoverageEvaluator.evaluate({
       ...summary.xray,
+      ...assetAllocation,
       topHoldings,
       sectorWeights,
     });
@@ -51,12 +63,7 @@ export class PreviewYahooXRayUseCase {
       yahooTicker: parsed.yahooTicker,
       shortName: summary.profile.shortName,
       coverageStatus,
-      assetAllocation: {
-        stockBps: summary.xray.stockBps,
-        bondBps: summary.xray.bondBps,
-        cashBps: summary.xray.cashBps,
-        otherBps: summary.xray.otherBps,
-      },
+      assetAllocation,
       valuation: {
         peHundredths: summary.xray.peHundredths,
         pbHundredths: summary.xray.pbHundredths,

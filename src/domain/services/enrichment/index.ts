@@ -25,3 +25,10 @@ export {
   type CalculateXRayOverlapParams,
   type XRayOverlapCandidateInstrument,
 } from "./XRayOverlapCalculator";
+export {
+  type AssetAllocationBps,
+  normalizeAssetAllocationToCap,
+  normalizeBpsVectorToCap,
+  normalizeHoldingsWeightsToCap,
+  normalizeSectorWeightsToCap,
+} from "./xray-weight-normalizer";

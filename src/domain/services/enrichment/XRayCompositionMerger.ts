@@ -19,6 +19,11 @@ import {
   normalizeHoldingSymbol,
   XRayHoldingMatcher,
 } from "./XRayHoldingMatcher";
+import {
+  normalizeAssetAllocationToCap,
+  normalizeHoldingsWeightsToCap,
+  normalizeSectorWeightsToCap,
+} from "./xray-weight-normalizer";
 
 const MAX_WEIGHT_BPS = 10_000;
 
@@ -197,10 +202,12 @@ function mergeAssetAllocation(
   }
 
   return {
-    stockBps: incomingYahoo.stockBps,
-    bondBps: incomingYahoo.bondBps,
-    cashBps: incomingYahoo.cashBps,
-    otherBps: incomingYahoo.otherBps,
+    ...normalizeAssetAllocationToCap({
+      stockBps: incomingYahoo.stockBps,
+      bondBps: incomingYahoo.bondBps,
+      cashBps: incomingYahoo.cashBps,
+      otherBps: incomingYahoo.otherBps,
+    }),
     assetAllocationSource: "yahoo",
   };
 }
@@ -226,7 +233,7 @@ function mergeSectorWeights(
   }
 
   return {
-    sectorWeights: sortSectorWeightsDesc(incomingYahoo.sectorWeights),
+    sectorWeights: normalizeSectorWeightsToCap(incomingYahoo.sectorWeights),
     sectorWeightsSource: "yahoo",
   };
 }
@@ -253,9 +260,8 @@ export class XRayCompositionMerger {
       }
     }
 
-    return sortHoldingsDesc(Array.from(byKey.values())).slice(
-      0,
-      MAX_XRAY_HOLDINGS,
+    return normalizeHoldingsWeightsToCap(
+      sortHoldingsDesc(Array.from(byKey.values())).slice(0, MAX_XRAY_HOLDINGS),
     );
   }
 

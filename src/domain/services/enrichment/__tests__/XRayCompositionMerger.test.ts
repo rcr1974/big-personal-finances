@@ -414,4 +414,33 @@ describe("XRayCompositionMerger", () => {
     expect(mergedEmpty.compositionOrigin).toBe("empty");
     expect(mergedEmpty.coverageStatus).toBe("unavailable");
   });
+
+  it("normaliza a 10.000 bps los sectorWeights y assetAllocation entrantes de Yahoo si superan 100,00%", () => {
+    const merged = XRayCompositionMerger.merge({
+      existing: null,
+      incomingYahoo: makeYahooPayload({
+        stockBps: 9968,
+        bondBps: 0,
+        cashBps: 33,
+        otherBps: 0,
+        sectorWeights: [
+          { sector: "energy", weightBps: 5512 },
+          { sector: "basic_materials", weightBps: 4490 },
+        ],
+      }),
+    });
+
+    const sectorsTotal = merged.sectorWeights.reduce(
+      (sum, item) => sum + item.weightBps,
+      0,
+    );
+    const allocationTotal =
+      (merged.stockBps ?? 0) +
+      (merged.bondBps ?? 0) +
+      (merged.cashBps ?? 0) +
+      (merged.otherBps ?? 0);
+
+    expect(sectorsTotal).toBe(10_000);
+    expect(allocationTotal).toBe(10_000);
+  });
 });

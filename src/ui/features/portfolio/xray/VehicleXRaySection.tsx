@@ -87,6 +87,9 @@ function VehicleXRaySectorsAccordion({
   readonly controller: ReturnType<typeof useVehicleDrawerXRay>;
 }) {
   const filledSectorsCount = countFilledSectors(controller.draft);
+  const hasSecondaryOverflow =
+    controller.metrics.hasSectorsOverflow ||
+    controller.metrics.hasAllocationOverflow;
 
   return (
     <div className="border-t border-border pt-2.5">
@@ -107,6 +110,11 @@ function VehicleXRaySectorsAccordion({
             ? ` — ${filledSectorsCount} sectores precargados`
             : ""}
         </span>
+        {hasSecondaryOverflow && (
+          <Badge variant="negative" className="ml-auto tabular-nums">
+            &gt; 100%
+          </Badge>
+        )}
       </button>
 
       {controller.panels.sectorsOpen && (

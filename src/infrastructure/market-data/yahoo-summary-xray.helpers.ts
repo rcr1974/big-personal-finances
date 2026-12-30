@@ -1,5 +1,10 @@
 import type { MarketInstrumentXRayData } from "@/domain/ports/MarketDataProvider";
 import {
+  normalizeAssetAllocationToCap,
+  normalizeHoldingsWeightsToCap,
+  normalizeSectorWeightsToCap,
+} from "@/domain/services/enrichment/xray-weight-normalizer";
+import {
   XRaySectorSchema,
   type XRaySector,
 } from "@/shared/contracts/enums.contract";
@@ -58,12 +63,12 @@ function mapAssetMix(
   if (!th) {
     return { stockBps: null, bondBps: null, cashBps: null, otherBps: null };
   }
-  return {
+  return normalizeAssetAllocationToCap({
     stockBps: ratioToBoundedBps(th.stockPosition, 10_000),
     bondBps: ratioToBoundedBps(th.bondPosition, 10_000),
     cashBps: ratioToBoundedBps(th.cashPosition, 10_000),
     otherBps: mapOtherAssetBps(th),
-  };
+  });
 }
 
 function mapValuationMetrics(
@@ -110,9 +115,12 @@ function mapSectorWeights(
     }
   }
 
-  return Array.from(bySector.entries())
-    .map(([sector, weightBps]) => ({ sector, weightBps }))
-    .sort((a, b) => b.weightBps - a.weightBps || a.sector.localeCompare(b.sector));
+  return normalizeSectorWeightsToCap(
+    Array.from(bySector.entries()).map(([sector, weightBps]) => ({
+      sector,
+      weightBps,
+    })),
+  );
 }
 
 function mapTopHoldings(
@@ -137,12 +145,14 @@ function mapTopHoldings(
     mapped.push({ symbol, name, weightBps });
   }
 
-  return mapped
-    .sort(
-      (a, b) =>
-        b.weightBps - a.weightBps || a.name.localeCompare(b.name, "es-ES"),
-    )
-    .slice(0, MAX_TOP_HOLDINGS);
+  return normalizeHoldingsWeightsToCap(
+    mapped
+      .sort(
+        (a, b) =>
+          b.weightBps - a.weightBps || a.name.localeCompare(b.name, "es-ES"),
+      )
+      .slice(0, MAX_TOP_HOLDINGS),
+  );
 }
 
 export function mapQuoteSummaryToXRay(
