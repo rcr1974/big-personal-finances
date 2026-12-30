@@ -7,7 +7,7 @@ import {
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import type {
   BackupFileV3Dto,
-  BackupFileV8Dto,
+  BackupFileV9Dto,
 } from "@/shared/contracts/backup.contract";
 import {
   USER_A,
@@ -69,6 +69,7 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
     });
 
@@ -169,6 +170,7 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
     });
 
@@ -294,14 +296,14 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
     clock.setIso("2026-11-18T12:00:00.000Z");
     const exportedBackup =
       await container.useCases.backup.exportJson.execute(USER_A);
-    expect(exportedBackup.schemaVersion).toBe(8);
+    expect(exportedBackup.schemaVersion).toBe(9);
     expect(exportedBackup.data.bucketTargets).toHaveLength(4);
     expect(
       exportedBackup.data.vehicles.some((v) => v.yahooTicker === "0P00000RQC.F"),
     ).toBe(true);
 
     // Invertir watchlistInstruments para probar que ImportBackupJson ordena topológicamente la auto-FK benchmarkInstrumentId
-    const reversedWatchlistBackup: BackupFileV8Dto = {
+    const reversedWatchlistBackup: BackupFileV9Dto = {
       ...exportedBackup,
       data: {
         ...exportedBackup.data,
@@ -358,6 +360,7 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
         stressTestAssumptions: 2,
         stressTestCustomCrises: 1,
         catalogOptions: 9,
+        retirementScenarios: 2,
       },
     });
 

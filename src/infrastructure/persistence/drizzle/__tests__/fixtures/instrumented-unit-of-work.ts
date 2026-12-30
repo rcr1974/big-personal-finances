@@ -127,6 +127,11 @@ export function createInstrumentedUnitOfWork(
         raw.stressTestCustomCrises,
         options,
       ),
+      retirementScenarios: wrapBulkRepo(
+        "retirementScenarios",
+        raw.retirementScenarios,
+        options,
+      ),
     };
   });
 }

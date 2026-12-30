@@ -22,7 +22,11 @@ export function mapStressTestBackupEntities(
   backup: BackupFileDto,
   userId: string,
 ): RestoredStressTestEntities {
-  if (backup.schemaVersion !== 7 && backup.schemaVersion !== 8) {
+  if (
+    backup.schemaVersion !== 7 &&
+    backup.schemaVersion !== 8 &&
+    backup.schemaVersion !== 9
+  ) {
     return {
       stressTestAssumptions: [],
       stressTestCustomCrises: [],

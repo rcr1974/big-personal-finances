@@ -89,6 +89,7 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -111,6 +112,7 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [],
 };
@@ -138,6 +140,7 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
 };
 
@@ -164,6 +167,7 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
 };
 

@@ -14,6 +14,8 @@ import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { ReportsPage } from "@/ui/features/reports/ReportsPage";
 import { ExecutivePrintPage } from "@/ui/features/reports/print/ExecutivePrintPage";
+import { RetirementPage } from "@/ui/features/retirement/RetirementPage";
+import { RetirementPrintPage } from "@/ui/features/retirement/print/RetirementPrintPage";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
 import { StressTestPage } from "@/ui/features/stress-test/StressTestPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
@@ -74,6 +76,14 @@ export function App() {
               </div>
             }
           />
+          <Route
+            path="/retirement/print"
+            element={
+              <div data-session-ready={sessionReady ? "true" : "false"}>
+                <RetirementPrintPage />
+              </div>
+            }
+          />
           <Route element={<AppShellLayout sessionReady={sessionReady} />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/monthly-close" element={<MonthlyClosePage />} />
@@ -86,6 +96,7 @@ export function App() {
             <Route path="/analysis" element={<AnalysisPage />} />
             <Route path="/analysis/:id" element={<InstrumentDetailPage />} />
             <Route path="/stress-test" element={<StressTestPage />} />
+            <Route path="/retirement" element={<RetirementPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/watchlist/:id" element={<WatchlistDetailPage />} />
             <Route path="/reports" element={<ReportsPage />} />

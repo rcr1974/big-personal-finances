@@ -12,6 +12,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -39,6 +40,7 @@ import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/pe
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
+import { DrizzleRetirementScenarioRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleRetirementScenarioRepository";
 import { DrizzleStressTestAssumptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleStressTestAssumptionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
@@ -70,6 +72,7 @@ export interface AppRepositories {
   readonly instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
   readonly stressTestAssumptions: StressTestAssumptionRepository;
   readonly stressTestCustomCrises: CustomStressCrisisRepository;
+  readonly retirementScenarios: RetirementScenarioRepository;
 }
 
 export function createRepositories(db: AppDatabase): AppRepositories {
@@ -96,6 +99,7 @@ export function createRepositories(db: AppDatabase): AppRepositories {
       new DrizzleInstrumentDividendSnapshotRepository(db),
     stressTestAssumptions: new DrizzleStressTestAssumptionRepository(db),
     stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(db),
+    retirementScenarios: new DrizzleRetirementScenarioRepository(db),
   };
 }
 
@@ -125,5 +129,6 @@ export function createTransactionalRepositories(
       new DrizzleInstrumentDividendSnapshotRepository(tx),
     stressTestAssumptions: new DrizzleStressTestAssumptionRepository(tx),
     stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(tx),
+    retirementScenarios: new DrizzleRetirementScenarioRepository(tx),
   };
 }

@@ -4,6 +4,7 @@ import {
   Bookmark,
   CalendarCheck2,
   ChartNoAxesCombined,
+  Compass,
   FileText,
   Flag,
   Landmark,
@@ -47,6 +48,7 @@ const MAIN_NAV_ITEMS: readonly NavItem[] = [
   { to: "/buckets", label: "Cubos", icon: Layers },
   { to: "/analysis", label: "Análisis", icon: ChartNoAxesCombined },
   { to: "/stress-test", label: "Test de estrés", icon: ShieldAlert },
+  { to: "/retirement", label: "Plan de jubilación", icon: Compass },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
   { to: "/reports", label: "Informes", icon: FileText },
 ];

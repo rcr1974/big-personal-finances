@@ -58,7 +58,7 @@ describe("AppShell — marca y flujo de apagado seguro", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("muestra el 10.º enlace Test de estrés (/stress-test) entre Análisis y Watchlist", () => {
+  it("muestra el 11.º enlace Plan de jubilación (/retirement) entre Test de estrés y Watchlist", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -79,18 +79,26 @@ describe("AppShell — marca y flujo de apagado seguro", () => {
     const links = within(nav).getAllByRole("link");
     const labels = links.map((link) => link.textContent?.trim());
 
-    expect(links).toHaveLength(10);
+    expect(links).toHaveLength(11);
     expect(labels.indexOf("Test de estrés")).toBe(
       labels.indexOf("Análisis") + 1,
     );
-    expect(labels.indexOf("Watchlist")).toBe(
+    expect(labels.indexOf("Plan de jubilación")).toBe(
       labels.indexOf("Test de estrés") + 1,
+    );
+    expect(labels.indexOf("Watchlist")).toBe(
+      labels.indexOf("Plan de jubilación") + 1,
     );
 
     const stressLink = within(nav).getByRole("link", {
       name: "Test de estrés",
     });
     expect(stressLink).toHaveAttribute("href", "/stress-test");
+
+    const retirementLink = within(nav).getByRole("link", {
+      name: "Plan de jubilación",
+    });
+    expect(retirementLink).toHaveAttribute("href", "/retirement");
   });
 
   it("abre ConfirmDialog al pulsar 'Apagar aplicación' sin llamar todavía a POST /api/shutdown", async () => {

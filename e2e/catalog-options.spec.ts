@@ -212,7 +212,7 @@ async function verifyBackupV8RoundTrip(page: Page, testInfo: TestInfo) {
     };
   };
 
-  expect(parsedBackup.schemaVersion).toBe(8);
+  expect(parsedBackup.schemaVersion).toBe(9);
   expect(
     parsedBackup.data.catalogOptions.some(
       (opt) =>

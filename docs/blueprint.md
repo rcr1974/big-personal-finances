@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`22` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`23` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S69`)** | Mapa de las 23 Specs, sesiones y capturas Stitch | `L18–L49` |
-| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L49–L64` |
-| **3. Glosario de las 21 Tablas SQLite** | `accounts` (`3.1`) → `catalog_options` (`3.21`) | `L65–L415` |
-| **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L416–L465` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L436–L560` |
-| **6. Contratos de Series Históricas** | Las 17 gráficas Recharts y contratos de series | `L561–fin` |
+| **1. Roadmap de Specs (`S01`–`S75`)** | Mapa de las 24 Specs, sesiones y capturas Stitch | `L18–L52` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L53–L68` |
+| **3. Glosario de las 22 Tablas SQLite** | `accounts` (`3.1`) → `retirement_scenarios` (`3.22`) | `L69–L455` |
+| **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L456–L515` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L516–L645` |
+| **6. Contratos de Series Históricas** | Las 19 gráficas Recharts y contratos de series | `L646–fin` |
 
 ---
 
-## 1. Roadmap de las 23 Specs y Plan de Sesiones Híbridas (`S01`–`S69`)
+## 1. Roadmap de las 24 Specs y Plan de Sesiones Híbridas (`S01`–`S75`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21` y `22` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22` y `23` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -44,15 +44,16 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **20** | `20-reports-and-export.md` | `S55` (A1), `S56` (A2), `S57` (B1), `S58` (B2) | **A1:** Contratos `reports.contract.ts`, `ExecutiveReportBuilder` puro (reutilizando `BalanceCalculator`, `PortfolioCalculator`, `DistributionCalculator`, `BucketsCalculator` y `GoalCalculator`), `GetReportsMetadata`, `GetExecutiveReport` y endpoints `GET /api/reports/metadata` + `GET /api/reports/executive` (bucket rate-limit `reports` 30 req/min). **A2:** Puerto `SpreadsheetGenerator` (celdas tipadas), `LedgerWorkbookBuilder` (8 pestañas), adaptador `WriteExcelSpreadsheetGenerator` (`write-excel-file/node` con defensa OWASP CWE-1236) y `GET /api/reports/ledger.xlsx`. **B1:** `apiDownloadBlob` autenticado, 9.º enlace **Informes** (`/reports`) en `AppShell` con configurador de 4 presets/4 bloques y descarga Excel. **B2:** Vista imprimible A4 `/reports/executive/print` fuera de `AppShell` (`@page` / `@media print`, gráficas Recharts estáticas), Doc-Sync y E2E Playwright. | `28-reports-overview.png`, `29-reports-executive-print.png` |
 | **21** | `21-stress-test.md` | `S59` (A1), `S60` (A2), `S61` (A3), `S62` (B1), `S63` (B2), `S64` (B3) | **A1:** Migración `0008_*` (`stress_test_assumptions`, `stress_test_custom_crises`), entidades, contratos Zod, repositorios Drizzle, Backup `schemaVersion: 7` (20 tablas, retrocompatible `v1`–`v6`), Demo y `sample-data`. **A2:** Motor puro `StressTestCalculator` en `BigInt` (6 proxies EUR, 4 crisis curadas EUR, cascada 3 niveles `Dato real → Proxy → Manual`, colchón de liquidez). **A3:** 6 casos de uso, módulo DI y rutas `/api/stress-test/*` (100 % local/offline). **B1:** 10.º enlace **Test de estrés** (`/stress-test`) y pestaña «Sensibilidad a caídas» (Gráficas 15 y 16 + desglose vehículo a vehículo). **B2:** Pestaña «Replay de crisis históricas» (Gráfica 17, comparador MSCI World EUR / 60-40 EUR y tabla resumen). **B3:** `StressTestAssumptionDrawer`, `CustomCrisisDialog` (guía 4 pasos y validación estricta `10/10`), Doc-Sync y E2E Playwright. | `30-stress-test-sensitivity.png`, `31-stress-test-crisis-replay.png`, `32-stress-test-assumption-drawer-1.png`, `32-stress-test-assumption-drawer-2.png`, `33-stress-test-custom-crisis-drawer.png` |
 | **22** | `22-catalog-options.md` | `S65` (A1), `S66` (A2), `S67` (A3), `S68` (B1), `S69` (B2) | **A1:** Migración `0009_*` (`catalog_options`, 21 tablas), 9 semillas sistema (incl. `fund_portfolio` = *Cartera de fondos*), CRUD y rutas `/api/settings/catalog-options`. **A2:** Contratos abiertos `AccountType`/`VehicleType`, validación en casos de uso de escritura (manteniendo `"index"` reservado) y etiquetas dinámicas en calculadoras e informes. **A3:** Backup `schemaVersion: 8` retrocompatible `v1`–`v7`, `BackupIntegrityValidator`, Demo y Reset. **B1:** `catalog-options.api.ts`, `catalog-labels.ts` y tarjeta `Catálogos de tipos` en `/settings`. **B2:** Conexión dinámica en todas las pantallas consumidoras, Doc-Sync, `sample-data` `v8` y E2E `catalog-options.spec.ts`. | `07-settings.png` |
+| **23** | `23-retirement-plan.md` | `S70` (A1), `S71` (A2), `S72` (A3), `S73` (B1), `S74` (B2), `S75` (B3) | **A1:** Migración `0010_*` (`retirement_scenarios`, 22 tablas), entidades, contratos Zod, repositorio Drizzle, Backup `schemaVersion: 9` (retrocompatible `v1`–`v8`), Demo, Reset y `sample-data` `v9`. **A2:** Motor puro `RetirementProjectionCalculator` en euros constantes, presets derivados de cubos, fiscalidad del `19%` sobre plusvalía estimada, 3 palancas de corrección y `PensionConverter` (`14→12` pagas en `BigInt`). **A3:** `RetirementStressSimulator` (Monte Carlo determinista `Mulberry32` + Box-Muller, `1.500` iteraciones), 7 casos de uso, módulo DI y rutas `/api/retirement/*`. **B1:** 11.º enlace **Plan de jubilación** (`/retirement`), Capas 1–2, comparador A vs. B, diagnóstico, 4 KPIs y Gráfica 18. **B2:** Capa 3 (Eventos puente con 4 plantillas rápidas + Ajustes avanzados), bloque Monte Carlo (Gráfica 19), tabla anual y `RetirementHelpDrawer` con conversor `14→12`. **B3:** Vista imprimible A4 `/retirement/print` fuera de `AppShell`, Doc-Sync y E2E `retirement-plan.spec.ts`. | `34-retirement-plan-overview.png`, `35-retirement-bridge-events-and-stress.png`, `36-retirement-help-drawer.png`, `37-retirement-print-a4.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 21 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 22 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
-- **Porcentajes exactos, rentabilidades, TER, cubos y estrés (Specs 12–21):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
+- **Porcentajes exactos, rentabilidades, TER, cubos, estrés y jubilación (Specs 12–23):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`, retención `19,0%` → `1900`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
   - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
@@ -63,7 +64,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 21 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 22 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -409,6 +410,32 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 - **Índices únicos obligatorios:** `UNIQUE(user_id, catalog_type, key)` y `UNIQUE(user_id, catalog_type, normalized_label)`.
 - **Reglas de negocio:** máx. `30` opciones por catálogo; siempre debe quedar al menos `1` opción activa por catálogo; las opciones `isSystem = true` pueden renombrarse, reordenarse y ocultarse pero no eliminarse físicamente; las personalizadas (`isSystem = false`) solo se eliminan físicamente si su `usageCount === 0` (`409 HISTORY_EXISTS` en caso contrario).
 
+### 3.22 `retirement_scenarios` (Escenarios guardados de plan de jubilación y años puente — `Spec 23`, migración `0010_*`)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `name` | `name` | `TEXT` | `NOT NULL` (`1..80` chars) |
+| `is_default` | `isDefault` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean) |
+| `current_age` | `currentAge` | `INTEGER` | `NOT NULL` (`18..90`) |
+| `target_retirement_age` | `targetRetirementAge` | `INTEGER` | `NOT NULL` (`current_age..95`) |
+| `horizon_age` | `horizonAge` | `INTEGER` | `NOT NULL DEFAULT 92` (`target_retirement_age + 1..110`) |
+| `initial_liquid_capital_cents` | `initialLiquidCapitalCents` | `INTEGER` | `NULL` (`null` = precarga en vivo; entero `>= 0` = override manual) |
+| `include_illiquid_assets` | `includeIlliquidAssets` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean) |
+| `monthly_contribution_cents` | `monthlyContributionCents` | `INTEGER` | `NOT NULL DEFAULT 0` (`>= 0`) |
+| `monthly_retirement_expense_cents` | `monthlyRetirementExpenseCents` | `INTEGER` | `NOT NULL` (`> 0`) |
+| `public_pension_monthly_net_cents` | `publicPensionMonthlyNetCents` | `INTEGER` | `NOT NULL DEFAULT 0` (`>= 0`) |
+| `public_pension_start_age` | `publicPensionStartAge` | `INTEGER` | `NOT NULL DEFAULT 65` (`55..80`) |
+| `market_profile` | `marketProfile` | `TEXT` | `NOT NULL DEFAULT 'base'` (`RetirementMarketProfile`) |
+| `custom_real_return_bps` | `customRealReturnBps` | `INTEGER` | `NULL` (`-500..1500`; obligatorio si `market_profile === "custom"`) |
+| `withdrawal_tax_rate_bps` | `withdrawalTaxRateBps` | `INTEGER` | `NOT NULL DEFAULT 1900` (`0..5000`, sobre plusvalía estimada) |
+| `reference_inflation_bps` | `referenceInflationBps` | `INTEGER` | `NOT NULL DEFAULT 200` (`0..1000`, erosión eventos no indexados) |
+| `events_json` | `events` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array validado de `CashFlowEvent`, máx. `30`) |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+- **Reglas de negocio y Backup (`schemaVersion: 9`):** definida en `schema-retirement.ts`; máx. `20` escenarios por usuario y `30` eventos por escenario (defensa OWASP API4); integrada en `ExportBackupJson` (`schemaVersion: 9`, 22 tablas), `BackupIntegrityValidator` (`retirement.validator.ts`), retrocompatible con backups `v1`–`v8`, incluida en `LoadDemoData` (2 escenarios demo A/B) y `ResetAppData`.
+
 ---
 
 ## 4. Enums Cerrados, Catálogos Configurables y Etiquetas UI (`es-ES`)
@@ -452,6 +479,16 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `StressTestProxyKey` | `equity_global_eur`, `bond_eur_aggregate`, `cash_money_market_eur`, `mixed_balanced_eur`, `gold_eur`, `alternatives_illiquid` | Renta variable global (EUR), Renta fija agregada (EUR), Monetario y liquidez (EUR), Mixto equilibrado 60/40 (EUR), Oro / materias primas refugio (EUR), Alternativos e ilíquidos |
 | `StressTestDegradationReason` | `no_analysis_instrument`, `insufficient_sample`, `low_r_squared`, `missing_capture_ratio`, `incomplete_crisis_window`, `forced_proxy` | Sin histórico en Análisis, Muestra insuficiente (< 24m o < 6 baj.), R² < 30%, Sin Downside Capture, Ventana incompleta, Proxy manual configurado |
 | `StressTestBenchmarkSeriesSource` *(en `stress-test.contract.ts`)* | `user_monthly_series`, `system_reference_series` | Serie mensual propia del usuario (≥ 24 m), Serie mensual de referencia local-first del sistema (`2007-01`–`2025-12`) |
+| `RetirementMarketProfile` | `prudent`, `base`, `optimistic`, `custom` | Prudente, Base, Optimista, Ajuste manual |
+| `RetirementReturnSource` | `buckets_weighted`, `default_preset`, `manual_override` | Derivado de cubos, Preset de referencia, Ajuste manual |
+| `RetirementEventKind` | `income`, `expense` | Ingreso, Gasto |
+| `RetirementEventFrequency` | `one_time`, `monthly` | Puntual, Mensual |
+| `RetirementEventTemplateKey` | `unemployment`, `ss_special_agreement`, `lump_sum`, `base_expense_change`, `custom` | Paro / sin ingresos, Convenio Especial SS, Ingreso / gasto puntual, Cambio de gasto base, Personalizado |
+| `RetirementPhase` | `accumulation`, `bridge`, `pension` | Acumulación, Años puente, Pensión |
+| `RetirementSolvencyStatus` | `surplus`, `tight`, `depleted` | Cubierto con margen, Margen ajustado, Capital insuficiente |
+| `RetirementBridgeLiquidityStatus` | `not_applicable`, `strong`, `moderate`, `insufficient` | Sin años puente, Cobertura sólida (≥ 24m), Cobertura moderada (12–24m), Cobertura insuficiente (< 12m) |
+| `RetirementSwrStatus` | `comfortable`, `elevated`, `high` | Cómoda (≤ 4,0%), Elevada (4,0–5,5%), Exigente (> 5,5%) |
+| `RetirementStressStatus` | `robust`, `moderate`, `fragile` | Robusta (≥ 80%), Moderada (60–79%), Frágil (< 60%) |
 
 ---
 
@@ -512,11 +549,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 8` (21 tablas incluyendo `catalog_options` configurables) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de claves de catálogo sin escribir en BD (acepta `schemaVersion: 1`–`8`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v7` autosembrando `catalog_options` y `v8`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + catálogos por defecto (`catalog_options`) + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + supuestos y crisis personalizada demo de Test de Estrés (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 21 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 9` (22 tablas incluyendo `retirement_scenarios`) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de catálogos y escenarios de jubilación sin escribir en BD (acepta `schemaVersion: 1`–`9`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v8` y `v9`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + `catalog_options` + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + Test de Estrés + 2 escenarios demo de Jubilación (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 22 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
 | **22** | `GET /api/settings/catalog-options` | `ListCatalogOptions` | Devuelve `accountTypes` y `vehicleTypes` ordenados con `usageCount` calculado en vivo (garantizando la siembra idempotente de las 9 opciones base del sistema). |
 | **22** | `POST /api/settings/catalog-options` | `CreateCatalogOption` | HTTP `201`; alta de opción personalizada con clave `key` autogenerada única (`max 30` por catálogo → `400 VALIDATION_ERROR`, unicidad de etiqueta normalizada → `409 CONFLICT`). |
 | **22** | `PATCH /api/settings/catalog-options/:id` | `UpdateCatalogOption` | Renombra `label`/`shortLabel`, cambia `sortOrder` o alterna `isActive` (duplicado de etiqueta → `409 CONFLICT`; protege siempre `≥ 1` opción activa por catálogo → `400 VALIDATION_ERROR`). |
@@ -581,10 +618,17 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **21** | `POST /api/stress-test/custom-crises` | `CreateCustomStressCrisis` | HTTP `201`; alta con validación estricta de completitud de los 10 campos obligatorios en EUR (`400` si falta alguno, hay incoherencia temporal/signo o se supera el límite de 100 episodios). |
 | **21** | `PATCH /api/stress-test/custom-crises/:id` | `UpdateCustomStressCrisis` | Actualización completa de un episodio personalizado del `userId` (`404` si no existe o es ajeno). |
 | **21** | `DELETE /api/stress-test/custom-crises/:id` | `DeleteCustomStressCrisis` | HTTP `204`; elimina un episodio personalizado del `userId` (los 4 episodios curados del sistema son inmutables). |
+| **23** | `GET /api/retirement/defaults` | `GetRetirementDefaults` | 100 % local/offline; precarga patrimonio líquido (sin Cubo 4 por defecto), Cubo 1, ilíquidos Cubo 4, coste base inicial, medias de los últimos `≤ 12` meses cerrados, presets derivados de cubos y escenario inicial sugerido. |
+| **23** | `POST /api/retirement/evaluate` | `EvaluateRetirementProjection` | **Solo lectura** (cero escrituras en BD, 100 % local/offline). Body `{ scenarioA, scenarioB?, includeStressTest?, stressSeed? }`; devuelve proyección A, opcional B, `comparisonDelta`, diagnóstico en 3 frases (con 3 palancas si agota), trayectoria anual y Monte Carlo determinista opcional. |
+| **23** | `POST /api/retirement/convert-pension` | `ConvertRetirementPension` | **Solo lectura**. Body `{ grossMonthly14PaymentsCents, estimatedIrpfBps }`; convierte pensión de 14 pagas brutas a 12 pagas netas exactas en `BigInt`. |
+| **23** | `GET /api/retirement/scenarios` | `ListRetirementScenarios` | Lista escenarios guardados del `userId` ordenados (`isDefault` primero, `updatedAt` desc). |
+| **23** | `POST /api/retirement/scenarios` | `CreateRetirementScenario` | HTTP `201`; persiste escenario validado (`400` si supera `20` escenarios o invariantes inválidos). |
+| **23** | `PATCH /api/retirement/scenarios/:id` | `UpdateRetirementScenario` | Actualiza escenario propio del `userId` (`404` si inexistente o ajeno). |
+| **23** | `DELETE /api/retirement/scenarios/:id` | `DeleteRetirementScenario` | HTTP `204`; elimina escenario propio del `userId` (`404` si inexistente o ajeno). |
 
 ---
 
-## 6. Contratos de Series Históricas (17 Gráficas Recharts)
+## 6. Contratos de Series Históricas (19 Gráficas Recharts)
 
 Todas las series se calculan en servicios de dominio puros (`src/domain/services/`) y se devuelven ordenadas cronológicamente (`yearMonth` o `year` ascendente) sin rellenar ceros ni interpolar datos ausentes (`null` → `N/D`). El selector de rango (`6m` / `1y` / `all` en patrimonio; `5A` / `10A` / `Todo` / rango personalizado en análisis) se aplica sobre la serie disponible.
 
@@ -622,5 +666,9 @@ Todas las series se calculan en servicios de dominio puros (`src/domain/services
     Top 6 vehículos de `sensitivity.vehicles` ordenados por `lossContributionBps` descendente + `sensitivity.topTwoLossShareBps` — `BarChart` horizontal (`layout="vertical"`) destacando en `--color-warning` los vehículos conservadores con caída `> 10%`.
 17. **Gráfica 17 — Comparativa del episodio histórico (`Spec 21`, en `POST /api/stress-test/evaluate`):**
     `crisisReplay` (`estimatedDrawdownBps`, `activeEpisode.msciWorldDrawdownBps`, `activeEpisode.balanced6040DrawdownBps`, `crisisReplay.buckets[]`) — doble `BarChart` horizontal comparando *Mi cartera* frente a *MSCI World EUR* y *Cartera 60/40 EUR*, seguido del desglose por los cubos patrimoniales (incluyendo `Sin asignar` si existen activos sin cubo) y nota contextual del episodio.
+18. **Gráfica 18 — Trayectoria patrimonial real (Escenario A vs. B) (`Spec 23`, en `POST /api/retirement/evaluate`):**
+    `projectionA.annualSeries` y opcional `projectionB.annualSeries: Array<{ age, phase, startingCapitalCents, annualContributionCents, annualBaseExpenseCents, annualPensionCents, annualEventsNetCents, annualNetWithdrawalCents, annualGrossWithdrawalCents, annualEstimatedTaxCents, annualGrowthCents, endingCapitalCents, endingCostBasisCents, realWithdrawalRateBps }>` — `ComposedChart` con área Escenario A (`--color-brand`), línea discontinua Escenario B (`--color-positive`), banda sombreada `<ReferenceArea>` de *Años puente* y líneas `<ReferenceLine>` en *Retiro* y *Pensión*.
+19. **Gráfica 19 — Abanico de estrés Monte Carlo (`P10–P90`) (`Spec 23`, en `POST /api/retirement/evaluate` con `includeStressTest: true`):**
+    `projectionA.stressTest.fanSeries: Array<{ age, p10Cents, p25Cents, p50Cents, p75Cents, p90Cents }>` — `ComposedChart` determinista (`1.500` simulaciones, semilla fija) con banda exterior `P10–P90`, banda intercuartil `P25–P75`, mediana `P50` y referencia de agotamiento `P10` si existe.
 
-> **Reutilización en el Dossier Imprimible A4 (`Spec 20`, `GET /api/reports/executive`):** El dossier en `/reports/executive/print` reutiliza sin duplicar lógica los contratos de series de las **Gráficas 1** (`netWorthSeries`), **2** (`savingsSeries`) y **8** (`buckets.buckets`), renderizados en componentes Recharts estáticos con dimensiones explícitas (`width`/`height`), `isAnimationActive={false}` y sin `ResponsiveContainer` para garantizar exportación limpia a PDF vía `@media print`.
+> **Reutilización en las Vistas Imprimibles A4 (`Spec 20` y `Spec 23`):** `/reports/executive/print` reutiliza las **Gráficas 1**, **2** y **8**, y `/retirement/print` reutiliza la **Gráfica 18**, siempre en componentes Recharts estáticos con dimensiones explícitas (`width`/`height`), `isAnimationActive={false}` y sin `ResponsiveContainer` para exportación limpia a PDF vía `@media print`.

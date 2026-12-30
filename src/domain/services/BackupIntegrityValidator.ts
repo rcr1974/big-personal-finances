@@ -17,10 +17,11 @@ import {
   validateValuations,
   validateVehicles,
 } from "./backup-validation/portfolio-goals.validator";
+import { validateRetirementSection } from "./backup-validation/retirement.validator";
 import { validateStressTestSection } from "./backup-validation/stress-test.validator";
 import { validateWatchlistSection } from "./backup-validation/watchlist.validator";
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
@@ -28,7 +29,7 @@ export class BackupIntegrityValidator {
 
     if (!SUPPORTED_SCHEMA_VERSIONS.has(backup.schemaVersion)) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7 u 8.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8 o 9.`,
       );
       return errors;
     }
@@ -85,6 +86,11 @@ export class BackupIntegrityValidator {
       return errors;
     }
     validateStressTestSection(errors, backup.data, { vehicleIds });
+
+    if (backup.schemaVersion === 7 || backup.schemaVersion === 8) {
+      return errors;
+    }
+    validateRetirementSection(errors, backup.data);
 
     return errors;
   }

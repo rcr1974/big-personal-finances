@@ -17,6 +17,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -28,8 +29,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV8Schema,
-  type BackupFileV8Dto,
+  BackupFileV9Schema,
+  type BackupFileV9Dto,
 } from "@/shared/contracts/backup.contract";
 import { ensureCatalogOptionsSeeded } from "./catalog-options.helpers";
 
@@ -82,6 +83,7 @@ export interface ExportBackupRepositories {
     CatalogOptionRepository,
     "findAll" | "insertMany"
   >;
+  readonly retirementScenarios: Pick<RetirementScenarioRepository, "findAll">;
 }
 
 function stripUserId<T extends { readonly userId: string }>(
@@ -105,7 +107,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV8Dto> {
+  async execute(userId: string): Promise<BackupFileV9Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -136,6 +138,7 @@ export class ExportBackupJsonUseCase {
         instrumentDividendSnapshots,
         stressTestAssumptions,
         stressTestCustomCrises,
+        retirementScenarios,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -157,6 +160,7 @@ export class ExportBackupJsonUseCase {
         repos.instrumentDividendSnapshots.findAll(userId),
         repos.stressTestAssumptions.findAll(userId),
         repos.stressTestCustomCrises.findAll(userId),
+        repos.retirementScenarios.findAll(userId),
       ]);
 
       const baseSettings =
@@ -170,8 +174,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV8Schema.parse({
-        schemaVersion: 8,
+      return BackupFileV9Schema.parse({
+        schemaVersion: 9,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -209,6 +213,12 @@ export class ExportBackupJsonUseCase {
           instrumentDividendSnapshots: stripUserId(instrumentDividendSnapshots),
           stressTestAssumptions: stripUserId(stressTestAssumptions),
           stressTestCustomCrises: stripUserId(stressTestCustomCrises),
+          retirementScenarios: retirementScenarios.map(
+            ({ userId: _userId, events, ...rest }) => ({
+              ...rest,
+              events: events.map((event) => ({ ...event })),
+            }),
+          ),
         },
       });
     });

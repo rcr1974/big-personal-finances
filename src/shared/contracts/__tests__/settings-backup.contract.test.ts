@@ -36,6 +36,7 @@ const ZERO_COUNTS = {
   stressTestAssumptions: 0,
   stressTestCustomCrises: 0,
   catalogOptions: 0,
+  retirementScenarios: 0,
 };
 
 const SAMPLE_DEMO_COUNTS = {
@@ -59,6 +60,7 @@ const SAMPLE_DEMO_COUNTS = {
   stressTestAssumptions: 0,
   stressTestCustomCrises: 0,
   catalogOptions: 0,
+  retirementScenarios: 0,
 };
 
 describe("Contratos Zod de Ajustes y Backup (v1, v2, v3 y v4 — S39)", () => {

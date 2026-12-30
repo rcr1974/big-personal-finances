@@ -17,6 +17,7 @@ import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDiv
 import type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
 import type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
+import type { RetirementScenario } from "@/domain/entities/RetirementScenario";
 import type { StressTestAssumption } from "@/domain/entities/StressTestAssumption";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
@@ -33,6 +34,7 @@ import { createDemoContext } from "./demo-data/deterministic-ids";
 import { buildDemoEnrichmentData } from "./demo-data/enrichment.demo";
 import { buildDemoAnalysisData } from "./demo-data/instruments.demo";
 import { buildDemoPortfolioAndGoals } from "./demo-data/portfolio-goals.demo";
+import { buildDemoRetirementScenarios } from "./demo-data/retirement.demo";
 import { buildDemoStressTestData } from "./demo-data/stress-test.demo";
 import { buildDemoWatchlistData } from "./demo-data/watchlist.demo";
 
@@ -58,6 +60,7 @@ export interface DemoDataSet {
   readonly stressTestAssumptions: readonly StressTestAssumption[];
   readonly stressTestCustomCrises: readonly CustomStressCrisis[];
   readonly catalogOptions: readonly CatalogOption[];
+  readonly retirementScenarios: readonly RetirementScenario[];
 }
 
 export class DemoDataBuilder {
@@ -104,6 +107,7 @@ export class DemoDataBuilder {
       });
     const { stressTestAssumptions, stressTestCustomCrises } =
       buildDemoStressTestData({ ctx, vehicleRefs });
+    const retirementScenarios = buildDemoRetirementScenarios(ctx);
 
     return {
       settings,
@@ -127,6 +131,7 @@ export class DemoDataBuilder {
       stressTestAssumptions,
       stressTestCustomCrises,
       catalogOptions,
+      retirementScenarios,
     };
   }
 }

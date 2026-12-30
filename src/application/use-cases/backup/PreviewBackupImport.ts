@@ -12,6 +12,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -77,6 +78,10 @@ export interface PreviewBackupRepositories {
     "countByUser"
   >;
   readonly catalogOptions: Pick<CatalogOptionRepository, "countByUser">;
+  readonly retirementScenarios: Pick<
+    RetirementScenarioRepository,
+    "countByUser"
+  >;
 }
 
 export class PreviewBackupImportUseCase {
@@ -111,6 +116,7 @@ export class PreviewBackupImportUseCase {
       stressTestAssumptions,
       stressTestCustomCrises,
       catalogOptions,
+      retirementScenarios,
     ] = await Promise.all([
       this.repositories.accounts.countByUser(userId),
       this.repositories.monthlyFlows.countByUser(userId),
@@ -132,6 +138,7 @@ export class PreviewBackupImportUseCase {
       this.repositories.stressTestAssumptions.countByUser(userId),
       this.repositories.stressTestCustomCrises.countByUser(userId),
       this.repositories.catalogOptions.countByUser(userId),
+      this.repositories.retirementScenarios.countByUser(userId),
     ]);
 
     const currentCounts = {
@@ -155,6 +162,7 @@ export class PreviewBackupImportUseCase {
       stressTestAssumptions,
       stressTestCustomCrises,
       catalogOptions,
+      retirementScenarios,
     };
 
     const validation = validateBackupPayload(rawPayload);

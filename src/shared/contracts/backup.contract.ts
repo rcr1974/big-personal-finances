@@ -18,6 +18,11 @@ import {
   type BackupCatalogOptionDto,
 } from "./backup-v8.contract";
 import {
+  BACKUP_RETIREMENT_SCENARIOS_MAX,
+  BackupRetirementScenarioSchema,
+  type BackupRetirementScenarioDto,
+} from "./backup-v9.contract";
+import {
   BucketBpsSchema,
   KidRiskLevelSchema,
 } from "./buckets.contract";
@@ -397,11 +402,13 @@ export {
   BackupCustomStressCrisisSchema,
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
+  BackupRetirementScenarioSchema,
   BackupStressTestAssumptionSchema,
   type BackupCatalogOptionDto,
   type BackupCustomStressCrisisDto,
   type BackupInstrumentDividendSnapshotDto,
   type BackupInstrumentXRaySnapshotDto,
+  type BackupRetirementScenarioDto,
   type BackupStressTestAssumptionDto,
 };
 
@@ -459,19 +466,35 @@ export const BackupFileV7Schema = z.object({
 
 export type BackupFileV7Dto = z.infer<typeof BackupFileV7Schema>;
 
+const BackupV8DataShape = {
+  ...BackupV7DataShape,
+  catalogOptions: z
+    .array(BackupCatalogOptionSchema)
+    .max(BACKUP_CATALOG_OPTIONS_MAX),
+};
+
 export const BackupFileV8Schema = z.object({
   schemaVersion: z.literal(8),
   exportedAt: z.string().datetime(),
   appVersion: BackupAppVersionSchema,
-  data: z.object({
-    ...BackupV7DataShape,
-    catalogOptions: z
-      .array(BackupCatalogOptionSchema)
-      .max(BACKUP_CATALOG_OPTIONS_MAX),
-  }),
+  data: z.object(BackupV8DataShape),
 });
 
 export type BackupFileV8Dto = z.infer<typeof BackupFileV8Schema>;
+
+export const BackupFileV9Schema = z.object({
+  schemaVersion: z.literal(9),
+  exportedAt: z.string().datetime(),
+  appVersion: BackupAppVersionSchema,
+  data: z.object({
+    ...BackupV8DataShape,
+    retirementScenarios: z
+      .array(BackupRetirementScenarioSchema)
+      .max(BACKUP_RETIREMENT_SCENARIOS_MAX),
+  }),
+});
+
+export type BackupFileV9Dto = z.infer<typeof BackupFileV9Schema>;
 
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
@@ -482,6 +505,7 @@ export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV6Schema,
   BackupFileV7Schema,
   BackupFileV8Schema,
+  BackupFileV9Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

@@ -1,0 +1,22 @@
+CREATE TABLE `retirement_scenarios` (
+	`id` text PRIMARY KEY NOT NULL,
+	`user_id` text DEFAULT 'local-user' NOT NULL,
+	`name` text NOT NULL,
+	`is_default` integer DEFAULT false NOT NULL,
+	`current_age` integer NOT NULL,
+	`target_retirement_age` integer NOT NULL,
+	`horizon_age` integer DEFAULT 92 NOT NULL,
+	`initial_liquid_capital_cents` integer,
+	`include_illiquid_assets` integer DEFAULT false NOT NULL,
+	`monthly_contribution_cents` integer DEFAULT 0 NOT NULL,
+	`monthly_retirement_expense_cents` integer NOT NULL,
+	`public_pension_monthly_net_cents` integer DEFAULT 0 NOT NULL,
+	`public_pension_start_age` integer DEFAULT 65 NOT NULL,
+	`market_profile` text DEFAULT 'base' NOT NULL,
+	`custom_real_return_bps` integer,
+	`withdrawal_tax_rate_bps` integer DEFAULT 1900 NOT NULL,
+	`reference_inflation_bps` integer DEFAULT 200 NOT NULL,
+	`events_json` text DEFAULT '[]' NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL
+);

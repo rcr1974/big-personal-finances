@@ -12,6 +12,7 @@ import type {
   InstrumentMonthlyReturn,
   InstrumentXRaySnapshot,
   MonthlyFlow,
+  RetirementScenario,
   StressTestAssumption,
   Valuation,
   Vehicle,
@@ -33,6 +34,7 @@ import {
   mapWatchlistBackupEntities,
 } from "./backup-restore-enrichment.mapper";
 import { mapCatalogOptionsBackupEntities } from "./backup-restore-catalog-options.mapper";
+import { mapRetirementBackupEntities } from "./backup-restore-retirement.mapper";
 import { mapStressTestBackupEntities } from "./backup-restore-stress-test.mapper";
 
 export interface RestoredBackupData {
@@ -57,6 +59,7 @@ export interface RestoredBackupData {
   readonly instrumentDividendSnapshots: InstrumentDividendSnapshot[];
   readonly stressTestAssumptions: StressTestAssumption[];
   readonly stressTestCustomCrises: CustomStressCrisis[];
+  readonly retirementScenarios: RetirementScenario[];
 }
 
 function normalizeOptionalTrimmed(value: string | null): string | null {
@@ -111,7 +114,8 @@ function mapBackupVehicles(
     backup.schemaVersion === 5 ||
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
-    backup.schemaVersion === 8
+    backup.schemaVersion === 8 ||
+    backup.schemaVersion === 9
   ) {
     return backup.data.vehicles.map((item) => ({
       ...item,
@@ -244,7 +248,8 @@ function mapAnalysisBackupEntities(
     backup.schemaVersion === 5 ||
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
-    backup.schemaVersion === 8
+    backup.schemaVersion === 8 ||
+    backup.schemaVersion === 9
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -311,5 +316,6 @@ export function buildRestoredBackupData(
     ...mapWatchlistBackupEntities(backup, userId, nowIso),
     ...mapEnrichmentBackupSnapshots(backup, userId),
     ...mapStressTestBackupEntities(backup, userId),
+    ...mapRetirementBackupEntities(backup, userId),
   };
 }

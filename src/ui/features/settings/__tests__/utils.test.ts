@@ -68,6 +68,7 @@ describe("settings/utils", () => {
       "stressTestAssumptions",
       "stressTestCustomCrises",
       "catalogOptions",
+      "retirementScenarios",
     ]);
   });
   it("buildBackupFilename genera el nombre finanzas-backup-YYYY-MM-DD.json", () => {

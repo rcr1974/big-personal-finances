@@ -8,7 +8,7 @@ import { type CapitalTransaction } from "@/domain/entities/CapitalTransaction";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   BackupFileSchema,
-  BackupFileV8Schema,
+  BackupFileV9Schema,
 } from "@/shared/contracts/backup.contract";
 import {
   USER_A,
@@ -60,6 +60,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
       stressTestAssumptions: 2,
       stressTestCustomCrises: 1,
       catalogOptions: 9,
+      retirementScenarios: 2,
     });
 
     // Verificar countByUser en los 20 repositorios para USER_A
@@ -232,9 +233,9 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
     clock.setIso("2026-11-18T15:30:00.000Z");
     const backup = await container.useCases.backup.exportJson.execute(USER_A);
 
-    const parsed = BackupFileV8Schema.parse(backup);
-    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(8);
-    expect(parsed.schemaVersion).toBe(8);
+    const parsed = BackupFileV9Schema.parse(backup);
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(9);
+    expect(parsed.schemaVersion).toBe(9);
     expect(parsed.exportedAt).toBe("2026-11-18T15:30:00.000Z");
     expect(parsed.appVersion).toBe("1.0.0");
 
@@ -282,7 +283,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
     const freshUser = "user-fresh-export";
     const freshBackup =
       await container.useCases.backup.exportJson.execute(freshUser);
-    expect(freshBackup.schemaVersion).toBe(8);
+    expect(freshBackup.schemaVersion).toBe(9);
     expect(freshBackup.data.accounts).toEqual([]);
     expect(freshBackup.data.analysisInstruments).toEqual([]);
     expect(freshBackup.data.instrumentAnnualReturns).toEqual([]);

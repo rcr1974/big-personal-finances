@@ -104,6 +104,7 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -126,6 +127,7 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [],
 };
@@ -155,6 +157,7 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -177,6 +180,7 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [],
 };
@@ -206,6 +210,7 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -228,6 +233,7 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [],
 };
@@ -257,6 +263,7 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -279,6 +286,7 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [],
 };
@@ -309,6 +317,7 @@ export const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -339,6 +348,7 @@ export const IMPORT_RESPONSE: ImportBackupResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
 };
 
@@ -365,6 +375,7 @@ export const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     stressTestAssumptions: 0,
     stressTestCustomCrises: 0,
     catalogOptions: 0,
+    retirementScenarios: 0,
   },
 };
 

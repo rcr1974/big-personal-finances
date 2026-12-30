@@ -19,6 +19,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -107,6 +108,10 @@ export interface ImportBackupRepositories {
     CatalogOptionRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly retirementScenarios: Pick<
+    RetirementScenarioRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 async function replaceAllBackupTables(
@@ -114,7 +119,8 @@ async function replaceAllBackupTables(
   userId: string,
   restored: RestoredBackupData,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (20 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (21 tablas de datos)
+  await repos.retirementScenarios.deleteAllByUser(userId);
   await repos.stressTestCustomCrises.deleteAllByUser(userId);
   await repos.stressTestAssumptions.deleteAllByUser(userId);
   await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
@@ -136,7 +142,7 @@ async function replaceAllBackupTables(
   await repos.vehicles.deleteAllByUser(userId);
   await repos.catalogOptions.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (21 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (22 tablas)
   await repos.settings.upsert(userId, restored.settings);
   await repos.catalogOptions.insertMany(userId, restored.catalogOptions);
   await repos.accounts.insertMany(userId, restored.accounts);
@@ -187,6 +193,10 @@ async function replaceAllBackupTables(
   await repos.stressTestCustomCrises.insertMany(
     userId,
     restored.stressTestCustomCrises,
+  );
+  await repos.retirementScenarios.insertMany(
+    userId,
+    restored.retirementScenarios,
   );
 }
 

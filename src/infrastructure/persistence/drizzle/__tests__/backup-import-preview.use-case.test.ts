@@ -54,6 +54,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
       stressTestAssumptions: 1,
       stressTestCustomCrises: 1,
       catalogOptions: 9,
+      retirementScenarios: 0,
     };
 
     const previewV1 = await container.useCases.backup.previewImport.execute(
@@ -86,6 +87,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -121,6 +123,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -156,6 +159,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -191,6 +195,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -226,6 +231,7 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
         stressTestAssumptions: 0,
         stressTestCustomCrises: 0,
         catalogOptions: 0,
+        retirementScenarios: 0,
       },
       currentCounts: expectedCurrentCounts,
       errors: [],
@@ -245,13 +251,13 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
     await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "invalid-preview-v4");
 
-    // 1. schemaVersion: 9
+    // 1. schemaVersion: 10 (no soportada)
     const badVersion = await container.useCases.backup.previewImport.execute(
       USER_A,
-      { ...validV4, schemaVersion: 9 },
+      { ...validV4, schemaVersion: 10 },
     );
     expect(badVersion.isValid).toBe(false);
-    expect(badVersion.schemaVersion).toBe(9);
+    expect(badVersion.schemaVersion).toBe(10);
     expect(badVersion.incomingCounts).toBeNull();
     expect(badVersion.currentCounts.watchlistInstruments).toBe(1);
     expect(badVersion.currentCounts.bucketTargets).toBe(4);
