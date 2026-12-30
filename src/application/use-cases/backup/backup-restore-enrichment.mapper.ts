@@ -83,7 +83,8 @@ function mapWatchlistInstrumentRows(
   if (
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
-    backup.schemaVersion === 8
+    backup.schemaVersion === 8 ||
+    backup.schemaVersion === 9
   ) {
     return backup.data.watchlistInstruments.map((item) => ({
       ...item,
@@ -234,7 +235,8 @@ export function mapEnrichmentBackupSnapshots(
   if (
     backup.schemaVersion !== 6 &&
     backup.schemaVersion !== 7 &&
-    backup.schemaVersion !== 8
+    backup.schemaVersion !== 8 &&
+    backup.schemaVersion !== 9
   ) {
     return {
       instrumentXraySnapshots: [],

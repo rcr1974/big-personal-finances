@@ -44,6 +44,7 @@ describe("DI Container (createContainer)", () => {
       "instrumentMonthlyReturns",
       "instrumentXraySnapshots",
       "monthlyFlows",
+      "retirementScenarios",
       "stressTestAssumptions",
       "stressTestCustomCrises",
       "transactions",

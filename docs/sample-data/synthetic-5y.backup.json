@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "exportedAt": "2026-12-30T12:00:00.000Z",
   "appVersion": "1.0.0",
   "data": {
@@ -23104,6 +23104,140 @@
         "goldEurDrawdownBps": 1950,
         "alternativesDrawdownBps": -1100,
         "description": "Tensiones periféricas en la Eurozona con comportamiento refugio del oro y liquidez EUR.",
+        "createdAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      }
+    ],
+    "retirementScenarios": [
+      {
+        "id": "15fa7cba-bea9-4459-a267-c7a2fdce31f7",
+        "name": "Retiro 58 con convenio",
+        "isDefault": true,
+        "currentAge": 45,
+        "targetRetirementAge": 58,
+        "horizonAge": 92,
+        "initialLiquidCapitalCents": null,
+        "includeIlliquidAssets": false,
+        "monthlyContributionCents": 120000,
+        "monthlyRetirementExpenseCents": 240000,
+        "publicPensionMonthlyNetCents": 195650,
+        "publicPensionStartAge": 65,
+        "marketProfile": "base",
+        "customRealReturnBps": null,
+        "withdrawalTaxRateBps": 1900,
+        "referenceInflationBps": 200,
+        "events": [
+          {
+            "id": "c84d5e0e-eafa-4de5-a1b7-4b227bbe938b",
+            "name": "Prestación por desempleo",
+            "kind": "income",
+            "frequency": "monthly",
+            "templateKey": "unemployment",
+            "amountCents": 110000,
+            "startAge": 58,
+            "endAge": 60,
+            "isInflationIndexed": false
+          },
+          {
+            "id": "948e7af4-c622-4a53-9681-301cf0178f3d",
+            "name": "Convenio Especial SS",
+            "kind": "expense",
+            "frequency": "monthly",
+            "templateKey": "ss_special_agreement",
+            "amountCents": 45000,
+            "startAge": 60,
+            "endAge": 65,
+            "isInflationIndexed": true
+          },
+          {
+            "id": "47f6366f-06d9-4098-a512-7c632f82a2f2",
+            "name": "Reducción gasto base a los 75",
+            "kind": "income",
+            "frequency": "monthly",
+            "templateKey": "base_expense_change",
+            "amountCents": 30000,
+            "startAge": 75,
+            "endAge": 92,
+            "isInflationIndexed": true
+          }
+        ],
+        "createdAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "cdad4ecc-9bfc-48f3-8e02-5a24fcce3f75",
+        "name": "Retiro 58 sin convenio",
+        "isDefault": false,
+        "currentAge": 45,
+        "targetRetirementAge": 58,
+        "horizonAge": 92,
+        "initialLiquidCapitalCents": null,
+        "includeIlliquidAssets": false,
+        "monthlyContributionCents": 120000,
+        "monthlyRetirementExpenseCents": 240000,
+        "publicPensionMonthlyNetCents": 165000,
+        "publicPensionStartAge": 65,
+        "marketProfile": "prudent",
+        "customRealReturnBps": null,
+        "withdrawalTaxRateBps": 1900,
+        "referenceInflationBps": 200,
+        "events": [
+          {
+            "id": "343ce4a4-65be-4d93-bcc2-6a403091df0d",
+            "name": "Prestación por desempleo",
+            "kind": "income",
+            "frequency": "monthly",
+            "templateKey": "unemployment",
+            "amountCents": 110000,
+            "startAge": 58,
+            "endAge": 60,
+            "isInflationIndexed": false
+          }
+        ],
+        "createdAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "60f65647-c62b-4d10-99d1-cdf7a5a1b62a",
+        "name": "Escenario prudente manual + ilíquidos",
+        "isDefault": false,
+        "currentAge": 45,
+        "targetRetirementAge": 62,
+        "horizonAge": 95,
+        "initialLiquidCapitalCents": 32000000,
+        "includeIlliquidAssets": true,
+        "monthlyContributionCents": 95000,
+        "monthlyRetirementExpenseCents": 260000,
+        "publicPensionMonthlyNetCents": 210000,
+        "publicPensionStartAge": 67,
+        "marketProfile": "custom",
+        "customRealReturnBps": 275,
+        "withdrawalTaxRateBps": 2100,
+        "referenceInflationBps": 250,
+        "events": [
+          {
+            "id": "be10722e-0bbe-430d-8bc7-ab32c6df0ccb",
+            "name": "Ingreso puntual liquidación",
+            "kind": "income",
+            "frequency": "one_time",
+            "templateKey": "lump_sum",
+            "amountCents": 4500000,
+            "startAge": 62,
+            "endAge": null,
+            "isInflationIndexed": false
+          },
+          {
+            "id": "6aeaa1d5-9cee-42d6-8674-0d914a4d6aec",
+            "name": "Reforma vivienda habitual",
+            "kind": "expense",
+            "frequency": "one_time",
+            "templateKey": "custom",
+            "amountCents": 1800000,
+            "startAge": 68,
+            "endAge": null,
+            "isInflationIndexed": true
+          }
+        ],
         "createdAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       }

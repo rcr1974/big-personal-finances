@@ -268,3 +268,83 @@ export const StressTestDegradationReasonSchema = z.enum([
 export type StressTestDegradationReason = z.infer<
   typeof StressTestDegradationReasonSchema
 >;
+
+export const RetirementMarketProfileSchema = z.enum([
+  "prudent",
+  "base",
+  "optimistic",
+  "custom",
+]);
+export type RetirementMarketProfile = z.infer<
+  typeof RetirementMarketProfileSchema
+>;
+
+export const RetirementReturnSourceSchema = z.enum([
+  "buckets_weighted",
+  "default_preset",
+  "manual_override",
+]);
+export type RetirementReturnSource = z.infer<
+  typeof RetirementReturnSourceSchema
+>;
+
+export const RetirementEventKindSchema = z.enum(["income", "expense"]);
+export type RetirementEventKind = z.infer<typeof RetirementEventKindSchema>;
+
+export const RetirementEventFrequencySchema = z.enum(["one_time", "monthly"]);
+export type RetirementEventFrequency = z.infer<
+  typeof RetirementEventFrequencySchema
+>;
+
+export const RetirementEventTemplateKeySchema = z.enum([
+  "unemployment",
+  "ss_special_agreement",
+  "lump_sum",
+  "base_expense_change",
+  "custom",
+]);
+export type RetirementEventTemplateKey = z.infer<
+  typeof RetirementEventTemplateKeySchema
+>;
+
+export const RetirementPhaseSchema = z.enum([
+  "accumulation",
+  "bridge",
+  "pension",
+]);
+export type RetirementPhase = z.infer<typeof RetirementPhaseSchema>;
+
+export const RetirementSolvencyStatusSchema = z.enum([
+  "surplus",
+  "tight",
+  "depleted",
+]);
+export type RetirementSolvencyStatus = z.infer<
+  typeof RetirementSolvencyStatusSchema
+>;
+
+export const RetirementBridgeLiquidityStatusSchema = z.enum([
+  "not_applicable",
+  "strong",
+  "moderate",
+  "insufficient",
+]);
+export type RetirementBridgeLiquidityStatus = z.infer<
+  typeof RetirementBridgeLiquidityStatusSchema
+>;
+
+export const RetirementSwrStatusSchema = z.enum([
+  "comfortable",
+  "elevated",
+  "high",
+]);
+export type RetirementSwrStatus = z.infer<typeof RetirementSwrStatusSchema>;
+
+export const RetirementStressStatusSchema = z.enum([
+  "robust",
+  "moderate",
+  "fragile",
+]);
+export type RetirementStressStatus = z.infer<
+  typeof RetirementStressStatusSchema
+>;

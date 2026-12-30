@@ -47,6 +47,7 @@ export const DataCountsSchema = z.object({
   stressTestAssumptions: z.number().int().min(0),
   stressTestCustomCrises: z.number().int().min(0),
   catalogOptions: z.number().int().min(0),
+  retirementScenarios: z.number().int().min(0),
 });
 
 export type DataCountsDto = z.infer<typeof DataCountsSchema>;

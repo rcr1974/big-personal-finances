@@ -30,6 +30,7 @@ export const BACKUP_COUNT_ITEMS: readonly BackupCountRowMeta[] = [
   { key: "stressTestAssumptions", label: "Test de estrés · Supuestos" },
   { key: "stressTestCustomCrises", label: "Test de estrés · Crisis personalizadas" },
   { key: "catalogOptions", label: "Catálogos de tipos" },
+  { key: "retirementScenarios", label: "Plan de jubilación · Escenarios" },
 ];
 
 const INTEGER_FORMATTER = new Intl.NumberFormat("es-ES", {

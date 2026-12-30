@@ -12,6 +12,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -44,6 +45,7 @@ export interface TransactionalRepositories {
   instrumentDividendSnapshots: InstrumentDividendSnapshotRepository;
   stressTestAssumptions: StressTestAssumptionRepository;
   stressTestCustomCrises: CustomStressCrisisRepository;
+  retirementScenarios: RetirementScenarioRepository;
 }
 
 export interface UnitOfWork<TRepos = TransactionalRepositories> {

@@ -166,8 +166,9 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       "Fallo controlado de inserción en stress_test_custom_crises en backup v8",
     );
 
-    // Confirmar orden estricto de FKs sobre las 20 tablas incluyendo inserción previa de stressTestAssumptions
+    // Confirmar orden estricto de FKs sobre las 21 tablas incluyendo inserción previa de stressTestAssumptions
     expect(executedSteps).toEqual([
+      "delete:retirementScenarios",
       "delete:stressTestCustomCrises",
       "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",

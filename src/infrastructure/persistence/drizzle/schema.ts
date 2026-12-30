@@ -19,6 +19,7 @@ import type {
   XRayCoverageStatus,
 } from "@/shared/contracts/enums.contract";
 import { createCatalogOptionsTable } from "./schema-catalog-options";
+import { createRetirementTables } from "./schema-retirement";
 import { createStressTestTables } from "./schema-stress-test";
 
 export const accounts = sqliteTable("accounts", {
@@ -455,6 +456,9 @@ export const stressTestCustomCrises = stressTestTables.stressTestCustomCrises;
 const catalogOptionsTables = createCatalogOptionsTable("local-user");
 export const catalogOptions = catalogOptionsTables.catalogOptions;
 
+const retirementTables = createRetirementTables("local-user");
+export const retirementScenarios = retirementTables.retirementScenarios;
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -477,4 +481,5 @@ export const schema = {
   instrumentDividendSnapshots,
   stressTestAssumptions,
   stressTestCustomCrises,
+  retirementScenarios,
 };

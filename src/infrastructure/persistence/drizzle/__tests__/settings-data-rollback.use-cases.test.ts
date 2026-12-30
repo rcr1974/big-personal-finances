@@ -61,6 +61,7 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
 
     // Confirmar orden estricto de FKs sobre las 20 tablas incluyendo inserción previa de stressTestAssumptions
     expect(executedSteps).toEqual([
+      "delete:retirementScenarios",
       "delete:stressTestCustomCrises",
       "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",
@@ -190,6 +191,7 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     );
 
     expect(executedSteps).toEqual([
+      "delete:retirementScenarios",
       "delete:stressTestCustomCrises",
       "delete:stressTestAssumptions",
       "delete:instrumentDividendSnapshots",

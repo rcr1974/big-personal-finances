@@ -11,6 +11,10 @@ export type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDiv
 export type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 export type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
 export type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
+export type {
+  CashFlowEvent,
+  RetirementScenario,
+} from "@/domain/entities/RetirementScenario";
 export type { StressTestAssumption } from "@/domain/entities/StressTestAssumption";
 export type { Valuation } from "@/domain/entities/Valuation";
 export type { Vehicle } from "@/domain/entities/Vehicle";

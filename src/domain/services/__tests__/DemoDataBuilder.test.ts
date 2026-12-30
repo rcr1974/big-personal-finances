@@ -343,6 +343,7 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(first.instrumentDividendSnapshots).toHaveLength(2);
     expect(first.stressTestAssumptions).toHaveLength(2);
     expect(first.stressTestCustomCrises).toHaveLength(1);
+    expect(first.retirementScenarios).toHaveLength(2);
 
     // Integridad referencial y cumplimiento total con BackupFileV7Schema + BackupIntegrityValidator
     const asBackupV7 = BackupFileV7Schema.parse({
@@ -449,6 +450,9 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     );
     expect(userA.stressTestCustomCrises[0]?.id).not.toBe(
       userB.stressTestCustomCrises[0]?.id,
+    );
+    expect(userA.retirementScenarios[0]?.id).not.toBe(
+      userB.retirementScenarios[0]?.id,
     );
 
     // 6 meses hacia atrás desde 2026-02 => 2025-09 .. 2026-02

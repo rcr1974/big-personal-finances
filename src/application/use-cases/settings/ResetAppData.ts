@@ -14,6 +14,7 @@ import type {
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
   MonthlyFlowRepository,
+  RetirementScenarioRepository,
   StressTestAssumptionRepository,
   ValuationRepository,
   VehicleRepository,
@@ -86,6 +87,10 @@ export interface ResetAppDataRepositories {
     CatalogOptionRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly retirementScenarios: Pick<
+    RetirementScenarioRepository,
+    "deleteAllByUser"
+  >;
 }
 
 export class ResetAppDataUseCase {
@@ -113,7 +118,8 @@ export class ResetAppDataUseCase {
     const defaultCatalogOptions = buildDefaultCatalogOptions(userId, nowIso);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (20 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (21 tablas de datos)
+      await repos.retirementScenarios.deleteAllByUser(userId);
       await repos.stressTestCustomCrises.deleteAllByUser(userId);
       await repos.stressTestAssumptions.deleteAllByUser(userId);
       await repos.instrumentDividendSnapshots.deleteAllByUser(userId);

@@ -27,19 +27,77 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7 u 8).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8 o 9).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
 
-const ZERO_STRESS_TEST_COUNTS = {
+const ZERO_DATA_COUNTS: DataCountsDto = {
+  accounts: 0,
+  monthlyFlows: 0,
+  vehicles: 0,
+  valuations: 0,
+  transactions: 0,
+  goals: 0,
+  analysisInstruments: 0,
+  instrumentAnnualReturns: 0,
+  instrumentMonthlyReturns: 0,
+  watchlistInstruments: 0,
+  watchlistLinks: 0,
+  watchlistTags: 0,
+  watchlistAnnualReturns: 0,
+  watchlistMonthlyReturns: 0,
+  bucketTargets: 0,
+  instrumentXraySnapshots: 0,
+  instrumentDividendSnapshots: 0,
   stressTestAssumptions: 0,
   stressTestCustomCrises: 0,
   catalogOptions: 0,
-} as const;
+  retirementScenarios: 0,
+};
+
+type BackupFileV6PlusDto = Exclude<
+  BackupFileDto,
+  { schemaVersion: 1 | 2 | 3 | 4 | 5 }
+>;
+
+function extractV6PlusCounts(
+  backup: BackupFileV6PlusDto,
+): Partial<DataCountsDto> {
+  const enrichmentCounts: Partial<DataCountsDto> = {
+    instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
+    instrumentDividendSnapshots: backup.data.instrumentDividendSnapshots.length,
+  };
+  if (backup.schemaVersion === 6) {
+    return enrichmentCounts;
+  }
+
+  const stressCounts: Partial<DataCountsDto> = {
+    ...enrichmentCounts,
+    stressTestAssumptions: backup.data.stressTestAssumptions.length,
+    stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
+  };
+  if (backup.schemaVersion === 7) {
+    return stressCounts;
+  }
+
+  const catalogCounts: Partial<DataCountsDto> = {
+    ...stressCounts,
+    catalogOptions: backup.data.catalogOptions.length,
+  };
+  if (backup.schemaVersion === 8) {
+    return catalogCounts;
+  }
+
+  return {
+    ...catalogCounts,
+    retirementScenarios: backup.data.retirementScenarios.length,
+  };
+}
 
 export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
-  const baseCounts = {
+  const baseCounts: DataCountsDto = {
+    ...ZERO_DATA_COUNTS,
     accounts: backup.data.accounts.length,
     monthlyFlows: backup.data.monthlyFlows.length,
     vehicles: backup.data.vehicles.length,
@@ -47,117 +105,43 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     transactions: backup.data.transactions.length,
     goals: backup.data.goals.length,
   };
-
   if (backup.schemaVersion === 1) {
-    return {
-      ...baseCounts,
-      analysisInstruments: 0,
-      instrumentAnnualReturns: 0,
-      instrumentMonthlyReturns: 0,
-      watchlistInstruments: 0,
-      watchlistLinks: 0,
-      watchlistTags: 0,
-      watchlistAnnualReturns: 0,
-      watchlistMonthlyReturns: 0,
-      bucketTargets: 0,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
-      ...ZERO_STRESS_TEST_COUNTS,
-    };
+    return baseCounts;
   }
 
-  const analysisCounts = {
+  const withAnalysis: DataCountsDto = {
+    ...baseCounts,
     analysisInstruments: backup.data.analysisInstruments.length,
     instrumentAnnualReturns: backup.data.instrumentAnnualReturns.length,
     instrumentMonthlyReturns: backup.data.instrumentMonthlyReturns.length,
   };
-
   if (backup.schemaVersion === 2) {
-    return {
-      ...baseCounts,
-      ...analysisCounts,
-      watchlistInstruments: 0,
-      watchlistLinks: 0,
-      watchlistTags: 0,
-      watchlistAnnualReturns: 0,
-      watchlistMonthlyReturns: 0,
-      bucketTargets: 0,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
-      ...ZERO_STRESS_TEST_COUNTS,
-    };
+    return withAnalysis;
   }
 
-  const watchlistCounts = {
+  const withWatchlist: DataCountsDto = {
+    ...withAnalysis,
     watchlistInstruments: backup.data.watchlistInstruments.length,
     watchlistLinks: backup.data.watchlistLinks.length,
     watchlistTags: backup.data.watchlistTags.length,
     watchlistAnnualReturns: backup.data.watchlistAnnualReturns.length,
     watchlistMonthlyReturns: backup.data.watchlistMonthlyReturns.length,
   };
-
   if (backup.schemaVersion === 3) {
-    return {
-      ...baseCounts,
-      ...analysisCounts,
-      ...watchlistCounts,
-      bucketTargets: 0,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
-      ...ZERO_STRESS_TEST_COUNTS,
-    };
+    return withWatchlist;
   }
 
+  const withBuckets: DataCountsDto = {
+    ...withWatchlist,
+    bucketTargets: backup.data.bucketTargets.length,
+  };
   if (backup.schemaVersion === 4 || backup.schemaVersion === 5) {
-    return {
-      ...baseCounts,
-      ...analysisCounts,
-      ...watchlistCounts,
-      bucketTargets: backup.data.bucketTargets.length,
-      instrumentXraySnapshots: 0,
-      instrumentDividendSnapshots: 0,
-      ...ZERO_STRESS_TEST_COUNTS,
-    };
-  }
-
-  if (backup.schemaVersion === 6) {
-    return {
-      ...baseCounts,
-      ...analysisCounts,
-      ...watchlistCounts,
-      bucketTargets: backup.data.bucketTargets.length,
-      instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
-      instrumentDividendSnapshots:
-        backup.data.instrumentDividendSnapshots.length,
-      ...ZERO_STRESS_TEST_COUNTS,
-    };
-  }
-
-  if (backup.schemaVersion === 7) {
-    return {
-      ...baseCounts,
-      ...analysisCounts,
-      ...watchlistCounts,
-      bucketTargets: backup.data.bucketTargets.length,
-      instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
-      instrumentDividendSnapshots:
-        backup.data.instrumentDividendSnapshots.length,
-      stressTestAssumptions: backup.data.stressTestAssumptions.length,
-      stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
-      catalogOptions: 0,
-    };
+    return withBuckets;
   }
 
   return {
-    ...baseCounts,
-    ...analysisCounts,
-    ...watchlistCounts,
-    bucketTargets: backup.data.bucketTargets.length,
-    instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
-    instrumentDividendSnapshots: backup.data.instrumentDividendSnapshots.length,
-    stressTestAssumptions: backup.data.stressTestAssumptions.length,
-    stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
-    catalogOptions: backup.data.catalogOptions.length,
+    ...withBuckets,
+    ...extractV6PlusCounts(backup),
   };
 }
 
