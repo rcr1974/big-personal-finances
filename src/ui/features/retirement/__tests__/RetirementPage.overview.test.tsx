@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,6 +15,7 @@ import {
   createJsonResponse,
   renderRetirementPage,
 } from "@/ui/features/retirement/__tests__/test-utils";
+import { MarketProfileSelector } from "@/ui/features/retirement/MarketProfileSelector";
 
 afterEach(() => {
   cleanup();
@@ -318,6 +319,9 @@ describe("RetirementPage — Vista principal y 4 estados obligatorios", () => {
       ),
     ).toBeInTheDocument();
     expect(targetAgeInput).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByRole("button", { name: /Duplicar escenario/i }),
+    ).toBeDisabled();
 
     // Restaurar edad válida (60) -> habilita Guardar -> PATCH
     await user.clear(targetAgeInput);
@@ -373,5 +377,81 @@ describe("RetirementPage — Vista principal y 4 estados obligatorios", () => {
     await waitFor(() => {
       expect(deletedUrls.length).toBe(1);
     });
+  });
+
+  it("al pulsar Guardar con borrador sin guardar persiste los valores editados de draftA y no los de suggestedScenario", async () => {
+    const user = userEvent.setup();
+    const createdBodies: Record<string, unknown>[] = [];
+    stubStandardRetirementApi({
+      scenarios: [],
+      onCreate: (body) => createdBodies.push(body),
+    });
+
+    renderRetirementPage();
+    await screen.findByText("Diagnóstico del plan");
+
+    const targetAgeInput = screen.getByLabelText("Edad objetivo de retiro");
+    await user.clear(targetAgeInput);
+    await user.type(targetAgeInput, "62");
+
+    await user.click(screen.getByRole("button", { name: /^Guardar$/i }));
+
+    const nameInput = await screen.findByLabelText("Nombre del escenario");
+    await user.type(nameInput, "Mi borrador editado");
+    await user.click(
+      screen.getByRole("button", { name: /Guardar escenario/i }),
+    );
+
+    await waitFor(() => {
+      expect(createdBodies).toHaveLength(1);
+    });
+    expect(createdBodies[0]?.name).toBe("Mi borrador editado");
+    expect(createdBodies[0]?.targetRetirementAge).toBe(62);
+  });
+
+  it("sincroniza el input de rentabilidad manual en MarketProfileSelector al cambiar a escenarios con customRealReturnBps distinto", () => {
+    const noop = vi.fn();
+    const { rerender } = render(
+      <MarketProfileSelector
+        presets={SAMPLE_DEFAULTS.presets}
+        defaultReturnSource="buckets_weighted"
+        marketProfile="base"
+        customRealReturnBps={null}
+        onSelectPreset={noop}
+        onEnableCustom={noop}
+        onChangeCustomBps={noop}
+      />,
+    );
+
+    rerender(
+      <MarketProfileSelector
+        presets={SAMPLE_DEFAULTS.presets}
+        defaultReturnSource="buckets_weighted"
+        marketProfile="custom"
+        customRealReturnBps={275}
+        onSelectPreset={noop}
+        onEnableCustom={noop}
+        onChangeCustomBps={noop}
+      />,
+    );
+
+    const manualInput = screen.getByLabelText(
+      /Rentabilidad real anual manual/i,
+    );
+    expect(manualInput).toHaveValue("2,75");
+
+    rerender(
+      <MarketProfileSelector
+        presets={SAMPLE_DEFAULTS.presets}
+        defaultReturnSource="buckets_weighted"
+        marketProfile="custom"
+        customRealReturnBps={450}
+        onSelectPreset={noop}
+        onEnableCustom={noop}
+        onChangeCustomBps={noop}
+      />,
+    );
+
+    expect(manualInput).toHaveValue("4,50");
   });
 });

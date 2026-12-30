@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/domain/errors/DomainError";
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
+import { ConvertRetirementPensionResponseSchema } from "@/shared/contracts/retirement.contract";
 import { PensionConverter } from "../PensionConverter";
 
 describe("PensionConverter", () => {
@@ -60,6 +62,30 @@ describe("PensionConverter", () => {
       PensionConverter.convert({
         grossMonthly14PaymentsCents: 150_000,
         estimatedIrpfBps: 5001,
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it("rechaza importes mensuales que al multiplicar por 14 excederían MAX_SAFE_CENTS y acepta el límite exacto", () => {
+    const maxMonthly = Math.floor(MAX_SAFE_CENTS / 14);
+    const valid = PensionConverter.convert({
+      grossMonthly14PaymentsCents: maxMonthly,
+      estimatedIrpfBps: 0,
+    });
+    expect(() => ConvertRetirementPensionResponseSchema.parse(valid)).not.toThrow();
+    expect(valid.grossAnnualCents).toBeLessThanOrEqual(MAX_SAFE_CENTS);
+
+    expect(() =>
+      PensionConverter.convert({
+        grossMonthly14PaymentsCents: maxMonthly + 1,
+        estimatedIrpfBps: 0,
+      }),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      PensionConverter.convert({
+        grossMonthly14PaymentsCents: MAX_SAFE_CENTS,
+        estimatedIrpfBps: 1400,
       }),
     ).toThrow(ValidationError);
   });

@@ -17,6 +17,7 @@ import {
   buildBridgeLiquiditySentence,
   buildSolvencySentence,
   buildWithdrawalAndStressSentence,
+  formatCorrectionLevers,
 } from "@/ui/features/retirement/retirement.helpers";
 import { cn } from "@/ui/lib/utils";
 
@@ -33,18 +34,7 @@ function PrintLeversSummary({
   readonly horizonAge: number;
   readonly levers: RetirementCorrectionLeversDto;
 }) {
-  const extraContrib =
-    levers.extraMonthlyContributionCents !== null
-      ? `+${formatCentsToEur(levers.extraMonthlyContributionCents)}/mes`
-      : "No aplicable";
-  const expenseCut =
-    levers.monthlyExpenseReductionCents !== null
-      ? `-${formatCentsToEur(levers.monthlyExpenseReductionCents)}/mes`
-      : "Insuficiente por sí sola";
-  const extraYears =
-    levers.extraRetirementYears !== null
-      ? `+${levers.extraRetirementYears} ${levers.extraRetirementYears === 1 ? "año" : "años"}`
-      : "Fuera de horizonte";
+  const formatted = formatCorrectionLevers(levers);
 
   return (
     <div className="mt-3 rounded-control border border-negative/25 bg-negative-soft/60 p-3 space-y-2">
@@ -54,15 +44,21 @@ function PrintLeversSummary({
       <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
         <div className="rounded-sm border border-negative/20 bg-surface px-2.5 py-1.5">
           <p className="text-[10px] text-ink-secondary">Aportar más</p>
-          <p className="font-display font-bold text-ink-primary">{extraContrib}</p>
+          <p className="font-display font-bold text-ink-primary">
+            {formatted.extraContribution}
+          </p>
         </div>
         <div className="rounded-sm border border-negative/20 bg-surface px-2.5 py-1.5">
           <p className="text-[10px] text-ink-secondary">Reducir gasto</p>
-          <p className="font-display font-bold text-ink-primary">{expenseCut}</p>
+          <p className="font-display font-bold text-ink-primary">
+            {formatted.expenseReduction}
+          </p>
         </div>
         <div className="rounded-sm border border-negative/20 bg-surface px-2.5 py-1.5">
           <p className="text-[10px] text-ink-secondary">Retrasar retiro</p>
-          <p className="font-display font-bold text-ink-primary">{extraYears}</p>
+          <p className="font-display font-bold text-ink-primary">
+            {formatted.extraRetirementYears}
+          </p>
         </div>
       </div>
     </div>

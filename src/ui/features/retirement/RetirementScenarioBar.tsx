@@ -115,7 +115,7 @@ export function RetirementScenarioBar({
           size="icon"
           aria-label="Duplicar escenario"
           title="Duplicar escenario"
-          disabled={reachedLimit || isSaving}
+          disabled={reachedLimit || !isDraftValid || isSaving}
           onClick={onDuplicate}
         >
           <Copy className="h-3.5 w-3.5" />

@@ -1,3 +1,4 @@
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
 import type { RetirementPhase } from "@/shared/contracts/enums.contract";
 import type {
   CashFlowEventDto,
@@ -45,9 +46,14 @@ export function resolveInitialCapital(
   }
 
   return {
-    initialCapitalCents: liquidCapitalCents + snapshot.illiquidAssetsCents,
-    initialCostBasisCents:
+    initialCapitalCents: Math.min(
+      MAX_SAFE_CENTS,
+      liquidCapitalCents + snapshot.illiquidAssetsCents,
+    ),
+    initialCostBasisCents: Math.min(
+      MAX_SAFE_CENTS,
       liquidCostBasisCents + snapshot.initialIlliquidCostBasisCents,
+    ),
   };
 }
 

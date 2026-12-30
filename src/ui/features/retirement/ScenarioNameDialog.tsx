@@ -39,12 +39,28 @@ export function ScenarioNameDialog({
     }
   }, [mode, defaultName]);
 
-  const isDuplicate = mode === "duplicate";
-  const title = isDuplicate ? "Duplicar escenario" : "Nuevo escenario";
-  const description = isDuplicate
-    ? "Crea una copia independiente del escenario actual para comparar alternativas."
-    : "Guarda un nuevo escenario de jubilación con los valores base sugeridos.";
-  const submitLabel = isDuplicate ? "Duplicar escenario" : "Crear escenario";
+  const dialogCopy =
+    mode === "duplicate"
+      ? {
+          title: "Duplicar escenario",
+          description:
+            "Crea una copia independiente del escenario actual para comparar alternativas.",
+          submitLabel: "Duplicar escenario",
+        }
+      : mode === "save_draft"
+        ? {
+            title: "Guardar escenario",
+            description:
+              "Pon un nombre para guardar los parámetros actuales como un escenario persistido.",
+            submitLabel: "Guardar escenario",
+          }
+        : {
+            title: "Nuevo escenario",
+            description:
+              "Guarda un nuevo escenario de jubilación con los valores base sugeridos.",
+            submitLabel: "Crear escenario",
+          };
+  const { title, description, submitLabel } = dialogCopy;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

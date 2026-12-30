@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
 import {
   EvaluateRetirementResponseSchema,
   type RetirementScenarioParamsDto,
@@ -509,5 +510,37 @@ describe("RetirementProjectionCalculator", () => {
     expect(resolveStressStatus(8000)).toBe("robust");
     expect(resolveStressStatus(6000)).toBe("moderate");
     expect(resolveStressStatus(5999)).toBe("fragile");
+  });
+
+  it("acota capitales y acumulados a MAX_SAFE_CENTS sin romper EvaluateRetirementResponseSchema ante escenarios extremos", () => {
+    const extremeScenario = makeScenario({
+      currentAge: 25,
+      targetRetirementAge: 85,
+      horizonAge: 95,
+      initialLiquidCapitalCents: Math.floor(MAX_SAFE_CENTS / 2),
+      includeIlliquidAssets: true,
+      monthlyContributionCents: 10_000_000_000,
+      marketProfile: "custom",
+      customRealReturnBps: 1500,
+    });
+
+    const response = RetirementProjectionCalculator.evaluate({
+      asOfMonth: YearMonth.parse("2026-03"),
+      scenarioA: extremeScenario,
+      scenarioB: null,
+      snapshot: {
+        ...DEFAULT_SNAPSHOT,
+        illiquidAssetsCents: Math.floor(MAX_SAFE_CENTS / 2) + 100_000,
+        initialIlliquidCostBasisCents: Math.floor(MAX_SAFE_CENTS / 2) + 100_000,
+      },
+    });
+
+    expect(() => EvaluateRetirementResponseSchema.parse(response)).not.toThrow();
+    expect(response.projectionA.initialCapitalCents).toBeLessThanOrEqual(
+      MAX_SAFE_CENTS,
+    );
+    expect(response.projectionA.finalCapitalCents).toBeLessThanOrEqual(
+      MAX_SAFE_CENTS,
+    );
   });
 });

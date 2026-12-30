@@ -16,39 +16,53 @@ export interface PrintRetirementMilestonesTableProps {
   readonly projectionA: RetirementScenarioProjectionDto;
 }
 
-function formatMilestoneFlow(point: RetirementAnnualPointDto): {
-  readonly label: string;
-  readonly className: string;
-} {
-  if (point.phase === "accumulation") {
-    const netInflow = point.annualContributionCents + point.annualEventsNetCents;
-    return {
-      label: formatCentsToEur(netInflow, { showSign: netInflow !== 0 }),
-      className:
-        netInflow > 0
-          ? "text-positive-text"
-          : netInflow < 0
-            ? "text-negative-ink"
-            : "text-ink-secondary",
-    };
-  }
-  const withdrawal = point.annualNetWithdrawalCents;
-  if (withdrawal > 0) {
-    return {
-      label: `-${formatCentsToEur(withdrawal)}`,
-      className: "text-negative-ink",
-    };
-  }
-  const surplus = point.annualEventsNetCents + point.annualPensionCents - point.annualBaseExpenseCents;
-  return {
-    label: formatCentsToEur(surplus, { showSign: surplus !== 0 }),
-    className:
-      surplus > 0
+function MilestoneFlowCell({
+  point,
+}: {
+  readonly point: RetirementAnnualPointDto;
+}) {
+  const isAccumulation = point.phase === "accumulation";
+  const hasWithdrawal = !isAccumulation && point.annualNetWithdrawalCents > 0;
+
+  const primaryLabel = isAccumulation
+    ? point.annualContributionCents > 0
+      ? `+${formatCentsToEur(point.annualContributionCents)}`
+      : formatCentsToEur(0)
+    : hasWithdrawal
+      ? `-${formatCentsToEur(point.annualNetWithdrawalCents)}`
+      : point.annualPensionCents > 0
+        ? `+${formatCentsToEur(point.annualPensionCents)}`
+        : formatCentsToEur(0);
+
+  const primaryClass = isAccumulation
+    ? point.annualContributionCents > 0
+      ? "text-positive-text"
+      : "text-ink-secondary"
+    : hasWithdrawal
+      ? "text-negative-ink"
+      : point.annualPensionCents > 0
         ? "text-positive-text"
-        : surplus < 0
-          ? "text-negative-ink"
-          : "text-ink-secondary",
-  };
+        : "text-ink-secondary";
+
+  const showPensionDetail = hasWithdrawal && point.annualPensionCents > 0;
+  const showEventsDetail = point.annualEventsNetCents !== 0;
+
+  return (
+    <div className="space-y-0.5 tabular-nums">
+      <div className={cn("font-medium", primaryClass)}>{primaryLabel}</div>
+      {showPensionDetail && (
+        <div className="text-[10px] font-normal text-ink-muted">
+          Pensión: +{formatCentsToEur(point.annualPensionCents)}
+        </div>
+      )}
+      {showEventsDetail && (
+        <div className="text-[10px] font-normal text-ink-muted">
+          Eventos:{" "}
+          {formatCentsToEur(point.annualEventsNetCents, { showSign: true })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PrintRetirementMilestonesTable({
@@ -88,7 +102,6 @@ export function PrintRetirementMilestonesTable({
           </thead>
           <tbody className="divide-y divide-border/70">
             {milestones.map(({ point, phaseLabel }) => {
-              const flow = formatMilestoneFlow(point);
               const isFinal = point.age === scenarioA.horizonAge;
               const isDepleted = point.endingCapitalCents === 0;
 
@@ -112,13 +125,8 @@ export function PrintRetirementMilestonesTable({
                   <td className="px-3 py-2 text-right tabular-nums text-ink-primary">
                     {formatCentsToEur(point.startingCapitalCents)}
                   </td>
-                  <td
-                    className={cn(
-                      "px-3 py-2 text-right font-medium tabular-nums",
-                      flow.className,
-                    )}
-                  >
-                    {flow.label}
+                  <td className="px-3 py-2 text-right">
+                    <MilestoneFlowCell point={point} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-ink-secondary">
                     {formatCentsToEur(point.annualEstimatedTaxCents)}

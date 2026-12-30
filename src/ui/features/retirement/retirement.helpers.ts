@@ -3,7 +3,9 @@ import type {
   RetirementReturnSource,
 } from "@/shared/contracts/enums.contract";
 import {
+  type GetRetirementDefaultsResponseDto,
   type RetirementAnnualPointDto,
+  type RetirementCorrectionLeversDto,
   type RetirementDiagnosticDto,
   type RetirementScenarioDto,
   type RetirementScenarioParamsDto,
@@ -183,6 +185,46 @@ export function buildTrajectoryChartData(
     capitalBCents: capitalBByAge.get(point.age) ?? null,
     swrABps: point.realWithdrawalRateBps,
   }));
+}
+
+export interface FormattedCorrectionLevers {
+  readonly extraContribution: string;
+  readonly expenseReduction: string;
+  readonly extraRetirementYears: string;
+}
+
+export function formatCorrectionLevers(
+  levers: RetirementCorrectionLeversDto,
+): FormattedCorrectionLevers {
+  return {
+    extraContribution:
+      levers.extraMonthlyContributionCents !== null
+        ? `+${formatCentsToEur(levers.extraMonthlyContributionCents)}/mes`
+        : "No aplicable",
+    expenseReduction:
+      levers.monthlyExpenseReductionCents !== null
+        ? `-${formatCentsToEur(levers.monthlyExpenseReductionCents)}/mes`
+        : "Insuficiente por sí sola",
+    extraRetirementYears:
+      levers.extraRetirementYears !== null
+        ? `+${levers.extraRetirementYears} ${levers.extraRetirementYears === 1 ? "año" : "años"}`
+        : "Fuera de horizonte",
+  };
+}
+
+export function isEmptyRetirementDatabase(
+  defaults: GetRetirementDefaultsResponseDto | undefined,
+  scenarios: readonly RetirementScenarioDto[],
+): boolean {
+  if (defaults === undefined) {
+    return false;
+  }
+  return (
+    defaults.initialLiquidCapitalCents === 0 &&
+    defaults.illiquidAssetsCents === 0 &&
+    defaults.closedMonthsSampleCount === 0 &&
+    scenarios.length === 0
+  );
 }
 
 export function getRetirementErrorMessage(

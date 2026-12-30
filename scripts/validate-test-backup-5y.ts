@@ -11,6 +11,7 @@ import {
 } from "@/shared/contracts/backup.contract";
 import { validateEnrichmentSampleData } from "./validate-enrichment";
 import { validateQuantitativeSampleData } from "./validate-quantitative-analytics";
+import { validateRetirementSampleData } from "./validate-retirement";
 import { validateStressTestSampleData } from "./validate-stress-test";
 
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
@@ -762,20 +763,13 @@ async function main(): Promise<void> {
       `[OK] Catálogos configurables (${catalogList.accountTypes.length} tipos de cuenta, ${catalogList.vehicleTypes.length} tipos de vehículo incl. Cartera de fondos)`,
     );
 
-    // 13f. Plan de Jubilación (Spec 23 — S70)
-    const storedRetirement =
-      await container.repositories.retirementScenarios.findAll(TEST_USER_ID);
-    assert(
-      storedRetirement.length === parsedV9.data.data.retirementScenarios.length,
-      `Esperados ${parsedV9.data.data.retirementScenarios.length} escenarios de jubilación, recibidos ${storedRetirement.length}`,
-    );
-    assert(
-      storedRetirement[0]?.isDefault === true,
-      "El primer escenario ordenado debe ser el predeterminado (isDefault=true)",
-    );
-    console.log(
-      `[OK] Plan de Jubilación (${storedRetirement.length} escenarios sintéticos persistidos, default="${storedRetirement[0]?.name}")`,
-    );
+    // 13f. Plan de Jubilación (Spec 23)
+    await validateRetirementSampleData({
+      container,
+      userId: TEST_USER_ID,
+      backup: parsedV9.data,
+      assertNoBadNumbers,
+    });
 
     // 14. PreviewMonthlyClose + AnomalyDetector en el mes actual abierto
     const draft = await container.useCases.monthlyClose.getDraft.execute(

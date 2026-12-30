@@ -1,4 +1,5 @@
 import type { YearMonth } from "@/domain/value-objects/YearMonth";
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
 import type { RetirementPhase } from "@/shared/contracts/enums.contract";
 import type {
   EvaluateRetirementResponseDto,
@@ -21,6 +22,7 @@ import { computeCorrectionLevers } from "./retirement-levers";
 import {
   MONTHS_PER_YEAR,
   applyMonthlyGrowthCents,
+  clampInt,
   computeMonthlyRealReturnRate,
   computeMonthlyWithdrawal,
   computeRatioBps,
@@ -62,6 +64,14 @@ interface CoreSimulationOutput {
   readonly peakSwrPostPensionBps: number | null;
 }
 
+function addCappedNonNegative(current: number, delta: number): number {
+  return Math.min(MAX_SAFE_CENTS, current + delta);
+}
+
+function addCappedSigned(current: number, delta: number): number {
+  return clampInt(current + delta, -MAX_SAFE_CENTS, MAX_SAFE_CENTS);
+}
+
 function simulateYear(params: {
   readonly scenario: RetirementScenarioParamsDto;
   readonly age: number;
@@ -83,14 +93,14 @@ function simulateYear(params: {
 
   for (let monthIndex = 0; monthIndex < MONTHS_PER_YEAR; monthIndex += 1) {
     const flows = computeMonthCashFlows(scenario, age, monthIndex);
-    annualContributionCents += flows.contributionCents;
-    annualBaseExpenseCents += flows.baseExpenseCents;
-    annualPensionCents += flows.pensionCents;
-    annualEventsNetCents += flows.eventsNetCents;
+    annualContributionCents = addCappedNonNegative(annualContributionCents, flows.contributionCents);
+    annualBaseExpenseCents = addCappedNonNegative(annualBaseExpenseCents, flows.baseExpenseCents);
+    annualPensionCents = addCappedNonNegative(annualPensionCents, flows.pensionCents);
+    annualEventsNetCents = addCappedSigned(annualEventsNetCents, flows.eventsNetCents);
 
     if (flows.netCashFlowCents >= 0) {
-      state.capitalCents += flows.netCashFlowCents;
-      state.costBasisCents += flows.netCashFlowCents;
+      state.capitalCents = addCappedNonNegative(state.capitalCents, flows.netCashFlowCents);
+      state.costBasisCents = addCappedNonNegative(state.costBasisCents, flows.netCashFlowCents);
     } else {
       const netNeededCents = -flows.netCashFlowCents;
       if (phase === "bridge") {
@@ -107,15 +117,15 @@ function simulateYear(params: {
       }
       state.capitalCents = withdrawal.nextCapitalCents;
       state.costBasisCents = withdrawal.nextCostBasisCents;
-      annualNetWithdrawalCents += withdrawal.netWithdrawalCents;
-      annualGrossWithdrawalCents += withdrawal.grossWithdrawalCents;
-      annualEstimatedTaxCents += withdrawal.estimatedTaxCents;
-      state.totalEstimatedTaxCents += withdrawal.estimatedTaxCents;
+      annualNetWithdrawalCents = addCappedNonNegative(annualNetWithdrawalCents, withdrawal.netWithdrawalCents);
+      annualGrossWithdrawalCents = addCappedNonNegative(annualGrossWithdrawalCents, withdrawal.grossWithdrawalCents);
+      annualEstimatedTaxCents = addCappedNonNegative(annualEstimatedTaxCents, withdrawal.estimatedTaxCents);
+      state.totalEstimatedTaxCents = addCappedNonNegative(state.totalEstimatedTaxCents, withdrawal.estimatedTaxCents);
     }
 
     const growth = applyMonthlyGrowthCents(state.capitalCents, monthlyRate);
     state.capitalCents = growth.nextCapitalCents;
-    annualGrowthCents += growth.growthCents;
+    annualGrowthCents = addCappedSigned(annualGrowthCents, growth.growthCents);
   }
 
   const realWithdrawalRateBps =

@@ -10,12 +10,12 @@ import type {
   RetirementCorrectionLeversDto,
   RetirementScenarioProjectionDto,
 } from "@/shared/contracts/retirement.contract";
-import { formatCentsToEur } from "@/shared/formatters";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import {
   buildBridgeLiquiditySentence,
   buildSolvencySentence,
   buildWithdrawalAndStressSentence,
+  formatCorrectionLevers,
   formatTaxPillLabel,
 } from "@/ui/features/retirement/retirement.helpers";
 import { cn } from "@/ui/lib/utils";
@@ -38,18 +38,7 @@ function DepletedLeversPanel({
   readonly horizonAge: number;
   readonly levers: RetirementCorrectionLeversDto;
 }) {
-  const contributionText =
-    levers.extraMonthlyContributionCents !== null
-      ? `+${formatCentsToEur(levers.extraMonthlyContributionCents)}/mes`
-      : "No aplicable";
-  const expenseText =
-    levers.monthlyExpenseReductionCents !== null
-      ? `-${formatCentsToEur(levers.monthlyExpenseReductionCents)}/mes`
-      : "Insuficiente por sí sola";
-  const delayText =
-    levers.extraRetirementYears !== null
-      ? `+${levers.extraRetirementYears} ${levers.extraRetirementYears === 1 ? "año" : "años"}`
-      : "Fuera de horizonte";
+  const formatted = formatCorrectionLevers(levers);
 
   return (
     <div className="mt-4 rounded-control border border-negative/25 bg-negative-soft/70 p-3.5 space-y-2.5">
@@ -60,7 +49,7 @@ function DepletedLeversPanel({
         <div className="rounded-control border border-negative/20 bg-surface p-2.5">
           <p className="text-[11px] font-medium text-ink-secondary">Aportar más</p>
           <p className="mt-0.5 font-display text-sm font-bold text-ink-primary tabular-nums">
-            {contributionText}
+            {formatted.extraContribution}
           </p>
         </div>
         <div className="rounded-control border border-negative/20 bg-surface p-2.5">
@@ -68,7 +57,7 @@ function DepletedLeversPanel({
             Reducir gasto en retiro
           </p>
           <p className="mt-0.5 font-display text-sm font-bold text-ink-primary tabular-nums">
-            {expenseText}
+            {formatted.expenseReduction}
           </p>
         </div>
         <div className="rounded-control border border-negative/20 bg-surface p-2.5">
@@ -76,7 +65,7 @@ function DepletedLeversPanel({
             Retrasar retiro
           </p>
           <p className="mt-0.5 font-display text-sm font-bold text-ink-primary tabular-nums">
-            {delayText}
+            {formatted.extraRetirementYears}
           </p>
         </div>
       </div>

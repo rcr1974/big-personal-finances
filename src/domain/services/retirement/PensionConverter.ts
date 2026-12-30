@@ -11,6 +11,7 @@ import { BPS_SCALE_BIGINT, roundHalfAwayFromZero } from "./retirement-math";
 
 const ANNUAL_PAYMENTS_14 = 14n;
 const ANNUAL_PAYMENTS_12 = 12n;
+const MAX_GROSS_MONTHLY_14_CENTS = Math.floor(MAX_SAFE_CENTS / 14);
 
 export class PensionConverter {
   static convert(
@@ -21,10 +22,10 @@ export class PensionConverter {
     if (
       !Number.isSafeInteger(grossMonthly14PaymentsCents) ||
       grossMonthly14PaymentsCents < 1 ||
-      grossMonthly14PaymentsCents > MAX_SAFE_CENTS
+      grossMonthly14PaymentsCents > MAX_GROSS_MONTHLY_14_CENTS
     ) {
       throw new ValidationError(
-        "La pensión bruta mensual en 14 pagas debe ser un entero positivo en céntimos.",
+        "La pensión bruta mensual en 14 pagas debe ser un entero positivo dentro del rango seguro permitido.",
         {
           field: "grossMonthly14PaymentsCents",
           value: grossMonthly14PaymentsCents,

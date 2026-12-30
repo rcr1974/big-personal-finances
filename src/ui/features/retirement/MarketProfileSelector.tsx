@@ -39,21 +39,33 @@ export function MarketProfileSelector({
 }: MarketProfileSelectorProps) {
   const customInputId = useId();
   const errorId = `${customInputId}-error`;
-  const [rawCustom, setRawCustom] = useState<string>(() =>
-    formatBpsToInput(customRealReturnBps, { showSign: false }),
-  );
+  const [isFocused, setIsFocused] = useState(false);
+  const [rawCustom, setRawCustom] = useState<string>("");
 
   const isCustom = marketProfile === "custom";
   const hintSource = isCustom ? "manual_override" : defaultReturnSource;
+  const displayedCustom = isFocused
+    ? rawCustom
+    : formatBpsToInput(customRealReturnBps, { showSign: false });
 
   function handleToggleManual() {
     if (isCustom) {
+      setIsFocused(false);
       onSelectPreset("base");
       return;
     }
     const seedBps = presets.base.realReturnBps;
-    setRawCustom(formatBpsToInput(seedBps, { showSign: false }));
+    setIsFocused(false);
     onEnableCustom(seedBps);
+  }
+
+  function handleCustomFocus() {
+    setRawCustom(formatBpsToInput(customRealReturnBps, { showSign: false }));
+    setIsFocused(true);
+  }
+
+  function handleCustomBlur() {
+    setIsFocused(false);
   }
 
   function handleCustomChange(nextRaw: string) {
@@ -111,7 +123,9 @@ export function MarketProfileSelector({
               id={customInputId}
               type="text"
               inputMode="decimal"
-              value={rawCustom}
+              value={displayedCustom}
+              onFocus={handleCustomFocus}
+              onBlur={handleCustomBlur}
               onChange={(event) => handleCustomChange(event.target.value)}
               aria-invalid={error !== undefined ? "true" : undefined}
               aria-describedby={error !== undefined ? errorId : undefined}

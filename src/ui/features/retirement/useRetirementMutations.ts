@@ -14,7 +14,7 @@ import {
   scenarioDtoToParams,
 } from "@/ui/features/retirement/retirement.helpers";
 
-export type ScenarioDialogMode = "create" | "duplicate";
+export type ScenarioDialogMode = "create" | "duplicate" | "save_draft";
 
 export function pickInitialScenarioA(
   scenarios: readonly RetirementScenarioDto[],
@@ -42,7 +42,7 @@ export interface ScenarioMutationsParams {
   readonly onSelectB: (id: string | null) => void;
   readonly onCloseNameDialog: () => void;
   readonly onCloseDeleteDialog: () => void;
-  readonly onOpenCreateDialog: () => void;
+  readonly onOpenSaveDraftDialog: () => void;
 }
 
 export function useRetirementMutations(params: ScenarioMutationsParams) {
@@ -53,7 +53,7 @@ export function useRetirementMutations(params: ScenarioMutationsParams) {
   async function saveScenarioA(): Promise<void> {
     if (params.draftA === null) return;
     if (params.selectedScenarioAId === null) {
-      params.onOpenCreateDialog();
+      params.onOpenSaveDraftDialog();
       return;
     }
     try {
@@ -75,7 +75,7 @@ export function useRetirementMutations(params: ScenarioMutationsParams) {
     mode: ScenarioDialogMode,
   ): Promise<void> {
     const base =
-      mode === "duplicate" && params.draftA !== null
+      (mode === "duplicate" || mode === "save_draft") && params.draftA !== null
         ? params.draftA
         : (params.defaults?.suggestedScenario ?? params.draftA);
     if (base === null) return;

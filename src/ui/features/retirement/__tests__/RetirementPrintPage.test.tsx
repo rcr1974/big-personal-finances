@@ -20,6 +20,7 @@ import {
   installResizeObserverStub,
 } from "@/ui/features/retirement/__tests__/test-utils";
 import { RetirementPrintPage } from "@/ui/features/retirement/print/RetirementPrintPage";
+import { PrintRetirementMilestonesTable } from "@/ui/features/retirement/print/PrintRetirementMilestonesTable";
 import {
   buildRetirementPrintUrl,
   formatPrintEventCompact,
@@ -434,5 +435,63 @@ describe("RetirementPrintPage — vista imprimible A4 fuera de AppShell", () => 
     expect(screen.getByText("+250,00 €/mes")).toBeInTheDocument();
     expect(screen.getByText("-185,00 €/mes")).toBeInTheDocument();
     expect(screen.getByText("+2 años")).toBeInTheDocument();
+  });
+
+  it("muestra únicamente campos precalculados del DTO en PrintRetirementMilestonesTable sin sumar ni restar importes en React", () => {
+    const series: RetirementAnnualPointDto[] = [
+      {
+        age: 45,
+        phase: "accumulation",
+        startingCapitalCents: 10_000_000,
+        annualContributionCents: 1_200_000,
+        annualBaseExpenseCents: 0,
+        annualPensionCents: 0,
+        annualEventsNetCents: 250_000,
+        annualNetWithdrawalCents: 0,
+        annualGrossWithdrawalCents: 0,
+        annualEstimatedTaxCents: 0,
+        annualGrowthCents: 380_000,
+        endingCapitalCents: 11_830_000,
+        endingCostBasisCents: 11_450_000,
+        realWithdrawalRateBps: null,
+      },
+      {
+        age: 65,
+        phase: "pension",
+        startingCapitalCents: 25_000_000,
+        annualContributionCents: 0,
+        annualBaseExpenseCents: 1_800_000,
+        annualPensionCents: 2_000_000,
+        annualEventsNetCents: -100_000,
+        annualNetWithdrawalCents: 0,
+        annualGrossWithdrawalCents: 0,
+        annualEstimatedTaxCents: 0,
+        annualGrowthCents: 750_000,
+        endingCapitalCents: 25_850_000,
+        endingCostBasisCents: 15_000_000,
+        realWithdrawalRateBps: 0,
+      },
+    ];
+    const { id: _id, createdAt: _c, updatedAt: _u, ...paramsA } =
+      SAMPLE_SCENARIO_A;
+
+    render(
+      <PrintRetirementMilestonesTable
+        scenarioA={{ ...paramsA, currentAge: 45, targetRetirementAge: 65, publicPensionStartAge: 65, horizonAge: 65 }}
+        projectionA={{
+          ...SAMPLE_EVALUATE_WITH_STRESS_RESPONSE.projectionA,
+          annualSeries: series,
+          depletionAge: null,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("+12.000,00 €")).toBeInTheDocument();
+    expect(screen.getByText("Eventos: +2.500,00 €")).toBeInTheDocument();
+    expect(screen.queryByText("+14.500,00 €")).not.toBeInTheDocument();
+
+    expect(screen.getByText("+20.000,00 €")).toBeInTheDocument();
+    expect(screen.getByText("Eventos: -1.000,00 €")).toBeInTheDocument();
+    expect(screen.queryByText("+1.000,00 €")).not.toBeInTheDocument();
   });
 });

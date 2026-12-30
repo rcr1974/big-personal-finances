@@ -13,6 +13,7 @@ import {
 } from "@/ui/api/retirement.api";
 import {
   areScenarioParamsEqual,
+  isEmptyRetirementDatabase,
   scenarioDtoToParams,
   validateScenarioDraft,
 } from "@/ui/features/retirement/retirement.helpers";
@@ -27,21 +28,6 @@ export type { ScenarioDialogMode };
 
 const EVALUATE_DEBOUNCE_MS = 250;
 
-function isDatabaseEmptyForRetirement(
-  defaults: GetRetirementDefaultsResponseDto | undefined,
-  scenarios: readonly RetirementScenarioDto[],
-): boolean {
-  if (defaults === undefined) {
-    return false;
-  }
-  return (
-    defaults.initialLiquidCapitalCents === 0 &&
-    defaults.illiquidAssetsCents === 0 &&
-    defaults.closedMonthsSampleCount === 0 &&
-    scenarios.length === 0
-  );
-}
-
 function useDebouncedScenario(
   value: RetirementScenarioParamsDto | null,
   immediateKey: string | null,
@@ -49,13 +35,16 @@ function useDebouncedScenario(
   const [debounced, setDebounced] =
     useState<RetirementScenarioParamsDto | null>(value);
   const lastImmediateKeyRef = useRef<string | null>(immediateKey);
+  const hasValueRef = useRef(value !== null);
 
   useEffect(() => {
     if (value === null) {
+      hasValueRef.current = false;
       setDebounced(null);
       return;
     }
-    if (debounced === null || lastImmediateKeyRef.current !== immediateKey) {
+    if (!hasValueRef.current || lastImmediateKeyRef.current !== immediateKey) {
+      hasValueRef.current = true;
       lastImmediateKeyRef.current = immediateKey;
       setDebounced(value);
       return;
@@ -64,7 +53,7 @@ function useDebouncedScenario(
       setDebounced(value);
     }, EVALUATE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [value, immediateKey, debounced]);
+  }, [value, immediateKey]);
 
   return debounced;
 }
@@ -210,7 +199,7 @@ export function useRetirementController() {
   );
   const showEmptyState =
     !manualStartDismissed &&
-    isDatabaseEmptyForRetirement(defaultsQuery.data, scenarios);
+    isEmptyRetirementDatabase(defaultsQuery.data, scenarios);
   const evaluateQuery = useRetirementEvaluate(evaluateInput, {
     enabled: state.hydrated && !showEmptyState,
   });
@@ -238,7 +227,7 @@ export function useRetirementController() {
     onSelectB: state.setSelectedScenarioBId,
     onCloseNameDialog: () => setNameDialogMode(null),
     onCloseDeleteDialog: () => setDeleteDialogOpen(false),
-    onOpenCreateDialog: () => setNameDialogMode("create"),
+    onOpenSaveDraftDialog: () => setNameDialogMode("save_draft"),
   });
 
   const handlers = buildScenarioHandlers({

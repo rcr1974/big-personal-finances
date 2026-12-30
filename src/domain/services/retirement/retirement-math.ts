@@ -1,4 +1,5 @@
 import { ValidationError } from "@/domain/errors/DomainError";
+import { MAX_SAFE_CENTS } from "@/shared/contracts/common.contract";
 import { normalizeZero } from "@/shared/formatters";
 
 export const BPS_SCALE = 10_000;
@@ -87,7 +88,7 @@ export function applyMonthlyGrowthCents(
     };
   }
   const rawGrowth = Math.round(capitalCents * monthlyRate);
-  const nextCapitalCents = Math.max(0, capitalCents + rawGrowth);
+  const nextCapitalCents = clampInt(capitalCents + rawGrowth, 0, MAX_SAFE_CENTS);
   const growthCents = normalizeZero(nextCapitalCents - capitalCents);
   return {
     nextCapitalCents: normalizeZero(nextCapitalCents),

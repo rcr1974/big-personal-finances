@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRetirementScenario } from "@/domain/entities/RetirementScenario";
 import type { Clock } from "@/domain/ports/Clock";
@@ -282,5 +283,100 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
     expect(
       await container.repositories.retirementScenarios.countByUser(USER_A),
     ).toBe(0);
+  });
+
+  it("hace rollback real en SQLite vía DrizzleUnitOfWork si falla save o update tras clearDefaultByUser", async () => {
+    const baseInput = {
+      name: "Escenario Principal",
+      isDefault: true,
+      currentAge: 45,
+      targetRetirementAge: 58,
+      horizonAge: 92,
+      initialLiquidCapitalCents: null,
+      includeIlliquidAssets: false,
+      monthlyContributionCents: 120_000,
+      monthlyRetirementExpenseCents: 240_000,
+      publicPensionMonthlyNetCents: 180_000,
+      publicPensionStartAge: 65,
+      marketProfile: "base" as const,
+      customRealReturnBps: null,
+      withdrawalTaxRateBps: 1900,
+      referenceInflationBps: 200,
+      events: [],
+    };
+
+    const scenarioA = await container.useCases.retirement.createScenario.execute(
+      USER_A,
+      baseInput,
+    );
+    const scenarioB = await container.useCases.retirement.createScenario.execute(
+      USER_A,
+      { ...baseInput, name: "Escenario Secundario", isDefault: false },
+    );
+
+    await container.db.run(
+      sql.raw(`
+        CREATE TRIGGER abort_retirement_insert
+        BEFORE INSERT ON retirement_scenarios
+        WHEN NEW.name = 'Trigger Fail Create'
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated mid-tx insert failure');
+        END;
+      `),
+    );
+
+    await expect(
+      container.useCases.retirement.createScenario.execute(USER_A, {
+        ...baseInput,
+        name: "Trigger Fail Create",
+        isDefault: true,
+      }),
+    ).rejects.toThrow();
+
+    const afterFailedCreateA =
+      await container.repositories.retirementScenarios.findById(
+        USER_A,
+        scenarioA.id,
+      );
+    expect(afterFailedCreateA?.isDefault).toBe(true);
+    expect(
+      await container.repositories.retirementScenarios.countByUser(USER_A),
+    ).toBe(2);
+
+    await container.db.run(
+      sql.raw(`
+        CREATE TRIGGER abort_retirement_update
+        BEFORE UPDATE ON retirement_scenarios
+        WHEN NEW.name = 'Trigger Fail Update'
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated mid-tx update failure');
+        END;
+      `),
+    );
+
+    await expect(
+      container.useCases.retirement.updateScenario.execute(
+        USER_A,
+        scenarioB.id,
+        {
+          name: "Trigger Fail Update",
+          isDefault: true,
+        },
+      ),
+    ).rejects.toThrow();
+
+    const afterFailedUpdateA =
+      await container.repositories.retirementScenarios.findById(
+        USER_A,
+        scenarioA.id,
+      );
+    const afterFailedUpdateB =
+      await container.repositories.retirementScenarios.findById(
+        USER_A,
+        scenarioB.id,
+      );
+    expect(afterFailedUpdateA?.isDefault).toBe(true);
+    expect(afterFailedUpdateB?.isDefault).toBe(false);
+    expect(afterFailedUpdateB?.name).toBe("Escenario Secundario");
   });
 });
