@@ -7,36 +7,25 @@ import type {
   RetirementScenarioParamsDto,
 } from "@/shared/contracts/retirement.contract";
 import {
-  useCreateRetirementScenario,
-  useDeleteRetirementScenario,
   useRetirementDefaults,
   useRetirementEvaluate,
   useRetirementScenarios,
-  useUpdateRetirementScenario,
 } from "@/ui/api/retirement.api";
 import {
   areScenarioParamsEqual,
-  getRetirementErrorMessage,
   scenarioDtoToParams,
   validateScenarioDraft,
 } from "@/ui/features/retirement/retirement.helpers";
+import {
+  type ScenarioDialogMode,
+  pickAlternateScenarioId,
+  pickInitialScenarioA,
+  useRetirementMutations,
+} from "@/ui/features/retirement/useRetirementMutations";
 
-export type ScenarioDialogMode = "create" | "duplicate";
+export type { ScenarioDialogMode };
 
 const EVALUATE_DEBOUNCE_MS = 250;
-
-function pickInitialScenarioA(
-  scenarios: readonly RetirementScenarioDto[],
-): RetirementScenarioDto | null {
-  return scenarios.find((item) => item.isDefault) ?? scenarios[0] ?? null;
-}
-
-function pickAlternateScenarioId(
-  scenarios: readonly RetirementScenarioDto[],
-  excludeId: string | null,
-): string | null {
-  return scenarios.find((item) => item.id !== excludeId)?.id ?? null;
-}
 
 function isDatabaseEmptyForRetirement(
   defaults: GetRetirementDefaultsResponseDto | undefined,
@@ -78,105 +67,6 @@ function useDebouncedScenario(
   }, [value, immediateKey, debounced]);
 
   return debounced;
-}
-
-interface ScenarioMutationsParams {
-  readonly draftA: RetirementScenarioParamsDto | null;
-  readonly selectedScenarioAId: string | null;
-  readonly selectedScenarioBId: string | null;
-  readonly scenarios: readonly RetirementScenarioDto[];
-  readonly defaults: GetRetirementDefaultsResponseDto | undefined;
-  readonly onSelectA: (
-    id: string | null,
-    nextDraft: RetirementScenarioParamsDto,
-  ) => void;
-  readonly onSelectB: (id: string | null) => void;
-  readonly onCloseNameDialog: () => void;
-  readonly onCloseDeleteDialog: () => void;
-  readonly onOpenCreateDialog: () => void;
-}
-
-function useScenarioMutations(params: ScenarioMutationsParams) {
-  const createMutation = useCreateRetirementScenario();
-  const updateMutation = useUpdateRetirementScenario();
-  const deleteMutation = useDeleteRetirementScenario();
-
-  async function saveScenarioA(): Promise<void> {
-    if (params.draftA === null) return;
-    if (params.selectedScenarioAId === null) {
-      params.onOpenCreateDialog();
-      return;
-    }
-    try {
-      const updated = await updateMutation.mutateAsync({
-        id: params.selectedScenarioAId,
-        input: params.draftA,
-      });
-      params.onSelectA(updated.id, scenarioDtoToParams(updated));
-      toast.success("Escenario guardado");
-    } catch (error) {
-      toast.error(
-        getRetirementErrorMessage(error, "No se pudo guardar el escenario."),
-      );
-    }
-  }
-
-  async function submitScenarioName(
-    name: string,
-    mode: ScenarioDialogMode,
-  ): Promise<void> {
-    const base =
-      mode === "duplicate" && params.draftA !== null
-        ? params.draftA
-        : (params.defaults?.suggestedScenario ?? params.draftA);
-    if (base === null) return;
-    try {
-      const created = await createMutation.mutateAsync({
-        ...base,
-        name,
-        isDefault: params.scenarios.length === 0,
-      });
-      params.onSelectA(created.id, scenarioDtoToParams(created));
-      params.onCloseNameDialog();
-      toast.success(`Escenario «${created.name}» creado`);
-    } catch (error) {
-      toast.error(
-        getRetirementErrorMessage(error, "No se pudo crear el escenario."),
-      );
-    }
-  }
-
-  async function confirmDeleteScenarioA(): Promise<void> {
-    if (params.selectedScenarioAId === null) return;
-    const deletedId = params.selectedScenarioAId;
-    try {
-      await deleteMutation.mutateAsync(deletedId);
-      const remaining = params.scenarios.filter((item) => item.id !== deletedId);
-      const nextA = pickInitialScenarioA(remaining);
-      if (nextA !== null) {
-        params.onSelectA(nextA.id, scenarioDtoToParams(nextA));
-      } else if (params.defaults !== undefined) {
-        params.onSelectA(null, params.defaults.suggestedScenario);
-      }
-      if (params.selectedScenarioBId === deletedId) {
-        params.onSelectB(pickAlternateScenarioId(remaining, nextA?.id ?? null));
-      }
-      params.onCloseDeleteDialog();
-      toast.success("Escenario eliminado");
-    } catch (error) {
-      toast.error(
-        getRetirementErrorMessage(error, "No se pudo eliminar el escenario."),
-      );
-    }
-  }
-
-  return {
-    saveScenarioA,
-    submitScenarioName,
-    confirmDeleteScenarioA,
-    isSaving: updateMutation.isPending || createMutation.isPending,
-    isDeleting: deleteMutation.isPending,
-  };
 }
 
 function useHydratedScenarioState(
@@ -230,6 +120,7 @@ function useHydratedScenarioState(
 function buildEvaluateInput(
   debouncedDraftA: RetirementScenarioParamsDto | null,
   scenarioB: RetirementScenarioDto | null,
+  includeStressTest: boolean,
 ): EvaluateRetirementInput | null {
   if (
     debouncedDraftA === null ||
@@ -240,7 +131,7 @@ function buildEvaluateInput(
   return {
     scenarioA: debouncedDraftA,
     scenarioB: scenarioB !== null ? scenarioDtoToParams(scenarioB) : null,
-    includeStressTest: false,
+    includeStressTest,
   };
 }
 
@@ -290,6 +181,7 @@ export function useRetirementController() {
     [scenariosQuery.data],
   );
   const [manualStartDismissed, setManualStartDismissed] = useState(false);
+  const [stressEnabled, setStressEnabled] = useState(false);
   const [nameDialogMode, setNameDialogMode] =
     useState<ScenarioDialogMode | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -313,8 +205,8 @@ export function useRetirementController() {
         null)
       : null;
   const evaluateInput = useMemo(
-    () => buildEvaluateInput(debouncedDraftA, scenarioB),
-    [debouncedDraftA, scenarioB],
+    () => buildEvaluateInput(debouncedDraftA, scenarioB, stressEnabled),
+    [debouncedDraftA, scenarioB, stressEnabled],
   );
   const showEmptyState =
     !manualStartDismissed &&
@@ -333,7 +225,7 @@ export function useRetirementController() {
         scenarioDtoToParams(selectedScenarioA),
       ));
 
-  const mutations = useScenarioMutations({
+  const mutations = useRetirementMutations({
     draftA: state.draftA,
     selectedScenarioAId: state.selectedScenarioAId,
     selectedScenarioBId: state.selectedScenarioBId,
@@ -355,6 +247,15 @@ export function useRetirementController() {
     refetchDefaults: () => defaultsQuery.refetch(),
   });
 
+  const requestStressTest = () => setStressEnabled(true);
+  const recalculateStressTest = () => {
+    if (!stressEnabled) {
+      setStressEnabled(true);
+      return;
+    }
+    void evaluateQuery.refetch();
+  };
+
   return {
     defaultsQuery,
     scenariosQuery,
@@ -366,6 +267,7 @@ export function useRetirementController() {
     selectedScenarioBId: state.selectedScenarioBId,
     draftA: state.draftA,
     compareEnabled: state.compareEnabled,
+    stressEnabled,
     validationErrors,
     isDraftValid:
       state.draftA !== null && Object.keys(validationErrors).length === 0,
@@ -377,6 +279,8 @@ export function useRetirementController() {
     setDeleteDialogOpen,
     startManualSimulation: () => setManualStartDismissed(true),
     selectScenarioB: state.setSelectedScenarioBId,
+    requestStressTest,
+    recalculateStressTest,
     ...handlers,
     ...mutations,
   };

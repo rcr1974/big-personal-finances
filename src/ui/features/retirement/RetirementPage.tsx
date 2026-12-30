@@ -1,29 +1,18 @@
 import { BookOpen, Compass, Printer } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
-import type {
-  GetRetirementDefaultsResponseDto,
-  RetirementScenarioParamsDto,
-} from "@/shared/contracts/retirement.contract";
-import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
+import { formatCentsToEur } from "@/shared/formatters";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { CoreParametersCard } from "@/ui/features/retirement/CoreParametersCard";
-import { PreloadedSnapshotCard } from "@/ui/features/retirement/PreloadedSnapshotCard";
-import {
-  DeferredLeftAccordions,
-  DeferredRightAccordions,
-} from "@/ui/features/retirement/RetirementDeferredSections";
 import { RetirementDiagnosticCard } from "@/ui/features/retirement/RetirementDiagnosticCard";
 import { RetirementKpiRow } from "@/ui/features/retirement/RetirementKpiRow";
-import { RetirementScenarioBar } from "@/ui/features/retirement/RetirementScenarioBar";
 import { RetirementTrajectoryChart } from "@/ui/features/retirement/RetirementTrajectoryChart";
-import { ScenarioNameDialog } from "@/ui/features/retirement/ScenarioNameDialog";
+import { RetirementWorkspace } from "@/ui/features/retirement/RetirementWorkspace";
+import { RetirementHelpDrawer } from "@/ui/features/retirement/help/RetirementHelpDrawer";
 import { getRetirementErrorMessage } from "@/ui/features/retirement/retirement.helpers";
 import { useRetirementController } from "@/ui/features/retirement/useRetirementController";
-
-type RetirementController = ReturnType<typeof useRetirementController>;
 
 function RetirementPageHeader({
   onOpenHelp,
@@ -90,130 +79,10 @@ function RetirementLoadingState() {
   );
 }
 
-function RetirementWorkspace({
-  ctrl,
-  draftA,
-  defaults,
-  onNotifyS74,
-}: {
-  readonly ctrl: RetirementController;
-  readonly draftA: RetirementScenarioParamsDto;
-  readonly defaults: GetRetirementDefaultsResponseDto;
-  readonly onNotifyS74: () => void;
-}) {
-  const evaluation = ctrl.evaluateQuery.data;
-  const evaluateErrorMessage = ctrl.evaluateQuery.isError
-    ? getRetirementErrorMessage(
-        ctrl.evaluateQuery.error,
-        "No se pudo evaluar la proyección de jubilación.",
-      )
-    : null;
-
-  return (
-    <>
-      <RetirementScenarioBar
-        scenarios={ctrl.scenarios}
-        selectedScenarioAId={ctrl.selectedScenarioAId}
-        selectedScenarioBId={ctrl.selectedScenarioBId}
-        compareEnabled={ctrl.compareEnabled}
-        isDirty={ctrl.isDirty}
-        isDraftValid={ctrl.isDraftValid}
-        isSaving={ctrl.isSaving}
-        onSelectScenarioA={ctrl.selectScenarioA}
-        onSelectScenarioB={ctrl.selectScenarioB}
-        onToggleCompare={ctrl.toggleCompare}
-        onSave={() => void ctrl.saveScenarioA()}
-        onCreateNew={() => ctrl.setNameDialogMode("create")}
-        onDuplicate={() => ctrl.setNameDialogMode("duplicate")}
-        onDelete={() => ctrl.setDeleteDialogOpen(true)}
-      />
-
-      {evaluateErrorMessage !== null && (
-        <InlineBanner
-          variant="error"
-          title="No se pudo calcular la proyección"
-          message={evaluateErrorMessage}
-          onRetry={() => void ctrl.evaluateQuery.refetch()}
-        />
-      )}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
-          <PreloadedSnapshotCard
-            defaults={defaults}
-            overrideInitialCapitalCents={draftA.initialLiquidCapitalCents}
-            isReloading={ctrl.defaultsQuery.isFetching}
-            onChangeInitialCapital={(cents) =>
-              ctrl.updateDraftA({ initialLiquidCapitalCents: cents })
-            }
-            onReload={() => void ctrl.reloadFromDefaults()}
-          />
-          <CoreParametersCard
-            draft={draftA}
-            defaults={defaults}
-            errors={ctrl.validationErrors}
-            onUpdateDraft={ctrl.updateDraftA}
-            onOpenPensionConverter={onNotifyS74}
-          />
-          <DeferredLeftAccordions
-            draft={draftA}
-            onNotifyDeferred={onNotifyS74}
-          />
-        </div>
-
-        <div className="space-y-6 lg:col-span-7">
-          <RetirementDiagnosticCard
-            projection={evaluation?.projectionA ?? null}
-            isLoading={ctrl.evaluateQuery.isLoading}
-          />
-          <RetirementKpiRow
-            draft={draftA}
-            projection={evaluation?.projectionA ?? null}
-            comparisonDelta={evaluation?.comparisonDelta ?? null}
-            isLoading={ctrl.evaluateQuery.isLoading}
-          />
-          <RetirementTrajectoryChart
-            draftA={draftA}
-            scenarioAName={ctrl.selectedScenarioA?.name ?? draftA.name}
-            scenarioBName={ctrl.selectedScenarioB?.name ?? null}
-            projectionA={evaluation?.projectionA ?? null}
-            projectionB={evaluation?.projectionB ?? null}
-            isLoading={ctrl.evaluateQuery.isLoading}
-            error={evaluateErrorMessage}
-            onRetry={() => void ctrl.evaluateQuery.refetch()}
-          />
-          <DeferredRightAccordions
-            draft={draftA}
-            onNotifyDeferred={onNotifyS74}
-          />
-        </div>
-      </div>
-
-      <ScenarioNameDialog
-        mode={ctrl.nameDialogMode}
-        defaultName={`${draftA.name} (copia)`}
-        isSubmitting={ctrl.isSaving}
-        onOpenChange={(open) => {
-          if (!open) ctrl.setNameDialogMode(null);
-        }}
-        onSubmit={ctrl.submitScenarioName}
-      />
-      <ConfirmDialog
-        open={ctrl.deleteDialogOpen}
-        onOpenChange={ctrl.setDeleteDialogOpen}
-        title="¿Eliminar escenario?"
-        description={`Se eliminará definitivamente «${ctrl.selectedScenarioA?.name ?? ""}».`}
-        confirmLabel="Eliminar"
-        variant="destructive"
-        isLoading={ctrl.isDeleting}
-        onConfirm={ctrl.confirmDeleteScenarioA}
-      />
-    </>
-  );
-}
-
 export function RetirementPage() {
   const ctrl = useRetirementController();
+  const [helpDrawerOpen, setHelpDrawerOpen] = useState(false);
+
   const isInitialLoading =
     ctrl.defaultsQuery.isLoading || ctrl.scenariosQuery.isLoading;
   const initialError = ctrl.defaultsQuery.isError
@@ -222,19 +91,23 @@ export function RetirementPage() {
       ? ctrl.scenariosQuery.error
       : null;
 
-  const notifyS74 = () =>
-    toast.info(
-      "Los eventos puente, ajustes avanzados, estrés Monte Carlo y guía interactiva se habilitarán en la sesión S74.",
-    );
   const notifyS75 = () =>
     toast.info(
       "La vista imprimible A4 (/retirement/print) se habilitará en la sesión S75.",
     );
 
+  function handleApplyPensionNetCents(cents: number) {
+    ctrl.updateDraftA({ publicPensionMonthlyNetCents: cents });
+    toast.success(
+      `Pensión neta de ${formatCentsToEur(cents)}/mes aplicada al escenario.`,
+    );
+    setHelpDrawerOpen(false);
+  }
+
   return (
     <div className="space-y-6">
       <RetirementPageHeader
-        onOpenHelp={notifyS74}
+        onOpenHelp={() => setHelpDrawerOpen(true)}
         onOpenPrint={notifyS75}
       />
 
@@ -268,9 +141,16 @@ export function RetirementPage() {
           ctrl={ctrl}
           draftA={ctrl.draftA}
           defaults={ctrl.defaultsQuery.data}
-          onNotifyS74={notifyS74}
+          onOpenHelp={() => setHelpDrawerOpen(true)}
         />
       ) : null}
+
+      <RetirementHelpDrawer
+        open={helpDrawerOpen}
+        onOpenChange={setHelpDrawerOpen}
+        withdrawalTaxRateBps={ctrl.draftA?.withdrawalTaxRateBps ?? 1900}
+        onApplyPensionNetCents={handleApplyPensionNetCents}
+      />
     </div>
   );
 }

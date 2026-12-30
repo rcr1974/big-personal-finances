@@ -1,8 +1,10 @@
 import type {
+  ConvertRetirementPensionResponseDto,
   EvaluateRetirementResponseDto,
   GetRetirementDefaultsResponseDto,
   RetirementAnnualPointDto,
   RetirementScenarioDto,
+  RetirementStressResultDto,
 } from "@/shared/contracts/retirement.contract";
 
 export const SCENARIO_A_ID = "11111111-1111-4111-8111-111111111111";
@@ -328,3 +330,81 @@ export const DEPLETED_EVALUATE_RESPONSE: EvaluateRetirementResponseDto = {
     annualSeries: makeAnnualSeries(0),
   },
 };
+
+export const SAMPLE_STRESS_RESULT: RetirementStressResultDto = {
+  seed: 20260419,
+  iterations: 1500,
+  annualVolatilityBps: 980,
+  survivalProbabilityBps: 6240,
+  p10FinalCapitalCents: 0,
+  p50FinalCapitalCents: 3_840_000,
+  p90FinalCapitalCents: 24_500_000,
+  p10DepletionAge: 79,
+  fanSeries: [
+    {
+      age: 45,
+      p10Cents: 18_540_000,
+      p25Cents: 18_540_000,
+      p50Cents: 18_540_000,
+      p75Cents: 18_540_000,
+      p90Cents: 18_540_000,
+    },
+    {
+      age: 58,
+      p10Cents: 32_000_000,
+      p25Cents: 38_000_000,
+      p50Cents: 43_000_000,
+      p75Cents: 49_500_000,
+      p90Cents: 56_000_000,
+    },
+    {
+      age: 65,
+      p10Cents: 16_000_000,
+      p25Cents: 23_000_000,
+      p50Cents: 29_500_000,
+      p75Cents: 37_000_000,
+      p90Cents: 45_000_000,
+    },
+    {
+      age: 79,
+      p10Cents: 0,
+      p25Cents: 9_000_000,
+      p50Cents: 17_200_000,
+      p75Cents: 26_500_000,
+      p90Cents: 36_000_000,
+    },
+    {
+      age: 92,
+      p10Cents: 0,
+      p25Cents: 0,
+      p50Cents: 3_840_000,
+      p75Cents: 14_200_000,
+      p90Cents: 24_500_000,
+    },
+  ],
+};
+
+export const SAMPLE_EVALUATE_WITH_STRESS_RESPONSE: EvaluateRetirementResponseDto =
+  {
+    ...SAMPLE_EVALUATE_RESPONSE,
+    projectionA: {
+      ...SAMPLE_EVALUATE_RESPONSE.projectionA,
+      diagnostic: {
+        ...SAMPLE_EVALUATE_RESPONSE.projectionA.diagnostic,
+        withdrawalAndStress: {
+          ...SAMPLE_EVALUATE_RESPONSE.projectionA.diagnostic
+            .withdrawalAndStress,
+          survivalProbabilityBps: 6240,
+          stressStatus: "moderate",
+        },
+      },
+      stressTest: SAMPLE_STRESS_RESULT,
+    },
+  };
+
+export const SAMPLE_PENSION_CONVERSION_RESPONSE: ConvertRetirementPensionResponseDto =
+  {
+    grossAnnualCents: 2_730_000,
+    netAnnualCents: 2_347_800,
+    netMonthly12PaymentsCents: 195_650,
+  };
