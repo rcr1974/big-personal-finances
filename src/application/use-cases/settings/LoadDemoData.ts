@@ -12,6 +12,8 @@ import type {
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
+  MarketFundMonthlyQuoteRepository,
+  MarketFundSheetRepository,
   MonthlyFlowRepository,
   RetirementScenarioRepository,
   StressTestAssumptionRepository,
@@ -110,6 +112,14 @@ export interface LoadDemoDataRepositories {
     RetirementScenarioRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly marketFundSheets: Pick<
+    MarketFundSheetRepository,
+    "deleteAllByUser"
+  >;
+  readonly marketFundMonthlyQuotes: Pick<
+    MarketFundMonthlyQuoteRepository,
+    "deleteAllByUser"
+  >;
 }
 
 async function replaceAllDemoTables(
@@ -117,7 +127,9 @@ async function replaceAllDemoTables(
   userId: string,
   demo: DemoDataSet,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (21 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (23 tablas de datos)
+  await repos.marketFundMonthlyQuotes.deleteAllByUser(userId);
+  await repos.marketFundSheets.deleteAllByUser(userId);
   await repos.retirementScenarios.deleteAllByUser(userId);
   await repos.stressTestCustomCrises.deleteAllByUser(userId);
   await repos.stressTestAssumptions.deleteAllByUser(userId);
@@ -232,6 +244,8 @@ export class LoadDemoDataUseCase {
         stressTestCustomCrises: demo.stressTestCustomCrises.length,
         catalogOptions: demo.catalogOptions.length,
         retirementScenarios: demo.retirementScenarios.length,
+        marketFundSheets: 0,
+        marketFundMonthlyQuotes: 0,
       },
     });
   }

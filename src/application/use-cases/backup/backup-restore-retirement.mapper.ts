@@ -12,7 +12,11 @@ export function mapRetirementBackupEntities(
   backup: BackupFileDto,
   userId: string,
 ): RestoredRetirementEntities {
-  if (backup.schemaVersion !== 9 && backup.schemaVersion !== 10) {
+  if (
+    backup.schemaVersion !== 9 &&
+    backup.schemaVersion !== 10 &&
+    backup.schemaVersion !== 11
+  ) {
     return {
       retirementScenarios: [],
     };

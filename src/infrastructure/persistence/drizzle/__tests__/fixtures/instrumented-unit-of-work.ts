@@ -132,6 +132,16 @@ export function createInstrumentedUnitOfWork(
         raw.retirementScenarios,
         options,
       ),
+      marketFundSheets: wrapBulkRepo(
+        "marketFundSheets",
+        raw.marketFundSheets,
+        options,
+      ),
+      marketFundMonthlyQuotes: wrapBulkRepo(
+        "marketFundMonthlyQuotes",
+        raw.marketFundMonthlyQuotes,
+        options,
+      ),
     };
   });
 }

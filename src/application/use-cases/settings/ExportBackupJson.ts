@@ -16,6 +16,8 @@ import type {
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
+  MarketFundMonthlyQuoteRepository,
+  MarketFundSheetRepository,
   MonthlyFlowRepository,
   RetirementScenarioRepository,
   StressTestAssumptionRepository,
@@ -29,8 +31,8 @@ import type {
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
-  BackupFileV10Schema,
-  type BackupFileV10Dto,
+  BackupFileV11Schema,
+  type BackupFileV11Dto,
 } from "@/shared/contracts/backup.contract";
 import { ensureCatalogOptionsSeeded } from "./catalog-options.helpers";
 
@@ -84,6 +86,11 @@ export interface ExportBackupRepositories {
     "findAll" | "insertMany"
   >;
   readonly retirementScenarios: Pick<RetirementScenarioRepository, "findAll">;
+  readonly marketFundSheets: Pick<MarketFundSheetRepository, "findAll">;
+  readonly marketFundMonthlyQuotes: Pick<
+    MarketFundMonthlyQuoteRepository,
+    "findAll"
+  >;
 }
 
 function stripUserId<T extends { readonly userId: string }>(
@@ -107,7 +114,7 @@ export class ExportBackupJsonUseCase {
     this.appVersion = appVersion;
   }
 
-  async execute(userId: string): Promise<BackupFileV10Dto> {
+  async execute(userId: string): Promise<BackupFileV11Dto> {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
@@ -139,6 +146,8 @@ export class ExportBackupJsonUseCase {
         stressTestAssumptions,
         stressTestCustomCrises,
         retirementScenarios,
+        marketFundSheets,
+        marketFundMonthlyQuotes,
       ] = await Promise.all([
         repos.settings.findByUserId(userId),
         repos.accounts.findAll(userId, { includeArchived: true }),
@@ -161,6 +170,8 @@ export class ExportBackupJsonUseCase {
         repos.stressTestAssumptions.findAll(userId),
         repos.stressTestCustomCrises.findAll(userId),
         repos.retirementScenarios.findAll(userId),
+        repos.marketFundSheets.findAll(userId),
+        repos.marketFundMonthlyQuotes.findAll(userId),
       ]);
 
       const baseSettings =
@@ -174,8 +185,8 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV10Schema.parse({
-        schemaVersion: 10,
+      return BackupFileV11Schema.parse({
+        schemaVersion: 11,
         exportedAt: nowIso,
         appVersion: this.appVersion,
         data: {
@@ -219,6 +230,8 @@ export class ExportBackupJsonUseCase {
               events: events.map((event) => ({ ...event })),
             }),
           ),
+          marketFundSheets: stripUserId(marketFundSheets),
+          marketFundMonthlyQuotes: stripUserId(marketFundMonthlyQuotes),
         },
       });
     });

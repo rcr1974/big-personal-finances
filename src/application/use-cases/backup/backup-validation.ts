@@ -27,7 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9 o 10).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 o 11).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
@@ -54,6 +54,8 @@ const ZERO_DATA_COUNTS: DataCountsDto = {
   stressTestCustomCrises: 0,
   catalogOptions: 0,
   retirementScenarios: 0,
+  marketFundSheets: 0,
+  marketFundMonthlyQuotes: 0,
 };
 
 type BackupFileV6PlusDto = Exclude<
@@ -89,9 +91,18 @@ function extractV6PlusCounts(
     return catalogCounts;
   }
 
-  return {
+  const retirementCounts: Partial<DataCountsDto> = {
     ...catalogCounts,
     retirementScenarios: backup.data.retirementScenarios.length,
+  };
+  if (backup.schemaVersion === 9 || backup.schemaVersion === 10) {
+    return retirementCounts;
+  }
+
+  return {
+    ...retirementCounts,
+    marketFundSheets: backup.data.marketFundSheets.length,
+    marketFundMonthlyQuotes: backup.data.marketFundMonthlyQuotes.length,
   };
 }
 

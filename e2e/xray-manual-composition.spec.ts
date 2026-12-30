@@ -334,7 +334,7 @@ async function verifyBackupV10RoundTrip(
     };
   };
 
-  expect(backupJson.schemaVersion).toBe(10);
+  expect(backupJson.schemaVersion).toBe(11);
   const ucitsSnapshot = backupJson.data.instrumentXraySnapshots.find(
     (snap) => snap.scope === "vehicle" && snap.vehicleId === ucitsVehicleId,
   );

@@ -105,6 +105,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -128,6 +130,8 @@ export const VALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [],
 };
@@ -158,6 +162,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -181,6 +187,8 @@ export const VALID_V1_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [],
 };
@@ -211,6 +219,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -234,6 +244,8 @@ export const VALID_V2_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [],
 };
@@ -264,6 +276,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -287,6 +301,8 @@ export const VALID_V3_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [],
 };
@@ -318,6 +334,8 @@ export const INVALID_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [
     "monthlyFlows[0]: accountId no existe en data.accounts",
@@ -349,6 +367,8 @@ export const IMPORT_RESPONSE: ImportBackupResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
 };
 
@@ -376,6 +396,8 @@ export const DEMO_RESPONSE: LoadDemoDataResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
 };
 

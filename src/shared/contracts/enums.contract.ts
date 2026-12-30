@@ -373,3 +373,13 @@ export const RetirementStressStatusSchema = z.enum([
 export type RetirementStressStatus = z.infer<
   typeof RetirementStressStatusSchema
 >;
+
+export const MarketFundSheetSyncStatusSchema = z.enum([
+  "idle",
+  "syncing",
+  "ready",
+  "error",
+]);
+export type MarketFundSheetSyncStatus = z.infer<
+  typeof MarketFundSheetSyncStatusSchema
+>;

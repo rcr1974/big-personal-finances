@@ -330,7 +330,7 @@ test.describe("Escenario E2E 6 — Yahoo Finance bajo demanda, ISIN vs. Ticker, 
       };
     };
 
-    expect(parsedBackup.schemaVersion).toBe(10);
+    expect(parsedBackup.schemaVersion).toBe(11);
     expect(
       parsedBackup.data.vehicles.some((v) => v.yahooTicker === "VWCE.DE"),
     ).toBe(true);
