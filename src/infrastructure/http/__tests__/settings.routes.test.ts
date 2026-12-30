@@ -202,8 +202,8 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       stressTestCustomCrises: 1,
       catalogOptions: 9,
       retirementScenarios: 2,
-      marketFundSheets: 0,
-      marketFundMonthlyQuotes: 0,
+      marketFundSheets: 3,
+      marketFundMonthlyQuotes: 132,
     });
 
     // 4. GET /api/backup/export devuelve BackupFileV11Schema (schemaVersion: 11) y actualiza lastBackupAt

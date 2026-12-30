@@ -7,6 +7,10 @@ export {
   type ApplyYahooMonthlyBatchRepositories,
 } from "./ApplyYahooMonthlyBatch";
 export {
+  GetMarketFundSheetUseCase,
+  type GetMarketFundSheetDeps,
+} from "./GetMarketFundSheet";
+export {
   PreviewWatchlistYahooProfileUseCase,
   type PreviewWatchlistYahooProfileDeps,
 } from "./PreviewWatchlistYahooProfile";
@@ -22,3 +26,8 @@ export {
   SearchYahooSymbolsUseCase,
   type SearchYahooSymbolsDeps,
 } from "./SearchYahooSymbols";
+export {
+  SyncMarketFundSheetUseCase,
+  type SyncMarketFundSheetDeps,
+  type SyncMarketFundSheetRepositories,
+} from "./SyncMarketFundSheet";

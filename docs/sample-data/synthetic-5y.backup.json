@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "exportedAt": "2026-12-30T12:00:00.000Z",
   "appVersion": "1.0.0",
   "data": {
@@ -23410,6 +23410,2902 @@
           }
         ],
         "createdAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      }
+    ],
+    "marketFundSheets": [
+      {
+        "id": "55be2d44-ab99-483b-b11d-919890479d4d",
+        "yahooTicker": "IWDA.AS",
+        "shortName": "iShares Core MSCI World UCITS ETF",
+        "currency": "EUR",
+        "exchangeName": "AMS",
+        "legalType": "Exchange Traded Fund",
+        "fundInceptionDate": "2009-09-25",
+        "assetManager": "iShares",
+        "category": "Renta Variable Global Desarrollada",
+        "terBps": 20,
+        "categoryTerBps": 85,
+        "aumMillions": 84200,
+        "aumCurrency": "EUR",
+        "dividendYieldBps": null,
+        "annualHoldingsTurnoverBps": 420,
+        "managerName": "BlackRock Asset Management Ireland",
+        "managerStartDate": "2009-09-25",
+        "description": "ETF UCITS de acumulación que replica el índice MSCI World en países desarrollados.",
+        "morningstarOverallRating": 5,
+        "morningstarReturnRating": 4,
+        "morningstarRiskRating": 3,
+        "lastPriceText": "126.69",
+        "lastPriceDate": "2026-12-30",
+        "fiftyTwoWeekLowText": "84.1",
+        "fiftyTwoWeekHighText": "105.4",
+        "fiftyDayAvgText": "100.2",
+        "twoHundredDayAvgText": "95.3",
+        "averageVolume": 310000,
+        "trailingReturns": {
+          "fund": {
+            "ytdBps": 1480,
+            "oneMonthBps": 195,
+            "threeMonthBps": 520,
+            "oneYearBps": 1920,
+            "threeYearBps": 1180,
+            "fiveYearBps": 1090,
+            "tenYearBps": 1140,
+            "lastBullMktBps": 2210,
+            "lastBearMktBps": -1290
+          },
+          "category": {
+            "ytdBps": 1180,
+            "oneMonthBps": 170,
+            "threeMonthBps": 460,
+            "oneYearBps": 1590,
+            "threeYearBps": 940,
+            "fiveYearBps": 880,
+            "tenYearBps": 910,
+            "lastBullMktBps": 1950,
+            "lastBearMktBps": -1510
+          },
+          "rankInCategory": {
+            "ytd": 16,
+            "oneMonth": 22,
+            "threeMonth": 19,
+            "oneYear": 14,
+            "threeYear": 11,
+            "fiveYear": 9,
+            "tenYear": 10
+          }
+        },
+        "performanceOverview": {
+          "numYearsUp": 13,
+          "numYearsDown": 3,
+          "bestOneYrBps": 3120,
+          "worstOneYrBps": -1280,
+          "bestThreeYrBps": 1680,
+          "worstThreeYrBps": 540
+        },
+        "riskStats": [
+          {
+            "period": "3y",
+            "alphaBps": 185,
+            "categoryAlphaBps": -15,
+            "betaHundredths": 100,
+            "categoryBetaHundredths": 95,
+            "rSquaredBps": 9920,
+            "categoryRSquaredBps": 9200,
+            "stdDevBps": 1320,
+            "categoryStdDevBps": 1390,
+            "sharpeHundredths": 86,
+            "categorySharpeHundredths": 65,
+            "treynorHundredths": 1150,
+            "categoryTreynorHundredths": 940,
+            "meanAnnualReturnBps": 1180,
+            "categoryMeanAnnualReturnBps": 940
+          },
+          {
+            "period": "5y",
+            "alphaBps": 160,
+            "categoryAlphaBps": -25,
+            "betaHundredths": 99,
+            "categoryBetaHundredths": 96,
+            "rSquaredBps": 9880,
+            "categoryRSquaredBps": 9120,
+            "stdDevBps": 1410,
+            "categoryStdDevBps": 1490,
+            "sharpeHundredths": 75,
+            "categorySharpeHundredths": 58,
+            "treynorHundredths": 1040,
+            "categoryTreynorHundredths": 870,
+            "meanAnnualReturnBps": 1090,
+            "categoryMeanAnnualReturnBps": 880
+          }
+        ],
+        "equityMetrics": {
+          "medianMarketCapMillions": 95600,
+          "categoryMedianMarketCapMillions": 78000,
+          "peHundredths": 2230,
+          "categoryPeHundredths": 2050,
+          "pbHundredths": 345,
+          "categoryPbHundredths": 300,
+          "psHundredths": 252,
+          "categoryPsHundredths": 215,
+          "pcfHundredths": 1580,
+          "categoryPcfHundredths": 1420,
+          "earningsGrowth3yBps": 1210,
+          "categoryEarningsGrowth3yBps": 990
+        },
+        "bondMetrics": null,
+        "quarterlyReturns": [
+          {
+            "year": 2025,
+            "q1Bps": 135,
+            "q2Bps": 480,
+            "q3Bps": 305,
+            "q4Bps": 425
+          },
+          {
+            "year": 2024,
+            "q1Bps": 820,
+            "q2Bps": 315,
+            "q3Bps": 250,
+            "q4Bps": 465
+          }
+        ],
+        "syncStatus": "ready",
+        "syncError": null,
+        "fetchedAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5fc30817-ce94-4e40-b309-0e7f8268047a",
+        "yahooTicker": "VWCE.DE",
+        "shortName": "Vanguard FTSE All-World UCITS ETF",
+        "currency": "EUR",
+        "exchangeName": "GER",
+        "legalType": "Exchange Traded Fund",
+        "fundInceptionDate": "2019-07-23",
+        "assetManager": "Vanguard",
+        "category": "Renta Variable Global",
+        "terBps": 22,
+        "categoryTerBps": 85,
+        "aumMillions": 29450,
+        "aumCurrency": "EUR",
+        "dividendYieldBps": 165,
+        "annualHoldingsTurnoverBps": 450,
+        "managerName": "Vanguard Equity Index Group",
+        "managerStartDate": "2019-07-23",
+        "description": "ETF UCITS de réplica física que sigue el índice FTSE All-World cubriendo desarrollados y emergentes.",
+        "morningstarOverallRating": 5,
+        "morningstarReturnRating": 4,
+        "morningstarRiskRating": 3,
+        "lastPriceText": "169.84",
+        "lastPriceDate": "2026-12-30",
+        "fiftyTwoWeekLowText": "104.2",
+        "fiftyTwoWeekHighText": "135.8",
+        "fiftyDayAvgText": "129.1",
+        "twoHundredDayAvgText": "121.55",
+        "averageVolume": 245000,
+        "trailingReturns": {
+          "fund": {
+            "ytdBps": 1420,
+            "oneMonthBps": 215,
+            "threeMonthBps": 540,
+            "oneYearBps": 1890,
+            "threeYearBps": 1120,
+            "fiveYearBps": 1050,
+            "tenYearBps": null,
+            "lastBullMktBps": 2150,
+            "lastBearMktBps": -1320
+          },
+          "category": {
+            "ytdBps": 1180,
+            "oneMonthBps": 190,
+            "threeMonthBps": 480,
+            "oneYearBps": 1590,
+            "threeYearBps": 940,
+            "fiveYearBps": 880,
+            "tenYearBps": 820,
+            "lastBullMktBps": 1950,
+            "lastBearMktBps": -1510
+          },
+          "rankInCategory": {
+            "ytd": 18,
+            "oneMonth": 25,
+            "threeMonth": 22,
+            "oneYear": 15,
+            "threeYear": 12,
+            "fiveYear": 10,
+            "tenYear": null
+          }
+        },
+        "performanceOverview": {
+          "numYearsUp": 6,
+          "numYearsDown": 1,
+          "bestOneYrBps": 2790,
+          "worstOneYrBps": -1301,
+          "bestThreeYrBps": 1520,
+          "worstThreeYrBps": 610
+        },
+        "riskStats": [
+          {
+            "period": "3y",
+            "alphaBps": 170,
+            "categoryAlphaBps": -15,
+            "betaHundredths": 100,
+            "categoryBetaHundredths": 95,
+            "rSquaredBps": 9910,
+            "categoryRSquaredBps": 9200,
+            "stdDevBps": 1310,
+            "categoryStdDevBps": 1390,
+            "sharpeHundredths": 84,
+            "categorySharpeHundredths": 65,
+            "treynorHundredths": 1120,
+            "categoryTreynorHundredths": 940,
+            "meanAnnualReturnBps": 1120,
+            "categoryMeanAnnualReturnBps": 940
+          }
+        ],
+        "equityMetrics": {
+          "medianMarketCapMillions": 92400,
+          "categoryMedianMarketCapMillions": 78000,
+          "peHundredths": 2145,
+          "categoryPeHundredths": 2010,
+          "pbHundredths": 320,
+          "categoryPbHundredths": 295,
+          "psHundredths": 240,
+          "categoryPsHundredths": 210,
+          "pcfHundredths": 1520,
+          "categoryPcfHundredths": 1410,
+          "earningsGrowth3yBps": 1180,
+          "categoryEarningsGrowth3yBps": 990
+        },
+        "bondMetrics": null,
+        "quarterlyReturns": [
+          {
+            "year": 2025,
+            "q1Bps": 120,
+            "q2Bps": 490,
+            "q3Bps": 310,
+            "q4Bps": 410
+          }
+        ],
+        "syncStatus": "ready",
+        "syncError": null,
+        "fetchedAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0ee3dea7-a751-4e80-91d9-ce03839afb6a",
+        "yahooTicker": "0P00000W30.F",
+        "shortName": "Vanguard Global Bond Index EUR Hedged Acc",
+        "currency": "EUR",
+        "exchangeName": "FRA",
+        "legalType": "Open Ended Investment Company",
+        "fundInceptionDate": "2008-03-31",
+        "assetManager": "Vanguard",
+        "category": "Renta Fija Global EUR Cubierta",
+        "terBps": 15,
+        "categoryTerBps": 68,
+        "aumMillions": 21400,
+        "aumCurrency": "EUR",
+        "dividendYieldBps": null,
+        "annualHoldingsTurnoverBps": 3600,
+        "managerName": "Vanguard Fixed Income Group",
+        "managerStartDate": "2016-06-01",
+        "description": "Fondo indexado UCITS de renta fija global con grado de inversión y cobertura de divisa a EUR.",
+        "morningstarOverallRating": null,
+        "morningstarReturnRating": null,
+        "morningstarRiskRating": null,
+        "lastPriceText": "107.02",
+        "lastPriceDate": "2026-12-30",
+        "fiftyTwoWeekLowText": "95.8",
+        "fiftyTwoWeekHighText": "103.1",
+        "fiftyDayAvgText": "100.4",
+        "twoHundredDayAvgText": "99.2",
+        "averageVolume": null,
+        "trailingReturns": {
+          "fund": {
+            "ytdBps": 345,
+            "oneMonthBps": 42,
+            "threeMonthBps": 115,
+            "oneYearBps": 410,
+            "threeYearBps": 285,
+            "fiveYearBps": 120,
+            "tenYearBps": 165,
+            "lastBullMktBps": 590,
+            "lastBearMktBps": -480
+          },
+          "category": {
+            "ytdBps": 310,
+            "oneMonthBps": 35,
+            "threeMonthBps": 98,
+            "oneYearBps": 365,
+            "threeYearBps": 240,
+            "fiveYearBps": 95,
+            "tenYearBps": 140,
+            "lastBullMktBps": 540,
+            "lastBearMktBps": -520
+          },
+          "rankInCategory": {
+            "ytd": 28,
+            "oneMonth": 32,
+            "threeMonth": 24,
+            "oneYear": 22,
+            "threeYear": 19,
+            "fiveYear": 26,
+            "tenYear": 21
+          }
+        },
+        "performanceOverview": {
+          "numYearsUp": 11,
+          "numYearsDown": 4,
+          "bestOneYrBps": 740,
+          "worstOneYrBps": -1310,
+          "bestThreeYrBps": 410,
+          "worstThreeYrBps": -315
+        },
+        "riskStats": [
+          {
+            "period": "3y",
+            "alphaBps": 45,
+            "categoryAlphaBps": 10,
+            "betaHundredths": 98,
+            "categoryBetaHundredths": 96,
+            "rSquaredBps": 9640,
+            "categoryRSquaredBps": 9120,
+            "stdDevBps": 540,
+            "categoryStdDevBps": 590,
+            "sharpeHundredths": 48,
+            "categorySharpeHundredths": 35,
+            "treynorHundredths": 265,
+            "categoryTreynorHundredths": 215,
+            "meanAnnualReturnBps": 285,
+            "categoryMeanAnnualReturnBps": 240
+          }
+        ],
+        "equityMetrics": null,
+        "bondMetrics": {
+          "ratings": {
+            "aaaBps": 4500,
+            "aaBps": 2500,
+            "aBps": 2000,
+            "bbbBps": 1000,
+            "bbBps": 0,
+            "bBps": 0,
+            "belowBBps": 0,
+            "usGovernmentBps": 0,
+            "otherBps": 0
+          },
+          "effectiveDurationHundredths": 645,
+          "effectiveMaturityHundredths": 810,
+          "creditQuality": "AA"
+        },
+        "quarterlyReturns": [
+          {
+            "year": 2025,
+            "q1Bps": 85,
+            "q2Bps": 92,
+            "q3Bps": 74,
+            "q4Bps": 94
+          }
+        ],
+        "syncStatus": "ready",
+        "syncError": null,
+        "fetchedAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "720bf4a7-bc57-4588-b502-87f367bfd88a",
+        "yahooTicker": "0P00000RQC.F",
+        "shortName": "Vanguard Global Stock Index Inv EUR Acc",
+        "currency": "EUR",
+        "exchangeName": "FRA",
+        "legalType": "Open Ended Investment Company",
+        "fundInceptionDate": "2008-06-20",
+        "assetManager": "Vanguard",
+        "category": "Renta Variable Global",
+        "terBps": 18,
+        "categoryTerBps": null,
+        "aumMillions": 18900,
+        "aumCurrency": "EUR",
+        "dividendYieldBps": null,
+        "annualHoldingsTurnoverBps": null,
+        "managerName": null,
+        "managerStartDate": null,
+        "description": "Fondo UCITS indexado de renta variable global en euros con cobertura parcial en Yahoo Finance.",
+        "morningstarOverallRating": null,
+        "morningstarReturnRating": null,
+        "morningstarRiskRating": null,
+        "lastPriceText": "58.76",
+        "lastPriceDate": "2026-12-30",
+        "fiftyTwoWeekLowText": null,
+        "fiftyTwoWeekHighText": null,
+        "fiftyDayAvgText": null,
+        "twoHundredDayAvgText": null,
+        "averageVolume": null,
+        "trailingReturns": {
+          "fund": {
+            "ytdBps": 1380,
+            "oneMonthBps": null,
+            "threeMonthBps": null,
+            "oneYearBps": 1810,
+            "threeYearBps": 1090,
+            "fiveYearBps": null,
+            "tenYearBps": null,
+            "lastBullMktBps": null,
+            "lastBearMktBps": null
+          },
+          "category": {
+            "ytdBps": null,
+            "oneMonthBps": null,
+            "threeMonthBps": null,
+            "oneYearBps": null,
+            "threeYearBps": null,
+            "fiveYearBps": null,
+            "tenYearBps": null,
+            "lastBullMktBps": null,
+            "lastBearMktBps": null
+          },
+          "rankInCategory": {
+            "ytd": null,
+            "oneMonth": null,
+            "threeMonth": null,
+            "oneYear": null,
+            "threeYear": null,
+            "fiveYear": null,
+            "tenYear": null
+          }
+        },
+        "performanceOverview": null,
+        "riskStats": [],
+        "equityMetrics": null,
+        "bondMetrics": null,
+        "quarterlyReturns": [],
+        "syncStatus": "ready",
+        "syncError": null,
+        "fetchedAt": "2026-12-30T12:00:00.000Z",
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      }
+    ],
+    "marketFundMonthlyQuotes": [
+      {
+        "id": "16904d5a-5634-47b1-b2c9-3a5658465c97",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2021-12",
+        "lastTradingDate": "2021-12-31",
+        "closePrice": "68.5",
+        "returnBps": null,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "f344492d-6ae3-486e-a787-2489ffaf3684",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-01",
+        "lastTradingDate": "2022-01-31",
+        "closePrice": "69.29",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d2f0d888-ccb7-43df-a6ab-2b6ce55bcf51",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-02",
+        "lastTradingDate": "2022-02-28",
+        "closePrice": "68.7",
+        "returnBps": -85,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c991f5f7-c131-4eb8-8d38-a7f359fdb31a",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-03",
+        "lastTradingDate": "2022-03-31",
+        "closePrice": "70.11",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "514373aa-21c8-45a9-ac58-96965fae6427",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-04",
+        "lastTradingDate": "2022-04-29",
+        "closePrice": "71.13",
+        "returnBps": 145,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "37d0f031-2656-416a-a2f9-b405443bdd88",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-05",
+        "lastTradingDate": "2022-05-31",
+        "closePrice": "70.74",
+        "returnBps": -55,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "966823fc-0803-43eb-a21e-8468aa104f45",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-06",
+        "lastTradingDate": "2022-06-30",
+        "closePrice": "72.4",
+        "returnBps": 235,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "8e1f667b-7ca4-47b4-89e9-356f9e8a5a1e",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-07",
+        "lastTradingDate": "2022-07-29",
+        "closePrice": "73.16",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e375734e-5d14-45b5-9911-3b62f31d984b",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-08",
+        "lastTradingDate": "2022-08-31",
+        "closePrice": "72.17",
+        "returnBps": -135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "cb402455-42df-4396-90c8-7de1d7ab11ac",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-09",
+        "lastTradingDate": "2022-09-30",
+        "closePrice": "73.51",
+        "returnBps": 186,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1fe4fbc7-9783-4b08-a03b-71bf304fef6a",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-10",
+        "lastTradingDate": "2022-10-31",
+        "closePrice": "75.09",
+        "returnBps": 215,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a94314d8-230a-49af-b9ad-f5383baed521",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-11",
+        "lastTradingDate": "2022-11-30",
+        "closePrice": "75.99",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c996857d-4272-493e-b94c-b9d5d73ea754",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2022-12",
+        "lastTradingDate": "2022-12-30",
+        "closePrice": "77.47",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d489344c-a0ac-49b3-83ad-71d4d3428c55",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-01",
+        "lastTradingDate": "2023-01-31",
+        "closePrice": "78.36",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "74b4cc01-3efe-4db2-8489-6af1eeaa8598",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-02",
+        "lastTradingDate": "2023-02-28",
+        "closePrice": "77.69",
+        "returnBps": -86,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "8e274f7a-5a71-4451-8e0f-5cf208dfd7b7",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-03",
+        "lastTradingDate": "2023-03-31",
+        "closePrice": "79.28",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "86769b47-d9da-4b00-a5ae-4757032f26aa",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-04",
+        "lastTradingDate": "2023-04-28",
+        "closePrice": "80.43",
+        "returnBps": 145,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0fd4b458-8423-4787-9f20-98700e8e0c61",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-05",
+        "lastTradingDate": "2023-05-31",
+        "closePrice": "79.99",
+        "returnBps": -55,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "302824fd-038c-4e36-bffc-c3edaa1dde94",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-06",
+        "lastTradingDate": "2023-06-30",
+        "closePrice": "81.87",
+        "returnBps": 235,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "299a7616-1efe-44d5-895a-dcfea452fe53",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-07",
+        "lastTradingDate": "2023-07-31",
+        "closePrice": "82.73",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a1c1e8f3-be8e-4d54-8236-c9831fb7a8d6",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-08",
+        "lastTradingDate": "2023-08-31",
+        "closePrice": "81.61",
+        "returnBps": -135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "cb480d54-c8b0-4e8b-9a6c-187c4a009bdd",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-09",
+        "lastTradingDate": "2023-09-29",
+        "closePrice": "83.12",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b7d5132a-841f-4801-a528-5606328d9b67",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-10",
+        "lastTradingDate": "2023-10-31",
+        "closePrice": "84.91",
+        "returnBps": 215,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9e628fb1-68ac-4162-9bc9-7375171b14c8",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-11",
+        "lastTradingDate": "2023-11-30",
+        "closePrice": "85.93",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fcf9c37c-c91c-48e3-9aed-7a587cef8685",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2023-12",
+        "lastTradingDate": "2023-12-29",
+        "closePrice": "87.61",
+        "returnBps": 196,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6866a54b-4363-4df4-85ed-cb3f78d198ee",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-01",
+        "lastTradingDate": "2024-01-31",
+        "closePrice": "88.62",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2b8ab27a-e887-4be9-a85d-2c6639f5a2f7",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-02",
+        "lastTradingDate": "2024-02-29",
+        "closePrice": "87.87",
+        "returnBps": -85,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "12182f01-ed14-47aa-9eff-13551fc050d8",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-03",
+        "lastTradingDate": "2024-03-29",
+        "closePrice": "89.67",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ad381758-9376-4a1f-a2af-c13c3fa3d7a1",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-04",
+        "lastTradingDate": "2024-04-30",
+        "closePrice": "90.97",
+        "returnBps": 145,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "23d9fe47-87f0-44f8-8a7a-72433444f1ea",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-05",
+        "lastTradingDate": "2024-05-31",
+        "closePrice": "90.47",
+        "returnBps": -55,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c6fdd916-4d14-454d-8d11-debad568c993",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-06",
+        "lastTradingDate": "2024-06-28",
+        "closePrice": "92.6",
+        "returnBps": 235,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "cd8b87fd-31a1-4eae-a38b-ba59db33a9d4",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-07",
+        "lastTradingDate": "2024-07-31",
+        "closePrice": "93.57",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "68ab7054-a580-40d3-a764-41307b16671d",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-08",
+        "lastTradingDate": "2024-08-30",
+        "closePrice": "92.31",
+        "returnBps": -135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3f254bf3-1a22-449c-adf1-f01750cd7416",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-09",
+        "lastTradingDate": "2024-09-30",
+        "closePrice": "94.02",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a51af8cd-dfef-4626-b68e-8425b185e624",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-10",
+        "lastTradingDate": "2024-10-31",
+        "closePrice": "96.04",
+        "returnBps": 215,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9d501566-fb62-4cc5-beb0-32362cf903e3",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-11",
+        "lastTradingDate": "2024-11-29",
+        "closePrice": "97.19",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fa2c3a97-363e-4c70-9c40-078f0bd462ba",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2024-12",
+        "lastTradingDate": "2024-12-31",
+        "closePrice": "99.09",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "daf309a2-4469-4a51-85b2-ef4a946d1f5f",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-01",
+        "lastTradingDate": "2025-01-31",
+        "closePrice": "100.23",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "17cefc73-7f45-49fc-831b-82d3d3491556",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-02",
+        "lastTradingDate": "2025-02-28",
+        "closePrice": "99.38",
+        "returnBps": -85,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "415520d4-8aa3-4fb3-9c8e-064cfd92085d",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-03",
+        "lastTradingDate": "2025-03-31",
+        "closePrice": "101.42",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7e3113a5-ed84-4436-98dd-5865346df1bc",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-04",
+        "lastTradingDate": "2025-04-30",
+        "closePrice": "102.89",
+        "returnBps": 145,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "97a3971e-08f6-4ad5-a0ff-06764fe0785b",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-05",
+        "lastTradingDate": "2025-05-30",
+        "closePrice": "102.32",
+        "returnBps": -55,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d342556f-c3d1-4100-be8e-dbcf8ebc6e52",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-06",
+        "lastTradingDate": "2025-06-30",
+        "closePrice": "104.72",
+        "returnBps": 235,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5ca06e80-6e1b-4d87-9801-5f4898de1f89",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-07",
+        "lastTradingDate": "2025-07-31",
+        "closePrice": "105.82",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "eac1df81-5237-4d0a-856e-2441a23bf218",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-08",
+        "lastTradingDate": "2025-08-29",
+        "closePrice": "104.39",
+        "returnBps": -135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "043462fa-cdab-4ac9-8ef4-dfc2bc714437",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-09",
+        "lastTradingDate": "2025-09-30",
+        "closePrice": "106.32",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "af8f8b88-17c8-47b7-84fe-957c6bcc7311",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-10",
+        "lastTradingDate": "2025-10-31",
+        "closePrice": "108.61",
+        "returnBps": 215,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a630a8f7-ed7f-44b0-acc9-4683e06e56da",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-11",
+        "lastTradingDate": "2025-11-28",
+        "closePrice": "109.91",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c9554d46-b2a3-4505-af60-b2fa81922e83",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2025-12",
+        "lastTradingDate": "2025-12-31",
+        "closePrice": "112.05",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d9813a49-347d-4972-a579-970d0317bde0",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-01",
+        "lastTradingDate": "2026-01-30",
+        "closePrice": "113.34",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5818a074-962a-4573-849e-351088ec61fd",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-02",
+        "lastTradingDate": "2026-02-27",
+        "closePrice": "112.38",
+        "returnBps": -85,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "afcee713-8acb-4fbc-8b2b-1a775d663a76",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-03",
+        "lastTradingDate": "2026-03-31",
+        "closePrice": "114.68",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2e664d3e-147d-4095-b24f-c512d9fd9d7b",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-04",
+        "lastTradingDate": "2026-04-30",
+        "closePrice": "116.34",
+        "returnBps": 145,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "14f3c9c5-f90a-49f6-a8c9-0991bfc84b5c",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-05",
+        "lastTradingDate": "2026-05-29",
+        "closePrice": "115.7",
+        "returnBps": -55,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "74a122a0-79a2-4347-a92b-0e74a437afa9",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-06",
+        "lastTradingDate": "2026-06-30",
+        "closePrice": "118.42",
+        "returnBps": 235,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6b42400f-cf58-46c0-8fb8-8afb98d8c9f2",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-07",
+        "lastTradingDate": "2026-07-31",
+        "closePrice": "119.66",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1c35171a-d931-4089-8597-204647cb9dd7",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-08",
+        "lastTradingDate": "2026-08-31",
+        "closePrice": "118.04",
+        "returnBps": -135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "02c293a1-5dbe-42ca-bc38-3db52c591738",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-09",
+        "lastTradingDate": "2026-09-30",
+        "closePrice": "120.22",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "797b9263-d477-418c-b023-137333b876c6",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-10",
+        "lastTradingDate": "2026-10-30",
+        "closePrice": "122.8",
+        "returnBps": 215,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a301b6c4-dfd6-4743-8995-96ec5f3e9e4d",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-11",
+        "lastTradingDate": "2026-11-30",
+        "closePrice": "124.27",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "232d1c19-ff67-4942-8a71-9009daa72eb0",
+        "yahooTicker": "IWDA.AS",
+        "yearMonth": "2026-12",
+        "lastTradingDate": "2026-12-30",
+        "closePrice": "126.69",
+        "returnBps": 195,
+        "isPartialMonth": true,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "556d8a29-24aa-4c62-a125-720139fb0ac0",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2021-12",
+        "lastTradingDate": "2021-12-31",
+        "closePrice": "91.2",
+        "returnBps": null,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0d3377b2-4825-4871-b11c-d14273c1c4ef",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-01",
+        "lastTradingDate": "2022-01-31",
+        "closePrice": "92.29",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4a0f6a83-81c3-439c-8e84-cdab329cf166",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-02",
+        "lastTradingDate": "2022-02-28",
+        "closePrice": "91.46",
+        "returnBps": -90,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "72585a64-0d21-4fd3-a6ba-1ca4dce6aded",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-03",
+        "lastTradingDate": "2022-03-31",
+        "closePrice": "93.38",
+        "returnBps": 210,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "af344d35-713f-48d6-a309-6ebd93c1cdcc",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-04",
+        "lastTradingDate": "2022-04-29",
+        "closePrice": "94.78",
+        "returnBps": 150,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c8a6d0ae-8b74-4af5-ac68-514eaf34546b",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-05",
+        "lastTradingDate": "2022-05-31",
+        "closePrice": "94.21",
+        "returnBps": -60,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0582c37f-c650-4aa0-89f8-26a7ee104a62",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-06",
+        "lastTradingDate": "2022-06-30",
+        "closePrice": "96.47",
+        "returnBps": 240,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0da47190-f1d6-4227-822d-4340f96f3019",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-07",
+        "lastTradingDate": "2022-07-29",
+        "closePrice": "97.53",
+        "returnBps": 110,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1d024d91-54b6-46aa-bf91-f0e9819097a8",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-08",
+        "lastTradingDate": "2022-08-31",
+        "closePrice": "96.16",
+        "returnBps": -140,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "35379c8a-5028-4ae9-a7da-e0ca9d031e47",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-09",
+        "lastTradingDate": "2022-09-30",
+        "closePrice": "97.99",
+        "returnBps": 190,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e092c518-1b84-45d7-9067-e0544b2118a1",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-10",
+        "lastTradingDate": "2022-10-31",
+        "closePrice": "100.15",
+        "returnBps": 220,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5734ac07-effe-4e50-b6f5-5cdb3fc232ea",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-11",
+        "lastTradingDate": "2022-11-30",
+        "closePrice": "101.45",
+        "returnBps": 130,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fa5886d6-b522-4ea5-9ac9-cb72e0e60a93",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2022-12",
+        "lastTradingDate": "2022-12-30",
+        "closePrice": "103.28",
+        "returnBps": 180,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ef97ee1b-69e4-4594-9f89-7e9781f765be",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-01",
+        "lastTradingDate": "2023-01-31",
+        "closePrice": "104.52",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b2bbfb4a-8f09-4d09-8336-143ec4596dc7",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-02",
+        "lastTradingDate": "2023-02-28",
+        "closePrice": "103.58",
+        "returnBps": -90,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9a86ac51-1395-4f4a-b9d7-fb2da8e6e728",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-03",
+        "lastTradingDate": "2023-03-31",
+        "closePrice": "105.76",
+        "returnBps": 210,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b46a29a8-38ba-46bf-bd88-a91448c9a471",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-04",
+        "lastTradingDate": "2023-04-28",
+        "closePrice": "107.35",
+        "returnBps": 150,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ab0b4717-ad33-4818-a416-259b3ea7f33a",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-05",
+        "lastTradingDate": "2023-05-31",
+        "closePrice": "106.71",
+        "returnBps": -60,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4e2f21e6-f395-466d-87ea-94325fcc9463",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-06",
+        "lastTradingDate": "2023-06-30",
+        "closePrice": "109.27",
+        "returnBps": 240,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "55fa054d-d823-4fce-be64-a231e45976a4",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-07",
+        "lastTradingDate": "2023-07-31",
+        "closePrice": "110.47",
+        "returnBps": 110,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "efdcb924-4c02-41f3-90f7-dd38043cfd6d",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-08",
+        "lastTradingDate": "2023-08-31",
+        "closePrice": "108.92",
+        "returnBps": -140,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c793c943-40a3-4c3c-b785-59bf59f340e6",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-09",
+        "lastTradingDate": "2023-09-29",
+        "closePrice": "110.99",
+        "returnBps": 190,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2c4c419d-f88d-4846-902a-377dae0621f4",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-10",
+        "lastTradingDate": "2023-10-31",
+        "closePrice": "113.43",
+        "returnBps": 220,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a5bf5c36-1400-4ee5-9989-1a0ea9787633",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-11",
+        "lastTradingDate": "2023-11-30",
+        "closePrice": "114.9",
+        "returnBps": 130,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "829ab7e7-4edc-4e90-b718-ef678853d50a",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2023-12",
+        "lastTradingDate": "2023-12-29",
+        "closePrice": "116.97",
+        "returnBps": 180,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4808de5c-cf86-4853-b247-644c32966865",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-01",
+        "lastTradingDate": "2024-01-31",
+        "closePrice": "118.37",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6970e111-ef16-4a52-b323-5d69cdff2b28",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-02",
+        "lastTradingDate": "2024-02-29",
+        "closePrice": "117.3",
+        "returnBps": -90,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "81a6300a-0a89-40f1-9b6c-4d4ae971b1c7",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-03",
+        "lastTradingDate": "2024-03-29",
+        "closePrice": "119.76",
+        "returnBps": 210,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "79f57bd7-88b4-4320-9448-39cf63c0373a",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-04",
+        "lastTradingDate": "2024-04-30",
+        "closePrice": "121.56",
+        "returnBps": 150,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "83545e68-b43b-4aa7-adba-bd486de1e871",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-05",
+        "lastTradingDate": "2024-05-31",
+        "closePrice": "120.83",
+        "returnBps": -60,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "24e43a0d-33a3-4156-ae96-b6650971baa4",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-06",
+        "lastTradingDate": "2024-06-28",
+        "closePrice": "123.73",
+        "returnBps": 240,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1d1956a6-4dd8-4375-b6b8-647684e4d863",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-07",
+        "lastTradingDate": "2024-07-31",
+        "closePrice": "125.09",
+        "returnBps": 110,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "967dfe03-6d69-4574-8216-3a2b7f0b84e6",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-08",
+        "lastTradingDate": "2024-08-30",
+        "closePrice": "123.34",
+        "returnBps": -140,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "bec6ede4-f8c7-41ab-9a4b-89242955416d",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-09",
+        "lastTradingDate": "2024-09-30",
+        "closePrice": "125.68",
+        "returnBps": 190,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ab53f3ba-32fa-4021-89a6-b7fe91e17777",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-10",
+        "lastTradingDate": "2024-10-31",
+        "closePrice": "128.44",
+        "returnBps": 220,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "91e17041-18c4-4e02-8048-9eed77ac2558",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-11",
+        "lastTradingDate": "2024-11-29",
+        "closePrice": "130.11",
+        "returnBps": 130,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "f1b5d88c-f934-4c03-9f6c-73705c442c15",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2024-12",
+        "lastTradingDate": "2024-12-31",
+        "closePrice": "132.45",
+        "returnBps": 180,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7a7591fd-fb45-410e-98ab-e101b66e5654",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-01",
+        "lastTradingDate": "2025-01-31",
+        "closePrice": "134.04",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5a222158-5bdc-47ff-97cf-e7e41ade8421",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-02",
+        "lastTradingDate": "2025-02-28",
+        "closePrice": "132.83",
+        "returnBps": -90,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d0c40847-d055-4958-bf9a-98eb0f7f9e6a",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-03",
+        "lastTradingDate": "2025-03-31",
+        "closePrice": "135.62",
+        "returnBps": 210,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d874bc7a-b22b-4e49-9d7e-1c8e15304f77",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-04",
+        "lastTradingDate": "2025-04-30",
+        "closePrice": "137.65",
+        "returnBps": 150,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "bf023901-36b8-408a-941f-39fdfafafd58",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-05",
+        "lastTradingDate": "2025-05-30",
+        "closePrice": "136.82",
+        "returnBps": -60,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1ed6a14c-9728-480b-b343-0e80df930415",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-06",
+        "lastTradingDate": "2025-06-30",
+        "closePrice": "140.1",
+        "returnBps": 240,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1550af4b-8d06-46d4-bb0d-f1e7540c456e",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-07",
+        "lastTradingDate": "2025-07-31",
+        "closePrice": "141.64",
+        "returnBps": 110,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6be3f09e-ed76-4e55-98f0-ac0aa89f839b",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-08",
+        "lastTradingDate": "2025-08-29",
+        "closePrice": "139.66",
+        "returnBps": -140,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "52716d25-d204-47b6-b0a7-bc298d2cfcfc",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-09",
+        "lastTradingDate": "2025-09-30",
+        "closePrice": "142.31",
+        "returnBps": 190,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a7164497-9b3f-4928-9160-2e37e70f0f3a",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-10",
+        "lastTradingDate": "2025-10-31",
+        "closePrice": "145.44",
+        "returnBps": 220,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b0752728-a588-49cf-8ad3-48d0f130c071",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-11",
+        "lastTradingDate": "2025-11-28",
+        "closePrice": "147.33",
+        "returnBps": 130,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "520502cd-44f1-42de-abae-aacd8cc092a4",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2025-12",
+        "lastTradingDate": "2025-12-31",
+        "closePrice": "149.98",
+        "returnBps": 180,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "42d217d6-ce18-49cd-b374-039e295f9b93",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-01",
+        "lastTradingDate": "2026-01-30",
+        "closePrice": "151.78",
+        "returnBps": 120,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9fae3d07-08f4-4978-9103-d8f7883bc3ea",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-02",
+        "lastTradingDate": "2026-02-27",
+        "closePrice": "150.41",
+        "returnBps": -90,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "290c5618-147a-4e9f-8a76-f390939aa9a1",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-03",
+        "lastTradingDate": "2026-03-31",
+        "closePrice": "153.57",
+        "returnBps": 210,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "8dec6dc1-6e19-4c2a-aea1-c81173b722d8",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-04",
+        "lastTradingDate": "2026-04-30",
+        "closePrice": "155.87",
+        "returnBps": 150,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a75ef13a-698b-4069-b828-83928dec74f7",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-05",
+        "lastTradingDate": "2026-05-29",
+        "closePrice": "154.93",
+        "returnBps": -60,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e43ae40b-c467-4274-9591-497bccc86aee",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-06",
+        "lastTradingDate": "2026-06-30",
+        "closePrice": "158.65",
+        "returnBps": 240,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "edc0d60c-4fc5-4eab-af03-ccf4584f2995",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-07",
+        "lastTradingDate": "2026-07-31",
+        "closePrice": "160.4",
+        "returnBps": 110,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "215ba1e5-8aa1-4e56-8210-fc3505e9227c",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-08",
+        "lastTradingDate": "2026-08-31",
+        "closePrice": "158.15",
+        "returnBps": -140,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3ace255e-a4d7-4075-8b6f-dec6215ba91b",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-09",
+        "lastTradingDate": "2026-09-30",
+        "closePrice": "161.15",
+        "returnBps": 190,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1631653c-ab93-47b3-b2e6-b94001fc23c5",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-10",
+        "lastTradingDate": "2026-10-30",
+        "closePrice": "164.7",
+        "returnBps": 220,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0de8a7bb-a034-41fc-bab1-9ca7f6762e9e",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-11",
+        "lastTradingDate": "2026-11-30",
+        "closePrice": "166.84",
+        "returnBps": 130,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d10cb4ea-6558-4251-9d21-c74eb79a38a7",
+        "yahooTicker": "VWCE.DE",
+        "yearMonth": "2026-12",
+        "lastTradingDate": "2026-12-30",
+        "closePrice": "169.84",
+        "returnBps": 180,
+        "isPartialMonth": true,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b7e98553-1323-4d8c-8c88-7193957bac16",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2021-12",
+        "lastTradingDate": "2021-12-31",
+        "closePrice": "96.4",
+        "returnBps": null,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e676ccd4-4ec4-47c3-844f-289c6fdae77d",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-01",
+        "lastTradingDate": "2022-01-31",
+        "closePrice": "96.64",
+        "returnBps": 25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "67df66a9-6e55-49c2-852a-5839ea064360",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-02",
+        "lastTradingDate": "2022-02-28",
+        "closePrice": "96.25",
+        "returnBps": -40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "8014b5a2-888a-4be1-ad74-119a0578c9ff",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-03",
+        "lastTradingDate": "2022-03-31",
+        "closePrice": "96.68",
+        "returnBps": 45,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7864016f-07f3-4290-a64f-349f7fc74f72",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-04",
+        "lastTradingDate": "2022-04-29",
+        "closePrice": "96.97",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "01c21a80-3379-4a17-bfc1-b8188b263529",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-05",
+        "lastTradingDate": "2022-05-31",
+        "closePrice": "96.73",
+        "returnBps": -25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2352bfa5-b1a4-4c46-809d-b135a6b6d0dc",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-06",
+        "lastTradingDate": "2022-06-30",
+        "closePrice": "97.21",
+        "returnBps": 50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3cc5431e-cd17-42e5-89fc-93c6c0ec22fb",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-07",
+        "lastTradingDate": "2022-07-29",
+        "closePrice": "97.4",
+        "returnBps": 20,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e63201cb-6ca6-4b64-941d-fe7b6d96194e",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-08",
+        "lastTradingDate": "2022-08-31",
+        "closePrice": "97.06",
+        "returnBps": -35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "efb7f3cc-7805-411b-ad90-81f477ded9f5",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-09",
+        "lastTradingDate": "2022-09-30",
+        "closePrice": "97.45",
+        "returnBps": 40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a9c27952-bedd-4091-9bae-7c4ebbcce82f",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-10",
+        "lastTradingDate": "2022-10-31",
+        "closePrice": "97.79",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "904ff5d9-a36b-49f2-924f-99bda05a6190",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-11",
+        "lastTradingDate": "2022-11-30",
+        "closePrice": "98.08",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "10249084-0518-45f3-b173-6e4024f1d12d",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2022-12",
+        "lastTradingDate": "2022-12-30",
+        "closePrice": "98.42",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "54922695-50b0-463e-9484-cc918fbab2cc",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-01",
+        "lastTradingDate": "2023-01-31",
+        "closePrice": "98.67",
+        "returnBps": 25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "33018170-3148-46af-94e6-d174f5681519",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-02",
+        "lastTradingDate": "2023-02-28",
+        "closePrice": "98.28",
+        "returnBps": -40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "29a29edf-a5c2-4808-bb74-4dfbea092f62",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-03",
+        "lastTradingDate": "2023-03-31",
+        "closePrice": "98.72",
+        "returnBps": 45,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b1541c92-0659-4ef9-9957-081e6fbaa9ef",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-04",
+        "lastTradingDate": "2023-04-28",
+        "closePrice": "99.02",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "97e19919-0c24-4f3a-9135-5a0d54482350",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-05",
+        "lastTradingDate": "2023-05-31",
+        "closePrice": "98.77",
+        "returnBps": -25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "17b633c4-6c94-46bb-b059-f810d8df92ed",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-06",
+        "lastTradingDate": "2023-06-30",
+        "closePrice": "99.26",
+        "returnBps": 50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ee300f63-6135-4104-b6e6-dd772e95d666",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-07",
+        "lastTradingDate": "2023-07-31",
+        "closePrice": "99.46",
+        "returnBps": 20,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "76089c86-42e2-4385-94ca-611a346f29e3",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-08",
+        "lastTradingDate": "2023-08-31",
+        "closePrice": "99.11",
+        "returnBps": -35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7c964b6d-276f-4ce6-ac80-a7b9b8fc0c24",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-09",
+        "lastTradingDate": "2023-09-29",
+        "closePrice": "99.51",
+        "returnBps": 40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7ff5a4af-7c14-4458-8093-88c733b51132",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-10",
+        "lastTradingDate": "2023-10-31",
+        "closePrice": "99.86",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0953bdc0-079b-42ff-ba05-d9e03f13f6e9",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-11",
+        "lastTradingDate": "2023-11-30",
+        "closePrice": "100.16",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2ae462e5-a703-4c0e-9ae1-3bdd5aa4929c",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2023-12",
+        "lastTradingDate": "2023-12-29",
+        "closePrice": "100.51",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3e9f64ea-1c54-42a1-8323-cc12a6d7e307",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-01",
+        "lastTradingDate": "2024-01-31",
+        "closePrice": "100.76",
+        "returnBps": 25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7b7b57bb-d72f-48cc-a08c-91fb6475dafe",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-02",
+        "lastTradingDate": "2024-02-29",
+        "closePrice": "100.36",
+        "returnBps": -40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "83c4153c-e28e-4e83-b9ff-1574effc99a5",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-03",
+        "lastTradingDate": "2024-03-29",
+        "closePrice": "100.81",
+        "returnBps": 45,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e0a03a6d-456e-4306-b64d-9e0dc6d7ebe4",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-04",
+        "lastTradingDate": "2024-04-30",
+        "closePrice": "101.11",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "da128b86-60e0-49a5-be6f-4c1e424b09a3",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-05",
+        "lastTradingDate": "2024-05-31",
+        "closePrice": "100.86",
+        "returnBps": -25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b6ede737-9bbc-4950-9bff-21772126687a",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-06",
+        "lastTradingDate": "2024-06-28",
+        "closePrice": "101.36",
+        "returnBps": 50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c04cc9c8-c742-40d7-9572-3c102b4819b1",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-07",
+        "lastTradingDate": "2024-07-31",
+        "closePrice": "101.56",
+        "returnBps": 20,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fbeb8819-2a22-455a-9198-ebb962240310",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-08",
+        "lastTradingDate": "2024-08-30",
+        "closePrice": "101.2",
+        "returnBps": -35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "155e0b92-2595-4999-b9e2-a51a7d9689af",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-09",
+        "lastTradingDate": "2024-09-30",
+        "closePrice": "101.6",
+        "returnBps": 40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1add0e50-7c59-4a87-a26e-db247a6e6eb9",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-10",
+        "lastTradingDate": "2024-10-31",
+        "closePrice": "101.96",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "12bb603f-d20f-4e00-8a39-8c2bef105282",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-11",
+        "lastTradingDate": "2024-11-29",
+        "closePrice": "102.27",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d5df6d6e-1734-47d5-acd1-8fc2b171910b",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2024-12",
+        "lastTradingDate": "2024-12-31",
+        "closePrice": "102.63",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "54f09313-7e22-4684-88fb-bd27dc54aa96",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-01",
+        "lastTradingDate": "2025-01-31",
+        "closePrice": "102.89",
+        "returnBps": 25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "981569c2-2345-4479-ab6b-e7ce9d78b49f",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-02",
+        "lastTradingDate": "2025-02-28",
+        "closePrice": "102.48",
+        "returnBps": -40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7ea2e649-2910-44ba-a20d-053d82062e00",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-03",
+        "lastTradingDate": "2025-03-31",
+        "closePrice": "102.94",
+        "returnBps": 45,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "19c2cea0-4e35-4c2f-a5bd-b324a1e9b4c9",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-04",
+        "lastTradingDate": "2025-04-30",
+        "closePrice": "103.25",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1063ec0f-c2ae-4d88-8d88-642b97c80392",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-05",
+        "lastTradingDate": "2025-05-30",
+        "closePrice": "102.99",
+        "returnBps": -25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d387f93e-87d2-4ddd-b020-67c258ec0d9b",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-06",
+        "lastTradingDate": "2025-06-30",
+        "closePrice": "103.5",
+        "returnBps": 50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ba1575c5-6d9d-4bbe-a699-ac413d7986fc",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-07",
+        "lastTradingDate": "2025-07-31",
+        "closePrice": "103.71",
+        "returnBps": 20,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "067b736c-603f-42e3-b92c-e7488fdf8e15",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-08",
+        "lastTradingDate": "2025-08-29",
+        "closePrice": "103.35",
+        "returnBps": -35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7cf4b7eb-561d-41ac-9fba-63cf0458cf6e",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-09",
+        "lastTradingDate": "2025-09-30",
+        "closePrice": "103.76",
+        "returnBps": 40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "84ff5595-9aaf-4836-b99c-760d13cbc34c",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-10",
+        "lastTradingDate": "2025-10-31",
+        "closePrice": "104.12",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9d34a48e-b621-4ed5-81be-241e2f3e49eb",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-11",
+        "lastTradingDate": "2025-11-28",
+        "closePrice": "104.43",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5a0fcddf-70fc-4500-9f4d-f9776e1a3fe2",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2025-12",
+        "lastTradingDate": "2025-12-31",
+        "closePrice": "104.8",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "93b144f0-a18a-4fa7-b9ec-ff40ffe9c959",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-01",
+        "lastTradingDate": "2026-01-30",
+        "closePrice": "105.06",
+        "returnBps": 25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b541ea15-20f2-4656-9ac9-2abd9a3c670c",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-02",
+        "lastTradingDate": "2026-02-27",
+        "closePrice": "104.64",
+        "returnBps": -40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "cd77390e-3b27-4875-a428-0d4eb5aeedab",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-03",
+        "lastTradingDate": "2026-03-31",
+        "closePrice": "105.11",
+        "returnBps": 45,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4edfd2e3-3177-411c-8644-89ab39178aa6",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-04",
+        "lastTradingDate": "2026-04-30",
+        "closePrice": "105.43",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7865f744-bcd5-4d53-9e79-d8a4e361472d",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-05",
+        "lastTradingDate": "2026-05-29",
+        "closePrice": "105.17",
+        "returnBps": -25,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "f8915c99-dc65-4f52-9f55-d1c15ec9d790",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-06",
+        "lastTradingDate": "2026-06-30",
+        "closePrice": "105.7",
+        "returnBps": 50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1203e012-f7d8-45f1-a8dc-8d427a3c5e2f",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-07",
+        "lastTradingDate": "2026-07-31",
+        "closePrice": "105.91",
+        "returnBps": 20,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b393bbb7-9f45-4178-9876-894f1dcc3cfa",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-08",
+        "lastTradingDate": "2026-08-31",
+        "closePrice": "105.54",
+        "returnBps": -35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "bcf29e48-aacb-469f-b1e9-0cc827edee31",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-09",
+        "lastTradingDate": "2026-09-30",
+        "closePrice": "105.96",
+        "returnBps": 40,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "03ca8dbe-64d5-4c25-9289-8772df5cb15b",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-10",
+        "lastTradingDate": "2026-10-30",
+        "closePrice": "106.33",
+        "returnBps": 35,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ea580a45-4963-4586-8903-9571c3ea2abc",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-11",
+        "lastTradingDate": "2026-11-30",
+        "closePrice": "106.65",
+        "returnBps": 30,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4a056320-cb37-4357-8827-9c54285a5889",
+        "yahooTicker": "0P00000W30.F",
+        "yearMonth": "2026-12",
+        "lastTradingDate": "2026-12-30",
+        "closePrice": "107.02",
+        "returnBps": 35,
+        "isPartialMonth": true,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "758113e7-7781-49e8-97f7-1cc70654d80a",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2021-12",
+        "lastTradingDate": "2021-12-31",
+        "closePrice": "32.8",
+        "returnBps": null,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "7d466cb8-083a-4e4f-8088-3850d3d30f81",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-01",
+        "lastTradingDate": "2022-01-31",
+        "closePrice": "33.14",
+        "returnBps": 104,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1ed6485d-a7a3-475e-a163-9a4dee2676b4",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-02",
+        "lastTradingDate": "2022-02-28",
+        "closePrice": "32.87",
+        "returnBps": -81,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "984962f6-c316-4dfd-a985-485ee998caf3",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-03",
+        "lastTradingDate": "2022-03-31",
+        "closePrice": "33.51",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b874312b-3964-4d24-8ba2-8e3b8d019a4e",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-04",
+        "lastTradingDate": "2022-04-29",
+        "closePrice": "33.96",
+        "returnBps": 134,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "41faecac-44c3-42db-a515-11b4974a5af5",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-05",
+        "lastTradingDate": "2022-05-31",
+        "closePrice": "33.79",
+        "returnBps": -50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e363b8e1-6317-405a-a4b3-0cd132b31db8",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-06",
+        "lastTradingDate": "2022-06-30",
+        "closePrice": "34.55",
+        "returnBps": 225,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fcd63c5a-5e89-4499-ae39-c8524e25a457",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-07",
+        "lastTradingDate": "2022-07-29",
+        "closePrice": "34.88",
+        "returnBps": 96,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4be3654f-d4b0-4450-9dd3-c45f9f32d072",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-08",
+        "lastTradingDate": "2022-08-31",
+        "closePrice": "34.44",
+        "returnBps": -126,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "554247e0-0036-4bd7-b746-47d8aa91b629",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-09",
+        "lastTradingDate": "2022-09-30",
+        "closePrice": "35.04",
+        "returnBps": 174,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "40b928a6-796a-4c2d-97e7-8c029fece923",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-10",
+        "lastTradingDate": "2022-10-31",
+        "closePrice": "35.76",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "48840c0d-5df7-458e-8e60-d0812479cb64",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-11",
+        "lastTradingDate": "2022-11-30",
+        "closePrice": "36.17",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a6f43068-be8e-4c7f-8d84-d76488e9f931",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2022-12",
+        "lastTradingDate": "2022-12-30",
+        "closePrice": "36.84",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "70c47559-8906-44ca-9805-3565e1a9d170",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-01",
+        "lastTradingDate": "2023-01-31",
+        "closePrice": "37.23",
+        "returnBps": 106,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "f0991004-e976-4c4b-9729-3c486641410d",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-02",
+        "lastTradingDate": "2023-02-28",
+        "closePrice": "36.93",
+        "returnBps": -81,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c712eba3-df55-4b14-bdb6-b8cf3abb1986",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-03",
+        "lastTradingDate": "2023-03-31",
+        "closePrice": "37.65",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "45aa51ce-6906-4bed-84da-cc4ab88fb10b",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-04",
+        "lastTradingDate": "2023-04-28",
+        "closePrice": "38.16",
+        "returnBps": 135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2d7502d5-4d94-454e-9c91-dc699d1d2a6c",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-05",
+        "lastTradingDate": "2023-05-31",
+        "closePrice": "37.97",
+        "returnBps": -50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0be45db0-ae2b-4c3f-9bb5-e34c818c8eb9",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-06",
+        "lastTradingDate": "2023-06-30",
+        "closePrice": "38.82",
+        "returnBps": 224,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "02857b1f-22a4-4d98-8243-5fd3f62e7282",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-07",
+        "lastTradingDate": "2023-07-31",
+        "closePrice": "39.19",
+        "returnBps": 95,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b378522a-7b37-4211-8968-3cce25207ce7",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-08",
+        "lastTradingDate": "2023-08-31",
+        "closePrice": "38.7",
+        "returnBps": -125,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9a05ceb1-5fc5-4b72-8009-5a3d09adf648",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-09",
+        "lastTradingDate": "2023-09-29",
+        "closePrice": "39.38",
+        "returnBps": 176,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9d6527f3-2901-4ce4-a676-b04b124a8a56",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-10",
+        "lastTradingDate": "2023-10-31",
+        "closePrice": "40.19",
+        "returnBps": 206,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c6eb4c54-3460-429b-bfe9-33c43c937d5d",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-11",
+        "lastTradingDate": "2023-11-30",
+        "closePrice": "40.65",
+        "returnBps": 114,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "4853e629-52b3-401a-80c5-2ce1b7fc0dc0",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2023-12",
+        "lastTradingDate": "2023-12-29",
+        "closePrice": "41.4",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "35b873d6-0fe1-4825-958e-9bfea7609e93",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-01",
+        "lastTradingDate": "2024-01-31",
+        "closePrice": "41.83",
+        "returnBps": 104,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "92949907-4abd-47d0-b1e2-0657063cc6ea",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-02",
+        "lastTradingDate": "2024-02-29",
+        "closePrice": "41.5",
+        "returnBps": -79,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1bf2b218-7643-4f57-ab54-5770119baca1",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-03",
+        "lastTradingDate": "2024-03-29",
+        "closePrice": "42.31",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "80d2c9c1-b11f-4f02-90bd-29f1f1b825d8",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-04",
+        "lastTradingDate": "2024-04-30",
+        "closePrice": "42.88",
+        "returnBps": 135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9a454d3a-cb55-4121-9a43-1bf20bed77f7",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-05",
+        "lastTradingDate": "2024-05-31",
+        "closePrice": "42.67",
+        "returnBps": -49,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d721400b-8630-474c-b66e-ad5b4ac96dee",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-06",
+        "lastTradingDate": "2024-06-28",
+        "closePrice": "43.63",
+        "returnBps": 225,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e0a7320c-918f-4d03-8fe1-30d4d6502c95",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-07",
+        "lastTradingDate": "2024-07-31",
+        "closePrice": "44.04",
+        "returnBps": 94,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "1441fde5-1db0-4ade-a2ef-299583ea257c",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-08",
+        "lastTradingDate": "2024-08-30",
+        "closePrice": "43.49",
+        "returnBps": -125,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2db4815e-3923-417d-ac4d-42a69f5cac1b",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-09",
+        "lastTradingDate": "2024-09-30",
+        "closePrice": "44.25",
+        "returnBps": 175,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0917c13c-6fe7-400b-9502-1b207ffd26c5",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-10",
+        "lastTradingDate": "2024-10-31",
+        "closePrice": "45.16",
+        "returnBps": 206,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "00cf03bb-65c5-4ed4-9b8f-ca077477319e",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-11",
+        "lastTradingDate": "2024-11-29",
+        "closePrice": "45.68",
+        "returnBps": 115,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "c3f310ea-8aea-4649-bf3c-5fae359b3ba7",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2024-12",
+        "lastTradingDate": "2024-12-31",
+        "closePrice": "46.53",
+        "returnBps": 186,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3591891f-4527-4168-91b2-f8d3d30c7142",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-01",
+        "lastTradingDate": "2025-01-31",
+        "closePrice": "47.02",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "78b65fce-0a4b-41bd-944a-654a956dafcb",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-02",
+        "lastTradingDate": "2025-02-28",
+        "closePrice": "46.64",
+        "returnBps": -81,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "608110d5-eed8-4b1e-ac01-756979fb292c",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-03",
+        "lastTradingDate": "2025-03-31",
+        "closePrice": "47.55",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "23a51e04-8bf8-469b-a698-d548431f3fcd",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-04",
+        "lastTradingDate": "2025-04-30",
+        "closePrice": "48.19",
+        "returnBps": 135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "fa1ef9a3-809a-40e4-8d26-51cf17991846",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-05",
+        "lastTradingDate": "2025-05-30",
+        "closePrice": "47.95",
+        "returnBps": -50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "bd4306d2-a5be-4859-af96-7c76d8bd224f",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-06",
+        "lastTradingDate": "2025-06-30",
+        "closePrice": "49.03",
+        "returnBps": 225,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "a3d08359-aa4c-441a-a774-ce65be87d030",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-07",
+        "lastTradingDate": "2025-07-31",
+        "closePrice": "49.5",
+        "returnBps": 96,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6831c508-476c-4f97-9329-a12487abe6d1",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-08",
+        "lastTradingDate": "2025-08-29",
+        "closePrice": "48.88",
+        "returnBps": -125,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5ed2e277-1be6-4810-baf4-522bfc4dca9a",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-09",
+        "lastTradingDate": "2025-09-30",
+        "closePrice": "49.74",
+        "returnBps": 176,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "d5e69951-809e-406a-8253-b1b96f617b28",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-10",
+        "lastTradingDate": "2025-10-31",
+        "closePrice": "50.76",
+        "returnBps": 205,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "ee1be84a-7c10-44a9-aa9d-6b1a8ad401c7",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-11",
+        "lastTradingDate": "2025-11-28",
+        "closePrice": "51.34",
+        "returnBps": 114,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "2af7db1b-d6ed-46b4-a805-fea34871f9be",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2025-12",
+        "lastTradingDate": "2025-12-31",
+        "closePrice": "52.29",
+        "returnBps": 185,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "3aef3a5c-0e4a-4c2b-9325-91acb0976b65",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-01",
+        "lastTradingDate": "2026-01-30",
+        "closePrice": "52.84",
+        "returnBps": 105,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "5c573d11-2c9e-49aa-9401-8ac94c002e28",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-02",
+        "lastTradingDate": "2026-02-27",
+        "closePrice": "52.42",
+        "returnBps": -79,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "748c8c0a-2810-4de9-bd87-af2a6772b4c7",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-03",
+        "lastTradingDate": "2026-03-31",
+        "closePrice": "53.44",
+        "returnBps": 195,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "6cdbd7d7-c779-46f8-b663-9bafe1c13a3a",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-04",
+        "lastTradingDate": "2026-04-30",
+        "closePrice": "54.16",
+        "returnBps": 135,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "763aba68-d2ff-4c1f-8e98-eaa8ebe2eb71",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-05",
+        "lastTradingDate": "2026-05-29",
+        "closePrice": "53.89",
+        "returnBps": -50,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "17ca960d-712b-40ae-8f74-1a458772bda4",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-06",
+        "lastTradingDate": "2026-06-30",
+        "closePrice": "55.1",
+        "returnBps": 225,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "0fffb2a6-8c9d-474d-98d2-fcd602e5db63",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-07",
+        "lastTradingDate": "2026-07-31",
+        "closePrice": "55.62",
+        "returnBps": 94,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "89645a03-59ab-469c-a2f4-678bfd0c87e6",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-08",
+        "lastTradingDate": "2026-08-31",
+        "closePrice": "54.92",
+        "returnBps": -126,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "b1ad49e4-e509-42d3-bc66-eb04a756446d",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-09",
+        "lastTradingDate": "2026-09-30",
+        "closePrice": "55.88",
+        "returnBps": 175,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "9e3a4fba-51be-4199-b72b-3fde0fe27a77",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-10",
+        "lastTradingDate": "2026-10-30",
+        "closePrice": "57.03",
+        "returnBps": 206,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "84c7cc41-564c-4d5a-af09-91cdf5ad2858",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-11",
+        "lastTradingDate": "2026-11-30",
+        "closePrice": "57.69",
+        "returnBps": 116,
+        "isPartialMonth": false,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "e49c348c-37f8-4fdb-8e2e-2fd0da452f15",
+        "yahooTicker": "0P00000RQC.F",
+        "yearMonth": "2026-12",
+        "lastTradingDate": "2026-12-30",
+        "closePrice": "58.76",
+        "returnBps": 185,
+        "isPartialMonth": true,
         "updatedAt": "2026-12-30T12:00:00.000Z"
       }
     ]

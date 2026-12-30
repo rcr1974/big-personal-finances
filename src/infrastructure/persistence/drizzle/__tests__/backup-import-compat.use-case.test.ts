@@ -365,8 +365,8 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
         stressTestCustomCrises: 1,
         catalogOptions: 9,
         retirementScenarios: 2,
-        marketFundSheets: 0,
-        marketFundMonthlyQuotes: 0,
+        marketFundSheets: 3,
+        marketFundMonthlyQuotes: 132,
       },
     });
 

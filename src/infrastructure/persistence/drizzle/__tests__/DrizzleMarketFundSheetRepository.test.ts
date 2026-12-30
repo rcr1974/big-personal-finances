@@ -318,7 +318,17 @@ describe("DrizzleMarketFundSheetRepository & Backup v11 (SQLite :memory: 0000..0
   });
 
   it("integra ExportBackupJson v11, ResetAppData, Preview/Import round-trip v11 y retrocompatibilidad v10 -> v11", async () => {
-    await container.useCases.settings.loadDemoData.execute(USER_A);
+    const demoLoaded = await container.useCases.settings.loadDemoData.execute(
+      USER_A,
+    );
+    expect(demoLoaded.counts.marketFundSheets).toBeGreaterThanOrEqual(2);
+    expect(demoLoaded.counts.marketFundMonthlyQuotes).toBeGreaterThan(0);
+
+    // Limpiar fichas demo para probar el round-trip exacto sobre 2 fichas (RV + RF) y 3 cotizaciones
+    await container.repositories.marketFundMonthlyQuotes.deleteAllByUser(
+      USER_A,
+    );
+    await container.repositories.marketFundSheets.deleteAllByUser(USER_A);
 
     const bondSheet = createMarketFundSheet({
       id: crypto.randomUUID(),

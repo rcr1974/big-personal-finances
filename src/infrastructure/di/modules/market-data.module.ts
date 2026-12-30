@@ -10,12 +10,15 @@ import {
 import {
   ApplyYahooHistoricalRangeUseCase,
   ApplyYahooMonthlyBatchUseCase,
+  GetMarketFundSheetUseCase,
   PreviewWatchlistYahooProfileUseCase,
   PreviewYahooHistoricalRangeUseCase,
   PreviewYahooMonthlyBatchUseCase,
   SearchYahooSymbolsUseCase,
+  SyncMarketFundSheetUseCase,
   type ApplyYahooMonthlyBatchRepositories,
   type ApplyYahooRangeRepositories,
+  type SyncMarketFundSheetRepositories,
 } from "@/application/use-cases/market-data";
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
@@ -25,6 +28,8 @@ import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persis
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
+import { DrizzleMarketFundMonthlyQuoteRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMarketFundMonthlyQuoteRepository";
+import { DrizzleMarketFundSheetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMarketFundSheetRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
@@ -43,6 +48,8 @@ export interface MarketDataUseCases {
   readonly refreshInstrumentXRay: RefreshInstrumentXRayUseCase;
   readonly refreshInstrumentXRayBatch: RefreshInstrumentXRayBatchUseCase;
   readonly refreshInstrumentDividends: RefreshInstrumentDividendsUseCase;
+  readonly getMarketFundSheet: GetMarketFundSheetUseCase;
+  readonly syncMarketFundSheet: SyncMarketFundSheetUseCase;
 }
 
 export interface MarketDataModuleDeps {
@@ -60,6 +67,8 @@ export interface MarketDataModuleDeps {
     | "watchlistMonthlyReturns"
     | "instrumentXraySnapshots"
     | "instrumentDividendSnapshots"
+    | "marketFundSheets"
+    | "marketFundMonthlyQuotes"
   >;
 }
 
@@ -73,7 +82,8 @@ export function createMarketDataModule(
       ApplyYahooMonthlyBatchRepositories &
       RefreshInstrumentXRayRepositories &
       RefreshInstrumentXRayBatchRepositories &
-      RefreshInstrumentDividendsRepositories
+      RefreshInstrumentDividendsRepositories &
+      SyncMarketFundSheetRepositories
   >(db, (tx) => ({
     vehicles: new DrizzleVehicleRepository(tx),
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
@@ -85,6 +95,8 @@ export function createMarketDataModule(
     instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
     instrumentDividendSnapshots:
       new DrizzleInstrumentDividendSnapshotRepository(tx),
+    marketFundSheets: new DrizzleMarketFundSheetRepository(tx),
+    marketFundMonthlyQuotes: new DrizzleMarketFundMonthlyQuoteRepository(tx),
   }));
 
   return {
@@ -144,6 +156,19 @@ export function createMarketDataModule(
       unitOfWork: marketDataUnitOfWork,
       analysisInstruments: repos.analysisInstruments,
       watchlistInstruments: repos.watchlistInstruments,
+      marketDataProvider,
+      clock,
+    }),
+    getMarketFundSheet: new GetMarketFundSheetUseCase({
+      marketFundSheets: repos.marketFundSheets,
+      marketFundMonthlyQuotes: repos.marketFundMonthlyQuotes,
+      vehicles: repos.vehicles,
+      analysisInstruments: repos.analysisInstruments,
+      watchlistInstruments: repos.watchlistInstruments,
+    }),
+    syncMarketFundSheet: new SyncMarketFundSheetUseCase({
+      unitOfWork: marketDataUnitOfWork,
+      marketFundSheets: repos.marketFundSheets,
       marketDataProvider,
       clock,
     }),

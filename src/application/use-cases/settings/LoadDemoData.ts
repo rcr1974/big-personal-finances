@@ -114,11 +114,11 @@ export interface LoadDemoDataRepositories {
   >;
   readonly marketFundSheets: Pick<
     MarketFundSheetRepository,
-    "deleteAllByUser"
+    "deleteAllByUser" | "insertMany"
   >;
   readonly marketFundMonthlyQuotes: Pick<
     MarketFundMonthlyQuoteRepository,
-    "deleteAllByUser"
+    "deleteAllByUser" | "insertMany"
   >;
 }
 
@@ -202,6 +202,11 @@ async function replaceAllDemoTables(
     demo.stressTestCustomCrises,
   );
   await repos.retirementScenarios.insertMany(userId, demo.retirementScenarios);
+  await repos.marketFundSheets.insertMany(userId, demo.marketFundSheets);
+  await repos.marketFundMonthlyQuotes.insertMany(
+    userId,
+    demo.marketFundMonthlyQuotes,
+  );
 }
 
 export class LoadDemoDataUseCase {
@@ -244,8 +249,8 @@ export class LoadDemoDataUseCase {
         stressTestCustomCrises: demo.stressTestCustomCrises.length,
         catalogOptions: demo.catalogOptions.length,
         retirementScenarios: demo.retirementScenarios.length,
-        marketFundSheets: 0,
-        marketFundMonthlyQuotes: 0,
+        marketFundSheets: demo.marketFundSheets.length,
+        marketFundMonthlyQuotes: demo.marketFundMonthlyQuotes.length,
       },
     });
   }

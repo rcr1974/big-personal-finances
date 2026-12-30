@@ -61,8 +61,8 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
       stressTestCustomCrises: 1,
       catalogOptions: 9,
       retirementScenarios: 2,
-      marketFundSheets: 0,
-      marketFundMonthlyQuotes: 0,
+      marketFundSheets: 3,
+      marketFundMonthlyQuotes: 132,
     });
 
     // Verificar countByUser en los 20 repositorios para USER_A

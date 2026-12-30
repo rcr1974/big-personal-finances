@@ -19,6 +19,11 @@ import {
   YahooSearchQuerySchema,
 } from "@/shared/contracts/market-data.contract";
 import {
+  GetMarketFundSheetResponseSchema,
+  SyncMarketFundSheetInputSchema,
+  SyncMarketFundSheetResponseSchema,
+} from "@/shared/contracts/market-fund-sheet.contract";
+import {
   PreviewWatchlistYahooProfileInputSchema,
   PreviewWatchlistYahooProfileResponseSchema,
 } from "@/shared/contracts/profile-enrichment.contract";
@@ -130,6 +135,20 @@ export function createMarketDataRoutes(
       input,
     );
     return c.json(GetInstrumentDividendsResponseSchema.parse(result), 200);
+  });
+
+  router.get("/fund-sheet/:ticker", async (c) => {
+    const userId = c.get("userId");
+    const ticker = c.req.param("ticker");
+    const result = await useCases.getMarketFundSheet.execute(userId, ticker);
+    return c.json(GetMarketFundSheetResponseSchema.parse(result), 200);
+  });
+
+  router.post("/yahoo/fund-sheet/sync", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(c, SyncMarketFundSheetInputSchema);
+    const result = await useCases.syncMarketFundSheet.execute(userId, input);
+    return c.json(SyncMarketFundSheetResponseSchema.parse(result), 200);
   });
 
   return router;

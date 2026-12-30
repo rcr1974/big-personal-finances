@@ -201,8 +201,8 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         stressTestCustomCrises: 1,
         catalogOptions: 9,
         retirementScenarios: 2,
-        marketFundSheets: 0,
-        marketFundMonthlyQuotes: 0,
+        marketFundSheets: 3,
+        marketFundMonthlyQuotes: 132,
       },
     });
 
