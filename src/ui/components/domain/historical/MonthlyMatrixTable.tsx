@@ -25,8 +25,11 @@ type MatrixDisplayMode = "return" | "price";
 export interface MonthlyMatrixTableProps {
   yearRows: readonly InstrumentDetailYearRowDto[];
   isLoading: boolean;
-  onEditYear: (year: number) => void;
+  onEditYear?: ((year: number) => void) | undefined;
   onImportCsv?: () => void;
+  subtitle?: string | undefined;
+  emptyTitle?: string | undefined;
+  emptyDescription?: string | undefined;
 }
 
 export function MonthlyMatrixTable({
@@ -34,6 +37,9 @@ export function MonthlyMatrixTable({
   isLoading,
   onEditYear,
   onImportCsv,
+  subtitle = "El dato anual explícito prevalece sobre el compuesto de 12 meses · Datos ausentes mostrados como N/D",
+  emptyTitle = "Aún no hay históricos registrados para este instrumento",
+  emptyDescription = "Importa un archivo CSV o introduce datos anuales y mensuales manualmente para construir la matriz.",
 }: MonthlyMatrixTableProps) {
   const [displayMode, setDisplayMode] = useState<MatrixDisplayMode>("return");
 
@@ -75,7 +81,7 @@ export function MonthlyMatrixTable({
   return (
     <DataTableCard
       title="Matriz mensual por año"
-      subtitle="El dato anual explícito prevalece sobre el compuesto de 12 meses · Datos ausentes mostrados como N/D"
+      subtitle={subtitle}
       headerRight={modeToggle}
       isLoading={isLoading}
       skeletonRows={4}
@@ -84,8 +90,8 @@ export function MonthlyMatrixTable({
       emptyState={
         <EmptyState
           icon={<CalendarDays className="h-5 w-5" />}
-          title="Aún no hay históricos registrados para este instrumento"
-          description="Importa un archivo CSV o introduce datos anuales y mensuales manualmente para construir la matriz."
+          title={emptyTitle}
+          description={emptyDescription}
           {...(onImportCsv !== undefined
             ? {
                 action: {
@@ -118,9 +124,11 @@ export function MonthlyMatrixTable({
             >
               Anual
             </DataTableHead>
-            <DataTableHead align="right" className="w-[52px] px-2">
-              <span className="sr-only">Acciones</span>
-            </DataTableHead>
+            {onEditYear !== undefined && (
+              <DataTableHead align="right" className="w-[52px] px-2">
+                <span className="sr-only">Acciones</span>
+              </DataTableHead>
+            )}
           </tr>
         </DataTableHeader>
 
@@ -188,19 +196,24 @@ export function MonthlyMatrixTable({
                   </div>
                 </DataTableCell>
 
-                <DataTableCell align="right" className="whitespace-nowrap px-2 py-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-ink-muted hover:text-ink-primary"
-                    aria-label={`Editar mensuales de ${row.year}`}
-                    title={`Editar mensuales de ${row.year}`}
-                    onClick={() => onEditYear(row.year)}
+                {onEditYear !== undefined && (
+                  <DataTableCell
+                    align="right"
+                    className="whitespace-nowrap px-2 py-2"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                </DataTableCell>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-ink-muted hover:text-ink-primary"
+                      aria-label={`Editar mensuales de ${row.year}`}
+                      title={`Editar mensuales de ${row.year}`}
+                      onClick={() => onEditYear(row.year)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </DataTableCell>
+                )}
               </DataTableRow>
             );
           })}
