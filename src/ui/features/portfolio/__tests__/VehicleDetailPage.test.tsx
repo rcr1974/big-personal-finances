@@ -9,6 +9,7 @@ import type {
 } from "@/shared/contracts/portfolio.contract";
 import type { TransactionDto } from "@/shared/contracts/transactions.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
+import type { GetInstrumentXRayResponseDto } from "@/shared/contracts/xray.contract";
 import { Toaster } from "@/ui/components/ui/sonner";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 
@@ -112,6 +113,16 @@ function buildDetail(
     valuations: [VALUATION_NOV],
     transactions: [SAMPLE_TX],
     ...overrides,
+  };
+}
+
+function buildEmptyXRayResponse(): GetInstrumentXRayResponseDto {
+  return {
+    scope: "vehicle",
+    instrumentId: VEHICLE_ID,
+    instrumentName: SAMPLE_VEHICLE.name,
+    yahooTicker: SAMPLE_VEHICLE.yahooTicker,
+    snapshot: null,
   };
 }
 
@@ -225,6 +236,12 @@ describe("VehicleDetailPage", () => {
         typeof input === "string" ? input : input.toString(),
         "http://localhost",
       );
+      if (url.pathname.endsWith("/xray")) {
+        return createJsonResponse(buildEmptyXRayResponse());
+      }
+      if (url.pathname.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
       const range = (url.searchParams.get("range") ?? "1y") as
         | "6m"
         | "1y"
@@ -278,6 +295,12 @@ describe("VehicleDetailPage", () => {
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/xray")) {
+        return createJsonResponse(buildEmptyXRayResponse());
+      }
+      if (url.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
       if (init?.method === "DELETE" && url.includes("/api/valuations/")) {
         valuationsList = [];
         return new Response(null, { status: 204 });
@@ -364,7 +387,13 @@ describe("VehicleDetailPage", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => createJsonResponse(archivedDetail)),
+      vi.fn(async (input) => {
+        const url = String(input);
+        if (url.includes("/xray")) {
+          return createJsonResponse(buildEmptyXRayResponse());
+        }
+        return createJsonResponse(archivedDetail);
+      }),
     );
 
     renderVehicleDetailPage();
@@ -392,5 +421,74 @@ describe("VehicleDetailPage", () => {
         name: "Eliminar valoración de Noviembre 2026",
       }),
     ).toBeDisabled();
+  });
+
+  it("integra la tarjeta Composición del vehículo (X-Ray) debajo del histórico y permite abrir el editor", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url.includes("/api/instruments/xray-known-holdings")) {
+          return createJsonResponse({ items: [] });
+        }
+        if (url.includes("/xray")) {
+          return createJsonResponse({
+            ...buildEmptyXRayResponse(),
+            snapshot: {
+              id: "99999999-9999-4999-8999-999999999999",
+              scope: "vehicle",
+              instrumentId: VEHICLE_ID,
+              targetId: VEHICLE_ID,
+              yahooTicker: SAMPLE_VEHICLE.yahooTicker,
+              coverageStatus: "full",
+              assetAllocation: { stockBps: 10000, bondBps: null, cashBps: null, otherBps: null },
+              assetAllocationSource: "manual",
+              valuation: {
+                peHundredths: null,
+                pbHundredths: null,
+                peCategoryHundredths: null,
+                pbCategoryHundredths: null,
+              },
+              topHoldings: [
+                { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 10000, source: "manual", yahooWeightBps: null },
+              ],
+              sectorWeights: [{ sector: "technology", weightBps: 10000 }],
+              sectorWeightsSource: "manual",
+              compositionOrigin: "manual",
+              totalHoldingsWeightBps: 10000,
+              hasWeightOverflow: false,
+              fetchedAt: null,
+              updatedAt: "2026-12-20T10:00:00.000Z",
+            },
+          } satisfies GetInstrumentXRayResponseDto);
+        }
+        if (url.includes("/api/settings/catalog-options")) {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
+        return createJsonResponse(buildDetail());
+      }),
+    );
+
+    renderVehicleDetailPage();
+
+    const historyHeading = await screen.findByText("Histórico del vehículo");
+    const xrayHeading = await screen.findByText("Composición del vehículo (X-Ray)");
+    const valuationsHeading = screen.getByText("Historial de valoraciones");
+
+    expect(
+      historyHeading.compareDocumentPosition(xrayHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      xrayHeading.compareDocumentPosition(valuationsHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(screen.getByText("ASML Holding N.V.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Editar composición/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Editar composición (X-Ray)" }),
+    ).toBeInTheDocument();
   });
 });
