@@ -3,15 +3,25 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GetInstrumentDividendsResponseDto } from "@/shared/contracts/dividends.contract";
-import type { GetInstrumentXRayResponseDto } from "@/shared/contracts/xray.contract";
+import type {
+  GetInstrumentXRayResponseDto,
+  ListKnownXRayHoldingsResponseDto,
+  PreviewYahooXRayResponseDto,
+} from "@/shared/contracts/xray.contract";
 import {
   enrichmentKeys,
   useInstrumentDividends,
   useInstrumentXRay,
+  useKnownXRayHoldings,
+  usePreviewYahooXRay,
   useRefreshInstrumentDividends,
   useRefreshInstrumentXRay,
+  useSaveManualXRayComposition,
+  useVehicleXRay,
 } from "@/ui/api/enrichment.api";
 import { instrumentsKeys } from "@/ui/api/instruments.api";
+import { portfolioKeys } from "@/ui/api/portfolio.api";
+import { vehiclesKeys } from "@/ui/api/vehicles.api";
 import { watchlistKeys } from "@/ui/api/watchlist.api";
 
 afterEach(() => {
@@ -20,6 +30,7 @@ afterEach(() => {
 });
 
 const INSTRUMENT_ID = "11111111-1111-4111-8111-111111111111";
+const VEHICLE_ID = "33333333-3333-4333-8333-333333333333";
 const SNAPSHOT_ID = "22222222-2222-4222-8222-222222222222";
 
 const SAMPLE_XRAY: GetInstrumentXRayResponseDto = {
@@ -257,6 +268,211 @@ describe("enrichment.api", () => {
     });
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: watchlistKeys.list(),
+    });
+  });
+
+  it("useVehicleXRay consulta /api/vehicles/:id/xray y respeta enabled=false", async () => {
+    const vehicleXRay: GetInstrumentXRayResponseDto = {
+      ...SAMPLE_XRAY,
+      scope: "vehicle",
+      instrumentId: VEHICLE_ID,
+      snapshot: {
+        ...SAMPLE_XRAY.snapshot!,
+        scope: "vehicle",
+        instrumentId: VEHICLE_ID,
+        targetId: VEHICLE_ID,
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(vehicleXRay),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { Wrapper } = createWrapper();
+    renderHook(() => useVehicleXRay(VEHICLE_ID, { enabled: false }), {
+      wrapper: Wrapper,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const { result } = renderHook(() => useVehicleXRay(VEHICLE_ID), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/vehicles/${VEHICLE_ID}/xray`,
+      expect.any(Object),
+    );
+    expect(result.current.data?.scope).toBe("vehicle");
+  });
+
+  it("usePreviewYahooXRay consulta /api/market-data/yahoo/xray/preview sin invalidar caché", async () => {
+    const previewDto: PreviewYahooXRayResponseDto = {
+      yahooTicker: "VWCE.DE",
+      shortName: "Vanguard FTSE All-World",
+      coverageStatus: "full",
+      assetAllocation: SAMPLE_XRAY.snapshot!.assetAllocation,
+      valuation: SAMPLE_XRAY.snapshot!.valuation,
+      topHoldings: SAMPLE_XRAY.snapshot!.topHoldings,
+      sectorWeights: SAMPLE_XRAY.snapshot!.sectorWeights,
+      fetchedAt: "2026-12-20T10:00:00.000Z",
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(previewDto),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => usePreviewYahooXRay(), {
+      wrapper: Wrapper,
+    });
+
+    const data = await act(() =>
+      result.current.mutateAsync({ yahooTicker: "VWCE.DE" }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/market-data/yahoo/xray/preview",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(data.yahooTicker).toBe("VWCE.DE");
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
+  it("useKnownXRayHoldings consulta /api/instruments/xray-known-holdings", async () => {
+    const knownDto: ListKnownXRayHoldingsResponseDto = {
+      items: [
+        { symbol: "AAPL", name: "Apple Inc.", instrumentsCount: 3 },
+        { symbol: "NOVO-B.CO", name: "Novo Nordisk A/S", instrumentsCount: 2 },
+      ],
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(knownDto),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useKnownXRayHoldings(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/instruments/xray-known-holdings",
+      expect.any(Object),
+    );
+    expect(result.current.data?.items).toHaveLength(2);
+  });
+
+  it("useSaveManualXRayComposition guarda en /api/vehicles/:id/xray e invalida Cartera, Análisis y known holdings", async () => {
+    const savedVehicleXRay: GetInstrumentXRayResponseDto = {
+      ...SAMPLE_XRAY,
+      scope: "vehicle",
+      instrumentId: VEHICLE_ID,
+      snapshot: {
+        ...SAMPLE_XRAY.snapshot!,
+        scope: "vehicle",
+        instrumentId: VEHICLE_ID,
+        targetId: VEHICLE_ID,
+        compositionOrigin: "hybrid",
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(savedVehicleXRay),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useSaveManualXRayComposition(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        scope: "vehicle",
+        targetId: VEHICLE_ID,
+        input: {
+          topHoldings: [
+            {
+              symbol: "ASML",
+              name: "ASML Holding N.V.",
+              weightBps: 115,
+              source: "manual",
+            },
+          ],
+        },
+      });
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/vehicles/${VEHICLE_ID}/xray`,
+      expect.objectContaining({ method: "PUT" }),
+    );
+    expect(
+      queryClient.getQueryData(enrichmentKeys.xray("vehicle", VEHICLE_ID)),
+    ).toEqual(savedVehicleXRay);
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.vehicleXRayPrefix(),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.analysisXRayPrefix(),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.xrayOverlapPrefix("analysis"),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: portfolioKeys.all,
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.knownXRayHoldings(),
+    });
+  });
+
+  it("useRefreshInstrumentXRay soporta scope=vehicle con resetManual e invalida cachés cruzadas", async () => {
+    const refreshedVehicle: GetInstrumentXRayResponseDto = {
+      ...SAMPLE_XRAY,
+      scope: "vehicle",
+      instrumentId: VEHICLE_ID,
+      snapshot: {
+        ...SAMPLE_XRAY.snapshot!,
+        scope: "vehicle",
+        instrumentId: VEHICLE_ID,
+        targetId: VEHICLE_ID,
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      createJsonResponse(refreshedVehicle),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient, Wrapper } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useRefreshInstrumentXRay(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        scope: "vehicle",
+        instrumentId: VEHICLE_ID,
+        yahooTicker: "VWCE.DE",
+        saveYahooTicker: true,
+        resetManual: true,
+      });
+    });
+
+    expect(
+      queryClient.getQueryData(enrichmentKeys.xray("vehicle", VEHICLE_ID)),
+    ).toEqual(refreshedVehicle);
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: vehiclesKeys.all,
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.analysisXRayPrefix(),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: enrichmentKeys.xrayOverlapPrefix("analysis"),
     });
   });
 });
