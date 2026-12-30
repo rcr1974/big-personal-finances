@@ -36,15 +36,20 @@ export interface UseRetirementEvaluateOptions {
   readonly keepPrevious?: boolean;
 }
 
-export function useRetirementDefaults() {
+export interface UseRetirementQueryOptions {
+  readonly enabled?: boolean;
+}
+
+export function useRetirementDefaults(options?: UseRetirementQueryOptions) {
   return useQuery<GetRetirementDefaultsResponseDto>({
     queryKey: retirementKeys.defaults(),
     queryFn: () =>
       apiFetch("/api/retirement/defaults", GetRetirementDefaultsResponseSchema),
+    enabled: options?.enabled ?? true,
   });
 }
 
-export function useRetirementScenarios() {
+export function useRetirementScenarios(options?: UseRetirementQueryOptions) {
   return useQuery<ListRetirementScenariosResponseDto>({
     queryKey: retirementKeys.scenarios(),
     queryFn: () =>
@@ -52,6 +57,7 @@ export function useRetirementScenarios() {
         "/api/retirement/scenarios",
         ListRetirementScenariosResponseSchema,
       ),
+    enabled: options?.enabled ?? true,
   });
 }
 

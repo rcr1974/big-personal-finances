@@ -15,6 +15,7 @@ import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 import { ReportsPage } from "@/ui/features/reports/ReportsPage";
 import { ExecutivePrintPage } from "@/ui/features/reports/print/ExecutivePrintPage";
 import { RetirementPage } from "@/ui/features/retirement/RetirementPage";
+import { RetirementPrintPage } from "@/ui/features/retirement/print/RetirementPrintPage";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
 import { StressTestPage } from "@/ui/features/stress-test/StressTestPage";
 import { TransactionsPage } from "@/ui/features/transactions/TransactionsPage";
@@ -77,7 +78,11 @@ export function App() {
           />
           <Route
             path="/retirement/print"
-            element={<Navigate to="/retirement" replace />}
+            element={
+              <div data-session-ready={sessionReady ? "true" : "false"}>
+                <RetirementPrintPage />
+              </div>
+            }
           />
           <Route element={<AppShellLayout sessionReady={sessionReady} />}>
             <Route path="/" element={<DashboardPage />} />

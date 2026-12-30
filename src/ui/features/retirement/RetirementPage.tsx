@@ -1,5 +1,6 @@
 import { BookOpen, Compass, Printer } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { formatCentsToEur } from "@/shared/formatters";
 import { EmptyState } from "@/ui/components/EmptyState";
@@ -11,13 +12,22 @@ import { RetirementKpiRow } from "@/ui/features/retirement/RetirementKpiRow";
 import { RetirementTrajectoryChart } from "@/ui/features/retirement/RetirementTrajectoryChart";
 import { RetirementWorkspace } from "@/ui/features/retirement/RetirementWorkspace";
 import { RetirementHelpDrawer } from "@/ui/features/retirement/help/RetirementHelpDrawer";
-import { getRetirementErrorMessage } from "@/ui/features/retirement/retirement.helpers";
+import {
+  type RetirementPrintRouteState,
+  buildRetirementPrintUrl,
+} from "@/ui/features/retirement/print/retirement-print.helpers";
+import {
+  getRetirementErrorMessage,
+  scenarioDtoToParams,
+} from "@/ui/features/retirement/retirement.helpers";
 import { useRetirementController } from "@/ui/features/retirement/useRetirementController";
 
 function RetirementPageHeader({
+  canPrint,
   onOpenHelp,
   onOpenPrint,
 }: {
+  readonly canPrint: boolean;
   readonly onOpenHelp: () => void;
   readonly onOpenPrint: () => void;
 }) {
@@ -37,7 +47,12 @@ function RetirementPageHeader({
           <BookOpen className="h-4 w-4" />
           ¿De dónde saco estos datos?
         </Button>
-        <Button type="button" variant="secondary" onClick={onOpenPrint}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!canPrint}
+          onClick={onOpenPrint}
+        >
           <Printer className="h-4 w-4" />
           Imprimir / PDF
         </Button>
@@ -80,6 +95,7 @@ function RetirementLoadingState() {
 }
 
 export function RetirementPage() {
+  const navigate = useNavigate();
   const ctrl = useRetirementController();
   const [helpDrawerOpen, setHelpDrawerOpen] = useState(false);
 
@@ -91,10 +107,32 @@ export function RetirementPage() {
       ? ctrl.scenariosQuery.error
       : null;
 
-  const notifyS75 = () =>
-    toast.info(
-      "La vista imprimible A4 (/retirement/print) se habilitará en la sesión S75.",
+  const canPrint =
+    !isInitialLoading &&
+    initialError === null &&
+    !ctrl.showEmptyState &&
+    ctrl.draftA !== null &&
+    ctrl.isDraftValid;
+
+  function handleOpenPrint() {
+    if (ctrl.draftA === null || !ctrl.isDraftValid) {
+      return;
+    }
+    const url = buildRetirementPrintUrl(
+      ctrl.selectedScenarioAId,
+      ctrl.compareEnabled ? ctrl.selectedScenarioBId : null,
     );
+    const state: RetirementPrintRouteState = {
+      scenarioA: ctrl.draftA,
+      scenarioAName: ctrl.selectedScenarioA?.name ?? ctrl.draftA.name,
+      scenarioB:
+        ctrl.selectedScenarioB !== null
+          ? scenarioDtoToParams(ctrl.selectedScenarioB)
+          : null,
+      scenarioBName: ctrl.selectedScenarioB?.name ?? null,
+    };
+    navigate(url, { state });
+  }
 
   function handleApplyPensionNetCents(cents: number) {
     ctrl.updateDraftA({ publicPensionMonthlyNetCents: cents });
@@ -107,8 +145,9 @@ export function RetirementPage() {
   return (
     <div className="space-y-6">
       <RetirementPageHeader
+        canPrint={canPrint}
         onOpenHelp={() => setHelpDrawerOpen(true)}
-        onOpenPrint={notifyS75}
+        onOpenPrint={handleOpenPrint}
       />
 
       {initialError !== null ? (
