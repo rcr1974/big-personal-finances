@@ -78,6 +78,11 @@ describe("Rutas HTTP /analytics en Análisis y Watchlist (Spec 18 — S46)", () 
         .mockRejectedValue(
           new Error("NO_YAHOO_CALL"),
         ) as MarketDataProvider["fetchDividendAndSplitEvents"],
+      fetchFullMarketHistory: vi
+        .fn()
+        .mockRejectedValue(
+          new Error("NO_YAHOO_CALL"),
+        ) as MarketDataProvider["fetchFullMarketHistory"],
     };
 
     container = await createContainer({

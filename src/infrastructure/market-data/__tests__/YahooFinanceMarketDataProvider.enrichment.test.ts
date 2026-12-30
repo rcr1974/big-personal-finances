@@ -387,4 +387,45 @@ describe("YahooFinanceMarketDataProvider — Enriquecimiento, X-Ray, Dividendos/
       { symbol: "GLEN.L", name: "Glencore PLC", weightBps: 497 },
     ]);
   });
+
+  it("FakeMarketDataProvider expone fixtures extendidos deterministas para ETF RV global, fondo RF AAA–BBB y fondo UCITS parcial (Spec 25 — S83)", async () => {
+    const fake = new FakeMarketDataProvider();
+
+    const rv = await fake.fetchInstrumentSummary({ symbol: "VWCE.DE" });
+    expect(rv.marketSheet).toBeDefined();
+    expect(rv.marketSheet?.morningstarOverallRating).toBe(5);
+    expect(rv.marketSheet?.categoryTerBps).toBe(85);
+    expect(rv.marketSheet?.trailingReturns?.fund.oneYearBps).not.toBeNull();
+    expect(rv.marketSheet?.riskStats.map((s) => s.period)).toEqual([
+      "3y",
+      "5y",
+    ]);
+    expect(rv.marketSheet?.equityMetrics?.peHundredths).toBe(2145);
+    expect(rv.marketSheet?.bondMetrics).toBeNull();
+    expect(rv.marketSheet?.quarterlyReturns.length).toBeGreaterThanOrEqual(2);
+
+    const rf = await fake.fetchInstrumentSummary({ symbol: "0P0000BONO.F" });
+    expect(rf.profile.currency).toBe("EUR");
+    expect(rf.xray.bondBps).toBeGreaterThan(8000);
+    expect(rf.marketSheet?.equityMetrics).toBeNull();
+    expect(rf.marketSheet?.morningstarOverallRating).toBeNull();
+    expect(rf.marketSheet?.bondMetrics?.ratings).toMatchObject({
+      aaaBps: 4500,
+      aaBps: 2500,
+      aBps: 2000,
+      bbbBps: 1000,
+    });
+    expect(rf.marketSheet?.bondMetrics?.effectiveDurationHundredths).toBe(645);
+    expect(rf.marketSheet?.bondMetrics?.creditQuality).toBe("AA");
+
+    const ucits = await fake.fetchInstrumentSummary({
+      symbol: "0P00000RQC.F",
+    });
+    expect(ucits.marketSheet).toBeDefined();
+    expect(ucits.marketSheet?.morningstarOverallRating).toBeNull();
+    expect(ucits.marketSheet?.riskStats).toEqual([]);
+    expect(ucits.marketSheet?.equityMetrics).toBeNull();
+    expect(ucits.marketSheet?.bondMetrics).toBeNull();
+    expect(ucits.marketSheet?.trailingReturns?.fund.oneYearBps).not.toBeNull();
+  });
 });

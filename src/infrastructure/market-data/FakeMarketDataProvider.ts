@@ -8,6 +8,8 @@ import type {
   MarketDataProvider,
   MarketDividendAndSplitEvents,
   MarketDividendAndSplitQuery,
+  MarketFullHistoryOutput,
+  MarketFullHistoryQuery,
   MarketInstrumentSummary,
   MarketInstrumentSummaryQuery,
   MarketSymbolSearchOutput,
@@ -78,6 +80,7 @@ export class FakeMarketDataProvider implements MarketDataProvider {
   readonly searchCalls: MarketSymbolSearchQuery[] = [];
   readonly summaryCalls: MarketInstrumentSummaryQuery[] = [];
   readonly eventCalls: MarketDividendAndSplitQuery[] = [];
+  readonly fullHistoryCalls: MarketFullHistoryQuery[] = [];
 
   constructor(options: FakeMarketDataProviderOptions = {}) {
     this.seriesMap = buildDefaultSeriesFixtures();
@@ -101,10 +104,13 @@ export class FakeMarketDataProvider implements MarketDataProvider {
     populateMap(this.eventsErrorsMap, options.eventsErrorsBySymbol);
   }
 
-  async fetchDailySeries(
-    query: MarketDailySeriesQuery,
-  ): Promise<MarketDailySeries> {
-    const parsedSymbol = YahooTickerSchema.safeParse(query.symbol);
+  private validateTickerAndRange(
+    rawSymbol: string,
+    fromDate: string,
+    toDate: string,
+    rangeErrorMessage: string,
+  ): string {
+    const parsedSymbol = YahooTickerSchema.safeParse(rawSymbol);
     if (!parsedSymbol.success) {
       throw new ValidationError(
         parsedSymbol.error.issues[0]?.message ??
@@ -113,17 +119,24 @@ export class FakeMarketDataProvider implements MarketDataProvider {
       );
     }
     if (
-      !IsoDateSchema.safeParse(query.fromDate).success ||
-      !IsoDateSchema.safeParse(query.toDate).success ||
-      query.fromDate > query.toDate
+      !IsoDateSchema.safeParse(fromDate).success ||
+      !IsoDateSchema.safeParse(toDate).success ||
+      fromDate > toDate
     ) {
-      throw new ValidationError(
-        "El rango de fechas solicitado para Yahoo Finance no es válido.",
-        { fromDate: query.fromDate, toDate: query.toDate },
-      );
+      throw new ValidationError(rangeErrorMessage, { fromDate, toDate });
     }
+    return parsedSymbol.data;
+  }
 
-    const symbol = parsedSymbol.data;
+  async fetchDailySeries(
+    query: MarketDailySeriesQuery,
+  ): Promise<MarketDailySeries> {
+    const symbol = this.validateTickerAndRange(
+      query.symbol,
+      query.fromDate,
+      query.toDate,
+      "El rango de fechas solicitado para Yahoo Finance no es válido.",
+    );
     this.calls.push({
       symbol,
       fromDate: query.fromDate,
@@ -227,26 +240,12 @@ export class FakeMarketDataProvider implements MarketDataProvider {
   async fetchDividendAndSplitEvents(
     query: MarketDividendAndSplitQuery,
   ): Promise<MarketDividendAndSplitEvents> {
-    const parsedSymbol = YahooTickerSchema.safeParse(query.symbol);
-    if (!parsedSymbol.success) {
-      throw new ValidationError(
-        parsedSymbol.error.issues[0]?.message ??
-          "Formato de ticker Yahoo no válido.",
-        { field: "symbol" },
-      );
-    }
-    if (
-      !IsoDateSchema.safeParse(query.fromDate).success ||
-      !IsoDateSchema.safeParse(query.toDate).success ||
-      query.fromDate > query.toDate
-    ) {
-      throw new ValidationError(
-        "El rango de fechas solicitado para dividendos/splits no es válido.",
-        { fromDate: query.fromDate, toDate: query.toDate },
-      );
-    }
-
-    const symbol = parsedSymbol.data;
+    const symbol = this.validateTickerAndRange(
+      query.symbol,
+      query.fromDate,
+      query.toDate,
+      "El rango de fechas solicitado para dividendos/splits no es válido.",
+    );
     this.eventCalls.push({
       symbol,
       fromDate: query.fromDate,
@@ -277,6 +276,59 @@ export class FakeMarketDataProvider implements MarketDataProvider {
         (d) => d.date >= query.fromDate && d.date <= query.toDate,
       ),
       splits: events.splits.filter(
+        (s) => s.date >= query.fromDate && s.date <= query.toDate,
+      ),
+    };
+  }
+
+  async fetchFullMarketHistory(
+    query: MarketFullHistoryQuery,
+  ): Promise<MarketFullHistoryOutput> {
+    const symbol = this.validateTickerAndRange(
+      query.symbol,
+      query.fromDate,
+      query.toDate,
+      "El rango de fechas solicitado para Yahoo Finance no es válido.",
+    );
+    this.fullHistoryCalls.push({
+      symbol,
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+      ...(query.priceMode !== undefined ? { priceMode: query.priceMode } : {}),
+    });
+
+    const configuredError = this.errorsMap.get(symbol);
+    if (configuredError !== undefined) {
+      throw configuredError;
+    }
+
+    const series =
+      query.priceMode === "raw"
+        ? (this.rawSeriesMap.get(symbol) ?? this.seriesMap.get(symbol))
+        : this.seriesMap.get(symbol);
+    const events = this.eventsMap.get(symbol);
+
+    const meta = series?.meta ?? events?.meta;
+    if (meta === undefined) {
+      throw new ExternalMarketDataError(
+        "MARKET_DATA_NOT_FOUND",
+        "No se ha encontrado el ticker indicado en Yahoo Finance.",
+        404,
+        { symbol },
+      );
+    }
+
+    return {
+      meta,
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+      quotes: (series?.quotes ?? []).filter(
+        (q) => q.date >= query.fromDate && q.date <= query.toDate,
+      ),
+      dividends: (events?.dividends ?? []).filter(
+        (d) => d.date >= query.fromDate && d.date <= query.toDate,
+      ),
+      splits: (events?.splits ?? []).filter(
         (s) => s.date >= query.fromDate && s.date <= query.toDate,
       ),
     };

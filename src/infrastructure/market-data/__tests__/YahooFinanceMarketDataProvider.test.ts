@@ -330,4 +330,123 @@ describe("FakeMarketDataProvider (Spec 17 — S41)", () => {
 
     expect(fake.calls).toHaveLength(5);
   });
+
+  it("fetchFullMarketHistory en YahooFinanceMarketDataProvider realiza una única llamada chart() con events='div|split' devolviendo quotes, dividends y splits", async () => {
+    const chartMock = vi.fn<YahooChartClient["chart"]>().mockResolvedValue({
+      meta: {
+        symbol: "vusa.as",
+        shortName: "Vanguard S&P 500 UCITS ETF Dist",
+        exchangeName: "AMS",
+        currency: "eur",
+      },
+      quotes: [
+        {
+          date: new Date("2025-03-19T08:00:00.000Z"),
+          close: 95.1,
+          adjclose: 94.85,
+        },
+        {
+          date: new Date("2025-03-20T08:00:00.000Z"),
+          close: 96.25,
+          adjclose: 96.0,
+        },
+      ],
+      events: {
+        dividends: [
+          { date: new Date("2025-03-20T08:00:00.000Z"), amount: 0.348 },
+          { date: new Date("2024-12-12T08:00:00.000Z"), amount: 0.355 },
+        ],
+        splits: [
+          {
+            date: new Date("2025-03-15T08:00:00.000Z"),
+            numerator: 2,
+            denominator: 1,
+            splitRatio: "2:1",
+          },
+        ],
+      },
+    });
+
+    const provider = new YahooFinanceMarketDataProvider({
+      client: { chart: chartMock },
+      timeoutMs: 5_000,
+    });
+
+    const result = await provider.fetchFullMarketHistory({
+      symbol: " vusa.as ",
+      fromDate: "2025-01-01",
+      toDate: "2025-12-31",
+    });
+
+    expect(chartMock).toHaveBeenCalledTimes(1);
+    const [calledSymbol, calledOptions, calledModuleOptions] =
+      chartMock.mock.calls[0] ?? [];
+    expect(calledSymbol).toBe("VUSA.AS");
+    expect(calledOptions).toEqual({
+      period1: new Date("2025-01-01T00:00:00.000Z"),
+      period2: new Date("2026-01-01T00:00:00.000Z"),
+      interval: "1d",
+      events: "div|split",
+    });
+    expect(calledModuleOptions?.fetchOptions?.signal).toBeInstanceOf(
+      AbortSignal,
+    );
+    expect(result).toEqual({
+      meta: {
+        symbol: "VUSA.AS",
+        shortName: "Vanguard S&P 500 UCITS ETF Dist",
+        exchangeName: "AMS",
+        currency: "EUR",
+      },
+      fromDate: "2025-01-01",
+      toDate: "2025-12-31",
+      quotes: [
+        { date: "2025-03-19", closePrice: "94.85" },
+        { date: "2025-03-20", closePrice: "96" },
+      ],
+      dividends: [{ date: "2025-03-20", amount: "0.348" }],
+      splits: [
+        { date: "2025-03-15", numerator: 2, denominator: 1, splitRatio: "2:1" },
+      ],
+    });
+
+    await expect(
+      provider.fetchFullMarketHistory({
+        symbol: "https://evil.example/vusa",
+        fromDate: "2025-01-01",
+        toDate: "2025-12-31",
+      }),
+    ).rejects.toThrow(ValidationError);
+    expect(chartMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("FakeMarketDataProvider.fetchFullMarketHistory filtra quotes, dividends y splits por rango y soporta fondo RF 0P0000BONO.F", async () => {
+    const fake = new FakeMarketDataProvider();
+
+    const vusa = await fake.fetchFullMarketHistory({
+      symbol: "vusa.as",
+      fromDate: "2022-01-01",
+      toDate: "2025-12-31",
+    });
+    expect(vusa.meta.symbol).toBe("VUSA.AS");
+    expect(vusa.fromDate).toBe("2022-01-01");
+    expect(vusa.toDate).toBe("2025-12-31");
+    expect(vusa.quotes.length).toBeGreaterThan(0);
+    expect(vusa.dividends.length).toBeGreaterThan(0);
+    expect(vusa.splits).toHaveLength(1);
+    expect(
+      vusa.quotes.every((q) => q.date >= "2022-01-01" && q.date <= "2025-12-31"),
+    ).toBe(true);
+
+    const bond = await fake.fetchFullMarketHistory({
+      symbol: "0P0000BONO.F",
+      fromDate: "2025-01-01",
+      toDate: "2025-12-31",
+    });
+    expect(bond.meta.currency).toBe("EUR");
+    expect(bond.quotes.length).toBeGreaterThan(0);
+    expect(bond.dividends).toEqual([]);
+    expect(bond.splits).toEqual([]);
+    expect(fake.fullHistoryCalls).toHaveLength(2);
+  });
 });

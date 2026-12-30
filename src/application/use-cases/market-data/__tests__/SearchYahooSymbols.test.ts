@@ -14,6 +14,7 @@ function createStubProvider(
     searchSymbols: vi.fn(),
     fetchInstrumentSummary: vi.fn(),
     fetchDividendAndSplitEvents: vi.fn(),
+    fetchFullMarketHistory: vi.fn(),
     ...overrides,
   };
 }
