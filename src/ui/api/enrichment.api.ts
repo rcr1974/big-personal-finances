@@ -140,6 +140,9 @@ export function useRefreshInstrumentXRay() {
         },
       ),
     onSuccess: async (data, variables) => {
+      if (variables.scope === "vehicle") {
+        return;
+      }
       const xrayKey = enrichmentKeys.xray(
         variables.scope,
         variables.instrumentId,

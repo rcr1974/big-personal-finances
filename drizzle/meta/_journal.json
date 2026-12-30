@@ -78,6 +78,13 @@
       "when": 1798622216777,
       "tag": "0010_hot_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798641482785,
+      "tag": "0011_wandering_giant_girl",
+      "breakpoints": true
     }
   ]
 }

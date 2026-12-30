@@ -1,6 +1,6 @@
 import type { XRayCoverageStatus } from "@/shared/contracts/enums.contract";
 import type {
-  XRayHolding,
+  XRayHoldingInput,
   XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
 
@@ -11,7 +11,7 @@ export interface XRayCoverageInput {
   readonly otherBps: number | null;
   readonly peHundredths: number | null;
   readonly pbHundredths: number | null;
-  readonly topHoldings: readonly XRayHolding[];
+  readonly topHoldings: readonly XRayHoldingInput[];
   readonly sectorWeights: readonly XRaySectorWeight[];
 }
 

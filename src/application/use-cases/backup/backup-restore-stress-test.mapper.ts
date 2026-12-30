@@ -25,7 +25,8 @@ export function mapStressTestBackupEntities(
   if (
     backup.schemaVersion !== 7 &&
     backup.schemaVersion !== 8 &&
-    backup.schemaVersion !== 9
+    backup.schemaVersion !== 9 &&
+    backup.schemaVersion !== 10
   ) {
     return {
       stressTestAssumptions: [],

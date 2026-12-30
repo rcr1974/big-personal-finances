@@ -2,29 +2,40 @@ import type {
   InstrumentDividendSnapshot,
   InstrumentXRaySnapshot,
 } from "@/domain/entities";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import type {
+  MarketDataScope,
+  XRaySnapshotScope,
+} from "@/shared/contracts/enums.contract";
 
 export interface InstrumentXRaySnapshotRepository {
   findAll(userId: string): Promise<InstrumentXRaySnapshot[]>;
   findByScope(
     userId: string,
-    scope: MarketDataScope,
+    scope: XRaySnapshotScope,
   ): Promise<InstrumentXRaySnapshot[]>;
   findByScopeAndInstrumentId(
     userId: string,
-    scope: MarketDataScope,
-    instrumentId: string,
+    scope: XRaySnapshotScope,
+    targetId: string,
   ): Promise<InstrumentXRaySnapshot | null>;
   findByScopeAndInstrumentIds(
     userId: string,
-    scope: MarketDataScope,
-    instrumentIds: readonly string[],
+    scope: XRaySnapshotScope,
+    targetIds: readonly string[],
+  ): Promise<InstrumentXRaySnapshot[]>;
+  findByVehicleId(
+    userId: string,
+    vehicleId: string,
+  ): Promise<InstrumentXRaySnapshot | null>;
+  findByVehicleIds(
+    userId: string,
+    vehicleIds: readonly string[],
   ): Promise<InstrumentXRaySnapshot[]>;
   upsert(userId: string, snapshot: InstrumentXRaySnapshot): Promise<void>;
   deleteByScopeAndInstrumentId(
     userId: string,
-    scope: MarketDataScope,
-    instrumentId: string,
+    scope: XRaySnapshotScope,
+    targetId: string,
   ): Promise<void>;
   deleteAllByUser(userId: string): Promise<void>;
   insertMany(

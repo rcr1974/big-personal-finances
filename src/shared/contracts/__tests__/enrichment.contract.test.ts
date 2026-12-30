@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BackupFileSchema,
   BackupFileV6Schema,
+  BackupFileV10Schema,
 } from "@/shared/contracts/backup.contract";
 import {
   DividendEventSchema,
@@ -13,10 +14,14 @@ import {
   MonthlyCloseSuggestionExclusionReasonSchema,
   ProfileEnrichFieldKeySchema,
   ProfileEnrichFieldStatusSchema,
+  XRayBlockSourceSchema,
+  XRayCompositionOriginSchema,
   XRayCoverageStatusSchema,
+  XRayHoldingSourceSchema,
   XRayOverlapModeSchema,
   XRayPairOverlapLevelSchema,
   XRaySectorSchema,
+  XRaySnapshotScopeSchema,
 } from "@/shared/contracts/enums.contract";
 import {
   PreviewWatchlistYahooProfileInputSchema,
@@ -30,8 +35,13 @@ import {
 } from "@/shared/contracts/watchlist.contract";
 import {
   InstrumentXRaySnapshotDtoSchema,
+  KnownXRayHoldingDtoSchema,
+  MAX_XRAY_HOLDINGS,
+  MAX_XRAY_OVERLAP_COMBINED_HOLDINGS,
+  PreviewYahooXRayInputSchema,
   RefreshInstrumentXRayBatchInputSchema,
   RefreshInstrumentXRayInputSchema,
+  SaveManualXRayCompositionInputSchema,
   XRayOverlapQuerySchema,
   XRayOverlapResponseSchema,
 } from "@/shared/contracts/xray.contract";
@@ -170,6 +180,7 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
       id: SNAP_ID,
       scope: "analysis",
       instrumentId: INST_ID,
+      targetId: INST_ID,
       yahooTicker: "VWCE.DE",
       coverageStatus: "full",
       assetAllocation: {
@@ -178,6 +189,7 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
         cashBps: 120,
         otherBps: 40,
       },
+      assetAllocationSource: "yahoo",
       valuation: {
         peHundredths: 2145,
         pbHundredths: 320,
@@ -186,10 +198,55 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
       },
       topHoldings: [{ symbol: "AAPL", name: "Apple Inc.", weightBps: 425 }],
       sectorWeights: [{ sector: "technology", weightBps: 2450 }],
+      sectorWeightsSource: "yahoo",
+      compositionOrigin: "yahoo",
+      totalHoldingsWeightBps: 425,
+      hasWeightOverflow: false,
       fetchedAt: ISO_NOW,
       updatedAt: ISO_NOW,
     });
     expect(snap.coverageStatus).toBe("full");
+    expect(snap.topHoldings[0]?.source).toBe("yahoo");
+    expect(MAX_XRAY_HOLDINGS).toBe(50);
+    expect(MAX_XRAY_OVERLAP_COMBINED_HOLDINGS).toBe(50);
+    expect(XRaySnapshotScopeSchema.options).toEqual([
+      "vehicle",
+      "analysis",
+      "watchlist",
+    ]);
+    expect(XRayHoldingSourceSchema.options).toEqual([
+      "yahoo",
+      "manual",
+      "manual_override",
+    ]);
+    expect(XRayBlockSourceSchema.options).toEqual(["yahoo", "manual"]);
+    expect(XRayCompositionOriginSchema.options).toEqual([
+      "empty",
+      "yahoo",
+      "manual",
+      "hybrid",
+    ]);
+    expect(
+      SaveManualXRayCompositionInputSchema.parse({
+        topHoldings: [{ symbol: "asml", name: "ASML", weightBps: 250 }],
+      }).topHoldings[0],
+    ).toEqual({
+      symbol: "ASML",
+      name: "ASML",
+      weightBps: 250,
+      source: "manual",
+      yahooWeightBps: null,
+    });
+    expect(
+      PreviewYahooXRayInputSchema.parse({ yahooTicker: "vwce.de" }).yahooTicker,
+    ).toBe("VWCE.DE");
+    expect(
+      KnownXRayHoldingDtoSchema.parse({
+        symbol: "AAPL",
+        name: "Apple Inc.",
+        instrumentsCount: 2,
+      }).instrumentsCount,
+    ).toBe(2);
 
     expect(
       RefreshInstrumentXRayInputSchema.parse({
@@ -197,7 +254,11 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
         instrumentId: INST_ID,
         yahooTicker: "vwce.de",
       }),
-    ).toMatchObject({ yahooTicker: "VWCE.DE", saveYahooTicker: true });
+    ).toMatchObject({
+      yahooTicker: "VWCE.DE",
+      saveYahooTicker: true,
+      resetManual: false,
+    });
 
     expect(
       RefreshInstrumentXRayBatchInputSchema.safeParse({
@@ -382,5 +443,51 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
       },
     });
     expect(BackupFileSchema.parse(v6).schemaVersion).toBe(6);
+
+    const v10 = BackupFileV10Schema.parse({
+      ...v6,
+      schemaVersion: 10,
+      data: {
+        ...v6.data,
+        stressTestAssumptions: [],
+        stressTestCustomCrises: [],
+        catalogOptions: [],
+        retirementScenarios: [],
+        instrumentXraySnapshots: [
+          {
+            id: SNAP_ID,
+            scope: "vehicle",
+            vehicleId: INST_ID,
+            analysisInstrumentId: null,
+            watchlistInstrumentId: null,
+            yahooTicker: null,
+            coverageStatus: "partial",
+            stockBps: 10000,
+            bondBps: null,
+            cashBps: null,
+            otherBps: null,
+            assetAllocationSource: "manual",
+            peHundredths: null,
+            pbHundredths: null,
+            peCategoryHundredths: null,
+            pbCategoryHundredths: null,
+            topHoldings: [
+              {
+                symbol: "ASML",
+                name: "ASML Holding N.V.",
+                weightBps: 10000,
+                source: "manual",
+                yahooWeightBps: null,
+              },
+            ],
+            sectorWeights: [],
+            sectorWeightsSource: "manual",
+            fetchedAt: null,
+            updatedAt: ISO_NOW,
+          },
+        ],
+      },
+    });
+    expect(BackupFileSchema.parse(v10).schemaVersion).toBe(10);
   });
 });

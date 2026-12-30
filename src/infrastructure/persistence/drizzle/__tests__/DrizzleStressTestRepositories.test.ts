@@ -227,7 +227,7 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
       const exportedV9 = await container.useCases.backup.exportJson.execute(
         USER_A,
       );
-      expect(exportedV9.schemaVersion).toBe(9);
+      expect(exportedV9.schemaVersion).toBe(10);
       expect(exportedV9.data.stressTestAssumptions).toHaveLength(
         loaded.counts.stressTestAssumptions,
       );
@@ -250,7 +250,7 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
         exportedV9,
       );
       expect(previewV9.isValid).toBe(true);
-      expect(previewV9.schemaVersion).toBe(9);
+      expect(previewV9.schemaVersion).toBe(10);
       expect(previewV9.incomingCounts?.stressTestAssumptions).toBe(
         loaded.counts.stressTestAssumptions,
       );

@@ -37,9 +37,11 @@ async function copyXRaySnapshotIfNewer(params: {
     ),
   ]);
 
+  const sourceFreshness = sourceXray?.fetchedAt ?? sourceXray?.updatedAt ?? "";
+  const targetFreshness = targetXray?.fetchedAt ?? targetXray?.updatedAt ?? "";
   if (
     sourceXray === null ||
-    (targetXray !== null && sourceXray.fetchedAt <= targetXray.fetchedAt)
+    (targetXray !== null && sourceFreshness <= targetFreshness)
   ) {
     return;
   }
@@ -48,6 +50,7 @@ async function copyXRaySnapshotIfNewer(params: {
     id: targetXray?.id ?? crypto.randomUUID(),
     userId,
     scope: "analysis",
+    vehicleId: null,
     analysisInstrumentId,
     watchlistInstrumentId: null,
     yahooTicker: sourceXray.yahooTicker,
@@ -56,12 +59,14 @@ async function copyXRaySnapshotIfNewer(params: {
     bondBps: sourceXray.bondBps,
     cashBps: sourceXray.cashBps,
     otherBps: sourceXray.otherBps,
+    assetAllocationSource: sourceXray.assetAllocationSource,
     peHundredths: sourceXray.peHundredths,
     pbHundredths: sourceXray.pbHundredths,
     peCategoryHundredths: sourceXray.peCategoryHundredths,
     pbCategoryHundredths: sourceXray.pbCategoryHundredths,
     topHoldings: sourceXray.topHoldings,
     sectorWeights: sourceXray.sectorWeights,
+    sectorWeightsSource: sourceXray.sectorWeightsSource,
     fetchedAt: sourceXray.fetchedAt,
     updatedAt: nowIso,
   });

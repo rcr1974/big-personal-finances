@@ -12,7 +12,7 @@ import {
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
-  BackupFileV9Schema,
+  BackupFileV10Schema,
   ImportBackupResponseSchema,
   PreviewBackupImportResponseSchema,
   type BackupFileV1Dto,
@@ -86,9 +86,9 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
-    const exportedV9 = BackupFileV9Schema.parse(await exportRes.json());
+    const exportedV9 = BackupFileV10Schema.parse(await exportRes.json());
 
-    // 1. Preview válido v9
+    // 1. Preview válido v10
     const validV9Res = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -99,7 +99,7 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
       await validV9Res.json(),
     );
     expect(validV9Preview.isValid).toBe(true);
-    expect(validV9Preview.schemaVersion).toBe(9);
+    expect(validV9Preview.schemaVersion).toBe(10);
     expect(validV9Preview.incomingCounts).toEqual(validV9Preview.currentCounts);
     expect(validV9Preview.incomingCounts?.analysisInstruments).toBe(4);
     expect(validV9Preview.incomingCounts?.watchlistInstruments).toBe(5);
@@ -251,18 +251,18 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     expect(validV1Preview.incomingCounts?.bucketTargets).toBe(0);
     expect(validV1Preview.currentCounts.analysisInstruments).toBe(4);
 
-    // 5. Preview inválido por schemaVersion=10
+    // 5. Preview inválido por schemaVersion=11
     const invalidVersionRes = await app.request("/api/backup/preview", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ ...exportedV9, schemaVersion: 10 }),
+      body: JSON.stringify({ ...exportedV9, schemaVersion: 11 }),
     });
     expect(invalidVersionRes.status).toBe(200);
     const invalidVersion = PreviewBackupImportResponseSchema.parse(
       await invalidVersionRes.json(),
     );
     expect(invalidVersion.isValid).toBe(false);
-    expect(invalidVersion.schemaVersion).toBe(10);
+    expect(invalidVersion.schemaVersion).toBe(11);
     expect(invalidVersion.incomingCounts).toBeNull();
     expect(invalidVersion.errors.length).toBeGreaterThan(0);
 

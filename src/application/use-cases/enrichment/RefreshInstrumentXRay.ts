@@ -1,3 +1,4 @@
+import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type {
@@ -60,6 +61,13 @@ export class RefreshInstrumentXRayUseCase {
   ): Promise<GetInstrumentXRayResponseDto> {
     const parsed = RefreshInstrumentXRayInputSchema.parse(input);
     const { scope, instrumentId, yahooTicker, saveYahooTicker } = parsed;
+
+    if (scope === "vehicle") {
+      throw new ValidationError(
+        "El refresco X-Ray directo por vehículo estará disponible en la siguiente sesión.",
+        { scope, instrumentId },
+      );
+    }
 
     await assertTargetInstrumentExists({
       scope,

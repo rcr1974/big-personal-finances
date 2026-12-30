@@ -195,8 +195,12 @@ export function InstrumentXRayDetailView({
           type="button"
           variant="secondary"
           size="sm"
-          disabled={isRefreshing}
-          onClick={() => onRefresh(refreshTicker)}
+          disabled={isRefreshing || refreshTicker === null}
+          onClick={() => {
+            if (refreshTicker !== null) {
+              onRefresh(refreshTicker);
+            }
+          }}
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}

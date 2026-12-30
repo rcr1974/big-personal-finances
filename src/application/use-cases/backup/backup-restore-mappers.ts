@@ -115,7 +115,8 @@ function mapBackupVehicles(
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
-    backup.schemaVersion === 9
+    backup.schemaVersion === 9 ||
+    backup.schemaVersion === 10
   ) {
     return backup.data.vehicles.map((item) => ({
       ...item,
@@ -249,7 +250,8 @@ function mapAnalysisBackupEntities(
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
-    backup.schemaVersion === 9
+    backup.schemaVersion === 9 ||
+    backup.schemaVersion === 10
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),

@@ -495,13 +495,36 @@ export function buildPortableBackupV7(
       watchlistInstruments: demo.watchlistInstruments.map(
         ({ userId: _userId, ...rest }) => rest,
       ),
-      instrumentXraySnapshots: demo.instrumentXraySnapshots.map(
-        ({ userId: _userId, ...rest }) => ({
-          ...rest,
-          topHoldings: [...rest.topHoldings],
-          sectorWeights: [...rest.sectorWeights],
-        }),
-      ),
+      instrumentXraySnapshots: demo.instrumentXraySnapshots
+        .filter(
+          (
+            snap,
+          ): snap is typeof snap & {
+            readonly scope: "analysis" | "watchlist";
+            readonly yahooTicker: string;
+            readonly fetchedAt: string;
+          } =>
+            snap.scope !== "vehicle" &&
+            snap.yahooTicker !== null &&
+            snap.fetchedAt !== null,
+        )
+        .map(
+          ({
+            userId: _userId,
+            vehicleId: _vehicleId,
+            assetAllocationSource: _aas,
+            sectorWeightsSource: _sws,
+            ...rest
+          }) => ({
+            ...rest,
+            topHoldings: rest.topHoldings.map(({ symbol, name, weightBps }) => ({
+              symbol,
+              name,
+              weightBps,
+            })),
+            sectorWeights: [...rest.sectorWeights],
+          }),
+        ),
       instrumentDividendSnapshots: demo.instrumentDividendSnapshots.map(
         ({ userId: _userId, ...rest }) => ({
           ...rest,

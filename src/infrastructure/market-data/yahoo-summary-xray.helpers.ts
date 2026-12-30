@@ -4,7 +4,7 @@ import {
   type XRaySector,
 } from "@/shared/contracts/enums.contract";
 import type {
-  XRayHolding,
+  XRayHoldingInput,
   XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
 import { normalizeOptionalString } from "./yahoo-chart.helpers";
@@ -117,8 +117,8 @@ function mapSectorWeights(
 
 function mapTopHoldings(
   rawHoldings: TopHoldingsPayload["holdings"] | undefined,
-): XRayHolding[] {
-  const mapped: XRayHolding[] = [];
+): XRayHoldingInput[] {
+  const mapped: XRayHoldingInput[] = [];
 
   for (const item of (rawHoldings ?? []).slice(0, MAX_RAW_HOLDINGS)) {
     const name = normalizeOptionalString(

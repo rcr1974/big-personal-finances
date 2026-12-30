@@ -7,7 +7,7 @@ import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
-import { BackupFileV9Schema } from "@/shared/contracts/backup.contract";
+import { BackupFileV10Schema } from "@/shared/contracts/backup.contract";
 
 const FIXED_ISO = "2026-04-19T10:00:00.000Z";
 const USER_A = "user-retirement-a";
@@ -230,10 +230,10 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
     expect(demoScenarios[0]?.isDefault).toBe(true);
     expect(demoScenarios[1]?.name).toBe("Retiro 58 sin convenio");
 
-    const exportedV9 = BackupFileV9Schema.parse(
+    const exportedV9 = BackupFileV10Schema.parse(
       await container.useCases.backup.exportJson.execute(USER_A),
     );
-    expect(exportedV9.schemaVersion).toBe(9);
+    expect(exportedV9.schemaVersion).toBe(10);
     expect(exportedV9.data.retirementScenarios).toHaveLength(2);
 
     await container.useCases.settings.resetAppData.execute(USER_A);
@@ -246,7 +246,7 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
       exportedV9,
     );
     expect(previewV9.isValid).toBe(true);
-    expect(previewV9.schemaVersion).toBe(9);
+    expect(previewV9.schemaVersion).toBe(10);
     expect(previewV9.incomingCounts?.retirementScenarios).toBe(2);
     expect(previewV9.currentCounts.retirementScenarios).toBe(0);
 

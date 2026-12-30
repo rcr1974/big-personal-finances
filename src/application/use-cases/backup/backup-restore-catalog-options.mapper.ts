@@ -15,7 +15,11 @@ export function mapCatalogOptionsBackupEntities(
   userId: string,
   nowIso: string,
 ): RestoredCatalogOptions {
-  if (backup.schemaVersion !== 8 && backup.schemaVersion !== 9) {
+  if (
+    backup.schemaVersion !== 8 &&
+    backup.schemaVersion !== 9 &&
+    backup.schemaVersion !== 10
+  ) {
     return {
       catalogOptions: buildDefaultCatalogOptions(userId, nowIso),
     };

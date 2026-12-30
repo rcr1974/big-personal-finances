@@ -21,7 +21,9 @@ import { validateRetirementSection } from "./backup-validation/retirement.valida
 import { validateStressTestSection } from "./backup-validation/stress-test.validator";
 import { validateWatchlistSection } from "./backup-validation/watchlist.validator";
 
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+]);
 
 export class BackupIntegrityValidator {
   static validate(backup: BackupFileDto): string[] {
@@ -29,7 +31,7 @@ export class BackupIntegrityValidator {
 
     if (!SUPPORTED_SCHEMA_VERSIONS.has(backup.schemaVersion)) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8 o 9.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9 o 10.`,
       );
       return errors;
     }
@@ -77,10 +79,16 @@ export class BackupIntegrityValidator {
     if (backup.schemaVersion === 5) {
       return errors;
     }
-    validateEnrichmentSection(errors, backup.data, {
-      analysisInstrumentIds,
-      watchlistInstrumentIds,
-    });
+    validateEnrichmentSection(
+      errors,
+      backup.data,
+      {
+        vehicleIds,
+        analysisInstrumentIds,
+        watchlistInstrumentIds,
+      },
+      backup.schemaVersion === 10 ? 50 : 10,
+    );
 
     if (backup.schemaVersion === 6) {
       return errors;

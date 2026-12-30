@@ -1,5 +1,5 @@
 import type { XRayPairOverlapLevel } from "@/shared/contracts/enums.contract";
-import type { XRayHolding } from "@/shared/contracts/xray.contract";
+import type { XRayHoldingInput } from "@/shared/contracts/xray.contract";
 
 const BPS_SCALE = 10_000n;
 const HIGH_OVERLAP_THRESHOLD_BPS = 1500;
@@ -29,7 +29,9 @@ export interface WeightedTarget {
   readonly rawWeight: bigint;
 }
 
-export function normalizeHoldingCanonicalKey(holding: XRayHolding): string {
+export function normalizeHoldingCanonicalKey(
+  holding: XRayHoldingInput,
+): string {
   if (holding.symbol !== null) {
     const trimmedSymbol = holding.symbol.trim().toUpperCase();
     if (trimmedSymbol.length > 0) {
