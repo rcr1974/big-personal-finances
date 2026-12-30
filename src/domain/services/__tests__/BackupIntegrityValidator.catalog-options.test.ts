@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BackupIntegrityValidator } from "@/domain/services/BackupIntegrityValidator";
+import { ALL_DEFAULT_CATALOG_OPTION_SEEDS } from "@/domain/services/CatalogOptionSeed";
 import {
   BackupFileSchema,
   BackupFileV8Schema,
@@ -8,17 +9,29 @@ import {
 } from "@/shared/contracts/backup.contract";
 
 const NOW_ISO = "2026-12-29T10:00:00.000Z";
-const ACC_OPT_1 = "10000000-0000-4000-8000-000000000001";
-const ACC_OPT_2 = "10000000-0000-4000-8000-000000000002";
-const VEH_OPT_1 = "20000000-0000-4000-8000-000000000001";
-const VEH_OPT_2 = "20000000-0000-4000-8000-000000000002";
-const VEH_OPT_3 = "20000000-0000-4000-8000-000000000003";
+const ACC_OPT_CUSTOM = "10000000-0000-4000-8000-000000000090";
+const VEH_OPT_CUSTOM = "20000000-0000-4000-8000-000000000090";
 const ACCOUNT_ID = "30000000-0000-4000-8000-000000000001";
 const VEHICLE_ID = "40000000-0000-4000-8000-000000000001";
 const GOAL_ID = "50000000-0000-4000-8000-000000000001";
 const ANALYSIS_ID = "60000000-0000-4000-8000-000000000001";
 const BENCHMARK_ID = "60000000-0000-4000-8000-000000000002";
 const WATCHLIST_ID = "70000000-0000-4000-8000-000000000001";
+
+function buildSystemCatalogOptionsForV8() {
+  return ALL_DEFAULT_CATALOG_OPTION_SEEDS.map((spec, index) => ({
+    id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    catalogType: spec.catalogType,
+    key: spec.key,
+    label: spec.label,
+    shortLabel: spec.shortLabel,
+    sortOrder: spec.sortOrder,
+    isSystem: true,
+    isActive: true,
+    createdAt: NOW_ISO,
+    updatedAt: NOW_ISO,
+  }));
+}
 
 function buildValidV8Backup(): BackupFileV8Dto {
   return {
@@ -32,61 +45,26 @@ function buildValidV8Backup(): BackupFileV8Dto {
         anomalyAlertsEnabled: true,
       },
       catalogOptions: [
+        ...buildSystemCatalogOptionsForV8(),
         {
-          id: ACC_OPT_1,
-          catalogType: "account_type",
-          key: "checking",
-          label: "Corriente",
-          shortLabel: "Corriente",
-          sortOrder: 0,
-          isSystem: true,
-          isActive: true,
-          createdAt: NOW_ISO,
-          updatedAt: NOW_ISO,
-        },
-        {
-          id: ACC_OPT_2,
+          id: ACC_OPT_CUSTOM,
           catalogType: "account_type",
           key: "fintech_wallet",
           label: "Monedero Fintech",
           shortLabel: "Fintech",
-          sortOrder: 1,
+          sortOrder: 4,
           isSystem: false,
           isActive: false,
           createdAt: NOW_ISO,
           updatedAt: NOW_ISO,
         },
         {
-          id: VEH_OPT_1,
-          catalogType: "vehicle_type",
-          key: "fund",
-          label: "Fondo de inversión",
-          shortLabel: "Fondo",
-          sortOrder: 0,
-          isSystem: true,
-          isActive: true,
-          createdAt: NOW_ISO,
-          updatedAt: NOW_ISO,
-        },
-        {
-          id: VEH_OPT_2,
-          catalogType: "vehicle_type",
-          key: "fund_portfolio",
-          label: "Cartera de fondos",
-          shortLabel: "Cartera",
-          sortOrder: 1,
-          isSystem: true,
-          isActive: true,
-          createdAt: NOW_ISO,
-          updatedAt: NOW_ISO,
-        },
-        {
-          id: VEH_OPT_3,
+          id: VEH_OPT_CUSTOM,
           catalogType: "vehicle_type",
           key: "crowdlending",
           label: "Crowdlending",
           shortLabel: "Crowd",
-          sortOrder: 2,
+          sortOrder: 5,
           isSystem: false,
           isActive: true,
           createdAt: NOW_ISO,
@@ -255,8 +233,11 @@ describe("BackupIntegrityValidator — schemaVersion 8 y catalogOptions (Spec 22
     ).toBe(true);
 
     const dupLabel = structuredClone(buildValidV8Backup());
+    const fundOption = dupLabel.data.catalogOptions.find(
+      (o) => o.catalogType === "vehicle_type" && o.key === "fund",
+    );
     dupLabel.data.catalogOptions.push({
-      ...dupLabel.data.catalogOptions[2]!,
+      ...fundOption!,
       id: "20000000-0000-4000-8000-000000000099",
       key: "fondo_dup",
       label: "  fondo de inversion ",
@@ -268,10 +249,23 @@ describe("BackupIntegrityValidator — schemaVersion 8 y catalogOptions (Spec 22
     ).toBe(true);
 
     const noActiveAccount = structuredClone(buildValidV8Backup());
-    noActiveAccount.data.catalogOptions[0]!.isActive = false;
+    for (const opt of noActiveAccount.data.catalogOptions) {
+      if (opt.catalogType === "account_type") {
+        opt.isActive = false;
+      }
+    }
     expect(
-      BackupIntegrityValidator.validate(noActiveAccount).some((e) =>
-        e.includes("account_type") && e.includes("activa"),
+      BackupIntegrityValidator.validate(noActiveAccount).some(
+        (e) => e.includes("account_type") && e.includes("activa"),
+      ),
+    ).toBe(true);
+
+    const missingSystemKey = structuredClone(buildValidV8Backup());
+    missingSystemKey.data.catalogOptions =
+      missingSystemKey.data.catalogOptions.filter((o) => o.key !== "checking");
+    expect(
+      BackupIntegrityValidator.validate(missingSystemKey).some(
+        (e) => e.includes("checking") && e.includes("sistema"),
       ),
     ).toBe(true);
 

@@ -1,5 +1,6 @@
 import { normalizeCatalogLabel } from "@/domain/entities/CatalogOption";
 import {
+  ALL_DEFAULT_CATALOG_OPTION_SEEDS,
   DEFAULT_ACCOUNT_TYPE_SEEDS,
   DEFAULT_VEHICLE_TYPE_SEEDS,
 } from "@/domain/services/CatalogOptionSeed";
@@ -123,6 +124,14 @@ export function validateCatalogOptionsSection(
     if (state.activeCountsByType[catalogType] < 1) {
       errors.push(
         `Catálogo "${catalogType}": debe existir al menos una opción activa.`,
+      );
+    }
+  }
+
+  for (const spec of ALL_DEFAULT_CATALOG_OPTION_SEEDS) {
+    if (!state.keysByType[spec.catalogType].has(spec.key)) {
+      errors.push(
+        `Catálogo "${spec.catalogType}": falta la opción base del sistema "${spec.key}".`,
       );
     }
   }

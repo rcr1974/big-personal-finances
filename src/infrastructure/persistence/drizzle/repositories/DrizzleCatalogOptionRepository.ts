@@ -3,6 +3,7 @@ import {
   sortCatalogOptions,
   type CatalogOption,
 } from "@/domain/entities/CatalogOption";
+import { ValidationError } from "@/domain/errors/DomainError";
 import type { CatalogOptionRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
 import {
@@ -28,15 +29,23 @@ function addCount(map: Map<string, number>, key: string, delta: number): void {
 }
 
 function parseGoalScopeKeys(scopeIdsJson: string): string[] {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(scopeIdsJson);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed.filter((item): item is string => typeof item === "string");
+    parsed = JSON.parse(scopeIdsJson);
   } catch {
-    return [];
+    throw new ValidationError("El campo scope_ids_json almacenado es inválido.");
   }
+
+  if (
+    !Array.isArray(parsed) ||
+    !parsed.every((item): item is string => typeof item === "string")
+  ) {
+    throw new ValidationError(
+      "El campo scope_ids_json debe ser un array JSON de cadenas.",
+    );
+  }
+
+  return parsed;
 }
 
 export class DrizzleCatalogOptionRepository implements CatalogOptionRepository {

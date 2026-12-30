@@ -396,7 +396,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `id` | `id` | `TEXT` | `PRIMARY KEY` |
 | `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
 | `catalog_type` | `catalogType` | `TEXT` | `NOT NULL` (`"account_type" \| "vehicle_type"`) |
-| `key` | `key` | `TEXT` | `NOT NULL` (`^[a-z0-9][a-z0-9_]{0,39}$`, slug estable e inmutable; `"index"` reservado) |
+| `key` | `key` | `TEXT` | `NOT NULL` (`^[a-z][a-z0-9_]{1,39}$`, slug estable e inmutable; claves reservadas: `"index"`, `"liquidity"`, `"all"`, `"unassigned"`) |
 | `label` | `label` | `TEXT` | `NOT NULL` (`1..40` chars, nombre completo en UI) |
 | `normalized_label` | `normalizedLabel` | `TEXT` | `NOT NULL` (normalizado NFD/minúsculas para unicidad por catálogo) |
 | `short_label` | `shortLabel` | `TEXT` | `NOT NULL` (`1..20` chars, etiqueta corta para badges/filtros/tablas) |
@@ -518,9 +518,9 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + catálogos por defecto (`catalog_options`) + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + supuestos y crisis personalizada demo de Test de Estrés (`UnitOfWork`). |
 | **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 21 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
 | **22** | `GET /api/settings/catalog-options` | `ListCatalogOptions` | Devuelve `accountTypes` y `vehicleTypes` ordenados con `usageCount` calculado en vivo (garantizando la siembra idempotente de las 9 opciones base del sistema). |
-| **22** | `POST /api/settings/catalog-options` | `CreateCatalogOption` | HTTP `201`; alta de opción personalizada con clave `key` autogenerada única (`max 30` por catálogo, unicidad de etiqueta normalizada `409`). |
-| **22** | `PATCH /api/settings/catalog-options/:id` | `UpdateCatalogOption` | Renombra `label`/`shortLabel`, cambia `sortOrder` o alterna `isActive` (protege siempre `≥ 1` opción activa por catálogo, `409`). |
-| **22** | `DELETE /api/settings/catalog-options/:id` | `DeleteCatalogOption` | HTTP `200`; elimina físicamente solo opciones personalizadas sin uso (`409` si `isSystem = true` o `usageCount > 0`). |
+| **22** | `POST /api/settings/catalog-options` | `CreateCatalogOption` | HTTP `201`; alta de opción personalizada con clave `key` autogenerada única (`max 30` por catálogo → `400 VALIDATION_ERROR`, unicidad de etiqueta normalizada → `409 CONFLICT`). |
+| **22** | `PATCH /api/settings/catalog-options/:id` | `UpdateCatalogOption` | Renombra `label`/`shortLabel`, cambia `sortOrder` o alterna `isActive` (duplicado de etiqueta → `409 CONFLICT`; protege siempre `≥ 1` opción activa por catálogo → `400 VALIDATION_ERROR`). |
+| **22** | `DELETE /api/settings/catalog-options/:id` | `DeleteCatalogOption` | HTTP `200` (`{ deleted: true }`); elimina físicamente solo opciones personalizadas sin uso (`400 VALIDATION_ERROR` si `isSystem = true` o última opción activa; `409 HISTORY_EXISTS` si `usageCount > 0`). |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |

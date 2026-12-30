@@ -8,6 +8,7 @@ import {
 } from "@/domain/entities/CatalogOption";
 import { createVehicle } from "@/domain/entities/Vehicle";
 import { createWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
+import { ValidationError } from "@/domain/errors/DomainError";
 import { buildDefaultCatalogOptions } from "@/domain/services/CatalogOptionSeed";
 import {
   createDatabase,
@@ -20,6 +21,7 @@ import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzl
 import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
+import { annualGoals } from "@/infrastructure/persistence/drizzle/schema";
 
 const NOW = "2026-06-15T10:00:00.000Z";
 const USER_A = "local-user";
@@ -184,5 +186,25 @@ describe("DrizzleCatalogOptionRepository (SQLite :memory:)", () => {
     expect(vehicleUsages.get("fund")).toBe(4);
     expect(vehicleUsages.get("etf")).toBe(1);
     expect(vehicleUsages.get("index")).toBeUndefined();
+  });
+
+  it("falla rápido con ValidationError si scope_ids_json de annual_goals está corrupto", async () => {
+    await connection.db.insert(annualGoals).values({
+      id: crypto.randomUUID(),
+      userId: USER_A,
+      year: 2026,
+      name: "Objetivo corrupto",
+      type: "annual_savings",
+      scope: "vehicle_types",
+      scopeIdsJson: "{not-valid-json",
+      targetCents: 100_000,
+      priorAccumulatedCents: 0,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+
+    await expect(
+      repo.countUsagesByKey(USER_A, "vehicle_type"),
+    ).rejects.toThrow(ValidationError);
   });
 });

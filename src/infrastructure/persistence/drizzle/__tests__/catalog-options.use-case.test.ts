@@ -14,10 +14,12 @@ const USER_ID = "local-user";
 
 describe("Integración de catalog_options en escrituras y etiquetas dinámicas (Spec 22 S2A)", () => {
   let container: AppContainer;
+  let clock: FakeClock;
   let capturedWorkbook: SpreadsheetWorkbook | null;
 
   beforeEach(async () => {
     capturedWorkbook = null;
+    clock = new FakeClock("2026-06-15T10:00:00.000Z");
     const captureGenerator: SpreadsheetGenerator = {
       async generate(workbook: SpreadsheetWorkbook): Promise<Uint8Array> {
         capturedWorkbook = workbook;
@@ -26,7 +28,7 @@ describe("Integración de catalog_options en escrituras y etiquetas dinámicas (
     };
     container = await createContainer({
       databaseUrl: ":memory:",
-      clock: new FakeClock("2026-06-15T10:00:00.000Z"),
+      clock,
       spreadsheetGenerator: captureGenerator,
     });
   });
@@ -309,5 +311,25 @@ describe("Integración de catalog_options en escrituras y etiquetas dinámicas (
       kind: "string",
       value: "Cartera Gestionada Bancaria",
     });
+  });
+
+  it("UpdateWatchlistInstrument siembra catalog_options faltantes usando clock.nowIso() y no existing.updatedAt", async () => {
+    const wl = await container.useCases.watchlist.create.execute(USER_ID, {
+      name: "Fondo Watchlist",
+      type: "fund",
+    });
+
+    await container.repositories.catalogOptions.deleteAllByUser(USER_ID);
+    clock.setIso("2026-07-01T12:30:00.000Z");
+
+    await container.useCases.watchlist.update.execute(USER_ID, wl.id, {
+      type: "fund_portfolio",
+    });
+
+    const seeded = await container.repositories.catalogOptions.findAll(USER_ID);
+    expect(seeded.length).toBeGreaterThanOrEqual(9);
+    expect(
+      seeded.every((opt) => opt.createdAt === "2026-07-01T12:30:00.000Z"),
+    ).toBe(true);
   });
 });

@@ -100,8 +100,9 @@ async function validateWatchlistUpdateConstraints(params: {
   readonly userId: string;
   readonly existing: WatchlistInstrument;
   readonly parsed: ParsedUpdateInput;
+  readonly nowIso: string;
 }): Promise<string | null> {
-  const { repos, userId, existing, parsed } = params;
+  const { repos, userId, existing, parsed, nowIso } = params;
   const effectiveType = parsed.type ?? existing.type;
   const effectiveBenchmarkId =
     parsed.benchmarkInstrumentId !== undefined
@@ -127,7 +128,7 @@ async function validateWatchlistUpdateConstraints(params: {
       userId,
       catalogType: "vehicle_type",
       key: parsed.type,
-      nowIso: existing.updatedAt,
+      nowIso,
       allowedInactiveKeys: new Set([existing.type]),
     });
   }
@@ -291,6 +292,7 @@ export class UpdateWatchlistInstrumentUseCase {
         userId,
         existing,
         parsed,
+        nowIso,
       });
 
       const { links: linksInput, tags: tagsInput, ...scalarChanges } = parsed;

@@ -428,4 +428,60 @@ describe("CatalogOptionsCard", () => {
     ).toBeDisabled();
     expect(screen.getByText("30 / 30")).toBeInTheDocument();
   });
+
+  it("revierte el sortOrder del primer elemento si falla el segundo PATCH al reordenar", async () => {
+    const user = userEvent.setup();
+    const patchCalls: { url: string; body: unknown }[] = [];
+    let patchIndex = 0;
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "PATCH") {
+        patchIndex += 1;
+        patchCalls.push({
+          url,
+          body: JSON.parse(String(init.body)),
+        });
+        if (patchIndex === 2) {
+          return createJsonResponse(
+            {
+              code: "INTERNAL_ERROR",
+              message: "Fallo al actualizar el orden del elemento vecino",
+            },
+            500,
+          );
+        }
+        return createJsonResponse(SAMPLE_CATALOG.vehicleTypes[1]);
+      }
+      return createJsonResponse(SAMPLE_CATALOG);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderCatalogOptionsCard();
+    await screen.findByText("Corriente");
+    await user.click(screen.getByRole("tab", { name: /Tipos de vehículo/i }));
+    await screen.findByText("ETP Cripto");
+
+    await user.click(screen.getByRole("button", { name: /Subir ETP Cripto/i }));
+
+    expect(
+      await screen.findByText(
+        "Fallo al actualizar el orden del elemento vecino",
+      ),
+    ).toBeInTheDocument();
+    expect(patchCalls).toEqual([
+      {
+        url: "/api/settings/catalog-options/22222222-2222-4222-8222-222222222202",
+        body: { sortOrder: 0 },
+      },
+      {
+        url: "/api/settings/catalog-options/22222222-2222-4222-8222-222222222201",
+        body: { sortOrder: 1 },
+      },
+      {
+        url: "/api/settings/catalog-options/22222222-2222-4222-8222-222222222202",
+        body: { sortOrder: 1 },
+      },
+    ]);
+  });
 });

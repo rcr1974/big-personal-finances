@@ -68,6 +68,32 @@ describe("Rutas HTTP CRUD /api/settings/catalog-options (Spec 22 S1)", () => {
     expect(badUuidPatch.status).toBe(400);
     const badUuidBody = ApiErrorSchema.parse(await badUuidPatch.json());
     expect(badUuidBody.code).toBe("VALIDATION_ERROR");
+
+    const missingId = "99999999-9999-4999-8999-999999999999";
+    const notFoundPatch = await app.request(
+      `/api/settings/catalog-options/${missingId}`,
+      {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ label: "Inexistente" }),
+      },
+    );
+    expect(notFoundPatch.status).toBe(404);
+    expect(ApiErrorSchema.parse(await notFoundPatch.json()).code).toBe(
+      "NOT_FOUND",
+    );
+
+    const notFoundDelete = await app.request(
+      `/api/settings/catalog-options/${missingId}`,
+      {
+        method: "DELETE",
+        headers: authHeaders(),
+      },
+    );
+    expect(notFoundDelete.status).toBe(404);
+    expect(ApiErrorSchema.parse(await notFoundDelete.json()).code).toBe(
+      "NOT_FOUND",
+    );
   });
 
   it("siembra idempotentemente los 4 tipos de cuenta y 5 tipos de vehículo (incluyendo Cartera de fondos)", async () => {
@@ -242,7 +268,7 @@ describe("Rutas HTTP CRUD /api/settings/catalog-options (Spec 22 S1)", () => {
     const checking = listBody.accountTypes.find((o) => o.key === "checking");
     expect(checking?.usageCount).toBe(1);
 
-    // Crear opción personalizada y simular uso directo en tabla accounts (en S2 se abrirá CreateAccount)
+    // Crear opción personalizada y asociarla a una cuenta vía POST /api/accounts
     const customRes = await app.request("/api/settings/catalog-options", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -253,20 +279,18 @@ describe("Rutas HTTP CRUD /api/settings/catalog-options (Spec 22 S1)", () => {
     });
     const custom = CatalogOptionDtoSchema.parse(await customRes.json());
 
-    await container.repositories.accounts.save("local-user", {
-      id: crypto.randomUUID(),
-      userId: "local-user",
-      name: "Depósito 12m",
-      institution: "Renault Bank",
-      type: custom.key as "checking",
-      initialBalanceCents: 500_000,
-      startMonth: "2024-01",
-      bucketKey: null,
-      kidRiskLevel: null,
-      archivedAt: null,
-      createdAt: "2026-06-15T10:00:00.000Z",
-      updatedAt: "2026-06-15T10:00:00.000Z",
+    const customAccRes = await app.request("/api/accounts", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Depósito 12m",
+        institution: "Renault Bank",
+        type: custom.key,
+        initialBalanceCents: 500_000,
+        startMonth: "2024-01",
+      }),
     });
+    expect(customAccRes.status).toBe(201);
 
     const delUsedRes = await app.request(
       `/api/settings/catalog-options/${custom.id}`,

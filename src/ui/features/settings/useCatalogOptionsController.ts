@@ -6,6 +6,7 @@ import {
   MAX_CATALOG_OPTIONS_PER_TYPE,
 } from "@/shared/contracts/catalog-options.contract";
 import {
+  type UpdateCatalogOptionMutationVariables,
   useCatalogOptions,
   useCreateCatalogOption,
   useDeleteCatalogOption,
@@ -33,6 +34,7 @@ export interface CatalogOptionFormPayload {
 
 interface SwapOrderPair {
   readonly optionId: string;
+  readonly originalOptionOrder: number;
   readonly nextOptionOrder: number;
   readonly neighborId: string;
   readonly nextNeighborOrder: number;
@@ -58,9 +60,71 @@ function computeSwapPair(
   const sameOrder = option.sortOrder === neighbor.sortOrder;
   return {
     optionId: option.id,
+    originalOptionOrder: option.sortOrder,
     nextOptionOrder: sameOrder ? targetIndex : neighbor.sortOrder,
     neighborId: neighbor.id,
     nextNeighborOrder: sameOrder ? currentIndex : option.sortOrder,
+  };
+}
+
+async function applyOrderSwapWithRollback(
+  swap: SwapOrderPair,
+  mutateAsync: (
+    vars: UpdateCatalogOptionMutationVariables,
+  ) => Promise<CatalogOptionDto>,
+): Promise<void> {
+  await mutateAsync({
+    id: swap.optionId,
+    input: { sortOrder: swap.nextOptionOrder },
+  });
+
+  try {
+    await mutateAsync({
+      id: swap.neighborId,
+      input: { sortOrder: swap.nextNeighborOrder },
+    });
+  } catch (error) {
+    await mutateAsync({
+      id: swap.optionId,
+      input: { sortOrder: swap.originalOptionOrder },
+    }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function useCatalogOptionDelete(
+  setActionError: (message: string | null) => void,
+) {
+  const [deleteTarget, setDeleteTarget] = useState<CatalogOptionDto | null>(
+    null,
+  );
+  const deleteMutation = useDeleteCatalogOption();
+
+  async function confirmDelete(): Promise<void> {
+    if (deleteTarget === null) {
+      return;
+    }
+    setActionError(null);
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id);
+      toast.success(`Tipo "${deleteTarget.label}" eliminado`);
+    } catch (error) {
+      const message = getSettingsErrorMessage(
+        error,
+        "No se pudo eliminar el tipo seleccionado.",
+      );
+      setActionError(message);
+      toast.error(message);
+    } finally {
+      setDeleteTarget(null);
+    }
+  }
+
+  return {
+    deleteTarget,
+    setDeleteTarget,
+    confirmDelete,
+    isDeleting: deleteMutation.isPending,
   };
 }
 
@@ -70,11 +134,8 @@ function useCatalogOptionRowActions(params: {
   setActionError: (message: string | null) => void;
 }) {
   const [busyOptionId, setBusyOptionId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<CatalogOptionDto | null>(
-    null,
-  );
   const updateMutation = useUpdateCatalogOption();
-  const deleteMutation = useDeleteCatalogOption();
+  const deleteActions = useCatalogOptionDelete(params.setActionError);
 
   async function moveOption(
     option: CatalogOptionDto,
@@ -92,14 +153,7 @@ function useCatalogOptionRowActions(params: {
     params.setActionError(null);
     setBusyOptionId(option.id);
     try {
-      await updateMutation.mutateAsync({
-        id: swap.optionId,
-        input: { sortOrder: swap.nextOptionOrder },
-      });
-      await updateMutation.mutateAsync({
-        id: swap.neighborId,
-        input: { sortOrder: swap.nextNeighborOrder },
-      });
+      await applyOrderSwapWithRollback(swap, updateMutation.mutateAsync);
     } catch (error) {
       const message = getSettingsErrorMessage(
         error,
@@ -137,34 +191,11 @@ function useCatalogOptionRowActions(params: {
     }
   }
 
-  async function confirmDelete(): Promise<void> {
-    if (deleteTarget === null) {
-      return;
-    }
-    params.setActionError(null);
-    try {
-      await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success(`Tipo "${deleteTarget.label}" eliminado`);
-      setDeleteTarget(null);
-    } catch (error) {
-      const message = getSettingsErrorMessage(
-        error,
-        "No se pudo eliminar el tipo seleccionado.",
-      );
-      params.setActionError(message);
-      toast.error(message);
-      setDeleteTarget(null);
-    }
-  }
-
   return {
     busyOptionId,
-    deleteTarget,
-    setDeleteTarget,
     moveOption,
     toggleOptionActive,
-    confirmDelete,
-    isDeleting: deleteMutation.isPending,
+    ...deleteActions,
   };
 }
 

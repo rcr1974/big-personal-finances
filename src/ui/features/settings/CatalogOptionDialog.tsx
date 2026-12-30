@@ -1,6 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useId, useState } from "react";
-import { useForm } from "react-hook-form";
+import {
+  type FieldErrors,
+  type UseFormRegister,
+  useForm,
+} from "react-hook-form";
 import { z } from "zod";
 import {
   MAX_CATALOG_LABEL_LENGTH,
@@ -50,14 +54,99 @@ export interface CatalogOptionDialogProps {
   onSubmit: (payload: CatalogOptionFormPayload) => Promise<void>;
 }
 
+function resolveDialogCopy(state: CatalogOptionDialogState) {
+  const isEdit = state.open && state.mode === "edit";
+  const catalogType = state.open
+    ? state.mode === "create"
+      ? state.catalogType
+      : state.option.catalogType
+    : "account_type";
+  const catalogName =
+    catalogType === "account_type" ? "tipo de cuenta" : "tipo de vehículo";
+
+  return {
+    title: isEdit ? `Editar ${catalogName}` : `Nuevo ${catalogName}`,
+    description: isEdit
+      ? "El nuevo nombre se reflejará en los selectores, tablas e informes."
+      : "Añade una nueva opción disponible en los selectores del sistema.",
+    submitLabel: isEdit ? "Guardar cambios" : "Crear tipo",
+  };
+}
+
+interface CatalogOptionFormFieldsProps {
+  isSubmitting: boolean;
+  errors: FieldErrors<CatalogOptionFormValues>;
+  register: UseFormRegister<CatalogOptionFormValues>;
+}
+
+function CatalogOptionFormFields({
+  isSubmitting,
+  errors,
+  register,
+}: CatalogOptionFormFieldsProps) {
+  const labelId = useId();
+  const shortLabelId = useId();
+
+  return (
+    <>
+      <div className="space-y-1.5">
+        <label
+          htmlFor={labelId}
+          className="block text-[13px] font-medium text-ink-primary"
+        >
+          Nombre del tipo
+        </label>
+        <Input
+          id={labelId}
+          placeholder="Ej. Cartera de fondos"
+          maxLength={MAX_CATALOG_LABEL_LENGTH}
+          disabled={isSubmitting}
+          aria-invalid={errors.label !== undefined}
+          {...register("label")}
+        />
+        {errors.label?.message !== undefined && (
+          <p role="alert" className="text-xs font-medium text-negative">
+            {errors.label.message}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor={shortLabelId}
+          className="block text-[13px] font-medium text-ink-primary"
+        >
+          Etiqueta corta{" "}
+          <span className="font-normal text-ink-muted">(opcional)</span>
+        </label>
+        <Input
+          id={shortLabelId}
+          placeholder="Ej. Cartera"
+          maxLength={MAX_CATALOG_SHORT_LABEL_LENGTH}
+          disabled={isSubmitting}
+          aria-invalid={errors.shortLabel !== undefined}
+          {...register("shortLabel")}
+        />
+        <p className="text-xs text-ink-muted">
+          Se usa en badges y cabeceras compactas. Si la dejas vacía se derivará
+          del nombre.
+        </p>
+        {errors.shortLabel?.message !== undefined && (
+          <p role="alert" className="text-xs font-medium text-negative">
+            {errors.shortLabel.message}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function CatalogOptionDialog({
   state,
   isSubmitting,
   onClose,
   onSubmit,
 }: CatalogOptionDialogProps) {
-  const labelId = useId();
-  const shortLabelId = useId();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -71,11 +160,10 @@ export function CatalogOptionDialog({
   });
 
   useEffect(() => {
+    setSubmitError(null);
     if (!state.open) {
-      setSubmitError(null);
       return;
     }
-    setSubmitError(null);
     if (state.mode === "edit") {
       reset({
         label: state.option.label,
@@ -86,14 +174,7 @@ export function CatalogOptionDialog({
     }
   }, [reset, state]);
 
-  const isEdit = state.open && state.mode === "edit";
-  const catalogName =
-    state.open &&
-    ((state.mode === "create"
-      ? state.catalogType
-      : state.option.catalogType) === "account_type"
-      ? "tipo de cuenta"
-      : "tipo de vehículo");
+  const copy = resolveDialogCopy(state);
 
   async function handleFormSubmit(values: CatalogOptionFormValues) {
     setSubmitError(null);
@@ -123,14 +204,8 @@ export function CatalogOptionDialog({
     >
       <DialogContent showCloseButton={!isSubmitting}>
         <DialogHeader>
-          <DialogTitle>
-            {isEdit ? `Editar ${catalogName}` : `Nuevo ${catalogName}`}
-          </DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? "El nuevo nombre se reflejará en los selectores, tablas e informes."
-              : "Añade una nueva opción disponible en los selectores del sistema."}
-          </DialogDescription>
+          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
 
         <form
@@ -144,54 +219,11 @@ export function CatalogOptionDialog({
             <InlineBanner variant="error" message={submitError} />
           )}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor={labelId}
-              className="block text-[13px] font-medium text-ink-primary"
-            >
-              Nombre del tipo
-            </label>
-            <Input
-              id={labelId}
-              placeholder="Ej. Cartera de fondos"
-              maxLength={MAX_CATALOG_LABEL_LENGTH}
-              disabled={isSubmitting}
-              aria-invalid={errors.label !== undefined}
-              {...register("label")}
-            />
-            {errors.label?.message !== undefined && (
-              <p role="alert" className="text-xs font-medium text-negative">
-                {errors.label.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor={shortLabelId}
-              className="block text-[13px] font-medium text-ink-primary"
-            >
-              Etiqueta corta{" "}
-              <span className="font-normal text-ink-muted">(opcional)</span>
-            </label>
-            <Input
-              id={shortLabelId}
-              placeholder="Ej. Cartera"
-              maxLength={MAX_CATALOG_SHORT_LABEL_LENGTH}
-              disabled={isSubmitting}
-              aria-invalid={errors.shortLabel !== undefined}
-              {...register("shortLabel")}
-            />
-            <p className="text-xs text-ink-muted">
-              Se usa en badges y cabeceras compactas. Si la dejas vacía se
-              derivará del nombre.
-            </p>
-            {errors.shortLabel?.message !== undefined && (
-              <p role="alert" className="text-xs font-medium text-negative">
-                {errors.shortLabel.message}
-              </p>
-            )}
-          </div>
+          <CatalogOptionFormFields
+            isSubmitting={isSubmitting}
+            errors={errors}
+            register={register}
+          />
 
           <DialogFooter>
             <Button
@@ -203,11 +235,7 @@ export function CatalogOptionDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? "Guardando..."
-                : isEdit
-                  ? "Guardar cambios"
-                  : "Crear tipo"}
+              {isSubmitting ? "Guardando..." : copy.submitLabel}
             </Button>
           </DialogFooter>
         </form>

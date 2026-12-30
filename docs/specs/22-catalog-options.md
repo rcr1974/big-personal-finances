@@ -36,16 +36,16 @@
 ### 2.2 Política de semillas, límites, ocultación y borrado
 1. **Siembra idempotente:** `ListCatalogOptions`, `ResetAppData`, `LoadDemoData` y la importación de backups `v1`–`v7` garantizan la presencia de las 9 semillas base del sistema (4 de cuenta + 5 de vehículo, incluyendo `fund_portfolio` = *Cartera de fondos* / *Cartera*).
 2. **Claves inmutables y seguras (`CatalogKeySchema`):**
-   - Formato `^[a-z0-9][a-z0-9_]{0,39}$`; la clave `"index"` está reservada y prohibida al crear opciones personalizadas.
+   - Formato `^[a-z][a-z0-9_]{1,39}$` (2–40 caracteres, comenzando por letra minúscula); las claves `"index"`, `"liquidity"`, `"all"` y `"unassigned"` están reservadas y prohibidas al crear opciones personalizadas.
    - Al crear una opción personalizada, `key` se genera automáticamente como slug normalizado a partir de `label` (añadiendo sufijo numérico si colisiona con una clave existente) y nunca cambia aunque el usuario renombre `label`.
 3. **Límites y unicidad:**
-   - Máximo **`30` opciones por catálogo** (`MAX_CATALOG_OPTIONS_PER_TYPE = 30`, error `409 CONFLICT` al excederlo).
+   - Máximo **`30` opciones por catálogo** (`MAX_CATALOG_OPTIONS_PER_TYPE = 30`, error `400 VALIDATION_ERROR` al excederlo).
    - `label`: `1..40` caracteres; `shortLabel`: `1..20` caracteres (opcional en alta; si se omite se deriva de `label`).
    - Unicidad de `normalizedLabel` (NFD + minúsculas + espacios colapsados) por `(userId, catalogType)` → `409 CONFLICT` en duplicados.
 4. **Opciones de sistema (`isSystem: true`) vs. personalizadas (`isSystem: false`):**
-   - **Renombrar / Reordenar / Ocultar:** permitido tanto en opciones de sistema como personalizadas, garantizando siempre **al menos 1 opción activa (`isActive: true`) por catálogo** (`409 CONFLICT` si se intenta ocultar la última activa).
+   - **Renombrar / Reordenar / Ocultar:** permitido tanto en opciones de sistema como personalizadas, garantizando siempre **al menos 1 opción activa (`isActive: true`) por catálogo** (`400 VALIDATION_ERROR` si se intenta ocultar la última activa).
    - **Borrado físico (`DELETE`):**
-     - Prohibido en opciones `isSystem: true` (`409 CONFLICT`).
+     - Prohibido en opciones `isSystem: true` (`400 VALIDATION_ERROR`) y si dejase el catálogo sin opciones activas (`400 VALIDATION_ERROR`).
      - En opciones `isSystem: false`, permitido **únicamente cuando `usageCount === 0`** (`409 HISTORY_EXISTS` si tiene uso en `accounts`, `vehicles`, `annual_goals` con `scope = "vehicle_types"`, `analysis_instruments` o `watchlist_instruments`).
 5. **Integridad histórica al editar registros con tipos ocultos:**
    - En altas nuevas, solo se admiten claves existentes y activas (`isActive: true`).
@@ -55,7 +55,7 @@
 - `GET /api/settings/catalog-options` → `{ accountTypes: CatalogOptionDto[], vehicleTypes: CatalogOptionDto[] }` ordenados por `sortOrder` ascendente con `usageCount` calculado en vivo.
 - `POST /api/settings/catalog-options` → HTTP `201`, alta de opción personalizada.
 - `PATCH /api/settings/catalog-options/:id` → actualización parcial de `label`, `shortLabel`, `sortOrder` o `isActive`.
-- `DELETE /api/settings/catalog-options/:id` → HTTP `200` `{ deletedId }`, borrado físico protegido.
+- `DELETE /api/settings/catalog-options/:id` → HTTP `200` `{ deleted: true }`, borrado físico protegido.
 - Todas las rutas exigen `sessionAuthMiddleware`, validación `Host`/`Origin` + `X-Cierre-Client: web` y `noStoreCacheMiddleware`.
 
 ### 2.4 Backup JSON `schemaVersion: 8` (21 tablas)

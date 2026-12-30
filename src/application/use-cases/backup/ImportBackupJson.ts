@@ -114,7 +114,7 @@ async function replaceAllBackupTables(
   userId: string,
   restored: RestoredBackupData,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (20 tablas de datos)
   await repos.stressTestCustomCrises.deleteAllByUser(userId);
   await repos.stressTestAssumptions.deleteAllByUser(userId);
   await repos.instrumentDividendSnapshots.deleteAllByUser(userId);

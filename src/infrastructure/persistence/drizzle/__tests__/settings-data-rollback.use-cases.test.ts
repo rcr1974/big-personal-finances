@@ -31,9 +31,19 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     await container.close();
   });
 
-  it("ROLLBACK REAL en LoadDemoData: si falla stressTestCustomCrises.insertMany en el último paso, SQLite revierte las 20 tablas conservando patrimonio, análisis, watchlist y test de estrés previos", async () => {
+  it("ROLLBACK REAL en LoadDemoData: si falla stressTestCustomCrises.insertMany en el último paso, SQLite revierte las 21 tablas conservando patrimonio, catálogos, análisis, watchlist y test de estrés previos", async () => {
     const seededA = await seedCustomUserData(container, USER_A);
     const seededB = await seedCustomUserData(container, USER_B);
+    const customOptA =
+      await container.useCases.settings.createCatalogOption.execute(USER_A, {
+        catalogType: "vehicle_type",
+        label: "Tipo Demo Rollback A",
+      });
+    const customOptB =
+      await container.useCases.settings.createCatalogOption.execute(USER_B, {
+        catalogType: "account_type",
+        label: "Tipo Demo Rollback B",
+      });
 
     const executedSteps: string[] = [];
     const failingUnitOfWork = createInstrumentedUnitOfWork(container.db, {
@@ -142,10 +152,28 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     const settingsAfter = await container.useCases.settings.get.execute(USER_A);
     expect(settingsAfter.anomalyThresholdPct).toBe(40);
     expect(settingsAfter.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
+
+    expect(
+      await container.repositories.catalogOptions.findById(
+        USER_A,
+        customOptA.id,
+      ),
+    ).not.toBeNull();
+    expect(
+      await container.repositories.catalogOptions.findById(
+        USER_B,
+        customOptB.id,
+      ),
+    ).not.toBeNull();
   });
 
-  it("ROLLBACK REAL en ResetAppData: si falla la re-siembra final de MSCI World en Watchlist tras borrar las 19 tablas de datos, SQLite revierte el 100% incluyendo test de estrés", async () => {
+  it("ROLLBACK REAL en ResetAppData: si falla la re-siembra final de MSCI World en Watchlist tras borrar las 20 tablas de datos, SQLite revierte el 100% incluyendo catálogos y test de estrés", async () => {
     const seededA = await seedCustomUserData(container, USER_A);
+    const customOptA =
+      await container.useCases.settings.createCatalogOption.execute(USER_A, {
+        catalogType: "vehicle_type",
+        label: "Tipo Reset Rollback A",
+      });
     const executedSteps: string[] = [];
 
     const failingResetUnitOfWork = createInstrumentedUnitOfWork(container.db, {
@@ -225,5 +253,11 @@ describe("Rollback real UnitOfWork en LoadDemoData y ResetAppData", () => {
     const settingsAfter = await container.useCases.settings.get.execute(USER_A);
     expect(settingsAfter.anomalyThresholdPct).toBe(40);
     expect(settingsAfter.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
+    expect(
+      await container.repositories.catalogOptions.findById(
+        USER_A,
+        customOptA.id,
+      ),
+    ).not.toBeNull();
   });
 });
