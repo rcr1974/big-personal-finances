@@ -38,6 +38,7 @@ import { createMonthlyCloseRoutes } from "@/infrastructure/http/routes/monthly-c
 import { createMonthlyFlowsRoutes } from "@/infrastructure/http/routes/monthly-flows.routes";
 import { createPortfolioRoutes } from "@/infrastructure/http/routes/portfolio.routes";
 import { createReportsRoutes } from "@/infrastructure/http/routes/reports.routes";
+import { createRetirementRoutes } from "@/infrastructure/http/routes/retirement.routes";
 import { createSettingsRoutes } from "@/infrastructure/http/routes/settings.routes";
 import { createShutdownRoutes } from "@/infrastructure/http/routes/shutdown.routes";
 import { createStressTestRoutes } from "@/infrastructure/http/routes/stress-test.routes";
@@ -146,6 +147,10 @@ function registerContainerApiRoutes(
     createMarketDataRoutes(container.useCases.marketData),
   );
   app.route("/api/reports", createReportsRoutes(container.useCases.reports));
+  app.route(
+    "/api/retirement",
+    createRetirementRoutes(container.useCases.retirement),
+  );
   app.route(
     "/api/stress-test",
     createStressTestRoutes(container.useCases.stressTest),

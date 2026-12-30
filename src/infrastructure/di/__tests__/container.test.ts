@@ -69,6 +69,7 @@ describe("DI Container (createContainer)", () => {
       "monthlyFlows",
       "portfolio",
       "reports",
+      "retirement",
       "settings",
       "stressTest",
       "transactions",
