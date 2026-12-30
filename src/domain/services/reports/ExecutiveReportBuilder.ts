@@ -47,6 +47,7 @@ export interface BuildExecutiveReportInput {
   readonly transactions: readonly CapitalTransaction[];
   readonly bucketTargets: readonly BucketTarget[];
   readonly goals: readonly AnnualGoal[];
+  readonly vehicleTypeLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 function mapBucketsSection(
@@ -231,6 +232,7 @@ function buildPopulatedExecutiveReport(params: {
         institution: pos.vehicle.institution,
         currentValueCents: pos.currentValueCents,
       })),
+    input.vehicleTypeLabels,
   );
 
   return {
@@ -271,7 +273,15 @@ export class ExecutiveReportBuilder {
       }),
     );
     const evaluatedGoals = GoalCalculator.evaluateAnnualGoals(goals, toMonth.year, {
-      accounts, flows, vehicles, valuations, transactions, currentYearMonth: toMonth,
+      accounts,
+      flows,
+      vehicles,
+      valuations,
+      transactions,
+      currentYearMonth: toMonth,
+      ...(input.vehicleTypeLabels !== undefined
+        ? { vehicleTypeLabels: input.vehicleTypeLabels }
+        : {}),
     });
 
     const firstStartMonth = findEarliestStartMonth(accounts, vehicles);

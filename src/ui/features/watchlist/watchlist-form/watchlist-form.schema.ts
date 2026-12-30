@@ -184,6 +184,7 @@ export type WatchlistFormValues = z.infer<typeof WatchlistFormSchema>;
 export function getWatchlistFormDefaults(
   instrument: WatchlistInstrumentDto | null | undefined,
   defaultBenchmarkId: string | null,
+  defaultInstrumentType = "fund",
 ): WatchlistFormValues {
   if (instrument !== null && instrument !== undefined) {
     return {
@@ -220,7 +221,7 @@ export function getWatchlistFormDefaults(
 
   return {
     name: "",
-    type: "fund",
+    type: defaultInstrumentType,
     assetManager: "",
     category: "",
     aumMillionsInput: "",

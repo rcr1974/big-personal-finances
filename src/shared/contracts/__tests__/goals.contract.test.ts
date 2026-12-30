@@ -215,7 +215,18 @@ describe("goals.contract (S18)", () => {
           name: "Tipo vehículo inválido",
           type: "annual_savings",
           scope: "vehicle_types",
-          scopeIds: ["crypto"],
+          scopeIds: ["index"],
+          targetCents: 500_000,
+        }).success,
+      ).toBe(false);
+
+      expect(
+        CreateGoalInputSchema.safeParse({
+          year: 2026,
+          name: "Tipo vehículo mal formado",
+          type: "annual_savings",
+          scope: "vehicle_types",
+          scopeIds: ["Invalid-Key!"],
           targetCents: 500_000,
         }).success,
       ).toBe(false);

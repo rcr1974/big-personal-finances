@@ -37,6 +37,7 @@ describe("DI Container (createContainer)", () => {
       "analysisInstruments",
       "appSettings",
       "bucketTargets",
+      "catalogOptions",
       "goals",
       "instrumentAnnualReturns",
       "instrumentDividendSnapshots",

@@ -16,6 +16,10 @@ import {
   type WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
 import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
+import {
   buildPortfolioMatchIndex,
   resolvePortfolioMatch,
   toWatchlistInstrumentDto,
@@ -29,6 +33,7 @@ export interface CreateWatchlistInstrumentRepositories {
   readonly watchlistLinks: Pick<WatchlistLinkRepository, "insertMany">;
   readonly watchlistTags: Pick<WatchlistTagRepository, "insertMany">;
   readonly vehicles: Pick<VehicleRepository, "findById" | "findAll">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 export class CreateWatchlistInstrumentUseCase {
@@ -51,6 +56,16 @@ export class CreateWatchlistInstrumentUseCase {
     const nowIso = this.clock.nowIso();
 
     return this.unitOfWork.run(async (repos) => {
+      if (parsed.type !== "index") {
+        await assertCatalogKeyAllowed({
+          repo: repos.catalogOptions,
+          userId,
+          catalogType: "vehicle_type",
+          key: parsed.type,
+          nowIso,
+        });
+      }
+
       if (parsed.type === "index" && parsed.linkedVehicleId !== null) {
         throw new ValidationError(
           "Un índice de referencia no puede vincularse a un vehículo de Cartera.",

@@ -6,6 +6,7 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
@@ -100,6 +101,10 @@ export interface LoadDemoDataRepositories {
     CustomStressCrisisRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly catalogOptions: Pick<
+    CatalogOptionRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 async function replaceAllDemoTables(
@@ -107,7 +112,7 @@ async function replaceAllDemoTables(
   userId: string,
   demo: DemoDataSet,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (20 tablas de datos)
   await repos.stressTestCustomCrises.deleteAllByUser(userId);
   await repos.stressTestAssumptions.deleteAllByUser(userId);
   await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
@@ -127,9 +132,11 @@ async function replaceAllDemoTables(
   await repos.goals.deleteAllByUser(userId);
   await repos.accounts.deleteAllByUser(userId);
   await repos.vehicles.deleteAllByUser(userId);
+  await repos.catalogOptions.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (20 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (21 tablas)
   await repos.settings.upsert(userId, demo.settings);
+  await repos.catalogOptions.insertMany(userId, demo.catalogOptions);
   await repos.accounts.insertMany(userId, demo.accounts);
   await repos.vehicles.insertMany(userId, demo.vehicles);
   await repos.monthlyFlows.insertMany(userId, demo.monthlyFlows);
@@ -216,6 +223,7 @@ export class LoadDemoDataUseCase {
         instrumentDividendSnapshots: demo.instrumentDividendSnapshots.length,
         stressTestAssumptions: demo.stressTestAssumptions.length,
         stressTestCustomCrises: demo.stressTestCustomCrises.length,
+        catalogOptions: demo.catalogOptions.length,
       },
     });
   }

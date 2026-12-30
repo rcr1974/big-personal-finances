@@ -1,3 +1,8 @@
+import {
+  assertCatalogKeyAllowed,
+  loadCatalogLabelMaps,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
 import type { AnnualGoal } from "@/domain/entities/AnnualGoal";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -22,6 +27,7 @@ export interface GoalContextDependencies {
     CapitalTransactionRepository,
     "findUpToMonth"
   >;
+  readonly catalogOptionRepository?: CatalogOptionSeedRepo | undefined;
   readonly clock: Clock;
 }
 
@@ -37,13 +43,14 @@ export async function loadGoalCalculationContext(
   );
   const cutoffStr = cutoffMonth.toString();
 
-  const [accounts, flows, vehicles, valuations, transactions] =
+  const [accounts, flows, vehicles, valuations, transactions, labelMaps] =
     await Promise.all([
       deps.accountRepository.findAll(userId, { includeArchived: true }),
       deps.monthlyFlowRepository.findUpToMonth(userId, cutoffStr),
       deps.vehicleRepository.findAll(userId, { includeArchived: true }),
       deps.valuationRepository.findAll(userId),
       deps.transactionRepository.findUpToMonth(userId, cutoffStr),
+      loadCatalogLabelMaps(deps.catalogOptionRepository, userId),
     ]);
 
   return {
@@ -53,6 +60,9 @@ export async function loadGoalCalculationContext(
     valuations,
     transactions,
     currentYearMonth,
+    ...(labelMaps !== undefined
+      ? { vehicleTypeLabels: labelMaps.vehicleTypeLabels }
+      : {}),
   };
 }
 
@@ -81,5 +91,30 @@ export function assertGoalScopeIdsExist(
         { vehicleId: missingId },
       );
     }
+  }
+}
+
+export async function assertGoalVehicleTypesAllowed(params: {
+  readonly deps: Pick<GoalContextDependencies, "catalogOptionRepository">;
+  readonly userId: string;
+  readonly goal: Pick<AnnualGoal, "scope" | "scopeIds">;
+  readonly nowIso: string;
+  readonly allowedInactiveKeys?: ReadonlySet<string> | undefined;
+}): Promise<void> {
+  const { deps, userId, goal, nowIso, allowedInactiveKeys } = params;
+  if (goal.scope !== "vehicle_types") {
+    return;
+  }
+
+  for (const key of goal.scopeIds) {
+    await assertCatalogKeyAllowed({
+      repo: deps.catalogOptionRepository,
+      userId,
+      catalogType: "vehicle_type",
+      key,
+      nowIso,
+      allowedInactiveKeys,
+      field: "scopeIds",
+    });
   }
 }

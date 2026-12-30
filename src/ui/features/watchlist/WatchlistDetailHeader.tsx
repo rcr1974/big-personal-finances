@@ -7,6 +7,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { WatchlistInstrumentDto } from "@/shared/contracts/watchlist.contract";
 import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
 import { Badge } from "@/ui/components/ui/badge";
@@ -38,6 +39,7 @@ function buildHeaderSubtitle(instrument: WatchlistInstrumentDto): string {
 
 export interface WatchlistDetailHeaderProps {
   instrument: WatchlistInstrumentDto | null;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isInitialLoading: boolean;
   canCopyToAnalysis: boolean;
   onCopyToAnalysis: () => void;
@@ -51,6 +53,7 @@ export interface WatchlistDetailHeaderProps {
 
 export function WatchlistDetailHeader({
   instrument,
+  catalogOptions,
   isInitialLoading,
   canCopyToAnalysis,
   onCopyToAnalysis,
@@ -77,7 +80,7 @@ export function WatchlistDetailHeader({
               {instrument.name}
             </h1>
             <Badge variant={instrument.isBenchmark ? "brand" : "neutral"}>
-              {getInstrumentBadgeLabel(instrument)}
+              {getInstrumentBadgeLabel(instrument, catalogOptions)}
             </Badge>
             {instrument.inPortfolio &&
               (instrument.matchedVehicleId !== null ? (

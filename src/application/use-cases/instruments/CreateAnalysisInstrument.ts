@@ -16,6 +16,10 @@ import {
   type CreateAnalysisInstrumentInput,
 } from "@/shared/contracts/instruments.contract";
 import { toAnalysisInstrumentDto } from "@/application/use-cases/instruments/instrument-dto.mapper";
+import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
 
 export interface CreateAnalysisInstrumentRepositories {
   readonly analysisInstruments: Pick<
@@ -23,6 +27,7 @@ export interface CreateAnalysisInstrumentRepositories {
     "findByLinkedVehicleId" | "save"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 async function resolveLinkedVehicleForCreate(
@@ -97,7 +102,19 @@ export class CreateAnalysisInstrumentUseCase {
   ): Promise<AnalysisInstrumentDto> {
     const parsed = CreateAnalysisInstrumentInputSchema.parse(input);
 
+    const nowIso = this.clock.nowIso();
+
     return this.unitOfWork.run(async (repos) => {
+      if (parsed.type !== "index") {
+        await assertCatalogKeyAllowed({
+          repo: repos.catalogOptions,
+          userId,
+          catalogType: "vehicle_type",
+          key: parsed.type,
+          nowIso,
+        });
+      }
+
       const { linkedVehicleName, linkedVehicleYahooTicker } =
         await resolveLinkedVehicleForCreate(
           repos,

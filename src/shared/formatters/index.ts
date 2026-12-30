@@ -1,4 +1,17 @@
 export {
+  buildCatalogLabelMaps,
+  buildInstrumentTypeOptions,
+  type CatalogLabelMaps,
+  type CatalogSelectOption,
+  formatCatalogUsageCount,
+  getAccountTypeLabel,
+  getAccountTypeShortLabel,
+  getSelectableCatalogOptions,
+  getVehicleTypeLabel,
+  getVehicleTypeShortLabel,
+  INDEX_INSTRUMENT_OPTION,
+} from "./catalog-labels";
+export {
   formatYearMonthLong,
   formatYearMonthShort,
   MONTHS_SHORT,
@@ -13,6 +26,9 @@ export {
   PATRIMONIAL_BUCKET_LABELS,
   PATRIMONIAL_BUCKET_OPTIONS,
   PATRIMONIAL_BUCKET_SHORT_LABELS,
+  resolveAccountTypeLabel,
+  resolveVehicleTypeLabel,
+  resolveVehicleTypeShortLabel,
   VEHICLE_TYPE_LABELS,
   VEHICLE_TYPE_SHORT_LABELS,
 } from "./labels";

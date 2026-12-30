@@ -3,10 +3,14 @@ import {
   PreviewBackupImportUseCase,
 } from "@/application/use-cases/backup";
 import {
+  CreateCatalogOptionUseCase,
+  DeleteCatalogOptionUseCase,
   ExportBackupJsonUseCase,
   GetSettingsUseCase,
+  ListCatalogOptionsUseCase,
   LoadDemoDataUseCase,
   ResetAppDataUseCase,
+  UpdateCatalogOptionUseCase,
   UpdateSettingsUseCase,
 } from "@/application/use-cases/settings";
 import type { Clock } from "@/domain/ports/Clock";
@@ -24,6 +28,10 @@ export interface SettingsUseCases {
   readonly update: UpdateSettingsUseCase;
   readonly loadDemoData: LoadDemoDataUseCase;
   readonly resetAppData: ResetAppDataUseCase;
+  readonly listCatalogOptions: ListCatalogOptionsUseCase;
+  readonly createCatalogOption: CreateCatalogOptionUseCase;
+  readonly updateCatalogOption: UpdateCatalogOptionUseCase;
+  readonly deleteCatalogOption: DeleteCatalogOptionUseCase;
 }
 
 export interface BackupUseCases {
@@ -54,6 +62,22 @@ export function createBackupSettingsModule(deps: BackupSettingsModuleDeps): {
       update: new UpdateSettingsUseCase(repos.appSettings, clock),
       loadDemoData: new LoadDemoDataUseCase(settingsUnitOfWork, clock),
       resetAppData: new ResetAppDataUseCase(settingsUnitOfWork, clock),
+      listCatalogOptions: new ListCatalogOptionsUseCase(
+        settingsUnitOfWork,
+        clock,
+      ),
+      createCatalogOption: new CreateCatalogOptionUseCase(
+        settingsUnitOfWork,
+        clock,
+      ),
+      updateCatalogOption: new UpdateCatalogOptionUseCase(
+        settingsUnitOfWork,
+        clock,
+      ),
+      deleteCatalogOption: new DeleteCatalogOptionUseCase(
+        settingsUnitOfWork,
+        clock,
+      ),
     },
     backup: {
       exportJson: new ExportBackupJsonUseCase(
@@ -81,6 +105,7 @@ export function createBackupSettingsModule(deps: BackupSettingsModuleDeps): {
         instrumentDividendSnapshots: repos.instrumentDividendSnapshots,
         stressTestAssumptions: repos.stressTestAssumptions,
         stressTestCustomCrises: repos.stressTestCustomCrises,
+        catalogOptions: repos.catalogOptions,
       }),
       importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },

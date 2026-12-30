@@ -80,15 +80,20 @@ describe("ExecutivePrintPage — vista imprimible A4, bloques opcionales, impres
       resolve: null,
     };
 
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockImplementationOnce(
-        () =>
-          new Promise<Response>((resolve) => {
-            pending.resolve = resolve;
-          }),
-      )
-      .mockResolvedValueOnce(createJsonResponse(buildFullReportDto(true)));
+    let reportCalls = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
+      reportCalls += 1;
+      if (reportCalls === 1) {
+        return new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        });
+      }
+      return createJsonResponse(buildFullReportDto(true));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderPrintPage(

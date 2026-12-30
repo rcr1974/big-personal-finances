@@ -1,3 +1,4 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   StressTestCrisisReplayResultDto,
   StressTestVehicleImpactDto,
@@ -36,6 +37,7 @@ import {
 export interface CrisisVehiclesTableProps {
   readonly crisisReplay: StressTestCrisisReplayResultDto;
   readonly filteredVehicles: readonly StressTestVehicleImpactDto[];
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly hasUnassignedVehicles: boolean;
   readonly bucketFilter: StressBucketFilter;
   readonly sourceFilter: StressSourceFilter;
@@ -51,6 +53,7 @@ export interface CrisisVehiclesTableProps {
 export function CrisisVehiclesTable({
   crisisReplay,
   filteredVehicles,
+  catalogOptions,
   hasUnassignedVehicles,
   bucketFilter,
   sourceFilter,
@@ -144,6 +147,7 @@ export function CrisisVehiclesTable({
               <CrisisVehicleRow
                 key={vehicle.vehicleId}
                 vehicle={vehicle}
+                catalogOptions={catalogOptions}
                 onConfigureVehicle={onConfigureVehicle}
               />
             ))

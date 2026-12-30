@@ -224,14 +224,14 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
       expect(loaded.counts.stressTestAssumptions).toBeGreaterThanOrEqual(2);
       expect(loaded.counts.stressTestCustomCrises).toBeGreaterThanOrEqual(1);
 
-      const exportedV7 = await container.useCases.backup.exportJson.execute(
+      const exportedV8 = await container.useCases.backup.exportJson.execute(
         USER_A,
       );
-      expect(exportedV7.schemaVersion).toBe(7);
-      expect(exportedV7.data.stressTestAssumptions).toHaveLength(
+      expect(exportedV8.schemaVersion).toBe(8);
+      expect(exportedV8.data.stressTestAssumptions).toHaveLength(
         loaded.counts.stressTestAssumptions,
       );
-      expect(exportedV7.data.stressTestCustomCrises).toHaveLength(
+      expect(exportedV8.data.stressTestCustomCrises).toHaveLength(
         loaded.counts.stressTestCustomCrises,
       );
 
@@ -244,41 +244,42 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
         await container.repositories.stressTestCustomCrises.countByUser(USER_A),
       ).toBe(0);
 
-      // Preview + Import de backup v7 restaura todo
-      const previewV7 = await container.useCases.backup.previewImport.execute(
+      // Preview + Import de backup v8 restaura todo
+      const previewV8 = await container.useCases.backup.previewImport.execute(
         USER_A,
-        exportedV7,
+        exportedV8,
       );
-      expect(previewV7.isValid).toBe(true);
-      expect(previewV7.schemaVersion).toBe(7);
-      expect(previewV7.incomingCounts?.stressTestAssumptions).toBe(
+      expect(previewV8.isValid).toBe(true);
+      expect(previewV8.schemaVersion).toBe(8);
+      expect(previewV8.incomingCounts?.stressTestAssumptions).toBe(
         loaded.counts.stressTestAssumptions,
       );
-      expect(previewV7.incomingCounts?.stressTestCustomCrises).toBe(
+      expect(previewV8.incomingCounts?.stressTestCustomCrises).toBe(
         loaded.counts.stressTestCustomCrises,
       );
 
-      const importedV7 = await container.useCases.backup.importJson.execute(
+      const importedV8 = await container.useCases.backup.importJson.execute(
         USER_A,
-        exportedV7,
+        exportedV8,
       );
-      expect(importedV7.counts.stressTestAssumptions).toBe(
+      expect(importedV8.counts.stressTestAssumptions).toBe(
         loaded.counts.stressTestAssumptions,
       );
-      expect(importedV7.counts.stressTestCustomCrises).toBe(
+      expect(importedV8.counts.stressTestCustomCrises).toBe(
         loaded.counts.stressTestCustomCrises,
       );
 
-      // Retrocompatibilidad v6 -> v7: importa sin errores con 0 en las 2 tablas nuevas
+      // Retrocompatibilidad v6 -> v8: importa sin errores con 0 en las tablas nuevas
       const {
+        catalogOptions: _co,
         stressTestAssumptions: _a,
         stressTestCustomCrises: _c,
         ...v6Data
-      } = exportedV7.data;
+      } = exportedV8.data;
       const backupV6 = {
         schemaVersion: 6 as const,
-        exportedAt: exportedV7.exportedAt,
-        appVersion: exportedV7.appVersion,
+        exportedAt: exportedV8.exportedAt,
+        appVersion: exportedV8.appVersion,
         data: v6Data,
       };
       const importedV6 = await container.useCases.backup.importJson.execute(

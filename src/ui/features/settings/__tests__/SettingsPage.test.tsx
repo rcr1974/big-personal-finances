@@ -10,6 +10,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppSettingsDto } from "@/shared/contracts/settings.contract";
 import { SettingsPage } from "@/ui/features/settings/SettingsPage";
 import {
+  DEFAULT_CATALOG_OPTIONS,
   DEFAULT_SETTINGS,
   DEMO_RESPONSE,
   RESET_RESPONSE,
@@ -58,15 +59,20 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
       resolve: null,
     };
 
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockImplementationOnce(
-        () =>
-          new Promise<Response>((resolve) => {
-            pending.resolve = resolve;
-          }),
-      )
-      .mockResolvedValueOnce(createJsonResponse(DEFAULT_SETTINGS));
+    let settingsCalls = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
+      settingsCalls += 1;
+      if (settingsCalls === 1) {
+        return new Promise<Response>((resolve) => {
+          pending.resolve = resolve;
+        });
+      }
+      return createJsonResponse(DEFAULT_SETTINGS);
+    });
 
     vi.stubGlobal("fetch", fetchMock);
 
@@ -111,6 +117,9 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/settings" && init?.method === "PATCH") {
         return createJsonResponse(updatedSettings);
       }
@@ -178,6 +187,9 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/settings/demo-data") {
         return createJsonResponse(DEMO_RESPONSE);
       }
@@ -267,6 +279,9 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/settings" && init?.method === "PATCH") {
         return createJsonResponse(updatedSettings);
       }
@@ -315,6 +330,9 @@ describe("SettingsPage (estados, PreferencesCard y DangerZoneCard)", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
+      if (url === "/api/settings/catalog-options") {
+        return createJsonResponse(DEFAULT_CATALOG_OPTIONS);
+      }
       if (url === "/api/settings/reset") {
         return createJsonResponse(
           {

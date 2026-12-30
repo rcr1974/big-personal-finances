@@ -23,6 +23,7 @@ export interface UseWatchlistFormDrawerOptions {
   readonly open: boolean;
   readonly instrument: WatchlistInstrumentDto | null;
   readonly benchmarkOptions: readonly WatchlistInstrumentDto[];
+  readonly defaultInstrumentType?: string;
   readonly onSubmit: (
     values: CreateWatchlistInstrumentInput,
   ) => Promise<void> | void;
@@ -32,6 +33,7 @@ function useWatchlistFormLifecycle(params: {
   readonly open: boolean;
   readonly instrument: WatchlistInstrumentDto | null;
   readonly defaultBenchmarkId: string | null;
+  readonly defaultInstrumentType: string;
   readonly isIndexType: boolean;
   readonly form: UseFormReturn<WatchlistFormValues>;
   readonly onResetDialogs: () => void;
@@ -40,6 +42,7 @@ function useWatchlistFormLifecycle(params: {
     open,
     instrument,
     defaultBenchmarkId,
+    defaultInstrumentType,
     isIndexType,
     form,
     onResetDialogs,
@@ -52,11 +55,15 @@ function useWatchlistFormLifecycle(params: {
   useEffect(() => {
     if (open) {
       reset(
-        getWatchlistFormDefaults(instrument, defaultBenchmarkIdRef.current),
+        getWatchlistFormDefaults(
+          instrument,
+          defaultBenchmarkIdRef.current,
+          defaultInstrumentType,
+        ),
       );
       onResetDialogs();
     }
-  }, [open, instrument, reset, onResetDialogs]);
+  }, [open, instrument, defaultInstrumentType, reset, onResetDialogs]);
 
   useEffect(() => {
     if (
@@ -111,6 +118,7 @@ export function useWatchlistFormDrawer({
   open,
   instrument,
   benchmarkOptions,
+  defaultInstrumentType = "fund",
   onSubmit,
 }: UseWatchlistFormDrawerOptions) {
   const [yahooProfileOpen, setYahooProfileOpen] = useState(false);
@@ -136,7 +144,11 @@ export function useWatchlistFormDrawer({
 
   const form = useForm<WatchlistFormValues>({
     resolver: zodResolver(WatchlistFormSchema),
-    defaultValues: getWatchlistFormDefaults(instrument, defaultBenchmarkId),
+    defaultValues: getWatchlistFormDefaults(
+      instrument,
+      defaultBenchmarkId,
+      defaultInstrumentType,
+    ),
   });
 
   const isIndexType = form.watch("type") === "index";
@@ -146,6 +158,7 @@ export function useWatchlistFormDrawer({
     open,
     instrument,
     defaultBenchmarkId,
+    defaultInstrumentType,
     isIndexType,
     form,
     onResetDialogs: closeYahooProfile,

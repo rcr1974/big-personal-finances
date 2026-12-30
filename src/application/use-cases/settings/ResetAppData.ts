@@ -7,6 +7,7 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
@@ -23,6 +24,7 @@ import type {
   WatchlistTagRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
+import { buildDefaultCatalogOptions } from "@/domain/services/CatalogOptionSeed";
 import { DefaultBenchmarkSeed } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   ResetAppDataResponseSchema,
@@ -80,6 +82,10 @@ export interface ResetAppDataRepositories {
     CustomStressCrisisRepository,
     "deleteAllByUser"
   >;
+  readonly catalogOptions: Pick<
+    CatalogOptionRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 export class ResetAppDataUseCase {
@@ -104,9 +110,10 @@ export class ResetAppDataUseCase {
       nowIso,
       generateId: () => crypto.randomUUID(),
     });
+    const defaultCatalogOptions = buildDefaultCatalogOptions(userId, nowIso);
 
     await this.unitOfWork.run(async (repos) => {
-      // Orden estricto de borrado por FKs: hijos -> padres (19 tablas de datos)
+      // Orden estricto de borrado por FKs: hijos -> padres (20 tablas de datos)
       await repos.stressTestCustomCrises.deleteAllByUser(userId);
       await repos.stressTestAssumptions.deleteAllByUser(userId);
       await repos.instrumentDividendSnapshots.deleteAllByUser(userId);
@@ -126,9 +133,11 @@ export class ResetAppDataUseCase {
       await repos.goals.deleteAllByUser(userId);
       await repos.accounts.deleteAllByUser(userId);
       await repos.vehicles.deleteAllByUser(userId);
+      await repos.catalogOptions.deleteAllByUser(userId);
 
-      // Restablecer app_settings a valores por defecto y re-sembrar MSCI World en Análisis y Watchlist
+      // Restablecer app_settings, catálogos por defecto y re-sembrar MSCI World en Análisis y Watchlist
       await repos.settings.upsert(userId, defaultSettings);
+      await repos.catalogOptions.insertMany(userId, defaultCatalogOptions);
       await repos.analysisInstruments.insertMany(userId, [
         benchmarkSeed.instrument,
       ]);

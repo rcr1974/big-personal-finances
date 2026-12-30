@@ -1,6 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { CsvImportDialog } from "@/ui/components/domain/historical/CsvImportDialog";
@@ -14,7 +16,13 @@ import { useInstrumentDetailController } from "@/ui/features/analysis/useInstrum
 
 type Controller = ReturnType<typeof useInstrumentDetailController>;
 
-function InstrumentDetailDrawers({ controller }: { controller: Controller }) {
+function InstrumentDetailDrawers({
+  controller,
+  catalogOptions,
+}: {
+  controller: Controller;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
+}) {
   const { instrument } = controller;
 
   return (
@@ -75,6 +83,7 @@ function InstrumentDetailDrawers({ controller }: { controller: Controller }) {
         }}
         instrument={instrument}
         usedVehicleIds={controller.usedVehicleIds}
+        catalogOptions={catalogOptions}
         onSubmit={controller.handleSubmitMetadata}
         isSubmitting={controller.isUpdatingMetadata}
         submitError={controller.metadataSubmitError}
@@ -100,6 +109,7 @@ function InstrumentDetailDrawers({ controller }: { controller: Controller }) {
 
 export function InstrumentDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const catalogQuery = useCatalogOptions();
   const controller = useInstrumentDetailController(id);
   const { detailQuery, detail } = controller;
 
@@ -154,6 +164,7 @@ export function InstrumentDetailPage() {
 
           <InstrumentDetailHeader
             instrument={controller.instrument}
+            catalogOptions={catalogQuery.data}
             isInitialLoading={controller.isInitialLoading}
             onEditAnnual={() => controller.openManualDrawer("annual")}
             onEditMonthly={() =>
@@ -186,7 +197,10 @@ export function InstrumentDetailPage() {
         </>
       )}
 
-      <InstrumentDetailDrawers controller={controller} />
+      <InstrumentDetailDrawers
+        controller={controller}
+        catalogOptions={catalogQuery.data}
+      />
     </section>
   );
 }

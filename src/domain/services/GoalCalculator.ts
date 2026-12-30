@@ -11,8 +11,8 @@ import { YearMonth } from "@/domain/value-objects/YearMonth";
 import type {
   GoalStatus,
   GoalType,
-  VehicleType,
 } from "@/shared/contracts/enums.contract";
+import { resolveVehicleTypeLabel } from "@/shared/formatters";
 import type {
   GetAnnualGoalsResponseDto,
   GoalDto,
@@ -31,6 +31,7 @@ export interface GoalCalculationContext {
   readonly valuations: readonly Valuation[];
   readonly transactions: readonly CapitalTransaction[];
   readonly currentYearMonth: YearMonth;
+  readonly vehicleTypeLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface GoalProgressResult {
@@ -42,13 +43,6 @@ export interface GoalProgressResult {
   readonly status: GoalStatus;
   readonly scopeLabels: string[];
 }
-
-const VEHICLE_TYPE_LABELS: Readonly<Record<VehicleType, string>> = {
-  fund: "Fondo de inversión",
-  etf: "ETF",
-  stock: "Acción",
-  pension_plan: "Plan de pensiones",
-};
 
 const ON_TRACK_OR_COMPLETED_STATUSES: ReadonlySet<GoalStatus> = new Set([
   "completed",
@@ -64,10 +58,6 @@ const GOAL_PULSE_PRIORITY: Readonly<Record<GoalStatus, number>> = {
   ahead: 1,
   completed: 2,
 };
-
-function isVehicleType(value: string): value is VehicleType {
-  return value in VEHICLE_TYPE_LABELS;
-}
 
 function normalizeSignedZero(value: number): number {
   return Object.is(value, -0) ? 0 : value;
@@ -165,7 +155,7 @@ function resolveScopeLabels(
     }
     case "vehicle_types":
       return goal.scopeIds.map((id) =>
-        isVehicleType(id) ? VEHICLE_TYPE_LABELS[id] : id,
+        resolveVehicleTypeLabel(id, context.vehicleTypeLabels),
       );
   }
 }

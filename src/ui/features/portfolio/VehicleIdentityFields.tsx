@@ -5,6 +5,10 @@ import {
   type UseFormRegister,
   useWatch,
 } from "react-hook-form";
+import {
+  type CatalogSelectOption,
+  getSelectableCatalogOptions,
+} from "@/shared/formatters";
 import { MoneyInput } from "@/ui/components/MoneyInput";
 import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Input } from "@/ui/components/ui/input";
@@ -15,13 +19,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import { VEHICLE_TYPE_OPTIONS } from "@/ui/features/portfolio/utils";
 import type { VehicleFormValues } from "@/ui/features/portfolio/vehicle-form.helpers";
 
 export interface VehicleIdentityFieldsProps {
   register: UseFormRegister<VehicleFormValues>;
   control: Control<VehicleFormValues>;
   errors: FieldErrors<VehicleFormValues>;
+  vehicleTypeOptions?: readonly CatalogSelectOption[];
   onSelectYahooTicker: (symbol: string) => void;
 }
 
@@ -145,7 +149,11 @@ function VehicleInitialSetupFields({
   register,
   control,
   errors,
+  vehicleTypeOptions,
 }: VehicleIdentityFieldsProps) {
+  const options =
+    vehicleTypeOptions ?? getSelectableCatalogOptions("vehicle_type", undefined);
+
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -168,7 +176,7 @@ function VehicleInitialSetupFields({
                   <SelectValue placeholder="Selecciona un tipo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {VEHICLE_TYPE_OPTIONS.map((option) => (
+                  {options.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>

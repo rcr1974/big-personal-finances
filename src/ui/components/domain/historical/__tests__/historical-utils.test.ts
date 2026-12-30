@@ -206,7 +206,12 @@ describe("historical-utils", () => {
       getInstrumentBadgeLabel(
         makeInstrument({ id: "p", name: "Indexa", type: "pension_plan" }),
       ),
-    ).toBe("Plan Pensiones");
+    ).toBe("Plan de pensiones");
+    expect(
+      getInstrumentBadgeLabel(
+        makeInstrument({ id: "c", name: "Cartera Indexa", type: "fund_portfolio" }),
+      ),
+    ).toBe("Cartera");
 
     expect(getReturnSourceLabel("manual")).toBe("Manual");
     expect(getReturnSourceLabel("system_seed")).toBe("Referencia del sistema");

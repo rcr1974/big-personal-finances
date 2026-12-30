@@ -7,6 +7,10 @@ import {
 } from "@/domain/entities/AppSettings";
 import type { BucketTarget } from "@/domain/entities/BucketTarget";
 import type { CapitalTransaction } from "@/domain/entities/CapitalTransaction";
+import {
+  createCatalogOption,
+  type CatalogOption,
+} from "@/domain/entities/CatalogOption";
 import type { CustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
 import type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
@@ -22,6 +26,7 @@ import type { WatchlistLink } from "@/domain/entities/WatchlistLink";
 import type { WatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 import type { WatchlistTag } from "@/domain/entities/WatchlistTag";
 import type { Clock } from "@/domain/ports/Clock";
+import { ALL_DEFAULT_CATALOG_OPTION_SEEDS } from "./CatalogOptionSeed";
 import { buildDemoAccountsAndFlows } from "./demo-data/accounts-flows.demo";
 import { buildDemoBucketTargets } from "./demo-data/buckets.demo";
 import { createDemoContext } from "./demo-data/deterministic-ids";
@@ -52,12 +57,27 @@ export interface DemoDataSet {
   readonly instrumentDividendSnapshots: readonly InstrumentDividendSnapshot[];
   readonly stressTestAssumptions: readonly StressTestAssumption[];
   readonly stressTestCustomCrises: readonly CustomStressCrisis[];
+  readonly catalogOptions: readonly CatalogOption[];
 }
 
 export class DemoDataBuilder {
   static build(userId: string, clock: Clock): DemoDataSet {
     const ctx = createDemoContext(userId, clock);
     const settings = createDefaultAppSettings(ctx.userId, ctx.nowIso);
+    const catalogOptions = ALL_DEFAULT_CATALOG_OPTION_SEEDS.map((spec) =>
+      createCatalogOption({
+        id: ctx.id(`catalog:${spec.catalogType}:${spec.key}`),
+        userId: ctx.userId,
+        catalogType: spec.catalogType,
+        key: spec.key,
+        label: spec.label,
+        shortLabel: spec.shortLabel,
+        sortOrder: spec.sortOrder,
+        isSystem: true,
+        isActive: true,
+        nowIso: ctx.nowIso,
+      }),
+    );
 
     const { accounts, accountRefs, monthlyFlows } =
       buildDemoAccountsAndFlows(ctx);
@@ -106,6 +126,7 @@ export class DemoDataBuilder {
       instrumentDividendSnapshots,
       stressTestAssumptions,
       stressTestCustomCrises,
+      catalogOptions,
     };
   }
 }

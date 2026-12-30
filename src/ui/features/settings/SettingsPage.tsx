@@ -2,6 +2,7 @@ import { useSettings } from "@/ui/api/settings.api";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { BackupCard } from "@/ui/features/settings/BackupCard";
+import { CatalogOptionsCard } from "@/ui/features/settings/CatalogOptionsCard";
 import { DangerZoneCard } from "@/ui/features/settings/DangerZoneCard";
 import { PreferencesCard } from "@/ui/features/settings/PreferencesCard";
 import { getSettingsErrorMessage } from "@/ui/features/settings/utils";
@@ -75,6 +76,7 @@ export function SettingsPage() {
       {settingsQuery.isSuccess && (
         <div className="space-y-6">
           <PreferencesCard settings={settingsQuery.data} />
+          <CatalogOptionsCard />
           <BackupCard lastBackupAt={settingsQuery.data.lastBackupAt} />
           <DangerZoneCard />
         </div>

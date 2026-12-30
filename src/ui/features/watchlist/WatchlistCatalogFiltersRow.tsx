@@ -1,21 +1,46 @@
 import { RotateCcw } from "lucide-react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   InstrumentType,
   WatchlistPortfolioFilter,
 } from "@/shared/contracts/enums.contract";
+import {
+  getSelectableCatalogOptions,
+  getVehicleTypeShortLabel,
+  INDEX_INSTRUMENT_OPTION,
+} from "@/shared/formatters";
 import { cn } from "@/ui/lib/utils";
 
-const TYPE_FILTER_PILLS: readonly {
+interface TypeFilterPill {
   readonly value: InstrumentType | "all";
   readonly label: string;
-}[] = [
-  { value: "all", label: "Todos" },
-  { value: "fund", label: "Fondo" },
-  { value: "etf", label: "ETF" },
-  { value: "stock", label: "Acción" },
-  { value: "pension_plan", label: "Plan Pensiones" },
-  { value: "index", label: "Índice" },
-];
+}
+
+function buildWatchlistTypeFilterPills(
+  catalogOptions: ListCatalogOptionsResponseDto | undefined,
+  selectedType: InstrumentType | undefined,
+): readonly TypeFilterPill[] {
+  const vehicleOptions = getSelectableCatalogOptions(
+    "vehicle_type",
+    catalogOptions?.vehicleTypes,
+    selectedType === INDEX_INSTRUMENT_OPTION.value ? undefined : selectedType,
+  );
+
+  return [
+    { value: "all", label: "Todos" },
+    ...vehicleOptions.map((option) => ({
+      value: option.value,
+      label: option.shortLabel,
+    })),
+    {
+      value: INDEX_INSTRUMENT_OPTION.value,
+      label: getVehicleTypeShortLabel(
+        INDEX_INSTRUMENT_OPTION.value,
+        catalogOptions,
+      ),
+    },
+  ];
+}
 
 const PORTFOLIO_FILTER_OPTIONS: readonly {
   readonly value: WatchlistPortfolioFilter;
@@ -29,6 +54,7 @@ const PORTFOLIO_FILTER_OPTIONS: readonly {
 export interface WatchlistCatalogFiltersRowProps {
   readonly selectedType: InstrumentType | undefined;
   readonly onSelectType: (type: InstrumentType | undefined) => void;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly availableTags: readonly string[];
   readonly selectedTag: string | undefined;
   readonly onToggleTag: (tag: string) => void;
@@ -41,6 +67,7 @@ export interface WatchlistCatalogFiltersRowProps {
 export function WatchlistCatalogFiltersRow({
   selectedType,
   onSelectType,
+  catalogOptions,
   availableTags,
   selectedTag,
   onToggleTag,
@@ -49,6 +76,10 @@ export function WatchlistCatalogFiltersRow({
   hasAnyFilter,
   onClearAllFilters,
 }: WatchlistCatalogFiltersRowProps) {
+  const typeFilterPills = buildWatchlistTypeFilterPills(
+    catalogOptions,
+    selectedType,
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -57,7 +88,7 @@ export function WatchlistCatalogFiltersRow({
           aria-label="Filtrar por tipo de instrumento"
           className="flex flex-wrap items-center gap-1.5"
         >
-          {TYPE_FILTER_PILLS.map((pill) => {
+          {typeFilterPills.map((pill) => {
             const isActive =
               pill.value === "all"
                 ? selectedType === undefined

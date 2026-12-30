@@ -26,6 +26,7 @@ export interface ReportsModuleDeps {
     | "transactions"
     | "bucketTargets"
     | "goals"
+    | "catalogOptions"
   >;
 }
 
@@ -49,6 +50,7 @@ export function createReportsModule(deps: ReportsModuleDeps): ReportsUseCases {
       transactionRepository: repos.transactions,
       bucketTargetRepository: repos.bucketTargets,
       goalRepository: repos.goals,
+      catalogOptionRepository: repos.catalogOptions,
       clock,
     }),
     generateLedger: new GenerateLedgerWorkbookUseCase({
@@ -59,6 +61,7 @@ export function createReportsModule(deps: ReportsModuleDeps): ReportsUseCases {
       transactionRepository: repos.transactions,
       bucketTargetRepository: repos.bucketTargets,
       goalRepository: repos.goals,
+      catalogOptionRepository: repos.catalogOptions,
       spreadsheetGenerator,
       clock,
     }),

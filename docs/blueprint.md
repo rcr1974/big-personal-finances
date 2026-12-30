@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`21` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`22` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S64`)** | Mapa de las 22 Specs, sesiones y capturas Stitch | `L18–L48` |
+| **1. Roadmap de Specs (`S01`–`S69`)** | Mapa de las 23 Specs, sesiones y capturas Stitch | `L18–L49` |
 | **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L49–L64` |
-| **3. Glosario de las 20 Tablas SQLite** | `accounts` (`3.1`) → `stress_test_custom_crises` (`3.20`) | `L65–L393` |
-| **4. Enums Cerrados y Etiquetas UI** | Todos los enums persistidos y etiquetas `es-ES` | `L394–L435` |
+| **3. Glosario de las 21 Tablas SQLite** | `accounts` (`3.1`) → `catalog_options` (`3.21`) | `L65–L415` |
+| **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L416–L465` |
 | **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L436–L560` |
 | **6. Contratos de Series Históricas** | Las 17 gráficas Recharts y contratos de series | `L561–fin` |
 
 ---
 
-## 1. Roadmap de las 22 Specs y Plan de Sesiones Híbridas (`S01`–`S64`)
+## 1. Roadmap de las 23 Specs y Plan de Sesiones Híbridas (`S01`–`S69`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20` y `21` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21` y `22` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -43,13 +43,14 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **19** | `19-yahoo-enrichment-xray-dividends.md` | `S49` (A1), `S50` (A2), `S51` (A3), `S52` (B1), `S53` (B2), `S54` (B3) | **A1:** Migración `0007_*` (4 columnas enriquecidas en `watchlist_instruments` + tablas `instrument_xray_snapshots` y `instrument_dividend_snapshots`), Backup `schemaVersion: 6` (18 tablas, retrocompatible `v1`–`v5`) y ampliación de `MarketDataProvider` (`fetchInstrumentSummary`, `fetchDividendAndSplitEvents`, `priceMode: "raw"`). **A2:** Autocompletado Watchlist en 2 fases (`WatchlistProfileEnricher`) y sugerencias solo-lectura en `/monthly-close` (`MonthlyCloseValuationSuggester` en `BigInt`, filtro estricto `EUR`, precio `close`). **A3:** X-Ray individual (`XRayCoverageEvaluator`), Detector de solapamiento (`XRayOverlapCalculator` ponderado/equitativo), Dividendos/Splits (`DividendAnalyticsCalculator`), `CopyWatchlistToAnalysis`, Demo y `sample-data` `v6`. **B1:** `WatchlistYahooProfileDialog` + `MonthlyCloseYahooSuggestDialog` en Paso 3. **B2:** Detalle 4 pestañas «Radiografía (X-Ray)» (Gráfica 13) + «Dividendos y splits» (Gráfica 14). **B3:** 4.ª pestaña «Solapamiento (X-Ray)» en `/analysis` y `/watchlist`, Doc-Sync y E2E Playwright. | `23-watchlist-yahoo-profile-enrich.png`, `24-instrument-xray.png`, `25-instrument-dividends-splits.png`, `26-xray-overlap-detector.png`, `27-monthly-close-yahoo-suggest.png` |
 | **20** | `20-reports-and-export.md` | `S55` (A1), `S56` (A2), `S57` (B1), `S58` (B2) | **A1:** Contratos `reports.contract.ts`, `ExecutiveReportBuilder` puro (reutilizando `BalanceCalculator`, `PortfolioCalculator`, `DistributionCalculator`, `BucketsCalculator` y `GoalCalculator`), `GetReportsMetadata`, `GetExecutiveReport` y endpoints `GET /api/reports/metadata` + `GET /api/reports/executive` (bucket rate-limit `reports` 30 req/min). **A2:** Puerto `SpreadsheetGenerator` (celdas tipadas), `LedgerWorkbookBuilder` (8 pestañas), adaptador `WriteExcelSpreadsheetGenerator` (`write-excel-file/node` con defensa OWASP CWE-1236) y `GET /api/reports/ledger.xlsx`. **B1:** `apiDownloadBlob` autenticado, 9.º enlace **Informes** (`/reports`) en `AppShell` con configurador de 4 presets/4 bloques y descarga Excel. **B2:** Vista imprimible A4 `/reports/executive/print` fuera de `AppShell` (`@page` / `@media print`, gráficas Recharts estáticas), Doc-Sync y E2E Playwright. | `28-reports-overview.png`, `29-reports-executive-print.png` |
 | **21** | `21-stress-test.md` | `S59` (A1), `S60` (A2), `S61` (A3), `S62` (B1), `S63` (B2), `S64` (B3) | **A1:** Migración `0008_*` (`stress_test_assumptions`, `stress_test_custom_crises`), entidades, contratos Zod, repositorios Drizzle, Backup `schemaVersion: 7` (20 tablas, retrocompatible `v1`–`v6`), Demo y `sample-data`. **A2:** Motor puro `StressTestCalculator` en `BigInt` (6 proxies EUR, 4 crisis curadas EUR, cascada 3 niveles `Dato real → Proxy → Manual`, colchón de liquidez). **A3:** 6 casos de uso, módulo DI y rutas `/api/stress-test/*` (100 % local/offline). **B1:** 10.º enlace **Test de estrés** (`/stress-test`) y pestaña «Sensibilidad a caídas» (Gráficas 15 y 16 + desglose vehículo a vehículo). **B2:** Pestaña «Replay de crisis históricas» (Gráfica 17, comparador MSCI World EUR / 60-40 EUR y tabla resumen). **B3:** `StressTestAssumptionDrawer`, `CustomCrisisDialog` (guía 4 pasos y validación estricta `10/10`), Doc-Sync y E2E Playwright. | `30-stress-test-sensitivity.png`, `31-stress-test-crisis-replay.png`, `32-stress-test-assumption-drawer-1.png`, `32-stress-test-assumption-drawer-2.png`, `33-stress-test-custom-crisis-drawer.png` |
+| **22** | `22-catalog-options.md` | `S65` (A1), `S66` (A2), `S67` (A3), `S68` (B1), `S69` (B2) | **A1:** Migración `0009_*` (`catalog_options`, 21 tablas), 9 semillas sistema (incl. `fund_portfolio` = *Cartera de fondos*), CRUD y rutas `/api/settings/catalog-options`. **A2:** Contratos abiertos `AccountType`/`VehicleType`, validación en casos de uso de escritura (manteniendo `"index"` reservado) y etiquetas dinámicas en calculadoras e informes. **A3:** Backup `schemaVersion: 8` retrocompatible `v1`–`v7`, `BackupIntegrityValidator`, Demo y Reset. **B1:** `catalog-options.api.ts`, `catalog-labels.ts` y tarjeta `Catálogos de tipos` en `/settings`. **B2:** Conexión dinámica en todas las pantallas consumidoras, Doc-Sync, `sample-data` `v8` y E2E `catalog-options.spec.ts`. | `07-settings.png` |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 20 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 21 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
 - **Porcentajes exactos, rentabilidades, TER, cubos y estrés (Specs 12–21):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
@@ -62,7 +63,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 20 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 21 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -389,19 +390,39 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `created_at` | `createdAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
 
+### 3.21 `catalog_options` (Catálogos configurables de tipos de cuenta y vehículo)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `catalog_type` | `catalogType` | `TEXT` | `NOT NULL` (`"account_type" \| "vehicle_type"`) |
+| `key` | `key` | `TEXT` | `NOT NULL` (`^[a-z][a-z0-9_]{1,39}$`, slug estable e inmutable; claves reservadas: `"index"`, `"liquidity"`, `"all"`, `"unassigned"`) |
+| `label` | `label` | `TEXT` | `NOT NULL` (`1..40` chars, nombre completo en UI) |
+| `normalized_label` | `normalizedLabel` | `TEXT` | `NOT NULL` (normalizado NFD/minúsculas para unicidad por catálogo) |
+| `short_label` | `shortLabel` | `TEXT` | `NOT NULL` (`1..20` chars, etiqueta corta para badges/filtros/tablas) |
+| `sort_order` | `sortOrder` | `INTEGER` | `NOT NULL DEFAULT 0` |
+| `is_system` | `isSystem` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean; semillas base no eliminables físicamente) |
+| `is_active` | `isActive` | `INTEGER` | `NOT NULL DEFAULT 1` (boolean; `false` = oculto en altas nuevas, preservado en registros existentes) |
+| `created_at` | `createdAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+- **Índices únicos obligatorios:** `UNIQUE(user_id, catalog_type, key)` y `UNIQUE(user_id, catalog_type, normalized_label)`.
+- **Reglas de negocio:** máx. `30` opciones por catálogo; siempre debe quedar al menos `1` opción activa por catálogo; las opciones `isSystem = true` pueden renombrarse, reordenarse y ocultarse pero no eliminarse físicamente; las personalizadas (`isSystem = false`) solo se eliminan físicamente si su `usageCount === 0` (`409 HISTORY_EXISTS` en caso contrario).
+
 ---
 
-## 4. Enums Cerrados y Etiquetas UI (`es-ES`)
+## 4. Enums Cerrados, Catálogos Configurables y Etiquetas UI (`es-ES`)
 
-| Enum (`enums.contract.ts`) | Valores exactos | Etiquetas en UI (`es-ES`) |
+| Enum / Catálogo (`enums.contract.ts`) | Valores exactos | Etiquetas en UI (`es-ES`) |
 |---|---|---|
-| `AccountType` | `checking`, `savings`, `cash`, `broker_cash` | Corriente, Remunerada, Efectivo, Efectivo Bróker |
-| `VehicleType` | `fund`, `etf`, `stock`, `pension_plan` | Fondo de inversión, ETF, Acción, Plan de pensiones |
+| `CatalogType` | `account_type`, `vehicle_type` | Tipos de cuenta, Tipos de vehículo |
+| `AccountType` *(catálogo configurable)* | Semillas sistema: `checking`, `savings`, `cash`, `broker_cash` + claves personalizadas `CatalogKeySchema` | Corriente, Remunerada, Efectivo, Efectivo Bróker (+ personalizadas en Ajustes) |
+| `VehicleType` *(catálogo configurable)* | Semillas sistema: `fund`, `fund_portfolio`, `etf`, `stock`, `pension_plan` + claves personalizadas `CatalogKeySchema` | Fondo de inversión, Cartera de fondos (`Cartera`), ETF, Acción, Plan de pensiones (+ personalizadas en Ajustes) |
 | `TransactionType` | `transfer`, `buy`, `sell`, `switch` | Transferencia, Compra / Aportación, Venta / Reembolso, Traspaso |
 | `GoalType` | `annual_savings`, `net_worth_target`, `spending_cap` | Ahorro / Aportaciones anuales, Meta de patrimonio / colchón, Techo de gasto |
 | `GoalScope` | `global`, `accounts`, `vehicles`, `vehicle_types` | Global, Cuentas concretas, Vehículos concretos, Tipos de vehículo |
 | `GoalStatus` | `completed`, `ahead`, `on_track`, `behind`, `warning`, `exceeded` | Completado, Adelantado, En ritmo, Atrasado, En alerta, Superado |
-| `InstrumentType` | `fund`, `etf`, `stock`, `pension_plan`, `index` | Fondo de inversión, ETF, Acción, Plan de pensiones, Índice de referencia |
+| `InstrumentType` | `"index"` *(reservado e inmutable)* + `VehicleType` configurable | Índice de referencia + tipos de vehículo activos/configurados |
 | `ReturnSource` | `manual`, `csv`, `system_seed`, `yahoo_finance` | Manual, CSV, Referencia del sistema, Yahoo Finance |
 | `AnnualReturnOrigin` | `explicit`, `computed_monthly`, `missing` | Anual explícito, Compuesto 12m, N/D |
 | `MonthlyReturnOrigin` | `stored`, `derived_from_price`, `missing` | Registrado, Derivado de precio, N/D |
@@ -491,11 +512,15 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 7` (20 tablas con columnas Watchlist enriquecidas, snapshots X-Ray/dividendos y Test de Estrés desde Spec 21) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs sin escribir en BD (acepta `schemaVersion: 1`, `2`, `3`, `4`, `5`, `6` y `7`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v6` y `v7`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + supuestos y crisis personalizada demo de Test de Estrés (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 20 tablas (`UnitOfWork`, limpiando las 19 tablas de datos y restableciendo `app_settings`) re-sembrando solo el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 8` (21 tablas incluyendo `catalog_options` configurables) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de claves de catálogo sin escribir en BD (acepta `schemaVersion: 1`–`8`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v7` autosembrando `catalog_options` y `v8`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + catálogos por defecto (`catalog_options`) + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + supuestos y crisis personalizada demo de Test de Estrés (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 21 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
+| **22** | `GET /api/settings/catalog-options` | `ListCatalogOptions` | Devuelve `accountTypes` y `vehicleTypes` ordenados con `usageCount` calculado en vivo (garantizando la siembra idempotente de las 9 opciones base del sistema). |
+| **22** | `POST /api/settings/catalog-options` | `CreateCatalogOption` | HTTP `201`; alta de opción personalizada con clave `key` autogenerada única (`max 30` por catálogo → `400 VALIDATION_ERROR`, unicidad de etiqueta normalizada → `409 CONFLICT`). |
+| **22** | `PATCH /api/settings/catalog-options/:id` | `UpdateCatalogOption` | Renombra `label`/`shortLabel`, cambia `sortOrder` o alterna `isActive` (duplicado de etiqueta → `409 CONFLICT`; protege siempre `≥ 1` opción activa por catálogo → `400 VALIDATION_ERROR`). |
+| **22** | `DELETE /api/settings/catalog-options/:id` | `DeleteCatalogOption` | HTTP `200` (`{ deleted: true }`); elimina físicamente solo opciones personalizadas sin uso (`400 VALIDATION_ERROR` si `isSystem = true` o última opción activa; `409 HISTORY_EXISTS` si `usageCount > 0`). |
 | **11** | `POST /api/shutdown` | Infraestructura | Cierra HTTP y SQLite limpiamente. |
 | **12** | `GET /api/instruments` | `ListAnalysisInstruments` | Catálogo de instrumentos de análisis (garantiza MSCI World precargado). |
 | **12** | `POST /api/instruments` | `CreateAnalysisInstrument` | HTTP `201`; desde Spec 14 exige `linkedVehicleId` obligatorio y único (`400`/`409`) salvo `type = "index"` (`linkedVehicleId = null`). |

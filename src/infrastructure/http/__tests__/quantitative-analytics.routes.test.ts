@@ -118,7 +118,7 @@ describe("Rutas HTTP /analytics en Análisis y Watchlist (Spec 18 — S46)", () 
       "/api/instruments/analytics?riskFreeRateBps=2500",
       "/api/instruments/analytics?benchmarkId=not-a-uuid",
       "/api/instruments/not-a-uuid/analytics",
-      "/api/watchlist/analytics?type=invalid_type",
+      "/api/watchlist/analytics?type=Invalid-Type!",
       "/api/watchlist/analytics?portfolioFilter=bad_filter",
       "/api/watchlist/analytics?riskFreeRateBps=-5",
       "/api/watchlist/not-a-uuid/analytics",

@@ -31,6 +31,7 @@ import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
+import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -67,7 +68,7 @@ export interface PortfolioModuleDeps {
   readonly clock: Clock;
   readonly repos: Pick<
     AppRepositories,
-    "accounts" | "vehicles" | "transactions" | "valuations"
+    "accounts" | "vehicles" | "transactions" | "valuations" | "catalogOptions"
   >;
 }
 
@@ -92,6 +93,7 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
     vehicles: new DrizzleVehicleRepository(tx),
     transactions: new DrizzleCapitalTransactionRepository(tx),
     valuations: new DrizzleValuationRepository(tx),
+    catalogOptions: new DrizzleCatalogOptionRepository(tx),
   }));
 
   const valuationUnitOfWork = new DrizzleUnitOfWork<
@@ -104,7 +106,11 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
   return {
     vehicles: {
       list: new ListVehiclesUseCase(repos.vehicles),
-      create: new CreateVehicleUseCase(repos.vehicles, clock),
+      create: new CreateVehicleUseCase(
+        repos.vehicles,
+        clock,
+        repos.catalogOptions,
+      ),
       update: new UpdateVehicleUseCase(portfolioUnitOfWork, clock),
       archive: new ArchiveVehicleUseCase(portfolioUnitOfWork, clock),
       unarchive: new UnarchiveVehicleUseCase(repos.vehicles, clock),

@@ -8,7 +8,10 @@ import {
 } from "react-hook-form";
 import { YahooTickerSchema } from "@/shared/contracts/common.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
-import { INSTRUMENT_TYPE_OPTIONS } from "@/ui/components/domain/historical/historical-utils";
+import {
+  buildInstrumentTypeOptions,
+  type CatalogSelectOption,
+} from "@/shared/formatters";
 import { YahooTickerSearchPopover } from "@/ui/components/domain/market-data/YahooTickerSearchPopover";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
@@ -29,6 +32,7 @@ export interface WatchlistIdentityFieldsProps {
   readonly isSystemBenchmark: boolean;
   readonly isIndexType: boolean;
   readonly vehicles: readonly VehicleDto[];
+  readonly instrumentTypeOptions?: readonly CatalogSelectOption[];
   readonly onSelectYahooTicker: (symbol: string) => void;
   readonly onOpenYahooProfile?: () => void;
 }
@@ -183,8 +187,17 @@ function WatchlistIdentifiersGrid({
 }
 
 export function WatchlistIdentityFields(props: WatchlistIdentityFieldsProps) {
-  const { register, control, errors, isSystemBenchmark, isIndexType, vehicles } =
-    props;
+  const {
+    register,
+    control,
+    errors,
+    isSystemBenchmark,
+    isIndexType,
+    vehicles,
+    instrumentTypeOptions,
+  } = props;
+  const typeOptions =
+    instrumentTypeOptions ?? buildInstrumentTypeOptions(undefined);
   return (
     <section className="space-y-4">
       <h3 className="text-[13px] font-semibold text-ink-primary">
@@ -243,7 +256,7 @@ export function WatchlistIdentityFields(props: WatchlistIdentityFieldsProps) {
                   <SelectValue placeholder="Selecciona un tipo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {INSTRUMENT_TYPE_OPTIONS.map((option) => (
+                  {typeOptions.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>

@@ -3,6 +3,7 @@ import type {
   BucketAssetItemDto,
   BulkAssignBucketsInput,
 } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
@@ -23,6 +24,7 @@ export interface BulkAssignBucketsDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   assets: readonly BucketAssetItemDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   initialFilter?: BulkAssignFilter;
   onSubmit: (input: BulkAssignBucketsInput) => Promise<void> | void;
   isSubmitting?: boolean;
@@ -33,6 +35,7 @@ export function BulkAssignBucketsDrawer({
   open,
   onOpenChange,
   assets,
+  catalogOptions,
   initialFilter = "all",
   onSubmit,
   isSubmitting = false,
@@ -174,6 +177,7 @@ export function BulkAssignBucketsDrawer({
                 <BulkAssignAssetCard
                   key={compositeKey}
                   asset={asset}
+                  catalogOptions={catalogOptions}
                   compositeKey={compositeKey}
                   current={current}
                   isSubmitting={isSubmitting}

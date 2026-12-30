@@ -1,3 +1,7 @@
+import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
 import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
 import { updateVehicle, type Vehicle } from "@/domain/entities/Vehicle";
 import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
@@ -22,6 +26,7 @@ export interface UpdateVehicleRepositories {
   >;
   readonly valuations: Pick<ValuationRepository, "findByVehicle">;
   readonly transactions: Pick<CapitalTransactionRepository, "findByVehicle">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 function assertArchivedVehicleMutableFields(
@@ -129,6 +134,17 @@ export class UpdateVehicleUseCase {
         existing,
         parsed.startMonth,
       );
+
+      if (parsed.type !== undefined) {
+        await assertCatalogKeyAllowed({
+          repo: repos.catalogOptions,
+          userId,
+          catalogType: "vehicle_type",
+          key: parsed.type,
+          nowIso,
+          allowedInactiveKeys: new Set([existing.type]),
+        });
+      }
 
       const updated = updateVehicle(existing, parsed, nowIso);
       await repos.vehicles.update(userId, updated);

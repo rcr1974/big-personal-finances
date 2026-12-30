@@ -29,6 +29,7 @@ export interface GoalsDashboardModuleDeps {
     | "vehicles"
     | "valuations"
     | "transactions"
+    | "catalogOptions"
   >;
 }
 
@@ -44,6 +45,7 @@ export function createGoalsDashboardModule(deps: GoalsDashboardModuleDeps): {
     vehicleRepository: repos.vehicles,
     valuationRepository: repos.valuations,
     transactionRepository: repos.transactions,
+    catalogOptionRepository: repos.catalogOptions,
     clock,
   };
 

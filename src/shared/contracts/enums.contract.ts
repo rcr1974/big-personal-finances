@@ -1,19 +1,25 @@
 import { z } from "zod";
+import { CatalogKeySchema } from "./catalog-options.contract";
 
-export const AccountTypeSchema = z.enum([
+export const DEFAULT_ACCOUNT_TYPES = [
   "checking",
   "savings",
   "cash",
   "broker_cash",
-]);
+] as const;
+
+export const AccountTypeSchema = CatalogKeySchema;
 export type AccountType = z.infer<typeof AccountTypeSchema>;
 
-export const VehicleTypeSchema = z.enum([
+export const DEFAULT_VEHICLE_TYPES = [
   "fund",
+  "fund_portfolio",
   "etf",
   "stock",
   "pension_plan",
-]);
+] as const;
+
+export const VehicleTypeSchema = CatalogKeySchema;
 export type VehicleType = z.infer<typeof VehicleTypeSchema>;
 
 export const TransactionTypeSchema = z.enum([
@@ -49,12 +55,9 @@ export const GoalStatusSchema = z.enum([
 ]);
 export type GoalStatus = z.infer<typeof GoalStatusSchema>;
 
-export const InstrumentTypeSchema = z.enum([
-  "fund",
-  "etf",
-  "stock",
-  "pension_plan",
-  "index",
+export const InstrumentTypeSchema = z.union([
+  z.literal("index"),
+  VehicleTypeSchema,
 ]);
 export type InstrumentType = z.infer<typeof InstrumentTypeSchema>;
 

@@ -9,9 +9,14 @@ import {
   Trash2,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
-import { formatCentsToEur, formatRatioToPercent } from "@/shared/formatters";
+import {
+  formatCentsToEur,
+  formatRatioToPercent,
+  getVehicleTypeLabel,
+} from "@/shared/formatters";
 import {
   DataTable,
   DataTableBody,
@@ -32,14 +37,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import {
-  getGainBadgeVariant,
-  VEHICLE_TYPE_LABELS,
-} from "@/ui/features/portfolio/utils";
+import { getGainBadgeVariant } from "@/ui/features/portfolio/utils";
 import { cn } from "@/ui/lib/utils";
 
 interface PortfolioPositionRowProps {
   position: PortfolioPositionDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isUnarchiving: boolean;
   onNavigateToDetail: (vehicleId: string) => void;
   onOpenValuation: (position: PortfolioPositionDto) => void;
@@ -61,6 +64,7 @@ function getGainTextClass(cents: number): string {
 
 function PortfolioPositionRow({
   position,
+  catalogOptions,
   isUnarchiving,
   onNavigateToDetail,
   onOpenValuation,
@@ -97,7 +101,9 @@ function PortfolioPositionRow({
       <DataTableCell>
         <div className={cn("space-y-1", mutedClass)}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="neutral">{VEHICLE_TYPE_LABELS[vehicle.type]}</Badge>
+            <Badge variant="neutral">
+              {getVehicleTypeLabel(vehicle.type, catalogOptions)}
+            </Badge>
             {vehicle.kidRiskLevel !== null && (
               <Badge variant="brand" className="tabular-nums">
                 KID {vehicle.kidRiskLevel}
@@ -254,6 +260,7 @@ function PortfolioPositionRow({
 
 export interface PortfolioPositionsTableProps {
   positions: readonly PortfolioPositionDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   totalPositionsCount: number;
   activeCount: number;
   totalValueCents: number;
@@ -273,6 +280,7 @@ export interface PortfolioPositionsTableProps {
 
 export function PortfolioPositionsTable({
   positions,
+  catalogOptions,
   totalPositionsCount,
   activeCount,
   totalValueCents,
@@ -367,6 +375,7 @@ export function PortfolioPositionsTable({
             <PortfolioPositionRow
               key={position.vehicle.id}
               position={position}
+              catalogOptions={catalogOptions}
               isUnarchiving={isUnarchiving}
               onNavigateToDetail={onNavigateToDetail}
               onOpenValuation={onOpenValuation}

@@ -1,5 +1,6 @@
 import { Landmark } from "lucide-react";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import { formatCentsToEur } from "@/shared/formatters";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import {
@@ -26,6 +27,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 export interface AccountsCatalogTabProps {
   accounts: readonly AccountDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   totalActiveBalanceCents: number;
   includeArchived: boolean;
   isLoading: boolean;
@@ -38,6 +40,7 @@ export interface AccountsCatalogTabProps {
 
 export function AccountsCatalogTab({
   accounts,
+  catalogOptions,
   totalActiveBalanceCents,
   includeArchived,
   isLoading,
@@ -144,6 +147,7 @@ export function AccountsCatalogTab({
               <AccountCatalogRow
                 key={account.id}
                 account={account}
+                catalogOptions={catalogOptions}
                 isUnarchiving={actions.isUnarchiving}
                 onEdit={(target) => {
                   actions.clearActionError();

@@ -13,7 +13,7 @@ import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
-  BackupFileV7Schema,
+  BackupFileV8Schema,
   ImportBackupResponseSchema,
   type BackupFileV1Dto,
   type BackupFileV2Dto,
@@ -95,22 +95,23 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       ).json(),
     );
 
-    const exportedV7 = BackupFileV7Schema.parse(
+    const exportedV8 = BackupFileV8Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),
     );
     const {
+      catalogOptions: _co,
       stressTestAssumptions: _sa,
       stressTestCustomCrises: _sc,
       instrumentXraySnapshots: _xr,
       instrumentDividendSnapshots: _dv,
       ...v5BaseData
-    } = exportedV7.data;
+    } = exportedV8.data;
     const exportedV4: BackupFileV4Dto = {
       schemaVersion: 4,
-      exportedAt: exportedV7.exportedAt,
-      appVersion: exportedV7.appVersion,
+      exportedAt: exportedV8.exportedAt,
+      appVersion: exportedV8.appVersion,
       data: {
         ...v5BaseData,
         vehicles: v5BaseData.vehicles.map(
@@ -166,14 +167,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       MSCI_WORLD_BENCHMARK_KEY,
     );
 
-    // 3. Importar v7 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist + yahooTicker + Test de Estrés
-    const importV7Res = await app.request("/api/backup/import", {
+    // 3. Importar v8 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist + yahooTicker + Test de Estrés + Catálogos
+    const importV8Res = await app.request("/api/backup/import", {
       method: "POST",
       headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(exportedV7),
+      body: JSON.stringify(exportedV8),
     });
-    expect(importV7Res.status).toBe(200);
-    expect(ImportBackupResponseSchema.parse(await importV7Res.json())).toEqual({
+    expect(importV8Res.status).toBe(200);
+    expect(ImportBackupResponseSchema.parse(await importV8Res.json())).toEqual({
       imported: true,
       counts: {
         accounts: 3,
@@ -195,6 +196,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         instrumentDividendSnapshots: 2,
         stressTestAssumptions: 2,
         stressTestCustomCrises: 1,
+        catalogOptions: 9,
       },
     });
 
@@ -289,7 +291,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       body: JSON.stringify(exportedV4),
     });
     expect(importV4Res.status).toBe(200);
-    const exportedAfterV4 = BackupFileV7Schema.parse(
+    const exportedAfterV4 = BackupFileV8Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),

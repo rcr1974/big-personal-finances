@@ -1,7 +1,10 @@
+import { useMemo } from "react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   AnalysisInstrumentDto,
   CreateAnalysisInstrumentInput,
 } from "@/shared/contracts/instruments.contract";
+import { getSelectableCatalogOptions } from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
@@ -23,6 +26,7 @@ export interface InstrumentFormDrawerProps {
   onOpenChange: (open: boolean) => void;
   instrument?: AnalysisInstrumentDto | null;
   usedVehicleIds?: readonly string[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   onSubmit: (values: CreateAnalysisInstrumentInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -33,10 +37,26 @@ export function InstrumentFormDrawer({
   onOpenChange,
   instrument = null,
   usedVehicleIds = [],
+  catalogOptions,
   onSubmit,
   isSubmitting = false,
   submitError = null,
 }: InstrumentFormDrawerProps) {
+  const currentVehicleType =
+    instrument !== null && instrument.type !== "index"
+      ? instrument.type
+      : undefined;
+  const vehicleTypeOptions = useMemo(
+    () =>
+      getSelectableCatalogOptions(
+        "vehicle_type",
+        catalogOptions?.vehicleTypes,
+        currentVehicleType,
+      ),
+    [catalogOptions?.vehicleTypes, currentVehicleType],
+  );
+  const defaultVehicleType = vehicleTypeOptions[0]?.value ?? "fund";
+
   const {
     form,
     isEditing,
@@ -46,7 +66,12 @@ export function InstrumentFormDrawer({
     noVehiclesAvailable,
     handleModeChange,
     handleSelectVehicle,
-  } = useInstrumentFormDrawer({ open, instrument, usedVehicleIds });
+  } = useInstrumentFormDrawer({
+    open,
+    instrument,
+    usedVehicleIds,
+    defaultVehicleType,
+  });
 
   function handleOpenChange(nextOpen: boolean) {
     if (isSubmitting && !nextOpen) {
@@ -123,6 +148,7 @@ export function InstrumentFormDrawer({
           register={form.register}
           control={form.control}
           errors={form.formState.errors}
+          vehicleTypeOptions={vehicleTypeOptions}
           onSelectYahooTicker={(symbol) =>
             form.setValue("yahooTicker", symbol, {
               shouldValidate: true,

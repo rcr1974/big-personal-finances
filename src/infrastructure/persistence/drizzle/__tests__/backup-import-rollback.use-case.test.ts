@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ImportBackupJsonUseCase } from "@/application/use-cases/backup";
 import { ValidationError } from "@/domain/errors/DomainError";
+import { buildDefaultCatalogOptions } from "@/domain/services/CatalogOptionSeed";
 import { FakeClock } from "@/infrastructure/clock/__tests__/FakeClock";
 import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
-import type { BackupFileV2Dto } from "@/shared/contracts/backup.contract";
+import type {
+  BackupFileV2Dto,
+  BackupFileV8Dto,
+} from "@/shared/contracts/backup.contract";
 import {
   USER_A,
   USER_B,
@@ -42,11 +46,11 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       return;
     }
 
-    // 1. Fallo de esquema (schemaVersion: 8 no soportado)
+    // 1. Fallo de esquema (schemaVersion: 9 no soportado)
     await expect(
       container.useCases.backup.importJson.execute(USER_A, {
         ...validV4,
-        schemaVersion: 8,
+        schemaVersion: 9,
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(ValidationError);
@@ -97,13 +101,50 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
     ).toBe(`Watchlist Original ${USER_A}`);
   });
 
-  it("ROLLBACK REAL obligatorio en v7: si falla stressTestCustomCrises.insertMany en el último paso de UnitOfWork, SQLite revierte las 20 tablas conservando intactos los datos y supuestos/crisis previos", async () => {
+  it("ROLLBACK REAL obligatorio en v8: si falla stressTestCustomCrises.insertMany en el último paso de UnitOfWork, SQLite revierte las 21 tablas conservando intactos los datos, catálogos y supuestos/crisis previos", async () => {
     const seededA = await seedExistingUserData(container, USER_A);
     const seededB = await seedExistingUserData(container, USER_B);
-    const incomingBackup = buildPortableBackupV7(
-      clock,
-      "rollback-incoming-v7",
+    const customOptA =
+      await container.useCases.settings.createCatalogOption.execute(USER_A, {
+        catalogType: "vehicle_type",
+        label: "Tipo Privado Rollback A",
+      });
+    const customOptB =
+      await container.useCases.settings.createCatalogOption.execute(USER_B, {
+        catalogType: "account_type",
+        label: "Tipo Privado Rollback B",
+      });
+
+    const baseV7 = buildPortableBackupV7(clock, "rollback-incoming-v8");
+    const defaultSeeds = buildDefaultCatalogOptions(
+      "rollback-incoming-v8",
+      clock.nowIso(),
+    ).map(
+      ({ userId: _u, normalizedLabel: _nl, ...rest }) => rest,
     );
+    const incomingBackup: BackupFileV8Dto = {
+      schemaVersion: 8,
+      exportedAt: baseV7.exportedAt,
+      appVersion: baseV7.appVersion,
+      data: {
+        ...baseV7.data,
+        catalogOptions: [
+          ...defaultSeeds,
+          {
+            id: "88888888-8888-4888-8888-888888888801",
+            catalogType: "vehicle_type",
+            key: "tipo_entrante_fallido",
+            label: "Tipo Entrante Fallido",
+            shortLabel: "Fallido",
+            sortOrder: 10,
+            isSystem: false,
+            isActive: true,
+            createdAt: baseV7.exportedAt,
+            updatedAt: baseV7.exportedAt,
+          },
+        ],
+      },
+    };
     expect(incomingBackup.data.stressTestAssumptions.length).toBeGreaterThan(0);
     expect(incomingBackup.data.stressTestCustomCrises.length).toBeGreaterThan(
       0,
@@ -114,7 +155,7 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       executedSteps,
       failStep: "insert:stressTestCustomCrises",
       failMessage:
-        "Fallo controlado de inserción en stress_test_custom_crises en backup v7",
+        "Fallo controlado de inserción en stress_test_custom_crises en backup v8",
     });
 
     const importUseCase = new ImportBackupJsonUseCase(failingUnitOfWork, clock);
@@ -122,7 +163,7 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
     await expect(
       importUseCase.execute(USER_A, incomingBackup),
     ).rejects.toThrow(
-      "Fallo controlado de inserción en stress_test_custom_crises en backup v7",
+      "Fallo controlado de inserción en stress_test_custom_crises en backup v8",
     );
 
     // Confirmar orden estricto de FKs sobre las 20 tablas incluyendo inserción previa de stressTestAssumptions
@@ -146,7 +187,9 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
       "delete:goals",
       "delete:accounts",
       "delete:vehicles",
+      "delete:catalogOptions",
       "upsert:settings",
+      "insert:catalogOptions",
       "insert:accounts",
       "insert:vehicles",
       "insert:monthlyFlows",
@@ -216,7 +259,28 @@ describe("ImportBackupJson (errores, rollback real UnitOfWork y normalización) 
     expect(settingsAfter.anomalyAlertsEnabled).toBe(false);
     expect(settingsAfter.lastBackupAt).toBe("2026-10-01T10:00:00.000Z");
 
-    // USER_B también permanece intacto (incluyendo supuestos y crisis personalizadas)
+    // Catálogos de USER_A preservados (sin rastro del tipo entrante fallido)
+    expect(
+      await container.repositories.catalogOptions.findById(
+        USER_A,
+        customOptA.id,
+      ),
+    ).not.toBeNull();
+    expect(
+      await container.repositories.catalogOptions.findByKey(
+        USER_A,
+        "vehicle_type",
+        "tipo_entrante_fallido",
+      ),
+    ).toBeNull();
+
+    // USER_B también permanece intacto (incluyendo catálogos, supuestos y crisis personalizadas)
+    expect(
+      await container.repositories.catalogOptions.findById(
+        USER_B,
+        customOptB.id,
+      ),
+    ).not.toBeNull();
     expect(await container.repositories.accounts.countByUser(USER_B)).toBe(2);
     expect(
       await container.repositories.stressTestAssumptions.countByUser(USER_B),

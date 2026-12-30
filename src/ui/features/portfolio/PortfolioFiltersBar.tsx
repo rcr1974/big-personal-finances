@@ -1,5 +1,10 @@
 import { Search } from "lucide-react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { VehicleType } from "@/shared/contracts/enums.contract";
+import {
+  getSelectableCatalogOptions,
+  getVehicleTypeShortLabel,
+} from "@/shared/formatters";
 import { Input } from "@/ui/components/ui/input";
 import {
   Select,
@@ -9,16 +14,54 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Switch } from "@/ui/components/ui/switch";
-import { VEHICLE_TYPE_PILL_OPTIONS } from "@/ui/features/portfolio/utils";
 import { cn } from "@/ui/lib/utils";
 
 const ALL_INSTITUTIONS_VALUE = "__all__";
+
+interface FilterPillOption {
+  readonly value: VehicleType | "all";
+  readonly label: string;
+}
+
+function buildVehicleFilterPills(
+  catalogOptions: ListCatalogOptionsResponseDto | undefined,
+  presentTypes: readonly VehicleType[] | undefined,
+  selectedType: VehicleType | undefined,
+): readonly FilterPillOption[] {
+  const baseOptions = getSelectableCatalogOptions(
+    "vehicle_type",
+    catalogOptions?.vehicleTypes,
+    selectedType,
+  );
+  const pills: FilterPillOption[] = [
+    { value: "all", label: "Todos" },
+    ...baseOptions.map((option) => ({
+      value: option.value,
+      label: option.shortLabel,
+    })),
+  ];
+
+  const seen = new Set<string>(pills.map((pill) => pill.value));
+  for (const presentKey of presentTypes ?? []) {
+    if (!seen.has(presentKey)) {
+      seen.add(presentKey);
+      pills.push({
+        value: presentKey,
+        label: getVehicleTypeShortLabel(presentKey, catalogOptions),
+      });
+    }
+  }
+
+  return pills;
+}
 
 export interface PortfolioFiltersBarProps {
   searchInput: string;
   onSearchChange: (value: string) => void;
   selectedType: VehicleType | undefined;
   onTypeChange: (value: VehicleType | undefined) => void;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
+  presentVehicleTypes?: readonly VehicleType[] | undefined;
   selectedInstitution: string | undefined;
   onInstitutionChange: (value: string | undefined) => void;
   availableInstitutions: readonly string[];
@@ -31,12 +74,19 @@ export function PortfolioFiltersBar({
   onSearchChange,
   selectedType,
   onTypeChange,
+  catalogOptions,
+  presentVehicleTypes,
   selectedInstitution,
   onInstitutionChange,
   availableInstitutions,
   includeArchived,
   onIncludeArchivedChange,
 }: PortfolioFiltersBarProps) {
+  const filterPills = buildVehicleFilterPills(
+    catalogOptions,
+    presentVehicleTypes,
+    selectedType,
+  );
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -60,7 +110,7 @@ export function PortfolioFiltersBar({
           aria-label="Filtrar por tipo de vehículo"
           className="flex flex-wrap items-center gap-1.5"
         >
-          {VEHICLE_TYPE_PILL_OPTIONS.map((pill) => {
+          {filterPills.map((pill) => {
             const isSelected =
               pill.value === "all"
                 ? selectedType === undefined

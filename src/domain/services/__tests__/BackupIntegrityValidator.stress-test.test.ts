@@ -175,7 +175,7 @@ describe("BackupIntegrityValidator — schemaVersion 7 (Spec 21 — S59)", () =>
     expect(
       BackupFileSchema.safeParse({
         ...buildValidV7Backup(),
-        schemaVersion: 8,
+        schemaVersion: 9,
       }).success,
     ).toBe(false);
   });

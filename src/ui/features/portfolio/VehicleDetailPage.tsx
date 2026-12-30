@@ -1,10 +1,12 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { ChartRange } from "@/shared/contracts/monthly-flows.contract";
 import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { ApiClientError } from "@/ui/api/http-client";
 import { useVehicleDetail } from "@/ui/api/portfolio.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
@@ -25,6 +27,7 @@ interface VehicleDetailDialogsHostProps {
   vehicle: VehicleDto | null;
   position: PortfolioPositionDto | undefined;
   asOfMonth: string | undefined;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
   actions: ReturnType<typeof useVehicleDetailActions>;
 }
 
@@ -32,6 +35,7 @@ function VehicleDetailDialogsHost({
   vehicle,
   position,
   asOfMonth,
+  catalogOptions,
   actions,
 }: VehicleDetailDialogsHostProps) {
   return (
@@ -57,6 +61,7 @@ function VehicleDetailDialogsHost({
         open={actions.vehicleDrawerOpen}
         onOpenChange={actions.handleVehicleDrawerOpenChange}
         vehicle={vehicle}
+        catalogOptions={catalogOptions}
         onSubmit={actions.handleVehicleSubmit}
         isSubmitting={actions.isUpdatingVehicle}
         submitError={actions.vehicleDrawerError}
@@ -89,6 +94,7 @@ export function VehicleDetailPage() {
   const [range, setRange] = useState<ChartRange>("1y");
 
   const detailQuery = useVehicleDetail(id, range);
+  const catalogQuery = useCatalogOptions();
   const detail = detailQuery.data;
   const position = detail?.position;
   const vehicle = position?.vehicle ?? null;
@@ -141,6 +147,7 @@ export function VehicleDetailPage() {
           <VehicleDetailHeader
             position={position}
             vehicle={vehicle}
+            catalogOptions={catalogQuery.data}
             isArchived={isArchived}
             isLoading={detailQuery.isLoading}
             onEditVehicle={actions.handleOpenEditVehicle}
@@ -185,6 +192,7 @@ export function VehicleDetailPage() {
         vehicle={vehicle}
         position={position}
         asOfMonth={detail?.asOfMonth}
+        catalogOptions={catalogQuery.data}
         actions={actions}
       />
     </section>

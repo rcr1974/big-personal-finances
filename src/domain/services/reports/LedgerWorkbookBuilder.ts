@@ -39,6 +39,8 @@ export interface BuildLedgerWorkbookInput {
   readonly transactions: readonly CapitalTransaction[];
   readonly bucketTargets: readonly BucketTarget[];
   readonly goals: readonly AnnualGoal[];
+  readonly accountTypeLabels?: ReadonlyMap<string, string> | undefined;
+  readonly vehicleTypeLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 function buildLedgerSnapshots(input: BuildLedgerWorkbookInput) {
@@ -88,6 +90,7 @@ function buildLedgerSnapshots(input: BuildLedgerWorkbookInput) {
         institution: pos.vehicle.institution,
         currentValueCents: pos.currentValueCents,
       })),
+    input.vehicleTypeLabels,
   );
 
   const bucketsOverview = BucketsCalculator.calculateOverview({
@@ -151,13 +154,18 @@ export class LedgerWorkbookBuilder {
           transactionsUpToAsOf: snap.transactionsUpToAsOf,
           balancesByMonth: snap.balancesByMonth,
           asOfMonth: input.asOfMonth,
+          accountTypeLabels: input.accountTypeLabels,
         }),
         buildMonthlyFlowsSheet({
           balancesByMonth: snap.balancesByMonth,
           transactionsUpToAsOf: snap.transactionsUpToAsOf,
         }),
-        buildVehiclesSheet(snap.portfolioOverview),
-        buildValuationsSheet(input.vehicles, snap.valuationsUpToAsOf),
+        buildVehiclesSheet(snap.portfolioOverview, input.vehicleTypeLabels),
+        buildValuationsSheet(
+          input.vehicles,
+          snap.valuationsUpToAsOf,
+          input.vehicleTypeLabels,
+        ),
         buildTransactionsSheet(
           input.accounts,
           input.vehicles,
@@ -171,6 +179,7 @@ export class LedgerWorkbookBuilder {
           valuationsUpToAsOf: snap.valuationsUpToAsOf,
           transactionsUpToAsOf: snap.transactionsUpToAsOf,
           asOfMonth: input.asOfMonth,
+          vehicleTypeLabels: input.vehicleTypeLabels,
         }),
         buildBucketsSheet(snap.bucketsOverview),
       ],

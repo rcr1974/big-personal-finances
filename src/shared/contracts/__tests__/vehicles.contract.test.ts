@@ -119,7 +119,17 @@ describe("vehicles.contract — esquemas Zod", () => {
       expect(
         CreateVehicleInputSchema.safeParse({
           name: "Fondo",
-          type: "crypto",
+          type: "index",
+          institution: "MyInvestor",
+          initialValueCents: 10_000,
+          startMonth: "2026-01",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        CreateVehicleInputSchema.safeParse({
+          name: "Fondo",
+          type: "Invalid-Type!",
           institution: "MyInvestor",
           initialValueCents: 10_000,
           startMonth: "2026-01",
@@ -255,7 +265,10 @@ describe("vehicles.contract — esquemas Zod", () => {
 
     it("rechaza valores inválidos en type o includeArchived", () => {
       expect(
-        ListVehiclesQuerySchema.safeParse({ type: "bond" }).success,
+        ListVehiclesQuerySchema.safeParse({ type: "index" }).success,
+      ).toBe(false);
+      expect(
+        ListVehiclesQuerySchema.safeParse({ type: "Invalid-Type" }).success,
       ).toBe(false);
       expect(
         ListVehiclesQuerySchema.safeParse({ includeArchived: "si" }).success,

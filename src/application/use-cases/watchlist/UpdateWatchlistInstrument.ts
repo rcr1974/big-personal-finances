@@ -1,4 +1,8 @@
 import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
+import {
   buildPortfolioMatchIndex,
   resolvePortfolioMatch,
   toWatchlistInstrumentDto,
@@ -55,6 +59,7 @@ export interface UpdateWatchlistInstrumentRepositories {
     "getStatsByInstrument"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById" | "findAll">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 type ParsedUpdateInput = ReturnType<
@@ -95,8 +100,9 @@ async function validateWatchlistUpdateConstraints(params: {
   readonly userId: string;
   readonly existing: WatchlistInstrument;
   readonly parsed: ParsedUpdateInput;
+  readonly nowIso: string;
 }): Promise<string | null> {
-  const { repos, userId, existing, parsed } = params;
+  const { repos, userId, existing, parsed, nowIso } = params;
   const effectiveType = parsed.type ?? existing.type;
   const effectiveBenchmarkId =
     parsed.benchmarkInstrumentId !== undefined
@@ -114,6 +120,17 @@ async function validateWatchlistUpdateConstraints(params: {
       "No se puede cambiar el tipo del índice de referencia del sistema.",
       { field: "type" },
     );
+  }
+
+  if (parsed.type !== undefined && parsed.type !== "index") {
+    await assertCatalogKeyAllowed({
+      repo: repos.catalogOptions,
+      userId,
+      catalogType: "vehicle_type",
+      key: parsed.type,
+      nowIso,
+      allowedInactiveKeys: new Set([existing.type]),
+    });
   }
 
   if (effectiveType === "index" && effectiveLinkedVehicleId !== null) {
@@ -275,6 +292,7 @@ export class UpdateWatchlistInstrumentUseCase {
         userId,
         existing,
         parsed,
+        nowIso,
       });
 
       const { links: linksInput, tags: tagsInput, ...scalarChanges } = parsed;

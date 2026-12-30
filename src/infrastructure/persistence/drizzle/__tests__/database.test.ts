@@ -20,6 +20,7 @@ const EXPECTED_TABLES = [
   "app_settings",
   "bucket_targets",
   "capital_transactions",
+  "catalog_options",
   "instrument_annual_returns",
   "instrument_dividend_snapshots",
   "instrument_monthly_returns",

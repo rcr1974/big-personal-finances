@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   StressTestCrisisReplayResultDto,
   StressTestEpisodeDto,
@@ -24,6 +25,7 @@ export interface CrisisReplayTabPanelProps {
   readonly crisisReplay: StressTestCrisisReplayResultDto;
   readonly episodes: readonly StressTestEpisodeDto[];
   readonly runway: StressTestRunwayDto;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly selectedCrisisId: string | undefined;
   readonly excludedZeroValueVehiclesCount: number;
   readonly onSelectCrisis: (episodeId: string | undefined) => void;
@@ -36,6 +38,7 @@ export function CrisisReplayTabPanel({
   crisisReplay,
   episodes,
   runway,
+  catalogOptions,
   selectedCrisisId,
   excludedZeroValueVehiclesCount,
   onSelectCrisis,
@@ -125,6 +128,7 @@ export function CrisisReplayTabPanel({
       <CrisisVehiclesTable
         crisisReplay={crisisReplay}
         filteredVehicles={filteredVehicles}
+        catalogOptions={catalogOptions}
         hasUnassignedVehicles={hasUnassignedVehicles}
         bucketFilter={bucketFilter}
         sourceFilter={sourceFilter}

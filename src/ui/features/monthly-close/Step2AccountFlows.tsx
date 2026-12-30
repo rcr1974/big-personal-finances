@@ -1,6 +1,7 @@
 import { Landmark } from "lucide-react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { MonthlyFlowRowDto } from "@/shared/contracts/monthly-flows.contract";
-import { formatCentsToEur } from "@/shared/formatters";
+import { formatCentsToEur, getAccountTypeLabel } from "@/shared/formatters";
 import {
   DataTable,
   DataTableBody,
@@ -15,7 +16,6 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineMoneyCell } from "@/ui/components/InlineMoneyCell";
 import { Badge } from "@/ui/components/ui/badge";
 import {
-  ACCOUNT_TYPE_LABELS,
   computeDraftFlowRowPreview,
   type EditableFlowDraft,
   sumDraftCents,
@@ -26,6 +26,7 @@ export type { EditableFlowDraft };
 
 export interface Step2AccountFlowsProps {
   rows: readonly MonthlyFlowRowDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   draftsByAccountId: Readonly<Record<string, EditableFlowDraft>>;
   disabled?: boolean;
   onUpdateFlow: (accountId: string, next: EditableFlowDraft) => void;
@@ -33,6 +34,7 @@ export interface Step2AccountFlowsProps {
 
 export function Step2AccountFlows({
   rows,
+  catalogOptions,
   draftsByAccountId,
   disabled = false,
   onUpdateFlow,
@@ -115,7 +117,8 @@ export function Step2AccountFlows({
                       )}
                     </div>
                     <p className="text-xs text-ink-muted">
-                      {row.institution} · {ACCOUNT_TYPE_LABELS[row.accountType]}
+                      {row.institution} ·{" "}
+                      {getAccountTypeLabel(row.accountType, catalogOptions)}
                     </p>
                   </div>
                 </DataTableCell>

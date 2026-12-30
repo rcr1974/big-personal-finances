@@ -1,9 +1,11 @@
+import { loadCatalogLabelMaps } from "@/application/use-cases/settings/catalog-options.helpers";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
   AnnualGoalRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -28,6 +30,9 @@ export interface GetExecutiveReportDeps {
   >;
   readonly bucketTargetRepository: Pick<BucketTargetRepository, "findAll">;
   readonly goalRepository: Pick<AnnualGoalRepository, "findByYear">;
+  readonly catalogOptionRepository?:
+    | Pick<CatalogOptionRepository, "findAll">
+    | undefined;
   readonly clock: Clock;
 }
 
@@ -58,6 +63,7 @@ export class GetExecutiveReportUseCase {
       transactions,
       bucketTargets,
       goals,
+      labelMaps,
     ] = await Promise.all([
       this.deps.accountRepository.findAll(userId, { includeArchived: true }),
       this.deps.monthlyFlowRepository.findUpToMonth(userId, toMonthStr),
@@ -66,6 +72,7 @@ export class GetExecutiveReportUseCase {
       this.deps.transactionRepository.findUpToMonth(userId, toMonthStr),
       this.deps.bucketTargetRepository.findAll(userId),
       this.deps.goalRepository.findByYear(userId, toMonth.year),
+      loadCatalogLabelMaps(this.deps.catalogOptionRepository, userId),
     ]);
 
     return ExecutiveReportBuilder.build({
@@ -80,6 +87,7 @@ export class GetExecutiveReportUseCase {
       transactions,
       bucketTargets,
       goals,
+      vehicleTypeLabels: labelMaps?.vehicleTypeLabels,
     });
   }
 }

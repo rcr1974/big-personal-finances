@@ -1,7 +1,14 @@
+import { useMemo } from "react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CreateWatchlistInstrumentInput,
   WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
+import {
+  buildInstrumentTypeOptions,
+  type CatalogSelectOption,
+  INDEX_INSTRUMENT_OPTION,
+} from "@/shared/formatters";
 import { DrawerShell } from "@/ui/components/DrawerShell";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
@@ -19,9 +26,32 @@ export interface WatchlistFormDrawerProps {
   instrument?: WatchlistInstrumentDto | null;
   benchmarkOptions: readonly WatchlistInstrumentDto[];
   availableTags?: readonly string[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   onSubmit: (values: CreateWatchlistInstrumentInput) => Promise<void> | void;
   isSubmitting?: boolean;
   submitError?: string | null;
+}
+
+function resolveDefaultWatchlistType(
+  options: readonly CatalogSelectOption[],
+): string {
+  const firstVehicleType = options.find(
+    (option) => option.value !== INDEX_INSTRUMENT_OPTION.value,
+  );
+  return firstVehicleType?.value ?? "fund";
+}
+
+function getWatchlistDrawerCopy(isEditing: boolean, isSubmitting: boolean) {
+  return {
+    title: isEditing
+      ? "Editar instrumento en Watchlist"
+      : "Nuevo instrumento en Watchlist",
+    submitLabel: isSubmitting
+      ? "Guardando..."
+      : isEditing
+        ? "Guardar instrumento"
+        : "Crear instrumento",
+  };
 }
 
 export function WatchlistFormDrawer({
@@ -30,17 +60,29 @@ export function WatchlistFormDrawer({
   instrument = null,
   benchmarkOptions,
   availableTags = [],
+  catalogOptions,
   onSubmit,
   isSubmitting = false,
   submitError = null,
 }: WatchlistFormDrawerProps) {
   const isEditing = instrument !== null;
   const isSystemBenchmark = instrument?.isBenchmark === true;
+  const copy = getWatchlistDrawerCopy(isEditing, isSubmitting);
+
+  const instrumentTypeOptions = useMemo(
+    () =>
+      buildInstrumentTypeOptions(catalogOptions?.vehicleTypes, instrument?.type),
+    [catalogOptions?.vehicleTypes, instrument?.type],
+  );
+  const defaultInstrumentType = resolveDefaultWatchlistType(
+    instrumentTypeOptions,
+  );
 
   const controller = useWatchlistFormDrawer({
     open,
     instrument,
     benchmarkOptions,
+    defaultInstrumentType,
     onSubmit,
   });
 
@@ -71,11 +113,7 @@ export function WatchlistFormDrawer({
         open={open}
         onOpenChange={handleOpenChange}
         contentClassName="sm:max-w-[540px]"
-        title={
-          isEditing
-            ? "Editar instrumento en Watchlist"
-            : "Nuevo instrumento en Watchlist"
-        }
+        title={copy.title}
         description="Ficha descriptiva y referencias externas · Moneda EUR (acumulación)"
         footer={
           <>
@@ -92,11 +130,7 @@ export function WatchlistFormDrawer({
               form={WATCHLIST_FORM_ID}
               disabled={isSubmitting}
             >
-              {isSubmitting
-                ? "Guardando..."
-                : isEditing
-                  ? "Guardar instrumento"
-                  : "Crear instrumento"}
+              {copy.submitLabel}
             </Button>
           </>
         }
@@ -120,6 +154,7 @@ export function WatchlistFormDrawer({
             isSystemBenchmark={isSystemBenchmark}
             isIndexType={controller.isIndexType}
             vehicles={controller.vehicles}
+            instrumentTypeOptions={instrumentTypeOptions}
             onSelectYahooTicker={(symbol) =>
               setValue("yahooTicker", symbol, {
                 shouldValidate: true,

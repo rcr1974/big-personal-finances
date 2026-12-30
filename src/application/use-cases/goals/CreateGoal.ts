@@ -1,5 +1,6 @@
 import {
   assertGoalScopeIdsExist,
+  assertGoalVehicleTypesAllowed,
   loadGoalCalculationContext,
   type GoalContextDependencies,
 } from "@/application/use-cases/goals/goal-evaluation-context";
@@ -37,6 +38,13 @@ export class CreateGoalUseCase {
       scopeIds: parsed.scopeIds,
       targetCents: parsed.targetCents,
       priorAccumulatedCents: parsed.priorAccumulatedCents,
+      nowIso,
+    });
+
+    await assertGoalVehicleTypesAllowed({
+      deps: this.deps,
+      userId,
+      goal,
       nowIso,
     });
 

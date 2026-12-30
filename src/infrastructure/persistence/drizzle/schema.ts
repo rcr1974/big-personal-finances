@@ -18,6 +18,7 @@ import type {
   WatchlistLinkProvider,
   XRayCoverageStatus,
 } from "@/shared/contracts/enums.contract";
+import { createCatalogOptionsTable } from "./schema-catalog-options";
 import { createStressTestTables } from "./schema-stress-test";
 
 export const accounts = sqliteTable("accounts", {
@@ -451,6 +452,9 @@ const stressTestTables = createStressTestTables({
 export const stressTestAssumptions = stressTestTables.stressTestAssumptions;
 export const stressTestCustomCrises = stressTestTables.stressTestCustomCrises;
 
+const catalogOptionsTables = createCatalogOptionsTable("local-user");
+export const catalogOptions = catalogOptionsTables.catalogOptions;
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -459,6 +463,7 @@ export const schema = {
   capitalTransactions,
   annualGoals,
   appSettings,
+  catalogOptions,
   analysisInstruments,
   instrumentAnnualReturns,
   instrumentMonthlyReturns,

@@ -1,9 +1,10 @@
 import { AlertTriangle } from "lucide-react";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { StressTestVehicleImpactDto } from "@/shared/contracts/stress-test.contract";
 import {
-  VEHICLE_TYPE_SHORT_LABELS,
   formatBpsToPercent,
   formatCentsToEur,
+  getVehicleTypeShortLabel,
 } from "@/shared/formatters";
 import { DataTableCell, DataTableRow } from "@/ui/components/DataTableCard";
 import { Badge } from "@/ui/components/ui/badge";
@@ -19,6 +20,7 @@ import { cn } from "@/ui/lib/utils";
 
 export interface SensitivityVehicleRowProps {
   readonly vehicle: StressTestVehicleImpactDto;
+  readonly catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   readonly onConfigureVehicle: (vehicle: StressTestVehicleImpactDto) => void;
 }
 
@@ -48,6 +50,7 @@ function SourceBadgeCell({
 
 export function SensitivityVehicleRow({
   vehicle,
+  catalogOptions,
   onConfigureVehicle,
 }: SensitivityVehicleRowProps) {
   const isStatisticalWarning = isDegradedStatisticalWarning(vehicle);
@@ -78,7 +81,7 @@ export function SensitivityVehicleRow({
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
             <span>
-              {VEHICLE_TYPE_SHORT_LABELS[vehicle.vehicleType]} ·{" "}
+              {getVehicleTypeShortLabel(vehicle.vehicleType, catalogOptions)} ·{" "}
               {vehicle.institution}
             </span>
             <Badge

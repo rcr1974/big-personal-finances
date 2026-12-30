@@ -12,6 +12,7 @@ import {
   useCreateAccount,
   useUpdateAccount,
 } from "@/ui/api/accounts.api";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { monthlyFlowsKeys } from "@/ui/api/monthly-flows.api";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -45,6 +46,7 @@ export function AccountsPage() {
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
   const accountsQuery = useAccounts(includeArchived);
+  const catalogQuery = useCatalogOptions();
   const createMutation = useCreateAccount();
   const updateMutation = useUpdateAccount();
 
@@ -172,6 +174,7 @@ export function AccountsPage() {
         <TabsContent value="catalog">
           <AccountsCatalogTab
             accounts={accountsQuery.data?.accounts ?? []}
+            catalogOptions={catalogQuery.data}
             totalActiveBalanceCents={totalActiveBalanceCents}
             includeArchived={includeArchived}
             isLoading={accountsQuery.isLoading}
@@ -187,6 +190,7 @@ export function AccountsPage() {
 
         <TabsContent value="flow">
           <MonthlyFlowTab
+            catalogOptions={catalogQuery.data}
             onGoToCatalog={() => {
               setActiveTab("catalog");
             }}
@@ -198,6 +202,7 @@ export function AccountsPage() {
         open={drawerOpen}
         onOpenChange={handleDrawerOpenChange}
         account={editingAccount}
+        catalogOptions={catalogQuery.data}
         onSubmit={handleDrawerSubmit}
         isSubmitting={isSubmitting}
         submitError={drawerError}

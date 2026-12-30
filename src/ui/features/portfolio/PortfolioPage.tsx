@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { VehicleType } from "@/shared/contracts/enums.contract";
 import type { ChartRange } from "@/shared/contracts/monthly-flows.contract";
 import type { GetPortfolioOverviewResponseDto } from "@/shared/contracts/portfolio.contract";
@@ -9,6 +10,7 @@ import {
   formatRatioToPercent,
   formatYearMonthLong,
 } from "@/shared/formatters";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { usePortfolioOverview } from "@/ui/api/portfolio.api";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
@@ -90,9 +92,11 @@ function PortfolioKpiRow({
 function PortfolioDialogsHost({
   actions,
   asOfMonth,
+  catalogOptions,
 }: {
   actions: ReturnType<typeof usePortfolioActions>;
   asOfMonth: string | undefined;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
 }) {
   return (
     <>
@@ -116,6 +120,7 @@ function PortfolioDialogsHost({
         open={actions.vehicleDrawerOpen}
         onOpenChange={actions.handleVehicleDrawerOpenChange}
         vehicle={actions.editingVehicle}
+        catalogOptions={catalogOptions}
         onSubmit={actions.handleVehicleSubmit}
         isSubmitting={actions.isVehicleSubmitting}
         submitError={actions.vehicleDrawerError}
@@ -183,12 +188,17 @@ export function PortfolioPage() {
   }, [searchInput]);
 
   const overviewQuery = usePortfolioOverview({ range, includeArchived });
+  const catalogQuery = useCatalogOptions();
   const actions = usePortfolioActions();
 
   const overview = overviewQuery.data;
   const allPositions = useMemo(
     () => overview?.positions ?? [],
     [overview?.positions],
+  );
+  const presentVehicleTypes = useMemo(
+    () => allPositions.map((position) => position.vehicle.type),
+    [allPositions],
   );
   const availableInstitutions = useMemo(
     () => extractAvailableInstitutions(allPositions),
@@ -271,6 +281,8 @@ export function PortfolioPage() {
               onSearchChange={setSearchInput}
               selectedType={selectedType}
               onTypeChange={setSelectedType}
+              catalogOptions={catalogQuery.data}
+              presentVehicleTypes={presentVehicleTypes}
               selectedInstitution={selectedInstitution}
               onInstitutionChange={setSelectedInstitution}
               availableInstitutions={availableInstitutions}
@@ -288,6 +300,7 @@ export function PortfolioPage() {
 
             <PortfolioPositionsTable
               positions={filteredPositions}
+              catalogOptions={catalogQuery.data}
               totalPositionsCount={allPositions.length}
               activeCount={activeCount}
               totalValueCents={overview?.kpis.totalValueCents ?? 0}
@@ -321,6 +334,7 @@ export function PortfolioPage() {
       <PortfolioDialogsHost
         actions={actions}
         asOfMonth={overview?.asOfMonth}
+        catalogOptions={catalogQuery.data}
       />
     </section>
   );

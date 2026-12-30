@@ -10,6 +10,7 @@ import type {
   BucketRowDto,
   UnassignedBucketSummaryDto,
 } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import {
   formatBpsToPercent,
   formatCentsToEur,
@@ -25,9 +26,11 @@ import { cn } from "@/ui/lib/utils";
 
 function ExpandedAssetsPanel({
   assets,
+  catalogOptions,
   emptyLabel,
 }: {
   assets: readonly BucketAssetItemDto[];
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   emptyLabel: string;
 }) {
   if (assets.length === 0) {
@@ -49,7 +52,11 @@ function ExpandedAssetsPanel({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="font-medium text-ink-primary">{asset.name}</span>
               <Badge variant="neutral">
-                {formatBucketAssetType(asset.assetKind, asset.assetType)}
+                {formatBucketAssetType(
+                  asset.assetKind,
+                  asset.assetType,
+                  catalogOptions,
+                )}
               </Badge>
               {asset.kidRiskLevel !== null ? (
                 <Badge variant="brand" className="tabular-nums">
@@ -85,10 +92,12 @@ function ExpandedAssetsPanel({
 
 export function BucketStatusRow({
   bucket,
+  catalogOptions,
   isExpanded,
   onToggle,
 }: {
   bucket: BucketRowDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isExpanded: boolean;
   onToggle: () => void;
 }) {
@@ -202,6 +211,7 @@ export function BucketStatusRow({
           <DataTableCell colSpan={9} className="px-6 py-3">
             <ExpandedAssetsPanel
               assets={bucket.assets}
+              catalogOptions={catalogOptions}
               emptyLabel="No hay cuentas ni vehículos positivos asignados a este cubo."
             />
           </DataTableCell>
@@ -213,10 +223,12 @@ export function BucketStatusRow({
 
 export function UnassignedBucketRow({
   unassigned,
+  catalogOptions,
   isExpanded,
   onToggle,
 }: {
   unassigned: UnassignedBucketSummaryDto;
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined;
   isExpanded: boolean;
   onToggle: () => void;
 }) {
@@ -285,6 +297,7 @@ export function UnassignedBucketRow({
           <DataTableCell colSpan={9} className="px-6 py-3">
             <ExpandedAssetsPanel
               assets={unassigned.assets}
+              catalogOptions={catalogOptions}
               emptyLabel="No hay activos sin asignar."
             />
           </DataTableCell>

@@ -268,7 +268,10 @@ describe("StressTestPage — Pestaña Sensibilidad a caídas", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes("/api/settings/catalog-options")) {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
         calls += 1;
         if (calls === 1) {
           return createJsonResponse(

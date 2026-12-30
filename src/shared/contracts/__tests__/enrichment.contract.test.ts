@@ -347,6 +347,7 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
       instrumentDividendSnapshots: 1,
       stressTestAssumptions: 0,
       stressTestCustomCrises: 0,
+      catalogOptions: 0,
     });
     expect(counts.instrumentXraySnapshots).toBe(2);
 

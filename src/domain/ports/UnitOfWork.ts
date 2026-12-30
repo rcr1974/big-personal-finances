@@ -5,6 +5,7 @@ import type {
   AppSettingsRepository,
   BucketTargetRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   CustomStressCrisisRepository,
   InstrumentAnnualReturnRepository,
   InstrumentDividendSnapshotRepository,
@@ -29,6 +30,7 @@ export interface TransactionalRepositories {
   transactions: CapitalTransactionRepository;
   goals: AnnualGoalRepository;
   settings: AppSettingsRepository;
+  catalogOptions: CatalogOptionRepository;
   analysisInstruments: AnalysisInstrumentRepository;
   instrumentAnnualReturns: InstrumentAnnualReturnRepository;
   instrumentMonthlyReturns: InstrumentMonthlyReturnRepository;

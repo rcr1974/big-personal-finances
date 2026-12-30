@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
+import type { CatalogOptionDto } from "@/shared/contracts/catalog-options.contract";
 import {
   type GoalScope,
   GoalScopeSchema,
@@ -11,7 +12,10 @@ import {
   type GoalDto,
 } from "@/shared/contracts/goals.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
-import { GOAL_VEHICLE_TYPE_OPTIONS } from "@/ui/features/goals/utils";
+import {
+  getSelectableCatalogOptions,
+  resolveVehicleTypeLabel,
+} from "@/shared/formatters";
 
 export const GoalFormSchema = z
   .object({
@@ -187,11 +191,51 @@ function buildVehicleScopeOptions(
   return [...orphanOptions, ...selectable];
 }
 
+function buildVehicleTypeScopeOptions(
+  vehicleTypes: readonly CatalogOptionDto[] | undefined,
+  selectedIds: readonly string[],
+): GoalScopeOption[] {
+  const baseOptions = getSelectableCatalogOptions("vehicle_type", vehicleTypes);
+  const options: GoalScopeOption[] = baseOptions.map((option) => ({
+    id: option.value,
+    label: option.label,
+    subtitle: undefined,
+    isOrphan: false,
+  }));
+
+  const seen = new Set(options.map((option) => option.id));
+  for (const id of selectedIds) {
+    if (seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    const hiddenOption = vehicleTypes?.find((item) => item.key === id);
+    if (hiddenOption !== undefined) {
+      options.push({
+        id,
+        label: `${hiddenOption.label} (Oculto)`,
+        subtitle: "Tipo oculto en Ajustes",
+        isOrphan: false,
+      });
+    } else {
+      options.push({
+        id,
+        label: `${resolveVehicleTypeLabel(id)} (Oculto)`,
+        subtitle: "Tipo no disponible en el catálogo activo",
+        isOrphan: false,
+      });
+    }
+  }
+
+  return options;
+}
+
 export interface BuildGoalScopeOptionsParams {
   scope: GoalScope;
   scopeIds: readonly string[];
   accounts: readonly AccountDto[];
   vehicles: readonly VehicleDto[];
+  vehicleTypes?: readonly CatalogOptionDto[] | undefined;
 }
 
 export function buildGoalScopeOptions({
@@ -199,6 +243,7 @@ export function buildGoalScopeOptions({
   scopeIds,
   accounts,
   vehicles,
+  vehicleTypes,
 }: BuildGoalScopeOptionsParams): GoalScopeOption[] {
   if (scope === "accounts") {
     return buildAccountScopeOptions(accounts, scopeIds);
@@ -207,12 +252,7 @@ export function buildGoalScopeOptions({
     return buildVehicleScopeOptions(vehicles, scopeIds);
   }
   if (scope === "vehicle_types") {
-    return GOAL_VEHICLE_TYPE_OPTIONS.map((option) => ({
-      id: option.value,
-      label: option.label,
-      subtitle: undefined,
-      isOrphan: false,
-    }));
+    return buildVehicleTypeScopeOptions(vehicleTypes, scopeIds);
   }
   return [];
 }

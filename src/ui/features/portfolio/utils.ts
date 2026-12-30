@@ -3,8 +3,16 @@ import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract
 import { InfoUnitsSchema } from "@/shared/contracts/vehicles.contract";
 import { formatCentsToEur } from "@/shared/formatters";
 
-export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = {
+export const VEHICLE_TYPE_LABELS: {
+  readonly fund: string;
+  readonly fund_portfolio: string;
+  readonly etf: string;
+  readonly stock: string;
+  readonly pension_plan: string;
+  readonly [key: string]: string | undefined;
+} = {
   fund: "Fondo de inversión",
+  fund_portfolio: "Cartera de fondos",
   etf: "ETF",
   stock: "Acción",
   pension_plan: "Plan de pensiones",

@@ -1,11 +1,12 @@
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   AccountType,
   PatrimonialBucket,
   VehicleType,
 } from "@/shared/contracts/enums.contract";
 import {
-  ACCOUNT_TYPE_LABELS,
-  VEHICLE_TYPE_SHORT_LABELS,
+  getAccountTypeLabel,
+  getVehicleTypeShortLabel,
 } from "@/shared/formatters";
 
 export const BUCKET_ORDER: readonly PatrimonialBucket[] = [
@@ -53,11 +54,12 @@ export const DEFAULT_BUCKET_TARGETS_UI: Readonly<
 export function formatBucketAssetType(
   assetKind: "account" | "vehicle",
   assetType: AccountType | VehicleType,
+  catalogOptions?: ListCatalogOptionsResponseDto | undefined,
 ): string {
   if (assetKind === "account") {
-    return ACCOUNT_TYPE_LABELS[assetType as AccountType];
+    return getAccountTypeLabel(assetType, catalogOptions);
   }
-  return VEHICLE_TYPE_SHORT_LABELS[assetType as VehicleType];
+  return getVehicleTypeShortLabel(assetType, catalogOptions);
 }
 
 export function getBucketsErrorMessage(

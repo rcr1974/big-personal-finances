@@ -34,6 +34,7 @@ import {
 import type { Clock } from "@/domain/ports/Clock";
 import type { AppDatabase } from "@/infrastructure/persistence/drizzle/client";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
+import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
@@ -113,6 +114,7 @@ function createWatchlistUnitOfWork(
     instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
     instrumentDividendSnapshots:
       new DrizzleInstrumentDividendSnapshotRepository(tx),
+    catalogOptions: new DrizzleCatalogOptionRepository(tx),
   }));
 }
 

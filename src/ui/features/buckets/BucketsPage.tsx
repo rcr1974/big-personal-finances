@@ -8,12 +8,14 @@ import type {
   UnassignedBucketSummaryDto,
   UpdateBucketTargetsInput,
 } from "@/shared/contracts/buckets.contract";
+import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import { formatCentsToEur } from "@/shared/formatters";
 import {
   useBucketsOverview,
   useBulkAssignBuckets,
   useUpdateBucketTargets,
 } from "@/ui/api/buckets.api";
+import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
@@ -60,10 +62,12 @@ function buildPendingBannerMessage(
 
 function BucketsOverviewBody({
   overview,
+  catalogOptions,
   isLoading,
   onOpenAssign,
 }: {
   overview: BucketsOverviewResponseDto | undefined;
+  catalogOptions: ListCatalogOptionsResponseDto | undefined;
   isLoading: boolean;
   onOpenAssign: (filter: BulkAssignFilter) => void;
 }) {
@@ -105,6 +109,7 @@ function BucketsOverviewBody({
       <BucketsStatusTable
         buckets={overview?.buckets ?? []}
         unassigned={overview?.unassigned ?? EMPTY_UNASSIGNED}
+        catalogOptions={catalogOptions}
         totalPositiveAssetsCents={kpis?.totalPositiveAssetsCents ?? 0}
         weightedKidHundredths={kpis?.weightedKidHundredths ?? null}
         rebalanceRequiredCount={kpis?.rebalanceRequiredCount ?? 0}
@@ -209,6 +214,7 @@ function useBucketsDrawerActions() {
 export function BucketsPage() {
   const navigate = useNavigate();
   const overviewQuery = useBucketsOverview();
+  const catalogQuery = useCatalogOptions();
   const drawers = useBucketsDrawerActions();
 
   const overview = overviewQuery.data;
@@ -276,6 +282,7 @@ export function BucketsPage() {
       ) : (
         <BucketsOverviewBody
           overview={overview}
+          catalogOptions={catalogQuery.data}
           isLoading={overviewQuery.isLoading}
           onOpenAssign={drawers.openAssign}
         />
@@ -296,6 +303,7 @@ export function BucketsPage() {
             open={drawers.assignDrawerOpen}
             onOpenChange={drawers.handleAssignOpenChange}
             assets={overview.allAssignableAssets}
+            catalogOptions={catalogQuery.data}
             initialFilter={drawers.assignInitialFilter}
             onSubmit={drawers.handleSaveAssignments}
             isSubmitting={drawers.isSavingAssignments}

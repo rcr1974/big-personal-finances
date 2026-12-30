@@ -256,20 +256,24 @@ describe("PortfolioPage", () => {
 
   it("muestra estado Error con mensaje del servidor y permite reintentar", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        createJsonResponse(
+    let portfolioAttempts = 0;
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/settings/catalog-options")) {
+        return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+      }
+      portfolioAttempts += 1;
+      if (portfolioAttempts === 1) {
+        return createJsonResponse(
           {
             code: "INTERNAL_ERROR",
             message: "Error al consultar la cartera local",
           },
           500,
-        ),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse(buildOverview([FUND_POSITION])),
-      );
+        );
+      }
+      return createJsonResponse(buildOverview([FUND_POSITION]));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     renderPortfolioPage();
@@ -283,7 +287,7 @@ describe("PortfolioPage", () => {
     expect(
       await screen.findByText("Fidelity MSCI World Index Fund"),
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(portfolioAttempts).toBe(2);
   });
 
   it("renderiza KPIs, Gráfica 3, tabla ampliada con enlaces a /portfolio/:id y filtros", async () => {
@@ -337,8 +341,8 @@ describe("PortfolioPage", () => {
       ).toBe(true);
     });
 
-    // Filtro local por pill ETFs
-    await user.click(screen.getByRole("button", { name: "ETFs" }));
+    // Filtro local por pill ETF
+    await user.click(screen.getByRole("button", { name: "ETF" }));
     expect(
       screen.queryByText("Fidelity MSCI World Index Fund"),
     ).not.toBeInTheDocument();

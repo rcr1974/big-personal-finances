@@ -27,7 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6 o 7).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7 u 8).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }
@@ -35,6 +35,7 @@ function formatZodIssue(issue: ZodIssue): string {
 const ZERO_STRESS_TEST_COUNTS = {
   stressTestAssumptions: 0,
   stressTestCustomCrises: 0,
+  catalogOptions: 0,
 } as const;
 
 export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
@@ -132,6 +133,21 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     };
   }
 
+  if (backup.schemaVersion === 7) {
+    return {
+      ...baseCounts,
+      ...analysisCounts,
+      ...watchlistCounts,
+      bucketTargets: backup.data.bucketTargets.length,
+      instrumentXraySnapshots: backup.data.instrumentXraySnapshots.length,
+      instrumentDividendSnapshots:
+        backup.data.instrumentDividendSnapshots.length,
+      stressTestAssumptions: backup.data.stressTestAssumptions.length,
+      stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
+      catalogOptions: 0,
+    };
+  }
+
   return {
     ...baseCounts,
     ...analysisCounts,
@@ -141,6 +157,7 @@ export function extractDataCounts(backup: BackupFileDto): DataCountsDto {
     instrumentDividendSnapshots: backup.data.instrumentDividendSnapshots.length,
     stressTestAssumptions: backup.data.stressTestAssumptions.length,
     stressTestCustomCrises: backup.data.stressTestCustomCrises.length,
+    catalogOptions: backup.data.catalogOptions.length,
   };
 }
 

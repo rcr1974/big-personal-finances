@@ -19,6 +19,10 @@ import {
   type UpdateAnalysisInstrumentInput,
 } from "@/shared/contracts/instruments.contract";
 import { toAnalysisInstrumentDto } from "@/application/use-cases/instruments/instrument-dto.mapper";
+import {
+  assertCatalogKeyAllowed,
+  type CatalogOptionSeedRepo,
+} from "@/application/use-cases/settings/catalog-options.helpers";
 
 export interface UpdateAnalysisInstrumentRepositories {
   readonly analysisInstruments: Pick<
@@ -34,6 +38,7 @@ export interface UpdateAnalysisInstrumentRepositories {
     "getStatsByInstrument"
   >;
   readonly vehicles: Pick<VehicleRepository, "findById">;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
 async function resolveLinkedVehicleNameForUpdate(params: {
@@ -143,6 +148,18 @@ export class UpdateAnalysisInstrumentUseCase {
         );
       }
 
+      const nowIso = this.clock.nowIso();
+      if (parsed.type !== undefined && parsed.type !== "index") {
+        await assertCatalogKeyAllowed({
+          repo: repos.catalogOptions,
+          userId,
+          catalogType: "vehicle_type",
+          key: parsed.type,
+          nowIso,
+          allowedInactiveKeys: new Set([existing.type]),
+        });
+      }
+
       const linkedVehicleName = await resolveLinkedVehicleNameForUpdate({
         repos,
         userId,
@@ -151,11 +168,7 @@ export class UpdateAnalysisInstrumentUseCase {
         effectiveLinkedVehicleId,
       });
 
-      const updated = updateAnalysisInstrument(
-        existing,
-        parsed,
-        this.clock.nowIso(),
-      );
+      const updated = updateAnalysisInstrument(existing, parsed, nowIso);
       await repos.analysisInstruments.update(userId, updated);
 
       const [statsByInstrument, monthlyStatsByInstrument] = await Promise.all([

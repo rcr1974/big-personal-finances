@@ -71,6 +71,7 @@ export type InstrumentFormValues = z.infer<typeof InstrumentFormSchema>;
 
 export function getInstrumentFormDefaultValues(
   instrument: AnalysisInstrumentDto | null | undefined,
+  defaultVehicleType = "fund",
 ): InstrumentFormValues {
   if (instrument !== null && instrument !== undefined) {
     return {
@@ -89,7 +90,7 @@ export function getInstrumentFormDefaultValues(
     name: "",
     isinOrTicker: "",
     yahooTicker: "",
-    type: "fund",
+    type: defaultVehicleType,
     linkedVehicleId: NO_LINKED_VEHICLE,
     notes: "",
   };

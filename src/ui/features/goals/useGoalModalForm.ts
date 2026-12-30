@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import type { AccountDto } from "@/shared/contracts/accounts.contract";
+import type { CatalogOptionDto } from "@/shared/contracts/catalog-options.contract";
 import type { GoalScope, GoalType } from "@/shared/contracts/enums.contract";
 import type {
   CreateGoalInput,
@@ -25,6 +26,7 @@ export interface UseGoalModalFormParams {
   goal: GoalDto | null;
   accounts: readonly AccountDto[];
   vehicles: readonly VehicleDto[];
+  vehicleTypes?: readonly CatalogOptionDto[] | undefined;
   onSubmit: (values: CreateGoalInput) => Promise<void> | void;
   isSubmitting: boolean;
 }
@@ -36,6 +38,7 @@ export function useGoalModalForm({
   goal,
   accounts,
   vehicles,
+  vehicleTypes,
   onSubmit,
   isSubmitting,
 }: UseGoalModalFormParams) {
@@ -67,8 +70,9 @@ export function useGoalModalForm({
         scopeIds: watchedScopeIds,
         accounts,
         vehicles,
+        vehicleTypes,
       }),
-    [watchedScope, watchedScopeIds, accounts, vehicles],
+    [watchedScope, watchedScopeIds, accounts, vehicles, vehicleTypes],
   );
 
   const scopeMeta = getGoalScopeFieldMeta(watchedScope);

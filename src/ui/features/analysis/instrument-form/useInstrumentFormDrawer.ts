@@ -53,8 +53,10 @@ export function useInstrumentFormDrawer(params: {
   open: boolean;
   instrument: AnalysisInstrumentDto | null;
   usedVehicleIds: readonly string[];
+  defaultVehicleType?: string;
 }) {
-  const { open, instrument, usedVehicleIds } = params;
+  const { open, instrument, usedVehicleIds, defaultVehicleType = "fund" } =
+    params;
   const isEditing = instrument !== null;
 
   const vehiclesQuery = useVehicles(
@@ -65,15 +67,20 @@ export function useInstrumentFormDrawer(params: {
 
   const form = useForm<InstrumentFormValues>({
     resolver: zodResolver(InstrumentFormSchema),
-    defaultValues: getInstrumentFormDefaultValues(instrument),
+    defaultValues: getInstrumentFormDefaultValues(
+      instrument,
+      defaultVehicleType,
+    ),
   });
 
   useEffect(() => {
     if (open) {
       lastAutoFilledRef.current = null;
-      form.reset(getInstrumentFormDefaultValues(instrument));
+      form.reset(
+        getInstrumentFormDefaultValues(instrument, defaultVehicleType),
+      );
     }
-  }, [open, instrument, form]);
+  }, [open, instrument, defaultVehicleType, form]);
 
   const mode = form.watch("mode");
   const isIndexMode = mode === "index";
@@ -93,7 +100,7 @@ export function useInstrumentFormDrawer(params: {
     }
     form.setValue("mode", nextMode, { shouldValidate: false });
     form.clearErrors();
-    form.setValue("type", nextMode === "index" ? "index" : "fund", {
+    form.setValue("type", nextMode === "index" ? "index" : defaultVehicleType, {
       shouldValidate: false,
     });
     form.setValue("linkedVehicleId", NO_LINKED_VEHICLE, {

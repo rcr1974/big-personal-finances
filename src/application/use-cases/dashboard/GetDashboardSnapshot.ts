@@ -11,11 +11,13 @@ import {
   resolveMoMAndPendingClose,
   resolveSavingsKpi,
 } from "@/application/use-cases/dashboard/dashboard-snapshot-helpers";
+import { loadCatalogLabelMaps } from "@/application/use-cases/settings/catalog-options.helpers";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
   AnnualGoalRepository,
   CapitalTransactionRepository,
+  CatalogOptionRepository,
   MonthlyFlowRepository,
   ValuationRepository,
   VehicleRepository,
@@ -54,6 +56,9 @@ export interface GetDashboardSnapshotDeps {
     "findUpToMonth"
   >;
   readonly goalRepository: Pick<AnnualGoalRepository, "findByYear">;
+  readonly catalogOptionRepository?:
+    | Pick<CatalogOptionRepository, "findAll">
+    | undefined;
   readonly clock: Clock;
 }
 
@@ -100,6 +105,7 @@ function buildPopulatedDashboardSnapshot(params: {
   readonly asOfMonth: YearMonth;
   readonly range: ChartRange;
   readonly goalsPulse: GetDashboardSnapshotResponseDto["goalsPulse"];
+  readonly vehicleTypeLabels?: ReadonlyMap<string, string> | undefined;
 }): GetDashboardSnapshotResponseDto {
   const {
     accounts,
@@ -110,6 +116,7 @@ function buildPopulatedDashboardSnapshot(params: {
     asOfMonth,
     range,
     goalsPulse,
+    vehicleTypeLabels,
   } = params;
   const getBalancesForMonth = createMonthlyBalancesLookup({
     accounts,
@@ -174,6 +181,7 @@ function buildPopulatedDashboardSnapshot(params: {
       institution: pos.vehicle.institution,
       currentValueCents: pos.currentValueCents,
     })),
+    vehicleTypeLabels,
   );
 
   return {
@@ -218,15 +226,23 @@ export class GetDashboardSnapshotUseCase {
     const asOfMonth = this.deps.clock.currentYearMonth();
     const asOfMonthStr = asOfMonth.toString();
 
-    const [accounts, flows, vehicles, valuations, transactions, goals] =
-      await Promise.all([
-        this.deps.accountRepository.findAll(userId, { includeArchived: true }),
-        this.deps.monthlyFlowRepository.findUpToMonth(userId, asOfMonthStr),
-        this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
-        this.deps.valuationRepository.findAll(userId),
-        this.deps.transactionRepository.findUpToMonth(userId, asOfMonthStr),
-        this.deps.goalRepository.findByYear(userId, asOfMonth.year),
-      ]);
+    const [
+      accounts,
+      flows,
+      vehicles,
+      valuations,
+      transactions,
+      goals,
+      labelMaps,
+    ] = await Promise.all([
+      this.deps.accountRepository.findAll(userId, { includeArchived: true }),
+      this.deps.monthlyFlowRepository.findUpToMonth(userId, asOfMonthStr),
+      this.deps.vehicleRepository.findAll(userId, { includeArchived: true }),
+      this.deps.valuationRepository.findAll(userId),
+      this.deps.transactionRepository.findUpToMonth(userId, asOfMonthStr),
+      this.deps.goalRepository.findByYear(userId, asOfMonth.year),
+      loadCatalogLabelMaps(this.deps.catalogOptionRepository, userId),
+    ]);
 
     const goalContext: GoalCalculationContext = {
       accounts,
@@ -235,6 +251,9 @@ export class GetDashboardSnapshotUseCase {
       valuations,
       transactions,
       currentYearMonth: asOfMonth,
+      ...(labelMaps !== undefined
+        ? { vehicleTypeLabels: labelMaps.vehicleTypeLabels }
+        : {}),
     };
     const evaluatedGoals = GoalCalculator.evaluateAnnualGoals(
       goals,
@@ -260,6 +279,7 @@ export class GetDashboardSnapshotUseCase {
       asOfMonth,
       range,
       goalsPulse,
+      vehicleTypeLabels: labelMaps?.vehicleTypeLabels,
     });
   }
 }
