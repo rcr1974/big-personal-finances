@@ -1,21 +1,32 @@
 import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
-import type { XRaySector } from "@/shared/contracts/enums.contract";
 import type {
-  XRayOverlapResponseDto,
-  XRaySectorWeight,
+  XRayHoldingSource,
+  XRaySector,
+} from "@/shared/contracts/enums.contract";
+import {
+  MAX_XRAY_OVERLAP_COMBINED_HOLDINGS,
+  type XRayOverlapResponseDto,
+  type XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
 import {
-  classifyPairOverlapLevel,
-  normalizeHoldingCanonicalKey,
-} from "./xray-overlap-helpers";
+  XRayHoldingMatcher,
+  type XRayHoldingMatchIndex,
+} from "./XRayHoldingMatcher";
+import { classifyPairOverlapLevel } from "./xray-overlap-helpers";
 
-const MAX_COMBINED_HOLDINGS = 15;
 const TOP_CONCENTRATION_LIMIT = 5;
 const BPS_SCALE = 10_000n;
 const HALF_BPS_SCALE = 5_000n;
 
+const HOLDING_SOURCE_PRIORITY: Readonly<Record<XRayHoldingSource, number>> = {
+  yahoo: 0,
+  manual: 1,
+  manual_override: 2,
+};
+
 export interface CoveredInstrumentSummary {
   readonly instrumentId: string;
+  readonly vehicleId: string | null;
   readonly instrumentName: string;
   readonly yahooTicker: string | null;
   readonly snapshot: InstrumentXRaySnapshot;
@@ -26,6 +37,7 @@ interface CanonicalHoldingEntry {
   readonly symbol: string | null;
   readonly name: string;
   readonly weightBps: number;
+  readonly source: XRayHoldingSource;
 }
 
 interface HoldingAccumulator {
@@ -38,27 +50,41 @@ interface HoldingAccumulator {
     readonly instrumentName: string;
     readonly yahooTicker: string | null;
     readonly instrumentWeightBps: number;
+    readonly source: XRayHoldingSource;
   }[];
+}
+
+function mergeHoldingSource(
+  left: XRayHoldingSource,
+  right: XRayHoldingSource,
+): XRayHoldingSource {
+  return HOLDING_SOURCE_PRIORITY[right] > HOLDING_SOURCE_PRIORITY[left]
+    ? right
+    : left;
 }
 
 function buildCanonicalHoldingMap(
   snapshot: InstrumentXRaySnapshot,
+  matchIndex: XRayHoldingMatchIndex,
 ): Map<string, CanonicalHoldingEntry> {
   const byKey = new Map<string, CanonicalHoldingEntry>();
   for (const holding of snapshot.topHoldings) {
-    const key = normalizeHoldingCanonicalKey(holding);
+    const key = XRayHoldingMatcher.resolveCanonicalKey(holding, matchIndex);
     const existing = byKey.get(key);
     if (existing === undefined) {
       byKey.set(key, {
         symbol: holding.symbol,
         name: holding.name,
         weightBps: holding.weightBps,
+        source: holding.source,
       });
     } else {
+      const promoteSymbol = existing.symbol === null && holding.symbol !== null;
       byKey.set(key, {
-        symbol: existing.symbol ?? holding.symbol,
-        name: existing.name,
+        symbol: promoteSymbol ? holding.symbol : existing.symbol,
+        name: promoteSymbol ? holding.name : existing.name,
         weightBps: Math.min(10_000, existing.weightBps + holding.weightBps),
+        source: mergeHoldingSource(existing.source, holding.source),
       });
     }
   }
@@ -99,6 +125,7 @@ export function aggregateOverlapHoldings(
   covered: readonly CoveredInstrumentSummary[],
 ): {
   readonly holdings: XRayOverlapResponseDto["holdings"];
+  readonly totalHoldingsCount: number;
   readonly overlappingCompaniesCount: number;
   readonly top5CombinedWeightBps: number;
   readonly holdingsMapsByInstrumentId: Map<
@@ -106,6 +133,11 @@ export function aggregateOverlapHoldings(
     Map<string, CanonicalHoldingEntry>
   >;
 } {
+  const universeHoldings = covered.flatMap(
+    (entry) => entry.snapshot.topHoldings,
+  );
+  const matchIndex = XRayHoldingMatcher.buildIndex(universeHoldings);
+
   const accumulators = new Map<string, HoldingAccumulator>();
   const holdingsMapsByInstrumentId = new Map<
     string,
@@ -113,7 +145,7 @@ export function aggregateOverlapHoldings(
   >();
 
   for (const entry of covered) {
-    const canonicalMap = buildCanonicalHoldingMap(entry.snapshot);
+    const canonicalMap = buildCanonicalHoldingMap(entry.snapshot, matchIndex);
     holdingsMapsByInstrumentId.set(entry.instrumentId, canonicalMap);
     const instWeight = BigInt(entry.weightBps);
 
@@ -130,6 +162,7 @@ export function aggregateOverlapHoldings(
         accumulators.set(canonicalKey, acc);
       } else if (acc.symbol === null && holding.symbol !== null) {
         acc.symbol = holding.symbol;
+        acc.name = holding.name;
       }
 
       acc.weightedProductSum += instWeight * BigInt(holding.weightBps);
@@ -138,15 +171,17 @@ export function aggregateOverlapHoldings(
         instrumentName: entry.instrumentName,
         yahooTicker: entry.yahooTicker,
         instrumentWeightBps: holding.weightBps,
+        source: holding.source,
       });
     }
   }
 
   const allRows = formatCombinedHoldingRows(accumulators);
+  const totalHoldingsCount = allRows.length;
   const overlappingCompaniesCount = allRows.filter(
     (row) => row.instrumentsCount >= 2,
   ).length;
-  const holdings = allRows.slice(0, MAX_COMBINED_HOLDINGS);
+  const holdings = allRows.slice(0, MAX_XRAY_OVERLAP_COMBINED_HOLDINGS);
   const top5CombinedWeightBps = Math.min(
     10_000,
     holdings
@@ -156,6 +191,7 @@ export function aggregateOverlapHoldings(
 
   return {
     holdings,
+    totalHoldingsCount,
     overlappingCompaniesCount,
     top5CombinedWeightBps,
     holdingsMapsByInstrumentId,

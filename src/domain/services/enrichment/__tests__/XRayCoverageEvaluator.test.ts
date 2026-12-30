@@ -66,4 +66,38 @@ describe("XRayCoverageEvaluator", () => {
     const status = XRayCoverageEvaluator.evaluate(EMPTY_XRAY);
     expect(status).toBe("unavailable");
   });
+
+  it("evalúa composiciones manuales sin métricas de valoración y expone hasUsableOverlapData", () => {
+    expect(
+      XRayCoverageEvaluator.evaluate({
+        stockBps: 9850,
+        bondBps: null,
+        cashBps: 150,
+        otherBps: null,
+        topHoldings: [
+          { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 10000, source: "manual" },
+        ],
+        sectorWeights: [{ sector: "technology", weightBps: 10000 }],
+      }),
+    ).toBe("full");
+
+    expect(
+      XRayCoverageEvaluator.hasUsableOverlapData({
+        topHoldings: [{ symbol: "ASML", name: "ASML", weightBps: 10000 }],
+        sectorWeights: [],
+      }),
+    ).toBe(true);
+    expect(
+      XRayCoverageEvaluator.hasUsableOverlapData({
+        topHoldings: [],
+        sectorWeights: [{ sector: "technology", weightBps: 5000 }],
+      }),
+    ).toBe(true);
+    expect(
+      XRayCoverageEvaluator.hasUsableOverlapData({
+        topHoldings: [],
+        sectorWeights: [],
+      }),
+    ).toBe(false);
+  });
 });

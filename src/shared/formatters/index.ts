@@ -47,3 +47,9 @@ export {
   parseDecimalPriceInput,
   parsePercentInputToBps,
 } from "./percent";
+export {
+  parseXRayHoldingsPaste,
+  type ParsedXRayHoldingPasteItem,
+  type ParseXRayHoldingsPasteResult,
+  type XRayHoldingPasteError,
+} from "./xray-holdings-paste";

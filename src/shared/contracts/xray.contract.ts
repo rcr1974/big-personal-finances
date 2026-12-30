@@ -296,16 +296,22 @@ export type XRayOverlapQuery = z.output<typeof XRayOverlapQuerySchema>;
 
 export const XRayOverlapCoveredInstrumentSchema = z.object({
   instrumentId: z.string().uuid(),
+  vehicleId: z.string().uuid().nullable(),
   instrumentName: z.string().min(1),
   yahooTicker: z.string().max(24).nullable(),
   coverageStatus: XRayCoverageStatusSchema,
+  compositionOrigin: XRayCompositionOriginSchema,
+  holdingsCount: z.number().int().min(0),
+  hasWeightOverflow: z.boolean(),
   weightBps: z.number().int().min(0).max(10000),
   portfolioValueCents: NonNegativeCentsSchema.nullable(),
   fetchedAt: z.string().datetime().nullable(),
+  updatedAt: z.string().datetime(),
 });
 
 export const XRayOverlapExcludedInstrumentSchema = z.object({
   instrumentId: z.string().uuid(),
+  vehicleId: z.string().uuid().nullable(),
   instrumentName: z.string().min(1),
   yahooTicker: z.string().max(24).nullable(),
   reason: XRayOverlapExclusionReasonSchema,
@@ -317,6 +323,7 @@ export const XRayOverlapHoldingBreakdownSchema = z.object({
   instrumentName: z.string().min(1),
   yahooTicker: z.string().max(24).nullable(),
   instrumentWeightBps: z.number().int().min(1).max(10000),
+  source: XRayHoldingSourceSchema,
 });
 
 export const XRayOverlapHoldingRowSchema = z.object({
@@ -348,7 +355,10 @@ export const XRayOverlapResponseSchema = z.object({
   excludedInstruments: z.array(XRayOverlapExcludedInstrumentSchema),
   overlappingCompaniesCount: z.number().int().min(0),
   top5CombinedWeightBps: z.number().int().min(0).max(10000),
-  holdings: z.array(XRayOverlapHoldingRowSchema),
+  totalHoldingsCount: z.number().int().min(0),
+  holdings: z
+    .array(XRayOverlapHoldingRowSchema)
+    .max(MAX_XRAY_OVERLAP_COMBINED_HOLDINGS),
   aggregatedSectors: z.array(XRaySectorWeightSchema),
   pairOverlaps: z.array(XRayPairOverlapRowSchema),
 });

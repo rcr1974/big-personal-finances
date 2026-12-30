@@ -283,15 +283,58 @@ describe("Spec 19 — Enums, Contratos modulares y Backup v6", () => {
       coverageBps: 7500,
       totalPortfolioValueCents: 1_000_000,
       coveredPortfolioValueCents: 750_000,
-      coveredInstruments: [],
-      excludedInstruments: [],
+      coveredInstruments: [
+        {
+          instrumentId: INST_ID,
+          vehicleId: SNAP_ID,
+          instrumentName: "VWCE",
+          yahooTicker: "VWCE.DE",
+          coverageStatus: "full",
+          compositionOrigin: "hybrid",
+          holdingsCount: 12,
+          hasWeightOverflow: false,
+          weightBps: 10000,
+          portfolioValueCents: 750_000,
+          fetchedAt: ISO_NOW,
+          updatedAt: ISO_NOW,
+        },
+      ],
+      excludedInstruments: [
+        {
+          instrumentId: SNAP_ID,
+          vehicleId: null,
+          instrumentName: "Fondo sin cobertura",
+          yahooTicker: null,
+          reason: "no_snapshot",
+          portfolioValueCents: null,
+        },
+      ],
       overlappingCompaniesCount: 0,
-      top5CombinedWeightBps: 0,
-      holdings: [],
+      top5CombinedWeightBps: 425,
+      totalHoldingsCount: 1,
+      holdings: [
+        {
+          canonicalKey: "AAPL",
+          symbol: "AAPL",
+          name: "Apple Inc.",
+          instrumentsCount: 1,
+          combinedWeightBps: 425,
+          breakdown: [
+            {
+              instrumentId: INST_ID,
+              instrumentName: "VWCE",
+              yahooTicker: "VWCE.DE",
+              instrumentWeightBps: 425,
+              source: "manual_override",
+            },
+          ],
+        },
+      ],
       aggregatedSectors: [],
       pairOverlaps: [],
     });
     expect(overlap.coverageBps).toBe(7500);
+    expect(overlap.totalHoldingsCount).toBe(1);
   });
 
   it("valida dividends.contract.ts y profile-enrichment.contract.ts", () => {
