@@ -196,7 +196,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
-      instrumentXraySnapshots: 5,
+      instrumentXraySnapshots: 6,
       instrumentDividendSnapshots: 2,
       stressTestAssumptions: 2,
       stressTestCustomCrises: 1,

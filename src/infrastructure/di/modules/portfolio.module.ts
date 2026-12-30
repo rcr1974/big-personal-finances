@@ -1,4 +1,9 @@
 import {
+  GetInstrumentXRayUseCase,
+  SaveManualXRayCompositionUseCase,
+  type SaveManualXRayCompositionRepositories,
+} from "@/application/use-cases/enrichment";
+import {
   DeleteTransactionUseCase,
   ListTransactionsUseCase,
   RecordTransactionUseCase,
@@ -23,6 +28,7 @@ import {
   UnarchiveVehicleUseCase,
   UpdateVehicleUseCase,
   type ArchiveVehicleRepositories,
+  type CreateVehicleRepositories,
   type DeleteVehicleRepositories,
   type UpdateVehicleRepositories,
 } from "@/application/use-cases/vehicles";
@@ -32,6 +38,7 @@ import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/r
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
 import { DrizzleCapitalTransactionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCapitalTransactionRepository";
 import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleValuationRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleValuationRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
@@ -44,6 +51,8 @@ export interface VehiclesUseCases {
   readonly archive: ArchiveVehicleUseCase;
   readonly unarchive: UnarchiveVehicleUseCase;
   readonly remove: DeleteVehicleUseCase;
+  readonly getXRay: GetInstrumentXRayUseCase;
+  readonly saveXRay: SaveManualXRayCompositionUseCase;
 }
 
 export interface TransactionsUseCases {
@@ -68,7 +77,12 @@ export interface PortfolioModuleDeps {
   readonly clock: Clock;
   readonly repos: Pick<
     AppRepositories,
-    "accounts" | "vehicles" | "transactions" | "valuations" | "catalogOptions"
+    | "accounts"
+    | "vehicles"
+    | "transactions"
+    | "valuations"
+    | "catalogOptions"
+    | "instrumentXraySnapshots"
   >;
 }
 
@@ -81,9 +95,11 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
   const { db, clock, repos } = deps;
 
   const portfolioUnitOfWork = new DrizzleUnitOfWork<
-    ArchiveVehicleRepositories &
+    CreateVehicleRepositories &
+      ArchiveVehicleRepositories &
       DeleteVehicleRepositories &
       UpdateVehicleRepositories &
+      SaveManualXRayCompositionRepositories &
       RecordTransactionRepositories &
       UpdateTransactionRepositories &
       DeleteTransactionRepositories
@@ -94,6 +110,7 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
     transactions: new DrizzleCapitalTransactionRepository(tx),
     valuations: new DrizzleValuationRepository(tx),
     catalogOptions: new DrizzleCatalogOptionRepository(tx),
+    instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
   }));
 
   const valuationUnitOfWork = new DrizzleUnitOfWork<
@@ -106,15 +123,19 @@ export function createPortfolioModule(deps: PortfolioModuleDeps): {
   return {
     vehicles: {
       list: new ListVehiclesUseCase(repos.vehicles),
-      create: new CreateVehicleUseCase(
-        repos.vehicles,
-        clock,
-        repos.catalogOptions,
-      ),
+      create: new CreateVehicleUseCase(portfolioUnitOfWork, clock),
       update: new UpdateVehicleUseCase(portfolioUnitOfWork, clock),
       archive: new ArchiveVehicleUseCase(portfolioUnitOfWork, clock),
       unarchive: new UnarchiveVehicleUseCase(repos.vehicles, clock),
       remove: new DeleteVehicleUseCase(portfolioUnitOfWork),
+      getXRay: new GetInstrumentXRayUseCase({
+        vehicles: repos.vehicles,
+        instrumentXraySnapshots: repos.instrumentXraySnapshots,
+      }),
+      saveXRay: new SaveManualXRayCompositionUseCase({
+        unitOfWork: portfolioUnitOfWork,
+        clock,
+      }),
     },
     transactions: {
       list: new ListTransactionsUseCase(repos.transactions),

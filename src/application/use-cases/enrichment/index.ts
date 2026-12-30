@@ -11,6 +11,14 @@ export {
   type GetXRayOverlapDeps,
 } from "./GetXRayOverlap";
 export {
+  ListKnownXRayHoldingsUseCase,
+  type ListKnownXRayHoldingsDeps,
+} from "./ListKnownXRayHoldings";
+export {
+  PreviewYahooXRayUseCase,
+  type PreviewYahooXRayDeps,
+} from "./PreviewYahooXRay";
+export {
   RefreshInstrumentDividendsUseCase,
   type RefreshInstrumentDividendsDeps,
   type RefreshInstrumentDividendsRepositories,
@@ -25,3 +33,8 @@ export {
   type RefreshInstrumentXRayBatchDeps,
   type RefreshInstrumentXRayBatchRepositories,
 } from "./RefreshInstrumentXRayBatch";
+export {
+  SaveManualXRayCompositionUseCase,
+  type SaveManualXRayCompositionDeps,
+  type SaveManualXRayCompositionRepositories,
+} from "./SaveManualXRayComposition";

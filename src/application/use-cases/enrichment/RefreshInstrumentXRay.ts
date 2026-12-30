@@ -1,9 +1,9 @@
-import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type {
   AnalysisInstrumentRepository,
   InstrumentXRaySnapshotRepository,
+  VehicleRepository,
   WatchlistInstrumentRepository,
 } from "@/domain/ports/repositories";
 import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
@@ -14,12 +14,13 @@ import {
 } from "@/shared/contracts/xray.contract";
 import { buildGetInstrumentXRayResponse } from "./enrichment-dto.mapper";
 import {
-  assertTargetInstrumentExists,
-  buildXRaySnapshotFromSummary,
+  buildMergedXRaySnapshotFromSummary,
   loadAndMaybeSaveTargetTicker,
 } from "./enrichment-target.helpers";
+import { resolveCanonicalXRayTarget } from "./xray-canonical-target.helpers";
 
 export interface RefreshInstrumentXRayRepositories {
+  readonly vehicles?: Pick<VehicleRepository, "findById" | "update"> | undefined;
   readonly analysisInstruments: Pick<
     AnalysisInstrumentRepository,
     "findById" | "update"
@@ -36,6 +37,7 @@ export interface RefreshInstrumentXRayRepositories {
 
 export interface RefreshInstrumentXRayDeps {
   readonly unitOfWork: UnitOfWork<RefreshInstrumentXRayRepositories>;
+  readonly vehicles?: Pick<VehicleRepository, "findById"> | undefined;
   readonly analysisInstruments: Pick<AnalysisInstrumentRepository, "findById">;
   readonly watchlistInstruments: Pick<
     WatchlistInstrumentRepository,
@@ -60,21 +62,18 @@ export class RefreshInstrumentXRayUseCase {
     input: RefreshInstrumentXRayInput,
   ): Promise<GetInstrumentXRayResponseDto> {
     const parsed = RefreshInstrumentXRayInputSchema.parse(input);
-    const { scope, instrumentId, yahooTicker, saveYahooTicker } = parsed;
+    const { scope, instrumentId, yahooTicker, saveYahooTicker, resetManual } =
+      parsed;
 
-    if (scope === "vehicle") {
-      throw new ValidationError(
-        "El refresco X-Ray directo por vehículo estará disponible en la siguiente sesión.",
-        { scope, instrumentId },
-      );
-    }
-
-    await assertTargetInstrumentExists({
+    await resolveCanonicalXRayTarget({
       scope,
       userId,
-      instrumentId,
-      analysisInstruments: this.deps.analysisInstruments,
-      watchlistInstruments: this.deps.watchlistInstruments,
+      targetId: instrumentId,
+      deps: {
+        vehicles: this.deps.vehicles,
+        analysisInstruments: this.deps.analysisInstruments,
+        watchlistInstruments: this.deps.watchlistInstruments,
+      },
     });
 
     const summary = await this.deps.marketDataProvider.fetchInstrumentSummary({
@@ -83,11 +82,22 @@ export class RefreshInstrumentXRayUseCase {
     const nowIso = this.deps.clock.nowIso();
 
     return this.deps.unitOfWork.run(async (repos) => {
+      const target = await resolveCanonicalXRayTarget({
+        scope,
+        userId,
+        targetId: instrumentId,
+        deps: {
+          vehicles: repos.vehicles,
+          analysisInstruments: repos.analysisInstruments,
+          watchlistInstruments: repos.watchlistInstruments,
+        },
+      });
+
       const existingSnapshot =
         await repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
           userId,
-          scope,
-          instrumentId,
+          target.canonicalScope,
+          target.canonicalTargetId,
         );
 
       const { instrumentName, effectiveTicker } =
@@ -101,13 +111,13 @@ export class RefreshInstrumentXRayUseCase {
           nowIso,
         });
 
-      const snapshot = buildXRaySnapshotFromSummary({
-        id: existingSnapshot?.id ?? crypto.randomUUID(),
+      const snapshot = buildMergedXRaySnapshotFromSummary({
+        existing: existingSnapshot,
         userId,
-        scope,
-        instrumentId,
+        target,
         yahooTicker,
         summary,
+        resetManual,
         nowIso,
       });
 

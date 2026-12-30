@@ -193,7 +193,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
         bucketTargets: 4,
-        instrumentXraySnapshots: 5,
+        instrumentXraySnapshots: 6,
         instrumentDividendSnapshots: 2,
         stressTestAssumptions: 2,
         stressTestCustomCrises: 1,

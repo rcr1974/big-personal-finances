@@ -55,7 +55,7 @@ describe("Casos de uso LoadDemoData, ExportBackupJson v5, ResetAppData y batchin
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
-      instrumentXraySnapshots: 5,
+      instrumentXraySnapshots: 6,
       instrumentDividendSnapshots: 2,
       stressTestAssumptions: 2,
       stressTestCustomCrises: 1,

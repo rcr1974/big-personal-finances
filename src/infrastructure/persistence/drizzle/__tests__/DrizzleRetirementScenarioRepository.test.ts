@@ -259,12 +259,20 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
       await container.repositories.retirementScenarios.countByUser(USER_A),
     ).toBe(2);
 
-    // Retrocompatibilidad v8 -> v9: un backup v8 sin retirementScenarios importa 0 escenarios
-    const { retirementScenarios: _omitted, ...v8Data } = exportedV9.data;
+    // Retrocompatibilidad v8 -> v10: un backup v8 sin retirementScenarios ni snapshots scope="vehicle" importa 0 escenarios
+    const { retirementScenarios: _omitted, ...v8Base } = exportedV9.data;
     const legacyV8Payload = {
       ...exportedV9,
       schemaVersion: 8 as const,
-      data: v8Data,
+      data: {
+        ...v8Base,
+        instrumentXraySnapshots: v8Base.instrumentXraySnapshots.filter(
+          (snap) =>
+            snap.scope !== "vehicle" &&
+            snap.yahooTicker !== null &&
+            snap.fetchedAt !== null,
+        ),
+      },
     };
 
     const previewV8 = await container.useCases.backup.previewImport.execute(

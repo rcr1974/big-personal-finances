@@ -102,6 +102,7 @@ export class DemoDataBuilder {
     const { instrumentXraySnapshots, instrumentDividendSnapshots } =
       buildDemoEnrichmentData({
         ctx,
+        vehicleRefs,
         analysisInstruments,
         watchlistInstruments,
       });

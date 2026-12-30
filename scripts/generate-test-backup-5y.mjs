@@ -26,13 +26,14 @@ import { buildSyntheticValuations } from "./sample-data/valuations.mjs";
 import { buildSyntheticWatchlist } from "./sample-data/watchlist.mjs";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 9)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 10)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
  * cerrados completos + mes en curso abierto) cubriendo las 22 tablas, todos
  * los enums persistidos/calculados (incluidos catálogos configurables v8,
- * escenarios de Plan de Jubilación v9, yahooTicker, metadatos Watchlist v6,
- * snapshots X-Ray, dividendos/splits, source=yahoo_finance y supuestos/crisis
- * de Test de Estrés v7) y los casos borde de dominio.
+ * escenarios de Plan de Jubilación v9, snapshots X-Ray híbridos/manuales por
+ * vehículo v10, yahooTicker, metadatos Watchlist v6, dividendos/splits,
+ * source=yahoo_finance y supuestos/crisis de Test de Estrés v7) y los casos
+ * borde de dominio.
  *
  * Uso:
  *   node scripts/generate-test-backup-5y.mjs
@@ -157,7 +158,7 @@ function buildSyntheticBackup(asOfDate, years) {
   } = buildSyntheticWatchlist({ timeline, vehIds });
 
   const { instrumentXraySnapshots, instrumentDividendSnapshots } =
-    buildSyntheticEnrichment({ timeline, aiIds, wlIds });
+    buildSyntheticEnrichment({ timeline, vehIds, aiIds, wlIds });
 
   const { stressTestAssumptions, stressTestCustomCrises } =
     buildSyntheticStressTest({ timeline, vehIds });
@@ -166,7 +167,7 @@ function buildSyntheticBackup(asOfDate, years) {
   const retirementScenarios = buildSyntheticRetirementScenarios({ timeline });
 
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     exportedAt: timeline.exportedAt,
     appVersion: APP_VERSION,
     data: {

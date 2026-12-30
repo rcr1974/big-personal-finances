@@ -16,14 +16,43 @@ export interface CopyWatchlistSnapshotsRepositories {
   >;
 }
 
+function resolveXRayFreshness(
+  snapshot: { readonly fetchedAt: string | null; readonly updatedAt: string } | null,
+): string {
+  if (snapshot === null) {
+    return "";
+  }
+  if (snapshot.fetchedAt !== null && snapshot.fetchedAt > snapshot.updatedAt) {
+    return snapshot.fetchedAt;
+  }
+  return snapshot.updatedAt;
+}
+
 async function copyXRaySnapshotIfNewer(params: {
   readonly repos: CopyWatchlistSnapshotsRepositories;
   readonly userId: string;
   readonly watchlistId: string;
   readonly analysisInstrumentId: string;
+  readonly targetVehicleId?: string | null | undefined;
   readonly nowIso: string;
 }): Promise<void> {
-  const { repos, userId, watchlistId, analysisInstrumentId, nowIso } = params;
+  const {
+    repos,
+    userId,
+    watchlistId,
+    analysisInstrumentId,
+    targetVehicleId,
+    nowIso,
+  } = params;
+  const canonicalScope =
+    targetVehicleId !== undefined && targetVehicleId !== null
+      ? "vehicle"
+      : "analysis";
+  const canonicalTargetId =
+    canonicalScope === "vehicle" && targetVehicleId !== undefined && targetVehicleId !== null
+      ? targetVehicleId
+      : analysisInstrumentId;
+
   const [sourceXray, targetXray] = await Promise.all([
     repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
       userId,
@@ -32,13 +61,13 @@ async function copyXRaySnapshotIfNewer(params: {
     ),
     repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
       userId,
-      "analysis",
-      analysisInstrumentId,
+      canonicalScope,
+      canonicalTargetId,
     ),
   ]);
 
-  const sourceFreshness = sourceXray?.fetchedAt ?? sourceXray?.updatedAt ?? "";
-  const targetFreshness = targetXray?.fetchedAt ?? targetXray?.updatedAt ?? "";
+  const sourceFreshness = resolveXRayFreshness(sourceXray);
+  const targetFreshness = resolveXRayFreshness(targetXray);
   if (
     sourceXray === null ||
     (targetXray !== null && sourceFreshness <= targetFreshness)
@@ -49,9 +78,10 @@ async function copyXRaySnapshotIfNewer(params: {
   const copiedXray = createInstrumentXRaySnapshot({
     id: targetXray?.id ?? crypto.randomUUID(),
     userId,
-    scope: "analysis",
-    vehicleId: null,
-    analysisInstrumentId,
+    scope: canonicalScope,
+    vehicleId: canonicalScope === "vehicle" ? canonicalTargetId : null,
+    analysisInstrumentId:
+      canonicalScope === "analysis" ? analysisInstrumentId : null,
     watchlistInstrumentId: null,
     yahooTicker: sourceXray.yahooTicker,
     coverageStatus: sourceXray.coverageStatus,
@@ -125,6 +155,7 @@ export async function copyWatchlistSnapshotsToAnalysis(params: {
   readonly userId: string;
   readonly watchlistId: string;
   readonly analysisInstrumentId: string;
+  readonly targetVehicleId?: string | null | undefined;
   readonly nowIso: string;
 }): Promise<void> {
   await copyXRaySnapshotIfNewer(params);

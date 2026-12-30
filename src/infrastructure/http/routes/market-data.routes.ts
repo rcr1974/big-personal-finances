@@ -24,6 +24,8 @@ import {
 } from "@/shared/contracts/profile-enrichment.contract";
 import {
   GetInstrumentXRayResponseSchema,
+  PreviewYahooXRayInputSchema,
+  PreviewYahooXRayResponseSchema,
   RefreshInstrumentXRayBatchInputSchema,
   RefreshInstrumentXRayBatchResponseSchema,
   RefreshInstrumentXRayInputSchema,
@@ -88,6 +90,13 @@ export function createMarketDataRoutes(
       PreviewWatchlistYahooProfileResponseSchema.parse(result),
       200,
     );
+  });
+
+  router.post("/yahoo/xray/preview", async (c) => {
+    const userId = c.get("userId");
+    const input = await parseJsonBody(c, PreviewYahooXRayInputSchema);
+    const result = await useCases.previewYahooXRay.execute(userId, input);
+    return c.json(PreviewYahooXRayResponseSchema.parse(result), 200);
   });
 
   router.post("/yahoo/xray/refresh", async (c) => {

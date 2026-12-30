@@ -292,6 +292,7 @@ export class CopyWatchlistToAnalysisUseCase {
         userId,
         watchlistId: watchlist.id,
         analysisInstrumentId: analysisInstrument.id,
+        targetVehicleId: vehicle.id,
         nowIso,
       });
 

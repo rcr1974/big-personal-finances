@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { YahooTickerSchema } from "./common.contract";
+import { NonNegativeCentsSchema, YahooTickerSchema } from "./common.contract";
 import {
   MarketDataScopeSchema,
   XRayBlockSourceSchema,
@@ -11,7 +11,6 @@ import {
   XRaySectorSchema,
   XRaySnapshotScopeSchema,
 } from "./enums.contract";
-import { NonNegativeCentsSchema } from "./vehicles.contract";
 
 export const MAX_XRAY_HOLDINGS = 50;
 export const MAX_XRAY_OVERLAP_COMBINED_HOLDINGS = 50;

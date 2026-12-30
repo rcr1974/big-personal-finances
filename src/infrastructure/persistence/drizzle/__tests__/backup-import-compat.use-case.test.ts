@@ -355,7 +355,7 @@ describe("ImportBackupJson (retrocompatibilidad v1–v3 y round-trip v4) sobre S
         watchlistAnnualReturns: 49,
         watchlistMonthlyReturns: 33,
         bucketTargets: 4,
-        instrumentXraySnapshots: 5,
+        instrumentXraySnapshots: 6,
         instrumentDividendSnapshots: 2,
         stressTestAssumptions: 2,
         stressTestCustomCrises: 1,

@@ -37,6 +37,8 @@ import {
 } from "@/shared/contracts/quantitative-analytics.contract";
 import {
   GetInstrumentXRayResponseSchema,
+  ListKnownXRayHoldingsResponseSchema,
+  SaveManualXRayCompositionInputSchema,
   XRayOverlapResponseSchema,
 } from "@/shared/contracts/xray.contract";
 
@@ -104,6 +106,12 @@ function registerStaticInstrumentRoutes(
       query,
     );
     return c.json(XRayOverlapResponseSchema.parse(result), 200);
+  });
+
+  router.get("/xray-known-holdings", async (c) => {
+    const userId = c.get("userId");
+    const result = await useCases.listKnownXRayHoldings.execute(userId);
+    return c.json(ListKnownXRayHoldingsResponseSchema.parse(result), 200);
   });
 
   router.put("/annual-returns/by-year", async (c) => {
@@ -224,6 +232,19 @@ function registerInstrumentItemRoutes(
       userId,
       "analysis",
       instrumentId,
+    );
+    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+  });
+
+  router.put("/:id/xray", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, SaveManualXRayCompositionInputSchema);
+    const result = await useCases.saveXRay.execute(
+      userId,
+      "analysis",
+      instrumentId,
+      input,
     );
     return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
   });
