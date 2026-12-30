@@ -1,18 +1,8 @@
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import type { AnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
 import { updateWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
-import type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
-import {
-  ExternalMarketDataError,
-  NotFoundError,
-  ValidationError,
-} from "@/domain/errors/DomainError";
+import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
-import type {
-  MarketDataProvider,
-  MarketInstrumentSummary,
-} from "@/domain/ports/MarketDataProvider";
+import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type {
   AnalysisInstrumentRepository,
   InstrumentXRaySnapshotRepository,
@@ -27,7 +17,13 @@ import {
   type RefreshInstrumentXRayBatchInput,
   type RefreshInstrumentXRayBatchResponseDto,
 } from "@/shared/contracts/xray.contract";
-import { buildXRaySnapshotFromSummary } from "./enrichment-target.helpers";
+import { buildMergedXRaySnapshotFromSummary } from "./enrichment-target.helpers";
+import {
+  fetchUniqueBatchSummaries,
+  loadBatchPersistenceContext,
+  type BatchPersistenceContext,
+  type SummaryFetchOutcome,
+} from "./xray-batch.helpers";
 
 export interface RefreshInstrumentXRayBatchRepositories {
   readonly analysisInstruments: Pick<
@@ -55,10 +51,6 @@ export interface RefreshInstrumentXRayBatchDeps {
   readonly clock: Clock;
 }
 
-type SummaryFetchOutcome =
-  | { readonly ok: true; readonly summary: MarketInstrumentSummary }
-  | { readonly ok: false; readonly errorMessage: string };
-
 type BatchResultItem = RefreshInstrumentXRayBatchResponseDto["results"][number];
 
 function assertNoDuplicateInstrumentIds(
@@ -76,161 +68,17 @@ function assertNoDuplicateInstrumentIds(
   }
 }
 
-async function fetchUniqueSummaries(
-  tickers: readonly string[],
-  marketDataProvider: Pick<MarketDataProvider, "fetchInstrumentSummary">,
-): Promise<Map<string, SummaryFetchOutcome>> {
-  const uniqueTickers = Array.from(new Set(tickers));
-  const outcomes = new Map<string, SummaryFetchOutcome>();
-
-  for (let i = 0; i < uniqueTickers.length; i += 1) {
-    const ticker = uniqueTickers[i];
-    if (ticker === undefined) {
-      continue;
-    }
-    try {
-      const summary = await marketDataProvider.fetchInstrumentSummary({
-        symbol: ticker,
-      });
-      outcomes.set(ticker, { ok: true, summary });
-    } catch (err) {
-      const errorMessage =
-        err instanceof ExternalMarketDataError
-          ? err.message
-          : "No se ha podido consultar este ticker en Yahoo Finance.";
-      outcomes.set(ticker, { ok: false, errorMessage });
-
-      if (
-        err instanceof ExternalMarketDataError &&
-        err.code === "MARKET_DATA_RATE_LIMITED"
-      ) {
-        for (let j = i + 1; j < uniqueTickers.length; j += 1) {
-          const remainingTicker = uniqueTickers[j];
-          if (remainingTicker !== undefined) {
-            outcomes.set(remainingTicker, { ok: false, errorMessage });
-          }
-        }
-        break;
-      }
-    }
-  }
-
-  return outcomes;
-}
-
-async function maybeUpdateBatchTicker(params: {
-  readonly repos: RefreshInstrumentXRayBatchRepositories;
-  readonly userId: string;
-  readonly instrumentId: string;
-  readonly yahooTicker: string;
-  readonly nowIso: string;
-  readonly analysisMap: ReadonlyMap<string, AnalysisInstrument> | null;
-  readonly watchlistMap: ReadonlyMap<string, WatchlistInstrument> | null;
-}): Promise<void> {
-  const {
-    repos,
-    userId,
-    instrumentId,
-    yahooTicker,
-    nowIso,
-    analysisMap,
-    watchlistMap,
-  } = params;
-
-  if (analysisMap !== null) {
-    const inst = analysisMap.get(instrumentId);
-    if (inst !== undefined && inst.yahooTicker !== yahooTicker) {
-      await repos.analysisInstruments.update(
-        userId,
-        updateAnalysisInstrument(inst, { yahooTicker }, nowIso),
-      );
-    }
-    return;
-  }
-
-  if (watchlistMap !== null) {
-    const inst = watchlistMap.get(instrumentId);
-    if (inst !== undefined && inst.yahooTicker !== yahooTicker) {
-      await repos.watchlistInstruments.update(
-        userId,
-        updateWatchlistInstrument(inst, { yahooTicker }, nowIso),
-      );
-    }
-  }
-}
-
-interface BatchPersistenceContext {
-  readonly snapshotByInstrumentId: ReadonlyMap<string, InstrumentXRaySnapshot>;
-  readonly analysisMap: ReadonlyMap<string, AnalysisInstrument> | null;
-  readonly watchlistMap: ReadonlyMap<string, WatchlistInstrument> | null;
-}
-
-async function loadBatchPersistenceContext(
-  repos: RefreshInstrumentXRayBatchRepositories,
-  userId: string,
-  parsed: ParsedRefreshInstrumentXRayBatchInput,
-): Promise<BatchPersistenceContext> {
-  const instrumentIds = parsed.items.map((item) => item.instrumentId);
-  const existingSnapshots =
-    await repos.instrumentXraySnapshots.findByScopeAndInstrumentIds(
-      userId,
-      parsed.scope,
-      instrumentIds,
-    );
-
-  const snapshotByInstrumentId = new Map<string, InstrumentXRaySnapshot>();
-  for (const snap of existingSnapshots) {
-    const key =
-      snap.scope === "analysis"
-        ? snap.analysisInstrumentId
-        : snap.watchlistInstrumentId;
-    if (key !== null) {
-      snapshotByInstrumentId.set(key, snap);
-    }
-  }
-
-  const analysisMap =
-    parsed.saveYahooTickers && parsed.scope === "analysis"
-      ? new Map(
-          (await repos.analysisInstruments.findAll(userId)).map((i) => [
-            i.id,
-            i,
-          ]),
-        )
-      : null;
-  const watchlistMap =
-    parsed.saveYahooTickers && parsed.scope === "watchlist"
-      ? new Map(
-          (await repos.watchlistInstruments.findAll(userId)).map((i) => [
-            i.id,
-            i,
-          ]),
-        )
-      : null;
-
-  return { snapshotByInstrumentId, analysisMap, watchlistMap };
-}
-
 async function persistSingleBatchItem(params: {
   readonly repos: RefreshInstrumentXRayBatchRepositories;
   readonly context: BatchPersistenceContext;
   readonly userId: string;
-  readonly scope: MarketDataScope;
   readonly saveYahooTickers: boolean;
   readonly item: ParsedRefreshInstrumentXRayBatchInput["items"][number];
   readonly outcome: SummaryFetchOutcome | undefined;
   readonly nowIso: string;
 }): Promise<BatchResultItem> {
-  const {
-    repos,
-    context,
-    userId,
-    scope,
-    saveYahooTickers,
-    item,
-    outcome,
-    nowIso,
-  } = params;
+  const { repos, context, userId, saveYahooTickers, item, outcome, nowIso } =
+    params;
 
   if (outcome === undefined || !outcome.ok) {
     return {
@@ -244,28 +92,53 @@ async function persistSingleBatchItem(params: {
     };
   }
 
-  const existingSnap = context.snapshotByInstrumentId.get(item.instrumentId);
-  const snapshot = buildXRaySnapshotFromSummary({
-    id: existingSnap?.id ?? crypto.randomUUID(),
+  const target = context.targetsByInstrumentId.get(item.instrumentId);
+  if (target === undefined) {
+    throw new NotFoundError("Instrumento no encontrado en el lote X-Ray.", {
+      instrumentId: item.instrumentId,
+    });
+  }
+
+  const snapshot = buildMergedXRaySnapshotFromSummary({
+    existing: context.snapshotByInstrumentId.get(item.instrumentId) ?? null,
     userId,
-    scope,
-    instrumentId: item.instrumentId,
+    target,
     yahooTicker: item.yahooTicker,
     summary: outcome.summary,
+    resetManual: false,
     nowIso,
   });
   await repos.instrumentXraySnapshots.upsert(userId, snapshot);
 
   if (saveYahooTickers) {
-    await maybeUpdateBatchTicker({
-      repos,
-      userId,
-      instrumentId: item.instrumentId,
-      yahooTicker: item.yahooTicker,
-      nowIso,
-      analysisMap: context.analysisMap,
-      watchlistMap: context.watchlistMap,
-    });
+    const analysisInst = context.analysisMap?.get(item.instrumentId);
+    if (
+      analysisInst !== undefined &&
+      analysisInst.yahooTicker !== item.yahooTicker
+    ) {
+      await repos.analysisInstruments.update(
+        userId,
+        updateAnalysisInstrument(
+          analysisInst,
+          { yahooTicker: item.yahooTicker },
+          nowIso,
+        ),
+      );
+    }
+    const watchlistInst = context.watchlistMap?.get(item.instrumentId);
+    if (
+      watchlistInst !== undefined &&
+      watchlistInst.yahooTicker !== item.yahooTicker
+    ) {
+      await repos.watchlistInstruments.update(
+        userId,
+        updateWatchlistInstrument(
+          watchlistInst,
+          { yahooTicker: item.yahooTicker },
+          nowIso,
+        ),
+      );
+    }
   }
 
   return {
@@ -276,51 +149,6 @@ async function persistSingleBatchItem(params: {
     coverageStatus: snapshot.coverageStatus,
     errorMessage: null,
   };
-}
-
-async function persistBatchResults(params: {
-  readonly repos: RefreshInstrumentXRayBatchRepositories;
-  readonly userId: string;
-  readonly parsed: ParsedRefreshInstrumentXRayBatchInput;
-  readonly outcomesByTicker: ReadonlyMap<string, SummaryFetchOutcome>;
-  readonly nowIso: string;
-}): Promise<RefreshInstrumentXRayBatchResponseDto> {
-  const { repos, userId, parsed, outcomesByTicker, nowIso } = params;
-  const context = await loadBatchPersistenceContext(repos, userId, parsed);
-
-  let refreshedCount = 0;
-  let unavailableCount = 0;
-  let errorCount = 0;
-  const results: BatchResultItem[] = [];
-
-  for (const item of parsed.items) {
-    const result = await persistSingleBatchItem({
-      repos,
-      context,
-      userId,
-      scope: parsed.scope,
-      saveYahooTickers: parsed.saveYahooTickers,
-      item,
-      outcome: outcomesByTicker.get(item.yahooTicker),
-      nowIso,
-    });
-    results.push(result);
-    if (result.status === "refreshed") {
-      refreshedCount += 1;
-    } else if (result.status === "unavailable") {
-      unavailableCount += 1;
-    } else {
-      errorCount += 1;
-    }
-  }
-
-  return RefreshInstrumentXRayBatchResponseSchema.parse({
-    scope: parsed.scope,
-    refreshedCount,
-    unavailableCount,
-    errorCount,
-    results,
-  });
 }
 
 async function assertAllTargetsExist(params: {
@@ -370,20 +198,46 @@ export class RefreshInstrumentXRayBatchUseCase {
       watchlistInstruments: this.deps.watchlistInstruments,
     });
 
-    const outcomesByTicker = await fetchUniqueSummaries(
+    const outcomesByTicker = await fetchUniqueBatchSummaries(
       parsed.items.map((item) => item.yahooTicker),
       this.deps.marketDataProvider,
     );
     const nowIso = this.deps.clock.nowIso();
 
-    return this.deps.unitOfWork.run((repos) =>
-      persistBatchResults({
-        repos,
-        userId,
-        parsed,
-        outcomesByTicker,
-        nowIso,
-      }),
-    );
+    return this.deps.unitOfWork.run(async (repos) => {
+      const context = await loadBatchPersistenceContext(repos, userId, parsed);
+      let refreshedCount = 0;
+      let unavailableCount = 0;
+      let errorCount = 0;
+      const results: BatchResultItem[] = [];
+
+      for (const item of parsed.items) {
+        const result = await persistSingleBatchItem({
+          repos,
+          context,
+          userId,
+          saveYahooTickers: parsed.saveYahooTickers,
+          item,
+          outcome: outcomesByTicker.get(item.yahooTicker),
+          nowIso,
+        });
+        results.push(result);
+        if (result.status === "refreshed") {
+          refreshedCount += 1;
+        } else if (result.status === "unavailable") {
+          unavailableCount += 1;
+        } else {
+          errorCount += 1;
+        }
+      }
+
+      return RefreshInstrumentXRayBatchResponseSchema.parse({
+        scope: parsed.scope,
+        refreshedCount,
+        unavailableCount,
+        errorCount,
+        results,
+      });
+    });
   }
 }

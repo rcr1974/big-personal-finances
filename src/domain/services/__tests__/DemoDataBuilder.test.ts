@@ -7,7 +7,7 @@ import { DemoDataBuilder } from "@/domain/services/DemoDataBuilder";
 import { YearMonth } from "@/domain/value-objects/YearMonth";
 import {
   BackupFileSchema,
-  BackupFileV7Schema,
+  BackupFileV10Schema,
 } from "@/shared/contracts/backup.contract";
 import { isSafeHttpsUrl } from "@/shared/contracts/watchlist.contract";
 
@@ -329,11 +329,14 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(portfolioMatchingIsin?.yahooTicker).toBe("0P00000RQC.F");
     expect(wlMonthlyInstrument?.yahooTicker).toBe("VUAA.DE");
 
-    // Enriquecimiento Spec 19 (S51): metadatos Watchlist + snapshots X-Ray (solapamiento + UCITS parcial) y dividendos/splits
+    // Enriquecimiento Spec 19 + Spec 24 (S78): metadatos Watchlist + snapshots X-Ray canónicos por vehículo (híbrido + manual + 100% acción) y Watchlist
     expect(portfolioMatchingIsin?.category).toBe("Renta Variable Global");
     expect(portfolioMatchingIsin?.aumMillions).toBe(18900);
     expect(wlMonthlyInstrument?.dividendYieldBps).toBe(132);
-    expect(first.instrumentXraySnapshots).toHaveLength(5);
+    expect(first.instrumentXraySnapshots).toHaveLength(6);
+    expect(
+      first.instrumentXraySnapshots.filter((s) => s.scope === "vehicle"),
+    ).toHaveLength(3);
     expect(
       first.instrumentXraySnapshots.some((s) => s.coverageStatus === "full"),
     ).toBe(true);
@@ -345,9 +348,9 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(first.stressTestCustomCrises).toHaveLength(1);
     expect(first.retirementScenarios).toHaveLength(2);
 
-    // Integridad referencial y cumplimiento total con BackupFileV7Schema + BackupIntegrityValidator
-    const asBackupV7 = BackupFileV7Schema.parse({
-      schemaVersion: 7,
+    // Integridad referencial y cumplimiento total con BackupFileV10Schema + BackupIntegrityValidator
+    const asBackupV10 = BackupFileV10Schema.parse({
+      schemaVersion: 10,
       exportedAt: clock.nowIso(),
       appVersion: "1.0.0",
       data: {
@@ -356,6 +359,7 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
           anomalyThresholdPct: first.settings.anomalyThresholdPct,
           anomalyAlertsEnabled: first.settings.anomalyAlertsEnabled,
         },
+        catalogOptions: first.catalogOptions.map(({ userId: _u, ...rest }) => rest),
         accounts: first.accounts.map(({ userId: _u, ...rest }) => rest),
         monthlyFlows: first.monthlyFlows.map(({ userId: _u, ...rest }) => rest),
         vehicles: first.vehicles.map(({ userId: _u, ...rest }) => rest),
@@ -404,10 +408,13 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
         stressTestCustomCrises: first.stressTestCustomCrises.map(
           ({ userId: _u, ...rest }) => rest,
         ),
+        retirementScenarios: first.retirementScenarios.map(
+          ({ userId: _u, ...rest }) => rest,
+        ),
       },
     });
-    expect(BackupFileSchema.parse(asBackupV7).schemaVersion).toBe(7);
-    expect(BackupIntegrityValidator.validate(asBackupV7)).toEqual([]);
+    expect(BackupFileSchema.parse(asBackupV10).schemaVersion).toBe(10);
+    expect(BackupIntegrityValidator.validate(asBackupV10)).toEqual([]);
   });
 
   it("genera UUIDs distintos por usuario evitando colisiones de PK (también en Análisis y Watchlist) y soporta cambio de año", () => {

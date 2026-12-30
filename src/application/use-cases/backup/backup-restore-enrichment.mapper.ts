@@ -84,7 +84,8 @@ function mapWatchlistInstrumentRows(
     backup.schemaVersion === 6 ||
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
-    backup.schemaVersion === 9
+    backup.schemaVersion === 9 ||
+    backup.schemaVersion === 10
   ) {
     return backup.data.watchlistInstruments.map((item) => ({
       ...item,
@@ -228,6 +229,66 @@ export function mapWatchlistBackupEntities(
   };
 }
 
+function mapV10XRaySnapshots(
+  backup: Extract<BackupFileDto, { schemaVersion: 10 }>,
+  userId: string,
+): InstrumentXRaySnapshot[] {
+  return backup.data.instrumentXraySnapshots.map((item) => ({
+    ...item,
+    yahooTicker: normalizeOptionalUppercase(item.yahooTicker),
+    topHoldings: item.topHoldings.map((h) => ({
+      symbol: normalizeOptionalUppercase(h.symbol),
+      name: h.name.trim(),
+      weightBps: h.weightBps,
+      source: h.source,
+      yahooWeightBps: h.source === "manual_override" ? h.yahooWeightBps : null,
+    })),
+    sectorWeights: item.sectorWeights.map((sw) => ({ ...sw })),
+    userId,
+  }));
+}
+
+function mapLegacyV6ToV9XRaySnapshots(
+  backup: Extract<BackupFileDto, { schemaVersion: 6 | 7 | 8 | 9 }>,
+  userId: string,
+): InstrumentXRaySnapshot[] {
+  const linkedVehicleByAnalysisId = new Map<string, string>();
+  for (const instrument of backup.data.analysisInstruments) {
+    if (instrument.linkedVehicleId !== null) {
+      linkedVehicleByAnalysisId.set(instrument.id, instrument.linkedVehicleId);
+    }
+  }
+
+  return backup.data.instrumentXraySnapshots.map((item) => {
+    const promotedVehicleId =
+      item.scope === "analysis" && item.analysisInstrumentId !== null
+        ? (linkedVehicleByAnalysisId.get(item.analysisInstrumentId) ?? null)
+        : null;
+
+    return {
+      ...item,
+      scope: promotedVehicleId !== null ? "vehicle" : item.scope,
+      vehicleId: promotedVehicleId,
+      analysisInstrumentId:
+        promotedVehicleId !== null ? null : item.analysisInstrumentId,
+      watchlistInstrumentId:
+        promotedVehicleId !== null ? null : item.watchlistInstrumentId,
+      yahooTicker: item.yahooTicker.trim().toUpperCase(),
+      assetAllocationSource: "yahoo",
+      sectorWeightsSource: "yahoo",
+      topHoldings: item.topHoldings.map((h) => ({
+        symbol: normalizeOptionalUppercase(h.symbol),
+        name: h.name.trim(),
+        weightBps: h.weightBps,
+        source: "yahoo",
+        yahooWeightBps: null,
+      })),
+      sectorWeights: item.sectorWeights.map((sw) => ({ ...sw })),
+      userId,
+    };
+  });
+}
+
 export function mapEnrichmentBackupSnapshots(
   backup: BackupFileDto,
   userId: string,
@@ -236,7 +297,8 @@ export function mapEnrichmentBackupSnapshots(
     backup.schemaVersion !== 6 &&
     backup.schemaVersion !== 7 &&
     backup.schemaVersion !== 8 &&
-    backup.schemaVersion !== 9
+    backup.schemaVersion !== 9 &&
+    backup.schemaVersion !== 10
   ) {
     return {
       instrumentXraySnapshots: [],
@@ -244,18 +306,10 @@ export function mapEnrichmentBackupSnapshots(
     };
   }
 
-  const instrumentXraySnapshots: InstrumentXRaySnapshot[] =
-    backup.data.instrumentXraySnapshots.map((item) => ({
-      ...item,
-      yahooTicker: item.yahooTicker.trim().toUpperCase(),
-      topHoldings: item.topHoldings.map((h) => ({
-        symbol: normalizeOptionalUppercase(h.symbol),
-        name: h.name.trim(),
-        weightBps: h.weightBps,
-      })),
-      sectorWeights: item.sectorWeights.map((sw) => ({ ...sw })),
-      userId,
-    }));
+  const instrumentXraySnapshots =
+    backup.schemaVersion === 10
+      ? mapV10XRaySnapshots(backup, userId)
+      : mapLegacyV6ToV9XRaySnapshots(backup, userId);
 
   const instrumentDividendSnapshots: InstrumentDividendSnapshot[] =
     backup.data.instrumentDividendSnapshots.map((item) => ({

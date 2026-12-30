@@ -14,7 +14,7 @@ import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
   BackupFileSchema,
-  BackupFileV9Schema,
+  BackupFileV10Schema,
 } from "@/shared/contracts/backup.contract";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import {
@@ -196,7 +196,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       watchlistAnnualReturns: 49,
       watchlistMonthlyReturns: 33,
       bucketTargets: 4,
-      instrumentXraySnapshots: 5,
+      instrumentXraySnapshots: 6,
       instrumentDividendSnapshots: 2,
       stressTestAssumptions: 2,
       stressTestCustomCrises: 1,
@@ -204,15 +204,15 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       retirementScenarios: 2,
     });
 
-    // 4. GET /api/backup/export devuelve BackupFileV9Schema (schemaVersion: 9) y actualiza lastBackupAt
+    // 4. GET /api/backup/export devuelve BackupFileV10Schema (schemaVersion: 10) y actualiza lastBackupAt
     clock.setIso("2026-11-18T14:20:00.000Z");
     const exportRes = await app.request("/api/backup/export", {
       headers: authHeaders(),
     });
     expect(exportRes.status).toBe(200);
-    const backup = BackupFileV9Schema.parse(await exportRes.json());
-    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(9);
-    expect(backup.schemaVersion).toBe(9);
+    const backup = BackupFileV10Schema.parse(await exportRes.json());
+    expect(BackupFileSchema.parse(backup).schemaVersion).toBe(10);
+    expect(backup.schemaVersion).toBe(10);
     expect(backup.exportedAt).toBe("2026-11-18T14:20:00.000Z");
     expect(backup.data.accounts).toHaveLength(3);
     expect(backup.data.vehicles).toHaveLength(4);
@@ -255,7 +255,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
       headers: authHeaders(),
     });
     expect(afterResetExportRes.status).toBe(200);
-    const afterResetBackup = BackupFileV9Schema.parse(
+    const afterResetBackup = BackupFileV10Schema.parse(
       await afterResetExportRes.json(),
     );
     expect(afterResetBackup.data.accounts).toEqual([]);

@@ -4,6 +4,7 @@ import type {
   BackupFileV7Dto,
   BackupFileV8Dto,
   BackupFileV9Dto,
+  BackupFileV10Dto,
 } from "@/shared/contracts/backup.contract";
 
 function assert(condition: boolean, message: string): void {
@@ -19,7 +20,8 @@ export async function validateEnrichmentSampleData(params: {
     | BackupFileV6Dto
     | BackupFileV7Dto
     | BackupFileV8Dto
-    | BackupFileV9Dto;
+    | BackupFileV9Dto
+    | BackupFileV10Dto;
   readonly assertNoBadNumbers: (value: unknown, pathLabel: string) => void;
 }): Promise<void> {
   const { container, userId, backup, assertNoBadNumbers } = params;
@@ -157,7 +159,38 @@ export async function validateEnrichmentSampleData(params: {
     "Inditex en Análisis debe tener dividendos EUR, CAGR 5A y split histórico",
   );
 
+  // 5. Spec 24 (v10): snapshots canónicos scope='vehicle', híbridos/manuales y catálogo local de posiciones conocidas
+  const vehicleSnaps = backup.data.instrumentXraySnapshots.filter(
+    (s) => s.scope === "vehicle",
+  );
+  assert(
+    vehicleSnaps.length >= 3,
+    `Esperados >= 3 snapshots X-Ray con scope='vehicle', recibidos ${vehicleSnaps.length}`,
+  );
+  assert(
+    vehicleSnaps.some((s) => s.yahooTicker === null && s.fetchedAt === null),
+    "Debe existir al menos un snapshot X-Ray 100% manual (yahooTicker=null y fetchedAt=null)",
+  );
+  for (const snap of vehicleSnaps) {
+    if (snap.vehicleId !== null) {
+      const vehXray = await container.useCases.vehicles.getXRay.execute(
+        userId,
+        "vehicle",
+        snap.vehicleId,
+      );
+      assertNoBadNumbers(vehXray, `vehicles.xray.${snap.vehicleId}`);
+      assert(vehXray.snapshot !== null, "GET /api/vehicles/:id/xray debe devolver el snapshot");
+    }
+  }
+  const knownHoldings =
+    await container.useCases.instruments.listKnownXRayHoldings.execute(userId);
+  assertNoBadNumbers(knownHoldings, "instruments.xrayKnownHoldings");
+  assert(
+    knownHoldings.items.some((h) => h.symbol === "AAPL" && h.instrumentsCount >= 3),
+    "El catálogo local de posiciones conocidas debe agrupar AAPL (incl. cruce sin ticker) en >= 3 snapshots",
+  );
+
   console.log(
-    `[OK] Enriquecimiento Spec 19 (X-Ray/Overlap/Dividendos): cobertura cartera=${(aiOverlapWeighted.coverageBps / 100).toFixed(2)}%, ${backup.data.instrumentXraySnapshots.length} X-Ray snapshots, ${backup.data.instrumentDividendSnapshots.length} dividend snapshots OK`,
+    `[OK] Enriquecimiento Spec 19 + Spec 24 (X-Ray híbrido v10/Overlap/Dividendos): cobertura cartera=${(aiOverlapWeighted.coverageBps / 100).toFixed(2)}%, ${backup.data.instrumentXraySnapshots.length} X-Ray snapshots (${vehicleSnaps.length} vehicle), ${knownHoldings.items.length} posiciones conocidas, ${backup.data.instrumentDividendSnapshots.length} dividend snapshots OK`,
   );
 }

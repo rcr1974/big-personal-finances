@@ -146,7 +146,11 @@ export function resolveAllowedCatalogTypes(
   errors: string[],
   backup: BackupFileDto,
 ): AllowedCatalogTypeSets {
-  if (backup.schemaVersion === 8 || backup.schemaVersion === 9) {
+  if (
+    backup.schemaVersion === 8 ||
+    backup.schemaVersion === 9 ||
+    backup.schemaVersion === 10
+  ) {
     return validateCatalogOptionsSection(errors, backup.data.catalogOptions);
   }
   return DEFAULT_ALLOWED_SETS;

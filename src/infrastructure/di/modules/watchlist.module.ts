@@ -2,6 +2,8 @@ import {
   GetInstrumentDividendsUseCase,
   GetInstrumentXRayUseCase,
   GetXRayOverlapUseCase,
+  SaveManualXRayCompositionUseCase,
+  type SaveManualXRayCompositionRepositories,
 } from "@/application/use-cases/enrichment";
 import {
   CopyWatchlistToAnalysisUseCase,
@@ -67,6 +69,7 @@ export interface WatchlistUseCases {
   readonly importCsv: ImportWatchlistCsvUseCase;
   readonly copyToAnalysis: CopyWatchlistToAnalysisUseCase;
   readonly getXRay: GetInstrumentXRayUseCase;
+  readonly saveXRay: SaveManualXRayCompositionUseCase;
   readonly getXRayOverlap: GetXRayOverlapUseCase;
   readonly getDividends: GetInstrumentDividendsUseCase;
 }
@@ -96,7 +99,8 @@ type WatchlistUnitOfWorkRepositories = EnsureWatchlistBenchmarkRepositories &
   UpsertWatchlistAnnualReturnsByYearRepositories &
   UpsertWatchlistMonthlyReturnsRepositories &
   ImportWatchlistCsvRepositories &
-  CopyWatchlistToAnalysisRepositories;
+  CopyWatchlistToAnalysisRepositories &
+  SaveManualXRayCompositionRepositories;
 
 function createWatchlistUnitOfWork(
   db: AppDatabase,
@@ -189,9 +193,14 @@ export function createWatchlistModule(
       clock,
     ),
     getXRay: new GetInstrumentXRayUseCase({
+      vehicles: repos.vehicles,
       analysisInstruments: repos.analysisInstruments,
       watchlistInstruments: repos.watchlistInstruments,
       instrumentXraySnapshots: repos.instrumentXraySnapshots,
+    }),
+    saveXRay: new SaveManualXRayCompositionUseCase({
+      unitOfWork: watchlistUnitOfWork,
+      clock,
     }),
     getXRayOverlap: new GetXRayOverlapUseCase({
       analysisInstruments: repos.analysisInstruments,

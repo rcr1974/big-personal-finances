@@ -3,6 +3,7 @@ import type { XRayOverlapResponseDto } from "@/shared/contracts/xray.contract";
 import {
   buildAggregatedSectorRows,
   buildCoverageBannerMessage,
+  buildCoverageStripHeader,
   buildRefreshBatchItems,
   formatHoldingBreakdown,
   MAX_XRAY_BATCH_REFRESH_ITEMS,
@@ -23,26 +24,37 @@ function createOverlapResponse(
     coveredInstruments: [
       {
         instrumentId: "11111111-1111-4111-8111-111111111111",
+        vehicleId: "11111111-1111-4111-8111-111111111112",
         instrumentName: "Vanguard FTSE All-World",
         yahooTicker: "VWCE.DE",
         coverageStatus: "full",
+        compositionOrigin: "yahoo",
+        holdingsCount: 10,
+        hasWeightOverflow: false,
         weightBps: 5000,
         portfolioValueCents: 4_704_000,
         fetchedAt: "2026-12-20T10:00:00.000Z",
+        updatedAt: "2026-12-20T10:00:00.000Z",
       },
       {
         instrumentId: "22222222-2222-4222-8222-222222222222",
+        vehicleId: "22222222-2222-4222-8222-222222222223",
         instrumentName: "iShares Core MSCI World",
         yahooTicker: "IWDA.AS",
         coverageStatus: "full",
+        compositionOrigin: "yahoo",
+        holdingsCount: 10,
+        hasWeightOverflow: false,
         weightBps: 5000,
         portfolioValueCents: 4_704_000,
         fetchedAt: "2026-12-20T10:00:00.000Z",
+        updatedAt: "2026-12-20T10:00:00.000Z",
       },
     ],
     excludedInstruments: [
       {
         instrumentId: "33333333-3333-4333-8333-333333333333",
+        vehicleId: "33333333-3333-4333-8333-333333333334",
         instrumentName: "Fidelity MSCI World Index",
         yahooTicker: "0P00000RQC.F",
         reason: "no_xray_data",
@@ -51,6 +63,7 @@ function createOverlapResponse(
     ],
     overlappingCompaniesCount: 7,
     top5CombinedWeightBps: 1945,
+    totalHoldingsCount: 0,
     holdings: [],
     aggregatedSectors: [],
     pairOverlaps: [],
@@ -115,23 +128,63 @@ describe("xray-overlap.helpers", () => {
     });
   });
 
-  it("formats holding breakdown using short ticker symbols before exchange suffix", () => {
+  it("formats holding breakdown using short ticker symbols and manual/override source tags", () => {
     const text = formatHoldingBreakdown([
       {
         instrumentId: "11111111-1111-4111-8111-111111111111",
         instrumentName: "Vanguard FTSE All-World",
         yahooTicker: "VWCE.DE",
         instrumentWeightBps: 425,
+        source: "yahoo",
       },
       {
         instrumentId: "22222222-2222-4222-8222-222222222222",
         instrumentName: "Fondo Sin Ticker",
         yahooTicker: null,
         instrumentWeightBps: 310,
+        source: "manual",
+      },
+      {
+        instrumentId: "33333333-3333-4333-8333-333333333333",
+        instrumentName: "iShares Core MSCI World",
+        yahooTicker: "IWDA.AS",
+        instrumentWeightBps: 390,
+        source: "manual_override",
       },
     ]);
 
-    expect(text).toBe("VWCE 4,25% · Fondo Sin Ticker 3,10%");
+    expect(text).toBe(
+      "VWCE 4,25% · Fondo Sin Ticker 3,10% (Manual) · IWDA 3,90% (Editado)",
+    );
+  });
+
+  it("builds hybrid coverage strip header mentioning manual/hybrid count and preservation notice", () => {
+    const header = buildCoverageStripHeader(
+      createOverlapResponse({
+        coveredInstruments: [
+          ...createOverlapResponse().coveredInstruments,
+          {
+            instrumentId: "44444444-4444-4444-8444-444444444444",
+            vehicleId: "44444444-4444-4444-8444-444444444445",
+            instrumentName: "Fidelity MSCI World",
+            yahooTicker: "0P00000RQC.F",
+            coverageStatus: "full",
+            compositionOrigin: "hybrid",
+            holdingsCount: 14,
+            hasWeightOverflow: false,
+            weightBps: 2000,
+            portfolioValueCents: 2_000_000,
+            fetchedAt: "2026-12-20T10:00:00.000Z",
+            updatedAt: "2026-12-20T10:00:00.000Z",
+          },
+        ],
+      }),
+    );
+
+    expect(header).toContain("78,40%");
+    expect(header).toContain("3 de 4 vehículos cubiertos");
+    expect(header).toContain("1 con composición manual/híbrida");
+    expect(header).toContain("se respetan al actualizar desde Yahoo");
   });
 
   it("builds refresh batch items filtering by selection, skipping benchmarks by default and capping at 25", () => {

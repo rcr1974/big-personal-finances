@@ -10,6 +10,10 @@ import {
   UpdateVehicleInputSchema,
   VehicleDtoSchema,
 } from "@/shared/contracts/vehicles.contract";
+import {
+  GetInstrumentXRayResponseSchema,
+  SaveManualXRayCompositionInputSchema,
+} from "@/shared/contracts/xray.contract";
 
 function nonEmptyQueryParam(value: string | undefined): string | undefined {
   if (value === undefined) {
@@ -50,6 +54,30 @@ export function createVehiclesRoutes(
     const created = await useCases.create.execute(userId, input);
 
     return c.json(VehicleDtoSchema.parse(created), 201);
+  });
+
+  router.get("/:id/xray", async (c) => {
+    const userId = c.get("userId");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
+
+    const result = await useCases.getXRay.execute(userId, "vehicle", vehicleId);
+
+    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+  });
+
+  router.put("/:id/xray", async (c) => {
+    const userId = c.get("userId");
+    const vehicleId = UuidParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, SaveManualXRayCompositionInputSchema);
+
+    const saved = await useCases.saveXRay.execute(
+      userId,
+      "vehicle",
+      vehicleId,
+      input,
+    );
+
+    return c.json(GetInstrumentXRayResponseSchema.parse(saved), 200);
   });
 
   router.patch("/:id", async (c) => {

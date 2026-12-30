@@ -1,19 +1,22 @@
-import { NotFoundError } from "@/domain/errors/DomainError";
 import type {
   AnalysisInstrumentRepository,
   InstrumentXRaySnapshotRepository,
+  VehicleRepository,
   WatchlistInstrumentRepository,
 } from "@/domain/ports/repositories";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import type { XRaySnapshotScope } from "@/shared/contracts/enums.contract";
 import type { GetInstrumentXRayResponseDto } from "@/shared/contracts/xray.contract";
 import { buildGetInstrumentXRayResponse } from "./enrichment-dto.mapper";
+import { resolveCanonicalXRayTarget } from "./xray-canonical-target.helpers";
 
 export interface GetInstrumentXRayDeps {
-  readonly analysisInstruments: Pick<AnalysisInstrumentRepository, "findById">;
-  readonly watchlistInstruments: Pick<
-    WatchlistInstrumentRepository,
-    "findById"
-  >;
+  readonly vehicles?: Pick<VehicleRepository, "findById"> | undefined;
+  readonly analysisInstruments?:
+    | Pick<AnalysisInstrumentRepository, "findById">
+    | undefined;
+  readonly watchlistInstruments?:
+    | Pick<WatchlistInstrumentRepository, "findById">
+    | undefined;
   readonly instrumentXraySnapshots: Pick<
     InstrumentXRaySnapshotRepository,
     "findByScopeAndInstrumentId"
@@ -29,35 +32,32 @@ export class GetInstrumentXRayUseCase {
 
   async execute(
     userId: string,
-    scope: MarketDataScope,
+    scope: XRaySnapshotScope,
     instrumentId: string,
   ): Promise<GetInstrumentXRayResponseDto> {
-    const instrument =
-      scope === "analysis"
-        ? await this.deps.analysisInstruments.findById(userId, instrumentId)
-        : await this.deps.watchlistInstruments.findById(userId, instrumentId);
-
-    if (instrument === null) {
-      throw new NotFoundError(
-        scope === "analysis"
-          ? "Instrumento de análisis no encontrado."
-          : "Instrumento de Watchlist no encontrado.",
-        { scope, instrumentId },
-      );
-    }
+    const target = await resolveCanonicalXRayTarget({
+      scope,
+      userId,
+      targetId: instrumentId,
+      deps: {
+        vehicles: this.deps.vehicles,
+        analysisInstruments: this.deps.analysisInstruments,
+        watchlistInstruments: this.deps.watchlistInstruments,
+      },
+    });
 
     const snapshot =
       await this.deps.instrumentXraySnapshots.findByScopeAndInstrumentId(
         userId,
-        scope,
-        instrumentId,
+        target.canonicalScope,
+        target.canonicalTargetId,
       );
 
     return buildGetInstrumentXRayResponse({
       scope,
-      instrumentId: instrument.id,
-      instrumentName: instrument.name,
-      yahooTicker: instrument.yahooTicker,
+      instrumentId,
+      instrumentName: target.displayName,
+      yahooTicker: target.yahooTicker,
       snapshot,
     });
   }

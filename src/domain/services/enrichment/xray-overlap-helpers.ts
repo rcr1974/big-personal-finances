@@ -1,58 +1,20 @@
 import type { XRayPairOverlapLevel } from "@/shared/contracts/enums.contract";
-import type { XRayHolding } from "@/shared/contracts/xray.contract";
+import type { XRayHoldingInput } from "@/shared/contracts/xray.contract";
+import { XRayHoldingMatcher } from "./XRayHoldingMatcher";
 
 const BPS_SCALE = 10_000n;
 const HIGH_OVERLAP_THRESHOLD_BPS = 1500;
 const MEDIUM_OVERLAP_THRESHOLD_BPS = 500;
-
-const CORPORATE_SUFFIX_TOKENS = new Set([
-  "inc",
-  "corp",
-  "corporation",
-  "plc",
-  "ltd",
-  "limited",
-  "sa",
-  "nv",
-  "ag",
-  "co",
-  "company",
-]);
-
-const SHARE_CLASS_REGEX = /\b(?:class|cl)\s+[a-z]\b/g;
-const DOTTED_SUFFIX_REGEX = /\b(?:s\.\s*a\.?|n\.\s*v\.?)\b/g;
-const DIACRITICS_REGEX = /[\u0300-\u036f]/g;
-const NON_ALNUM_REGEX = /[^a-z0-9\s]/g;
 
 export interface WeightedTarget {
   readonly id: string;
   readonly rawWeight: bigint;
 }
 
-export function normalizeHoldingCanonicalKey(holding: XRayHolding): string {
-  if (holding.symbol !== null) {
-    const trimmedSymbol = holding.symbol.trim().toUpperCase();
-    if (trimmedSymbol.length > 0) {
-      return trimmedSymbol;
-    }
-  }
-
-  const folded = holding.name
-    .normalize("NFD")
-    .replace(DIACRITICS_REGEX, "")
-    .toLowerCase()
-    .replace(DOTTED_SUFFIX_REGEX, " ")
-    .replace(NON_ALNUM_REGEX, " ")
-    .replace(SHARE_CLASS_REGEX, " ");
-
-  const tokens = folded
-    .split(/\s+/)
-    .filter((token) => token.length > 0 && !CORPORATE_SUFFIX_TOKENS.has(token));
-
-  if (tokens.length === 0) {
-    return holding.name.trim().toLowerCase();
-  }
-  return tokens.join(" ");
+export function normalizeHoldingCanonicalKey(
+  holding: XRayHoldingInput,
+): string {
+  return XRayHoldingMatcher.resolveCanonicalKey(holding);
 }
 
 export function computeRatioBps(

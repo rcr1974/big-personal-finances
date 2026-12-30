@@ -391,12 +391,9 @@ describe("Casos de uso S51 de enriquecimiento X-Ray, Solapamiento, Dividendos y 
     });
 
     const copiedXray =
-      await repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
-        USER_A,
-        "analysis",
-        copied.analysisInstrumentId,
-      );
+      await repos.instrumentXraySnapshots.findByVehicleId(USER_A, vehicle.id);
     expect(copiedXray).not.toBeNull();
+    expect(copiedXray?.scope).toBe("vehicle");
     expect(copiedXray?.yahooTicker).toBe("VUSA.AS");
     expect(copiedXray?.fetchedAt).toBe(nowIso);
 
@@ -422,11 +419,7 @@ describe("Casos de uso S51 de enriquecimiento X-Ray, Solapamiento, Dividendos y 
       linkVehicle: true,
     });
     const afterSecondCopy =
-      await repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
-        USER_A,
-        "analysis",
-        copied.analysisInstrumentId,
-      );
+      await repos.instrumentXraySnapshots.findByVehicleId(USER_A, vehicle.id);
     expect(afterSecondCopy?.yahooTicker).toBe("IWDA.AS");
     expect(afterSecondCopy?.fetchedAt).toBe("2026-12-25T10:00:00.000Z");
   });

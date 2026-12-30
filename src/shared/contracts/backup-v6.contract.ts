@@ -9,10 +9,13 @@ import {
   AumMillionsSchema,
   DividendYieldBpsSchema,
 } from "./watchlist-fields.contract";
-import {
-  XRayHoldingSchema,
-  XRaySectorWeightSchema,
-} from "./xray.contract";
+import { XRaySectorWeightSchema } from "./xray.contract";
+
+const BackupV6XRayHoldingSchema = z.object({
+  symbol: z.string().trim().min(1).max(24).nullable(),
+  name: z.string().trim().min(1).max(120),
+  weightBps: z.number().int().min(1).max(10000),
+});
 
 const NullableAllocationBpsSchema = z
   .number()
@@ -49,7 +52,7 @@ export const BackupInstrumentXRaySnapshotSchema = z.object({
   pbHundredths: NullableValuationHundredthsSchema,
   peCategoryHundredths: NullableValuationHundredthsSchema,
   pbCategoryHundredths: NullableValuationHundredthsSchema,
-  topHoldings: z.array(XRayHoldingSchema).max(10),
+  topHoldings: z.array(BackupV6XRayHoldingSchema).max(10),
   sectorWeights: z.array(XRaySectorWeightSchema).max(11),
   fetchedAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

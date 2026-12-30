@@ -22,6 +22,7 @@ import { VehicleDrawer } from "@/ui/features/portfolio/VehicleDrawer";
 import { VehicleHistoryChart } from "@/ui/features/portfolio/VehicleHistoryChart";
 import { VehicleLinkedTransactionsTable } from "@/ui/features/portfolio/VehicleLinkedTransactionsTable";
 import { VehicleValuationsTable } from "@/ui/features/portfolio/VehicleValuationsTable";
+import { VehicleXRayCompositionCard } from "@/ui/features/portfolio/xray/VehicleXRayCompositionCard";
 
 interface VehicleDetailDialogsHostProps {
   vehicle: VehicleDto | null;
@@ -159,6 +160,12 @@ export function VehicleDetailPage() {
             range={range}
             onRangeChange={setRange}
             isLoading={detailQuery.isLoading}
+          />
+
+          <VehicleXRayCompositionCard
+            vehicle={vehicle}
+            isVehicleLoading={detailQuery.isLoading}
+            isArchived={isArchived}
           />
 
           {actions.actionError !== null && (

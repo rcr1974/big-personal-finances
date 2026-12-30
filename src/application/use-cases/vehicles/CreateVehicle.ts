@@ -1,3 +1,4 @@
+import { buildManualXRaySnapshot } from "@/application/use-cases/enrichment/xray-canonical-target.helpers";
 import {
   assertCatalogKeyAllowed,
   type CatalogOptionSeedRepo,
@@ -5,26 +6,35 @@ import {
 import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
 import { createVehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
-import type { VehicleRepository } from "@/domain/ports/repositories";
+import type {
+  InstrumentXRaySnapshotRepository,
+  VehicleRepository,
+} from "@/domain/ports/repositories";
+import type { UnitOfWork } from "@/domain/ports/UnitOfWork";
 import {
   CreateVehicleInputSchema,
   type CreateVehicleInput,
   type VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
 
+export interface CreateVehicleRepositories {
+  readonly vehicles: Pick<VehicleRepository, "save">;
+  readonly instrumentXraySnapshots?:
+    | Pick<InstrumentXRaySnapshotRepository, "upsert">
+    | undefined;
+  readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
+}
+
 export class CreateVehicleUseCase {
-  private readonly vehicleRepository: VehicleRepository;
+  private readonly unitOfWork: UnitOfWork<CreateVehicleRepositories>;
   private readonly clock: Clock;
-  private readonly catalogOptionRepository: CatalogOptionSeedRepo | undefined;
 
   constructor(
-    vehicleRepository: VehicleRepository,
+    unitOfWork: UnitOfWork<CreateVehicleRepositories>,
     clock: Clock,
-    catalogOptionRepository?: CatalogOptionSeedRepo,
   ) {
-    this.vehicleRepository = vehicleRepository;
+    this.unitOfWork = unitOfWork;
     this.clock = clock;
-    this.catalogOptionRepository = catalogOptionRepository;
   }
 
   async execute(
@@ -34,33 +44,59 @@ export class CreateVehicleUseCase {
     const parsed = CreateVehicleInputSchema.parse(input);
     const nowIso = this.clock.nowIso();
 
-    await assertCatalogKeyAllowed({
-      repo: this.catalogOptionRepository,
-      userId,
-      catalogType: "vehicle_type",
-      key: parsed.type,
-      nowIso,
+    return this.unitOfWork.run(async (repos) => {
+      await assertCatalogKeyAllowed({
+        repo: repos.catalogOptions,
+        userId,
+        catalogType: "vehicle_type",
+        key: parsed.type,
+        nowIso,
+      });
+
+      const vehicle = createVehicle({
+        id: crypto.randomUUID(),
+        userId,
+        name: parsed.name,
+        isinOrTicker: parsed.isinOrTicker,
+        yahooTicker: parsed.yahooTicker ?? null,
+        type: parsed.type,
+        institution: parsed.institution,
+        initialValueCents: parsed.initialValueCents,
+        startMonth: parsed.startMonth,
+        infoUnits: parsed.infoUnits,
+        infoUnitPriceCents: parsed.infoUnitPriceCents,
+        bucketKey: parsed.bucketKey ?? null,
+        kidRiskLevel: parsed.kidRiskLevel ?? null,
+        nowIso,
+      });
+
+      await repos.vehicles.save(userId, vehicle);
+
+      if (
+        parsed.xrayComposition !== undefined &&
+        repos.instrumentXraySnapshots !== undefined
+      ) {
+        const snapshot = buildManualXRaySnapshot({
+          userId,
+          target: {
+            requestedScope: "vehicle",
+            requestedTargetId: vehicle.id,
+            canonicalScope: "vehicle",
+            canonicalTargetId: vehicle.id,
+            vehicleId: vehicle.id,
+            analysisInstrumentId: null,
+            watchlistInstrumentId: null,
+            displayName: vehicle.name,
+            yahooTicker: vehicle.yahooTicker,
+          },
+          existing: null,
+          input: parsed.xrayComposition,
+          nowIso,
+        });
+        await repos.instrumentXraySnapshots.upsert(userId, snapshot);
+      }
+
+      return toVehicleDto(vehicle, vehicle.initialValueCents, false);
     });
-
-    const vehicle = createVehicle({
-      id: crypto.randomUUID(),
-      userId,
-      name: parsed.name,
-      isinOrTicker: parsed.isinOrTicker,
-      yahooTicker: parsed.yahooTicker ?? null,
-      type: parsed.type,
-      institution: parsed.institution,
-      initialValueCents: parsed.initialValueCents,
-      startMonth: parsed.startMonth,
-      infoUnits: parsed.infoUnits,
-      infoUnitPriceCents: parsed.infoUnitPriceCents,
-      bucketKey: parsed.bucketKey ?? null,
-      kidRiskLevel: parsed.kidRiskLevel ?? null,
-      nowIso,
-    });
-
-    await this.vehicleRepository.save(userId, vehicle);
-
-    return toVehicleDto(vehicle, vehicle.initialValueCents, false);
   }
 }

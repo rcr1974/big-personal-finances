@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "exportedAt": "2026-12-30T12:00:00.000Z",
   "appVersion": "1.0.0",
   "data": {
@@ -22228,9 +22228,10 @@
     ],
     "instrumentXraySnapshots": [
       {
-        "id": "e18a3c69-bf9d-48e2-9ee2-993540dbcd80",
-        "scope": "analysis",
-        "analysisInstrumentId": "c44d6bf1-b48e-4c52-bf18-c5b9779f1968",
+        "id": "91af13fd-ce8e-4a6e-bd58-e1c966f5eef4",
+        "scope": "vehicle",
+        "vehicleId": "3bbb590c-78b8-4203-a45e-5820365795f5",
+        "analysisInstrumentId": null,
         "watchlistInstrumentId": null,
         "yahooTicker": "IWDA.AS",
         "coverageStatus": "full",
@@ -22238,6 +22239,7 @@
         "bondBps": 0,
         "cashBps": 70,
         "otherBps": 20,
+        "assetAllocationSource": "yahoo",
         "peHundredths": 2230,
         "pbHundredths": 345,
         "peCategoryHundredths": 2050,
@@ -22246,52 +22248,86 @@
           {
             "symbol": "AAPL",
             "name": "Apple Inc.",
-            "weightBps": 480
+            "weightBps": 480,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "MSFT",
             "name": "Microsoft Corp.",
-            "weightBps": 440
+            "weightBps": 455,
+            "source": "manual_override",
+            "yahooWeightBps": 440
           },
           {
             "symbol": "NVDA",
             "name": "NVIDIA Corp.",
-            "weightBps": 430
+            "weightBps": 430,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AMZN",
             "name": "Amazon.com Inc.",
-            "weightBps": 270
+            "weightBps": 270,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "META",
             "name": "Meta Platforms Inc.",
-            "weightBps": 185
+            "weightBps": 185,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "GOOGL",
             "name": "Alphabet Inc. Class A",
-            "weightBps": 150
+            "weightBps": 150,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AVGO",
             "name": "Broadcom Inc.",
-            "weightBps": 132
+            "weightBps": 132,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "TSLA",
             "name": "Tesla Inc.",
-            "weightBps": 120
+            "weightBps": 120,
+            "source": "yahoo",
+            "yahooWeightBps": null
+          },
+          {
+            "symbol": "ASML",
+            "name": "ASML Holding N.V.",
+            "weightBps": 115,
+            "source": "manual",
+            "yahooWeightBps": null
+          },
+          {
+            "symbol": "NOVO-B.CO",
+            "name": "Novo Nordisk A/S",
+            "weightBps": 108,
+            "source": "manual",
+            "yahooWeightBps": null
           },
           {
             "symbol": "BRK-B",
             "name": "Berkshire Hathaway Inc.",
-            "weightBps": 98
+            "weightBps": 98,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "JPM",
             "name": "JPMorgan Chase & Co.",
-            "weightBps": 95
+            "weightBps": 95,
+            "source": "yahoo",
+            "yahooWeightBps": null
           }
         ],
         "sectorWeights": [
@@ -22340,13 +22376,15 @@
             "weightBps": 170
           }
         ],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
-        "id": "32bd5ea3-b7fa-4d6c-b072-c98f6a70ee86",
-        "scope": "analysis",
-        "analysisInstrumentId": "aa439fef-400e-4d30-9a4a-f3cfd61618f2",
+        "id": "989461c7-c940-4de8-b3a3-c963ccbc79ca",
+        "scope": "vehicle",
+        "vehicleId": "e004784b-40d9-4654-84ed-56a3470d976e",
+        "analysisInstrumentId": null,
         "watchlistInstrumentId": null,
         "yahooTicker": "0P00000RQC.F",
         "coverageStatus": "full",
@@ -22354,6 +22392,7 @@
         "bondBps": 0,
         "cashBps": 100,
         "otherBps": 20,
+        "assetAllocationSource": "yahoo",
         "peHundredths": 2195,
         "pbHundredths": 332,
         "peCategoryHundredths": 2050,
@@ -22362,52 +22401,72 @@
           {
             "symbol": "AAPL",
             "name": "Apple Inc.",
-            "weightBps": 465
+            "weightBps": 465,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "MSFT",
             "name": "Microsoft Corp.",
-            "weightBps": 425
+            "weightBps": 425,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "NVDA",
             "name": "NVIDIA Corp.",
-            "weightBps": 410
+            "weightBps": 410,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AMZN",
             "name": "Amazon.com Inc.",
-            "weightBps": 255
+            "weightBps": 255,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "META",
             "name": "Meta Platforms Inc.",
-            "weightBps": 175
+            "weightBps": 175,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "GOOGL",
             "name": "Alphabet Inc. Class A",
-            "weightBps": 145
+            "weightBps": 145,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AVGO",
             "name": "Broadcom Inc.",
-            "weightBps": 128
+            "weightBps": 128,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "TSLA",
             "name": "Tesla Inc.",
-            "weightBps": 112
+            "weightBps": 112,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "LLY",
             "name": "Eli Lilly and Co.",
-            "weightBps": 96
+            "weightBps": 96,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "JPM",
             "name": "JPMorgan Chase & Co.",
-            "weightBps": 90
+            "weightBps": 90,
+            "source": "yahoo",
+            "yahooWeightBps": null
           }
         ],
         "sectorWeights": [
@@ -22456,37 +22515,95 @@
             "weightBps": 170
           }
         ],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
-        "id": "723c9072-41d1-42a1-ad80-374e22b9b32f",
-        "scope": "analysis",
-        "analysisInstrumentId": "392710be-6b55-4d65-a857-7f8ede0f7e1b",
+        "id": "e7204866-2780-4bed-893b-1a52287e3a03",
+        "scope": "vehicle",
+        "vehicleId": "8c97796f-31c2-4ec0-814c-f4af0aa29cf2",
+        "analysisInstrumentId": null,
         "watchlistInstrumentId": null,
         "yahooTicker": "ITX.MC",
-        "coverageStatus": "partial",
+        "coverageStatus": "full",
         "stockBps": 10000,
         "bondBps": 0,
         "cashBps": 0,
         "otherBps": 0,
+        "assetAllocationSource": "manual",
         "peHundredths": 2640,
         "pbHundredths": 790,
         "peCategoryHundredths": null,
         "pbCategoryHundredths": null,
-        "topHoldings": [],
+        "topHoldings": [
+          {
+            "symbol": "ITX.MC",
+            "name": "Inditex S.A.",
+            "weightBps": 10000,
+            "source": "manual",
+            "yahooWeightBps": null
+          }
+        ],
         "sectorWeights": [
           {
             "sector": "consumer_cyclical",
             "weightBps": 10000
           }
         ],
-        "fetchedAt": "2026-12-30T12:00:00.000Z",
+        "sectorWeightsSource": "manual",
+        "fetchedAt": null,
+        "updatedAt": "2026-12-30T12:00:00.000Z"
+      },
+      {
+        "id": "23b9bea1-0f3a-4242-91e0-5fa974adacd8",
+        "scope": "vehicle",
+        "vehicleId": "d3ed56f0-adfb-45f7-823e-b44070977f99",
+        "analysisInstrumentId": null,
+        "watchlistInstrumentId": null,
+        "yahooTicker": null,
+        "coverageStatus": "partial",
+        "stockBps": 9850,
+        "bondBps": null,
+        "cashBps": 150,
+        "otherBps": null,
+        "assetAllocationSource": "manual",
+        "peHundredths": null,
+        "pbHundredths": null,
+        "peCategoryHundredths": null,
+        "pbCategoryHundredths": null,
+        "topHoldings": [
+          {
+            "symbol": null,
+            "name": "Apple",
+            "weightBps": 410,
+            "source": "manual",
+            "yahooWeightBps": null
+          },
+          {
+            "symbol": "MSFT",
+            "name": "Microsoft Corp.",
+            "weightBps": 380,
+            "source": "manual",
+            "yahooWeightBps": null
+          },
+          {
+            "symbol": "ASML",
+            "name": "ASML Holding N.V.",
+            "weightBps": 140,
+            "source": "manual",
+            "yahooWeightBps": null
+          }
+        ],
+        "sectorWeights": [],
+        "sectorWeightsSource": "manual",
+        "fetchedAt": null,
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
         "id": "776dd35e-e8c9-4ef5-bf5e-17268aa79c9b",
         "scope": "watchlist",
+        "vehicleId": null,
         "analysisInstrumentId": null,
         "watchlistInstrumentId": "5e3693cb-0418-4e4c-a463-bf8be9acf3ee",
         "yahooTicker": "IWDA.AS",
@@ -22495,6 +22612,7 @@
         "bondBps": 0,
         "cashBps": 70,
         "otherBps": 20,
+        "assetAllocationSource": "yahoo",
         "peHundredths": 2230,
         "pbHundredths": 345,
         "peCategoryHundredths": 2050,
@@ -22503,52 +22621,72 @@
           {
             "symbol": "AAPL",
             "name": "Apple Inc.",
-            "weightBps": 480
+            "weightBps": 480,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "MSFT",
             "name": "Microsoft Corp.",
-            "weightBps": 440
+            "weightBps": 440,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "NVDA",
             "name": "NVIDIA Corp.",
-            "weightBps": 430
+            "weightBps": 430,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AMZN",
             "name": "Amazon.com Inc.",
-            "weightBps": 270
+            "weightBps": 270,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "META",
             "name": "Meta Platforms Inc.",
-            "weightBps": 185
+            "weightBps": 185,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "GOOGL",
             "name": "Alphabet Inc. Class A",
-            "weightBps": 150
+            "weightBps": 150,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AVGO",
             "name": "Broadcom Inc.",
-            "weightBps": 132
+            "weightBps": 132,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "TSLA",
             "name": "Tesla Inc.",
-            "weightBps": 120
+            "weightBps": 120,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "BRK-B",
             "name": "Berkshire Hathaway Inc.",
-            "weightBps": 98
+            "weightBps": 98,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "JPM",
             "name": "JPMorgan Chase & Co.",
-            "weightBps": 95
+            "weightBps": 95,
+            "source": "yahoo",
+            "yahooWeightBps": null
           }
         ],
         "sectorWeights": [
@@ -22597,12 +22735,14 @@
             "weightBps": 170
           }
         ],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
         "id": "d7c9b9d9-f764-465a-b4e6-ce45ad6b8a50",
         "scope": "watchlist",
+        "vehicleId": null,
         "analysisInstrumentId": null,
         "watchlistInstrumentId": "5822b765-825e-4cce-9ea1-a19139834e3c",
         "yahooTicker": "VWCE.DE",
@@ -22611,6 +22751,7 @@
         "bondBps": 0,
         "cashBps": 120,
         "otherBps": 40,
+        "assetAllocationSource": "yahoo",
         "peHundredths": 2145,
         "pbHundredths": 320,
         "peCategoryHundredths": 2010,
@@ -22619,52 +22760,72 @@
           {
             "symbol": "AAPL",
             "name": "Apple Inc.",
-            "weightBps": 425
+            "weightBps": 425,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "MSFT",
             "name": "Microsoft Corp.",
-            "weightBps": 390
+            "weightBps": 390,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "NVDA",
             "name": "NVIDIA Corp.",
-            "weightBps": 375
+            "weightBps": 375,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AMZN",
             "name": "Amazon.com Inc.",
-            "weightBps": 235
+            "weightBps": 235,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "META",
             "name": "Meta Platforms Inc.",
-            "weightBps": 160
+            "weightBps": 160,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "GOOGL",
             "name": "Alphabet Inc. Class A",
-            "weightBps": 135
+            "weightBps": 135,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "AVGO",
             "name": "Broadcom Inc.",
-            "weightBps": 118
+            "weightBps": 118,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "TSLA",
             "name": "Tesla Inc.",
-            "weightBps": 105
+            "weightBps": 105,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "LLY",
             "name": "Eli Lilly and Co.",
-            "weightBps": 92
+            "weightBps": 92,
+            "source": "yahoo",
+            "yahooWeightBps": null
           },
           {
             "symbol": "JPM",
             "name": "JPMorgan Chase & Co.",
-            "weightBps": 88
+            "weightBps": 88,
+            "source": "yahoo",
+            "yahooWeightBps": null
           }
         ],
         "sectorWeights": [
@@ -22713,12 +22874,14 @@
             "weightBps": 200
           }
         ],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
         "id": "7a6f0ef4-21ce-46fb-9c86-85741b2569fd",
         "scope": "watchlist",
+        "vehicleId": null,
         "analysisInstrumentId": null,
         "watchlistInstrumentId": "e163cc9c-55fb-462b-9d16-5140f3364565",
         "yahooTicker": "0P00000RQC.F",
@@ -22727,6 +22890,7 @@
         "bondBps": 0,
         "cashBps": 100,
         "otherBps": 20,
+        "assetAllocationSource": "yahoo",
         "peHundredths": 2180,
         "pbHundredths": 332,
         "peCategoryHundredths": 2050,
@@ -22758,12 +22922,14 @@
             "weightBps": 780
           }
         ],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
         "id": "e08b5237-8567-44b8-b357-afef80520efa",
         "scope": "watchlist",
+        "vehicleId": null,
         "analysisInstrumentId": null,
         "watchlistInstrumentId": "76fdb41b-9413-48c4-87de-46afcb598c3e",
         "yahooTicker": "0P0001CLDK.F",
@@ -22772,18 +22938,21 @@
         "bondBps": null,
         "cashBps": null,
         "otherBps": null,
+        "assetAllocationSource": "yahoo",
         "peHundredths": null,
         "pbHundredths": null,
         "peCategoryHundredths": null,
         "pbCategoryHundredths": null,
         "topHoldings": [],
         "sectorWeights": [],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       },
       {
         "id": "ecca2aa9-c2c9-4652-8674-8d453362f720",
         "scope": "watchlist",
+        "vehicleId": null,
         "analysisInstrumentId": null,
         "watchlistInstrumentId": "b5fa1f9e-3f05-4cbd-813c-a49e5b8ef79b",
         "yahooTicker": "IBGS.DE",
@@ -22792,12 +22961,14 @@
         "bondBps": 9920,
         "cashBps": 80,
         "otherBps": 0,
+        "assetAllocationSource": "yahoo",
         "peHundredths": null,
         "pbHundredths": null,
         "peCategoryHundredths": null,
         "pbCategoryHundredths": null,
         "topHoldings": [],
         "sectorWeights": [],
+        "sectorWeightsSource": "yahoo",
         "fetchedAt": "2026-12-30T12:00:00.000Z",
         "updatedAt": "2026-12-30T12:00:00.000Z"
       }

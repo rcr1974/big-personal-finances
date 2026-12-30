@@ -1,12 +1,12 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`23` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`24` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S75`)** | Mapa de las 24 Specs, sesiones y capturas Stitch | `L18–L52` |
+| **1. Roadmap de Specs (`S01`–`S81`)** | Mapa de las 25 Specs, sesiones y capturas Stitch | `L18–L55` |
 | **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L53–L68` |
 | **3. Glosario de las 22 Tablas SQLite** | `accounts` (`3.1`) → `retirement_scenarios` (`3.22`) | `L69–L455` |
 | **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L456–L515` |
@@ -15,9 +15,9 @@
 
 ---
 
-## 1. Roadmap de las 24 Specs y Plan de Sesiones Híbridas (`S01`–`S75`)
+## 1. Roadmap de las 25 Specs y Plan de Sesiones Híbridas (`S01`–`S81`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22` y `23` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23` y `24` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -45,6 +45,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **21** | `21-stress-test.md` | `S59` (A1), `S60` (A2), `S61` (A3), `S62` (B1), `S63` (B2), `S64` (B3) | **A1:** Migración `0008_*` (`stress_test_assumptions`, `stress_test_custom_crises`), entidades, contratos Zod, repositorios Drizzle, Backup `schemaVersion: 7` (20 tablas, retrocompatible `v1`–`v6`), Demo y `sample-data`. **A2:** Motor puro `StressTestCalculator` en `BigInt` (6 proxies EUR, 4 crisis curadas EUR, cascada 3 niveles `Dato real → Proxy → Manual`, colchón de liquidez). **A3:** 6 casos de uso, módulo DI y rutas `/api/stress-test/*` (100 % local/offline). **B1:** 10.º enlace **Test de estrés** (`/stress-test`) y pestaña «Sensibilidad a caídas» (Gráficas 15 y 16 + desglose vehículo a vehículo). **B2:** Pestaña «Replay de crisis históricas» (Gráfica 17, comparador MSCI World EUR / 60-40 EUR y tabla resumen). **B3:** `StressTestAssumptionDrawer`, `CustomCrisisDialog` (guía 4 pasos y validación estricta `10/10`), Doc-Sync y E2E Playwright. | `30-stress-test-sensitivity.png`, `31-stress-test-crisis-replay.png`, `32-stress-test-assumption-drawer-1.png`, `32-stress-test-assumption-drawer-2.png`, `33-stress-test-custom-crisis-drawer.png` |
 | **22** | `22-catalog-options.md` | `S65` (A1), `S66` (A2), `S67` (A3), `S68` (B1), `S69` (B2) | **A1:** Migración `0009_*` (`catalog_options`, 21 tablas), 9 semillas sistema (incl. `fund_portfolio` = *Cartera de fondos*), CRUD y rutas `/api/settings/catalog-options`. **A2:** Contratos abiertos `AccountType`/`VehicleType`, validación en casos de uso de escritura (manteniendo `"index"` reservado) y etiquetas dinámicas en calculadoras e informes. **A3:** Backup `schemaVersion: 8` retrocompatible `v1`–`v7`, `BackupIntegrityValidator`, Demo y Reset. **B1:** `catalog-options.api.ts`, `catalog-labels.ts` y tarjeta `Catálogos de tipos` en `/settings`. **B2:** Conexión dinámica en todas las pantallas consumidoras, Doc-Sync, `sample-data` `v8` y E2E `catalog-options.spec.ts`. | `07-settings.png` |
 | **23** | `23-retirement-plan.md` | `S70` (A1), `S71` (A2), `S72` (A3), `S73` (B1), `S74` (B2), `S75` (B3) | **A1:** Migración `0010_*` (`retirement_scenarios`, 22 tablas), entidades, contratos Zod, repositorio Drizzle, Backup `schemaVersion: 9` (retrocompatible `v1`–`v8`), Demo, Reset y `sample-data` `v9`. **A2:** Motor puro `RetirementProjectionCalculator` en euros constantes, presets derivados de cubos, fiscalidad del `19%` sobre plusvalía estimada, 3 palancas de corrección y `PensionConverter` (`14→12` pagas en `BigInt`). **A3:** `RetirementStressSimulator` (Monte Carlo determinista `Mulberry32` + Box-Muller, `1.500` iteraciones), 7 casos de uso, módulo DI y rutas `/api/retirement/*`. **B1:** 11.º enlace **Plan de jubilación** (`/retirement`), Capas 1–2, comparador A vs. B, diagnóstico, 4 KPIs y Gráfica 18. **B2:** Capa 3 (Eventos puente con 4 plantillas rápidas + Ajustes avanzados), bloque Monte Carlo (Gráfica 19), tabla anual y `RetirementHelpDrawer` con conversor `14→12`. **B3:** Vista imprimible A4 `/retirement/print` fuera de `AppShell`, Doc-Sync y E2E `retirement-plan.spec.ts`. | `34-retirement-plan-overview.png`, `35-retirement-bridge-events-and-stress.png`, `36-retirement-help-drawer.png`, `37-retirement-print-a4.png` |
+| **24** | `24-xray-manual-composition.md` | `S76` (A1), `S77` (A2), `S78` (A3), `S79` (B1), `S80` (B2), `S81` (B3) | **A1:** Migración `0011_*` en `instrument_xray_snapshots` (fuente única de verdad `scope = "vehicle"`, `vehicle_id`, `yahoo_ticker`/`fetched_at` nullable, `asset_allocation_source`, `sector_weights_source`, hasta `50` holdings con `source`/`yahooWeightBps`) y Backup `schemaVersion: 10` (retrocompatible `v1`–`v9`). **A2:** Parser puro de pegado rápido (`xray-holdings-paste.ts`, sin `parseFloat`), `XRayHoldingMatcher` (cruce unívoco por nombre normalizado), `XRayCompositionMerger` (fusión no destructiva Yahoo + Manual), `XRayCoverageEvaluator` y `XRayOverlapCalculator` ampliado a `50` posiciones. **A3:** Resolución canónica vehículo↔análisis, `PreviewYahooXRay`, `SaveManualXRayComposition`, `ListKnownXRayHoldings`, `CreateVehicle`/`UpdateVehicle` atómicos con `xrayComposition`, rutas REST, Demo y `sample-data` `v10`. **B1:** Hooks `enrichment.api.ts` y drawer reutilizable `XRayCompositionEditorDrawer` (autocompletado local, pegado rápido, atajo *100% este valor*, sectores y reparto). **B2:** `VehicleXRaySection` en `VehicleDrawer` y `VehicleXRayCompositionCard` en `/portfolio/:id`. **B3:** Radiografía y Solapamiento híbrido (`XRayOverlapCoverageStrip`, tabla `Mostrando 10 de N` / `(Manual)` / `(Editado)`), Doc-Sync y E2E `xray-manual-composition.spec.ts`. | `38-vehicle-drawer-xray.png`, `39-vehicle-detail-xray.png`, `40-xray-editor-holdings-drawer.png`, `41-xray-editor-sectors-drawer.png`, `42-xray-overlap-hybrid.png` |
 
 ---
 
@@ -313,30 +314,33 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 - **Índice único obligatorio:** `UNIQUE(user_id, bucket_key)`.
 
-### 3.17 `instrument_xray_snapshots` (Snapshots X-Ray persistidos bajo demanda — Spec 19)
+### 3.17 `instrument_xray_snapshots` (Snapshots X-Ray híbridos Yahoo + Manual — Spec 19 / Spec 24, migración `0011_*`, `schemaVersion: 10`)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
 |---|---|---|---|
 | `id` | `id` | `TEXT` | `PRIMARY KEY` |
 | `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
-| `scope` | `scope` | `TEXT` | `NOT NULL` (`MarketDataScope`) |
-| `analysis_instrument_id` | `analysisInstrumentId` | `TEXT` | `NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` |
+| `scope` | `scope` | `TEXT` | `NOT NULL` (`XRaySnapshotScope`: `vehicle \| analysis \| watchlist`) |
+| `vehicle_id` | `vehicleId` | `TEXT` | `NULL`, `FK -> vehicles(id) ON DELETE CASCADE` (fuente única de verdad por vehículo, Spec 24) |
+| `analysis_instrument_id` | `analysisInstrumentId` | `TEXT` | `NULL`, `FK -> analysis_instruments(id) ON DELETE CASCADE` (solo índices sin vehículo vinculado) |
 | `watchlist_instrument_id` | `watchlistInstrumentId` | `TEXT` | `NULL`, `FK -> watchlist_instruments(id) ON DELETE CASCADE` |
-| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NOT NULL` (`YahooTickerSchema`) |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NULL` (`YahooTickerSchema`; `NULL` permitido para snapshots 100 % manuales sin ticker) |
 | `coverage_status` | `coverageStatus` | `TEXT` | `NOT NULL` (`XRayCoverageStatus`) |
 | `stock_bps` | `stockBps` | `INTEGER` | `NULL` (`0`–`10000`) |
 | `bond_bps` | `bondBps` | `INTEGER` | `NULL` (`0`–`10000`) |
 | `cash_bps` | `cashBps` | `INTEGER` | `NULL` (`0`–`10000`) |
 | `other_bps` | `otherBps` | `INTEGER` | `NULL` (`0`–`10000`) |
+| `asset_allocation_source` | `assetAllocationSource` | `TEXT` | `NOT NULL DEFAULT 'yahoo'` (`XRayBlockSource`: `yahoo \| manual`) |
 | `pe_hundredths` | `peHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
 | `pb_hundredths` | `pbHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
 | `pe_category_hundredths` | `peCategoryHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
 | `pb_category_hundredths` | `pbCategoryHundredths` | `INTEGER` | `NULL` (`>= 0`, centésimas enteras) |
-| `top_holdings_json` | `topHoldings` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 10` posiciones en `bps`) |
+| `top_holdings_json` | `topHoldings` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 50` posiciones `{ symbol, name, weightBps, source, yahooWeightBps }`) |
 | `sector_weights_json` | `sectorWeights` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 11` sectores `XRaySector` en `bps`) |
-| `fetched_at` | `fetchedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+| `sector_weights_source` | `sectorWeightsSource` | `TEXT` | `NOT NULL DEFAULT 'yahoo'` (`XRayBlockSource`: `yahoo \| manual`) |
+| `fetched_at` | `fetchedAt` | `TEXT` | `NULL` (ISO 8601 UTC de última consulta Yahoo; `NULL` si 100 % manual) |
 | `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
 
-- **Índices únicos obligatorios:** `UNIQUE(user_id, analysis_instrument_id)` y `UNIQUE(user_id, watchlist_instrument_id)` (invariante XOR por `scope`).
+- **Índices únicos obligatorios:** `UNIQUE(user_id, vehicle_id)`, `UNIQUE(user_id, analysis_instrument_id)` y `UNIQUE(user_id, watchlist_instrument_id)` (invariante XOR estricta de 3 scopes). En `0011_*`, los snapshots `scope = 'analysis'` cuyo instrumento tiene `linked_vehicle_id` se promueven automáticamente a `scope = 'vehicle'`.
 
 ### 3.18 `instrument_dividend_snapshots` (Snapshots de dividendos y splits bajo demanda — Spec 19)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -467,6 +471,10 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `MarketRegime` | `growth`, `crisis`, `recovery` | Crecimiento, Crisis, Recuperación |
 | `YahooSearchQuoteType` | `EQUITY`, `ETF`, `MUTUALFUND`, `INDEX` | Acción, ETF, Fondo, Índice |
 | `XRayCoverageStatus` | `full`, `partial`, `unavailable` | Cobertura completa, Cobertura parcial, Sin desglose |
+| `XRaySnapshotScope` | `vehicle`, `analysis`, `watchlist` | Vehículo de cartera (canónico), Índice en Análisis, Watchlist |
+| `XRayHoldingSource` | `yahoo`, `manual`, `manual_override` | Yahoo, Manual, Editado |
+| `XRayBlockSource` | `yahoo`, `manual` | Yahoo, Manual |
+| `XRayCompositionOrigin` | `empty`, `yahoo`, `manual`, `hybrid` | Sin datos, Yahoo, Manual, Híbrido |
 | `XRaySector` | `technology`, `financial_services`, `healthcare`, `industrials`, `consumer_cyclical`, `communication_services`, `consumer_defensive`, `energy`, `basic_materials`, `utilities`, `realestate` | Tecnología, Servicios financieros, Salud, Industria, Consumo cíclico, Servicios de comunicación, Consumo defensivo, Energía, Materiales básicos, Suministros públicos, Inmobiliario |
 | `XRayOverlapMode` | `portfolio_weighted`, `equal` | Ponderado por Cartera, Comparativa equitativa |
 | `XRayPairOverlapLevel` | `high`, `medium`, `low` | Solapamiento alto, Solapamiento medio, Solapamiento bajo |
@@ -521,8 +529,8 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **02** | `POST /api/accounts/:id/unarchive` | `UnarchiveAccount` | — |
 | **02** | `DELETE /api/accounts/:id` | `DeleteAccount` | Bloqueado si `hasHistory` (`409`). |
 | **03** | `GET /api/vehicles` | `ListVehicles` | `?search=&type=&institution=&includeArchived=` |
-| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`. |
-| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | — |
+| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`; desde Spec 24 acepta `xrayComposition` opcional y lo persiste atómicamente en `UnitOfWork` (100 % offline). |
+| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | Desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline). |
 | **03** | `POST /api/vehicles/:id/archive` | `ArchiveVehicle` | Valida valor `0,00 €` (`409`). |
 | **03** | `POST /api/vehicles/:id/unarchive` | `UnarchiveVehicle` | — |
 | **03** | `DELETE /api/vehicles/:id` | `DeleteVehicle` | Bloqueado si `hasHistory` (`409`). |
@@ -549,9 +557,9 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 9` (22 tablas incluyendo `retirement_scenarios`) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de catálogos y escenarios de jubilación sin escribir en BD (acepta `schemaVersion: 1`–`9`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v8` y `v9`). |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 10` (22 tablas incluyendo snapshots X-Ray híbridos `scope = "vehicle"`) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de catálogos, jubilación y XOR X-Ray sin escribir en BD (acepta `schemaVersion: 1`–`10`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v9` promoviendo snapshots `analysis` vinculados a `vehicle`, y `v10`). |
 | **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + `catalog_options` + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + Test de Estrés + 2 escenarios demo de Jubilación (`UnitOfWork`). |
 | **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 22 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
 | **22** | `GET /api/settings/catalog-options` | `ListCatalogOptions` | Devuelve `accountTypes` y `vehicleTypes` ordenados con `usageCount` calculado en vivo (garantizando la siembra idempotente de las 9 opciones base del sistema). |
@@ -599,13 +607,13 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **18** | `GET /api/watchlist/analytics` | `GetWatchlistQuantitativeAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=&type=&tag=&portfolioFilter=` (100 % local/offline; comparativa cuantitativa en `/watchlist`). |
 | **18** | `GET /api/watchlist/:id/analytics` | `GetWatchlistDetailAnalytics` | `?fromYear=&toYear=&benchmarkId=&riskFreeRateBps=` (100 % local/offline; detalle cuantitativo individual de `/watchlist/:id`, priorizando `benchmarkInstrumentId`). |
 | **19** | `POST /api/market-data/yahoo/profile/preview` | `PreviewWatchlistYahooProfile` | Consulta bajo demanda `quoteSummary` sin escribir en BD; devuelve diff campo a campo (`6` campos) premarcando solo vacíos y protegiendo valores manuales (`conflict`). |
-| **19** | `POST /api/market-data/yahoo/xray/refresh` | `RefreshInstrumentXRay` | Consulta bajo demanda `quoteSummary` y realiza upsert atómico (`UnitOfWork`) en `instrument_xray_snapshots` (degradación elegante `unavailable` en UCITS sin desglose). |
-| **19** | `POST /api/market-data/yahoo/xray/refresh-batch` | `RefreshInstrumentXRayBatch` | Refresco en lote (`1..25` ítems) deduplicando peticiones por `yahooTicker`, aislando errores por ticker y persistiendo snapshots en `UnitOfWork`. |
+| **19** | `POST /api/market-data/yahoo/xray/refresh` | `RefreshInstrumentXRay` | Consulta bajo demanda `quoteSummary` y aplica `XRayCompositionMerger` (Spec 24: `scope: vehicle \| analysis \| watchlist`, `resetManual?: boolean` con fusión no destructiva por defecto) en `UnitOfWork`. |
+| **19** | `POST /api/market-data/yahoo/xray/refresh-batch` | `RefreshInstrumentXRayBatch` | Refresco en lote (`1..25` ítems) deduplicando peticiones por `yahooTicker`, resolviendo target canónico por vehículo y aplicando fusión no destructiva en `UnitOfWork`. |
 | **19** | `POST /api/market-data/yahoo/dividends/refresh` | `RefreshInstrumentDividends` | Consulta bajo demanda `chart(..., { events: "div|split" })` y realiza upsert atómico (`UnitOfWork`) en `instrument_dividend_snapshots`. |
-| **19** | `GET /api/instruments/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/analysis/:id` (Gráfica 13). |
-| **19** | `GET /api/watchlist/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/watchlist/:id` (Gráfica 13). |
-| **19** | `GET /api/instruments/xray-overlap` | `GetXRayOverlap` | `?mode=portfolio_weighted\|equal&instrumentIds=` (100 % local/offline; solapamiento ponderado por valor en Cartera o equitativo, cobertura `%`, empresas repetidas, sectores y pares). |
-| **19** | `GET /api/watchlist/xray-overlap` | `GetXRayOverlap` | `?instrumentIds=` (100 % local/offline; solapamiento equitativo en Watchlist). |
+| **19** | `GET /api/instruments/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/analysis/:id` (Gráfica 13; Spec 24: resuelve primero el snapshot canónico `scope = "vehicle"` si está enlazado a un vehículo de cartera). |
+| **19** | `GET /api/watchlist/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot X-Ray individual en `/watchlist/:id` (Gráfica 13; hasta `50` posiciones híbridas/manuales con `compositionOrigin` y `hasWeightOverflow`). |
+| **19** | `GET /api/instruments/xray-overlap` | `GetXRayOverlap` | `?mode=portfolio_weighted\|equal&instrumentIds=` (100 % local/offline; resuelve snapshots canónicos `scope = "vehicle"`, cruza hasta `50` posiciones con `XRayHoldingMatcher` y expone `totalHoldingsCount`, `compositionOrigin`, `vehicleId` y `hasWeightOverflow`). |
+| **19** | `GET /api/watchlist/xray-overlap` | `GetXRayOverlap` | `?instrumentIds=` (100 % local/offline; solapamiento equitativo en Watchlist cruzando hasta `50` posiciones con `XRayHoldingMatcher` y metadatos `totalHoldingsCount`/`compositionOrigin`). |
 | **19** | `GET /api/instruments/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; agregación anual en `BigInt`, `YoY`, CAGR 5A años completos, pagos ex-dividendo y splits en `/analysis/:id` (Gráfica 14). |
 | **19** | `GET /api/watchlist/:id/dividends` | `GetInstrumentDividends` | 100 % local/offline; historial analítico de dividendos y splits en `/watchlist/:id` (Gráfica 14). |
 | **19** | `POST /api/monthly-close/suggest-valuations` | `SuggestMonthlyCloseValuations` | **Solo lectura** (cero escrituras en BD); consulta precio real `close` (`priceMode: "raw"`) del último día hábil en `EUR`, multiplica `infoUnits × close` en `BigInt` y devuelve elegibles + excluidos con motivo explícito. |
@@ -625,6 +633,12 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **23** | `POST /api/retirement/scenarios` | `CreateRetirementScenario` | HTTP `201`; persiste escenario validado (`400` si supera `20` escenarios o invariantes inválidos). |
 | **23** | `PATCH /api/retirement/scenarios/:id` | `UpdateRetirementScenario` | Actualiza escenario propio del `userId` (`404` si inexistente o ajeno). |
 | **23** | `DELETE /api/retirement/scenarios/:id` | `DeleteRetirementScenario` | HTTP `204`; elimina escenario propio del `userId` (`404` si inexistente o ajeno). |
+| **24** | `POST /api/market-data/yahoo/xray/preview` | `PreviewYahooXRay` | **Solo lectura** (cero escrituras en BD); body `{ yahooTicker }` validado anti-SSRF; devuelve desglose Yahoo normalizado para precarga en `VehicleDrawer` o editor. |
+| **24** | `GET /api/vehicles/:id/xray` | `GetInstrumentXRay` | 100 % local/offline; devuelve snapshot canónico `scope = "vehicle"`, `compositionOrigin`, `totalHoldingsWeightBps` y `hasWeightOverflow` (`404` si inexistente o ajeno). |
+| **24** | `PUT /api/vehicles/:id/xray` | `SaveManualXRayComposition` | Persistencia atómica (`UnitOfWork`) de posiciones (`<= 50`, `Σ <= 100%`), reparto de activos (`Σ <= 100%`) y sectores (`Σ <= 100%`) para un vehículo (con o sin ticker Yahoo). |
+| **24** | `PUT /api/instruments/:id/xray` | `SaveManualXRayComposition` | Persistencia atómica; resuelve al snapshot canónico del vehículo si `linkedVehicleId !== null`, o al snapshot `analysis` si es índice. |
+| **24** | `PUT /api/watchlist/:id/xray` | `SaveManualXRayComposition` | Persistencia manual/híbrida atómica en Watchlist (`<= 50` posiciones, sectores y reparto opcionales). |
+| **24** | `GET /api/instruments/xray-known-holdings` | `ListKnownXRayHoldings` | 100 % local/offline; catálogo deduplicado `{ symbol, name, instrumentsCount }` de todos los snapshots del `userId` para autocompletado del editor. |
 
 ---
 

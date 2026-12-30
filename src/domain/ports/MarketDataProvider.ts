@@ -4,7 +4,7 @@ import type {
 } from "@/shared/contracts/dividends.contract";
 import type { YahooSearchQuoteType } from "@/shared/contracts/enums.contract";
 import type {
-  XRayHolding,
+  XRayHoldingInput,
   XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
 
@@ -79,7 +79,7 @@ export interface MarketInstrumentXRayData {
   readonly pbHundredths: number | null;
   readonly peCategoryHundredths: number | null;
   readonly pbCategoryHundredths: number | null;
-  readonly topHoldings: readonly XRayHolding[];
+  readonly topHoldings: readonly XRayHoldingInput[];
   readonly sectorWeights: readonly XRaySectorWeight[];
 }
 

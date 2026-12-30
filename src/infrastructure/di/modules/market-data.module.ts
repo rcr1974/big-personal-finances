@@ -1,4 +1,5 @@
 import {
+  PreviewYahooXRayUseCase,
   RefreshInstrumentDividendsUseCase,
   RefreshInstrumentXRayBatchUseCase,
   RefreshInstrumentXRayUseCase,
@@ -24,6 +25,7 @@ import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persis
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
+import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleWatchlistAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistAnnualReturnRepository";
 import { DrizzleWatchlistInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistInstrumentRepository";
 import { DrizzleWatchlistMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleWatchlistMonthlyReturnRepository";
@@ -37,6 +39,7 @@ export interface MarketDataUseCases {
   readonly applyYahooMonthlyBatch: ApplyYahooMonthlyBatchUseCase;
   readonly searchYahooSymbols: SearchYahooSymbolsUseCase;
   readonly previewWatchlistYahooProfile: PreviewWatchlistYahooProfileUseCase;
+  readonly previewYahooXRay: PreviewYahooXRayUseCase;
   readonly refreshInstrumentXRay: RefreshInstrumentXRayUseCase;
   readonly refreshInstrumentXRayBatch: RefreshInstrumentXRayBatchUseCase;
   readonly refreshInstrumentDividends: RefreshInstrumentDividendsUseCase;
@@ -48,6 +51,7 @@ export interface MarketDataModuleDeps {
   readonly marketDataProvider: MarketDataProvider;
   readonly repos: Pick<
     AppRepositories,
+    | "vehicles"
     | "analysisInstruments"
     | "instrumentAnnualReturns"
     | "instrumentMonthlyReturns"
@@ -71,6 +75,7 @@ export function createMarketDataModule(
       RefreshInstrumentXRayBatchRepositories &
       RefreshInstrumentDividendsRepositories
   >(db, (tx) => ({
+    vehicles: new DrizzleVehicleRepository(tx),
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
@@ -116,8 +121,13 @@ export function createMarketDataModule(
       watchlistInstruments: repos.watchlistInstruments,
       marketDataProvider,
     }),
+    previewYahooXRay: new PreviewYahooXRayUseCase({
+      marketDataProvider,
+      clock,
+    }),
     refreshInstrumentXRay: new RefreshInstrumentXRayUseCase({
       unitOfWork: marketDataUnitOfWork,
+      vehicles: repos.vehicles,
       analysisInstruments: repos.analysisInstruments,
       watchlistInstruments: repos.watchlistInstruments,
       marketDataProvider,

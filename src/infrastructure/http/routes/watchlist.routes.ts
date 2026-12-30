@@ -42,6 +42,7 @@ import {
 } from "@/shared/contracts/quantitative-analytics.contract";
 import {
   GetInstrumentXRayResponseSchema,
+  SaveManualXRayCompositionInputSchema,
   XRayOverlapResponseSchema,
 } from "@/shared/contracts/xray.contract";
 
@@ -235,6 +236,19 @@ function registerWatchlistItemRoutes(
       userId,
       "watchlist",
       instrumentId,
+    );
+    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+  });
+
+  router.put("/:id/xray", async (c) => {
+    const userId = c.get("userId");
+    const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
+    const input = await parseJsonBody(c, SaveManualXRayCompositionInputSchema);
+    const result = await useCases.saveXRay.execute(
+      userId,
+      "watchlist",
+      instrumentId,
+      input,
     );
     return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
   });

@@ -7,7 +7,7 @@ import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
-import { BackupFileV9Schema } from "@/shared/contracts/backup.contract";
+import { BackupFileV10Schema } from "@/shared/contracts/backup.contract";
 
 const FIXED_ISO = "2026-04-19T10:00:00.000Z";
 const USER_A = "user-retirement-a";
@@ -230,10 +230,10 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
     expect(demoScenarios[0]?.isDefault).toBe(true);
     expect(demoScenarios[1]?.name).toBe("Retiro 58 sin convenio");
 
-    const exportedV9 = BackupFileV9Schema.parse(
+    const exportedV9 = BackupFileV10Schema.parse(
       await container.useCases.backup.exportJson.execute(USER_A),
     );
-    expect(exportedV9.schemaVersion).toBe(9);
+    expect(exportedV9.schemaVersion).toBe(10);
     expect(exportedV9.data.retirementScenarios).toHaveLength(2);
 
     await container.useCases.settings.resetAppData.execute(USER_A);
@@ -246,7 +246,7 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
       exportedV9,
     );
     expect(previewV9.isValid).toBe(true);
-    expect(previewV9.schemaVersion).toBe(9);
+    expect(previewV9.schemaVersion).toBe(10);
     expect(previewV9.incomingCounts?.retirementScenarios).toBe(2);
     expect(previewV9.currentCounts.retirementScenarios).toBe(0);
 
@@ -259,12 +259,20 @@ describe("DrizzleRetirementScenarioRepository & Backup v9 integration (SQLite :m
       await container.repositories.retirementScenarios.countByUser(USER_A),
     ).toBe(2);
 
-    // Retrocompatibilidad v8 -> v9: un backup v8 sin retirementScenarios importa 0 escenarios
-    const { retirementScenarios: _omitted, ...v8Data } = exportedV9.data;
+    // Retrocompatibilidad v8 -> v10: un backup v8 sin retirementScenarios ni snapshots scope="vehicle" importa 0 escenarios
+    const { retirementScenarios: _omitted, ...v8Base } = exportedV9.data;
     const legacyV8Payload = {
       ...exportedV9,
       schemaVersion: 8 as const,
-      data: v8Data,
+      data: {
+        ...v8Base,
+        instrumentXraySnapshots: v8Base.instrumentXraySnapshots.filter(
+          (snap) =>
+            snap.scope !== "vehicle" &&
+            snap.yahooTicker !== null &&
+            snap.fetchedAt !== null,
+        ),
+      },
     };
 
     const previewV8 = await container.useCases.backup.previewImport.execute(

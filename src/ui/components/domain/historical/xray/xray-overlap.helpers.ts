@@ -1,4 +1,7 @@
-import type { XRayPairOverlapLevel } from "@/shared/contracts/enums.contract";
+import type {
+  XRayHoldingSource,
+  XRayPairOverlapLevel,
+} from "@/shared/contracts/enums.contract";
 import type {
   XRayOverlapExclusionReason,
   XRayOverlapHoldingBreakdownSchema,
@@ -101,6 +104,31 @@ export function buildCoverageBannerMessage(
   return `${prefix}${excludedPart}${lowerBoundNotice}`;
 }
 
+export function buildCoverageStripHeader(
+  data: XRayOverlapResponseDto,
+): string {
+  const coverageText = formatBpsToPercent(data.coverageBps);
+  const coveredCount = data.coveredInstruments.length;
+  const totalCount = coveredCount + data.excludedInstruments.length;
+  const entityPlural =
+    data.mode === "portfolio_weighted" ? "vehículos" : "instrumentos";
+  const manualOrHybridCount = data.coveredInstruments.filter(
+    (item) =>
+      item.compositionOrigin === "manual" ||
+      item.compositionOrigin === "hybrid",
+  ).length;
+  const manualSuffix =
+    manualOrHybridCount > 0
+      ? ` · ${manualOrHybridCount} con composición manual/híbrida`
+      : "";
+  const modeLabel =
+    data.mode === "portfolio_weighted"
+      ? "de tu cartera"
+      : "en comparativa equitativa";
+
+  return `Cobertura X-Ray: ${coverageText} ${modeLabel} (${coveredCount} de ${totalCount} ${entityPlural} cubiertos${manualSuffix}). Las posiciones manuales se respetan al actualizar desde Yahoo.`;
+}
+
 export function buildAggregatedSectorRows(
   aggregatedSectors: readonly XRaySectorWeight[],
 ): readonly AggregatedSectorRow[] {
@@ -141,7 +169,7 @@ export function buildAggregatedSectorRows(
   ];
 }
 
-function resolveShortVehicleLabel(item: HoldingBreakdownItem): string {
+export function resolveShortVehicleLabel(item: HoldingBreakdownItem): string {
   if (item.yahooTicker !== null && item.yahooTicker.trim().length > 0) {
     const trimmed = item.yahooTicker.trim().toUpperCase();
     const dotIndex = trimmed.indexOf(".");
@@ -150,14 +178,25 @@ function resolveShortVehicleLabel(item: HoldingBreakdownItem): string {
   return item.instrumentName;
 }
 
+export function getHoldingSourceTag(source: XRayHoldingSource): string | null {
+  if (source === "manual") {
+    return "(Manual)";
+  }
+  if (source === "manual_override") {
+    return "(Editado)";
+  }
+  return null;
+}
+
 export function formatHoldingBreakdown(
   breakdown: readonly HoldingBreakdownItem[],
 ): string {
   return breakdown
-    .map(
-      (item) =>
-        `${resolveShortVehicleLabel(item)} ${formatBpsToPercent(item.instrumentWeightBps)}`,
-    )
+    .map((item) => {
+      const sourceTag = getHoldingSourceTag(item.source);
+      const base = `${resolveShortVehicleLabel(item)} ${formatBpsToPercent(item.instrumentWeightBps)}`;
+      return sourceTag !== null ? `${base} ${sourceTag}` : base;
+    })
     .join(" · ");
 }
 

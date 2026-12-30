@@ -1,16 +1,26 @@
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
-import { createInstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+import {
+  createInstrumentXRaySnapshot,
+  type InstrumentXRaySnapshot,
+} from "@/domain/entities/InstrumentXRaySnapshot";
+import { updateVehicle } from "@/domain/entities/Vehicle";
 import { updateWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { MarketInstrumentSummary } from "@/domain/ports/MarketDataProvider";
 import type {
   AnalysisInstrumentRepository,
+  VehicleRepository,
   WatchlistInstrumentRepository,
 } from "@/domain/ports/repositories";
-import { XRayCoverageEvaluator } from "@/domain/services/enrichment/XRayCoverageEvaluator";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import { XRayCompositionMerger } from "@/domain/services/enrichment/XRayCompositionMerger";
+import type {
+  MarketDataScope,
+  XRaySnapshotScope,
+} from "@/shared/contracts/enums.contract";
+import type { CanonicalXRayTarget } from "./xray-canonical-target.helpers";
 
 export interface TargetInstrumentRepos {
+  readonly vehicles?: Pick<VehicleRepository, "findById" | "update"> | undefined;
   readonly analysisInstruments: Pick<
     AnalysisInstrumentRepository,
     "findById" | "update"
@@ -48,7 +58,7 @@ export async function assertTargetInstrumentExists(params: {
 
 export async function loadAndMaybeSaveTargetTicker(params: {
   readonly repos: TargetInstrumentRepos;
-  readonly scope: MarketDataScope;
+  readonly scope: XRaySnapshotScope;
   readonly userId: string;
   readonly instrumentId: string;
   readonly yahooTicker: string;
@@ -67,6 +77,34 @@ export async function loadAndMaybeSaveTargetTicker(params: {
     saveYahooTicker,
     nowIso,
   } = params;
+
+  if (scope === "vehicle") {
+    const vehicle =
+      repos.vehicles !== undefined
+        ? await repos.vehicles.findById(userId, instrumentId)
+        : null;
+    if (vehicle === null) {
+      throw new NotFoundError("Vehículo no encontrado.", {
+        scope,
+        vehicleId: instrumentId,
+      });
+    }
+    if (
+      saveYahooTicker &&
+      vehicle.yahooTicker !== yahooTicker &&
+      repos.vehicles !== undefined
+    ) {
+      await repos.vehicles.update(
+        userId,
+        updateVehicle(vehicle, { yahooTicker }, nowIso),
+      );
+      return { instrumentName: vehicle.name, effectiveTicker: yahooTicker };
+    }
+    return {
+      instrumentName: vehicle.name,
+      effectiveTicker: vehicle.yahooTicker,
+    };
+  }
 
   if (scope === "analysis") {
     const instrument = await repos.analysisInstruments.findById(
@@ -115,36 +153,57 @@ export async function loadAndMaybeSaveTargetTicker(params: {
   };
 }
 
-export function buildXRaySnapshotFromSummary(params: {
-  readonly id: string;
+export function buildMergedXRaySnapshotFromSummary(params: {
+  readonly existing: InstrumentXRaySnapshot | null;
   readonly userId: string;
-  readonly scope: MarketDataScope;
-  readonly instrumentId: string;
+  readonly target: CanonicalXRayTarget;
   readonly yahooTicker: string;
   readonly summary: MarketInstrumentSummary;
+  readonly resetManual: boolean;
   readonly nowIso: string;
-}) {
-  const { id, userId, scope, instrumentId, yahooTicker, summary, nowIso } =
+}): InstrumentXRaySnapshot {
+  const { existing, userId, target, yahooTicker, summary, resetManual, nowIso } =
     params;
-  const coverageStatus = XRayCoverageEvaluator.evaluate(summary.xray);
+
+  const merged = XRayCompositionMerger.merge({
+    existing,
+    incomingYahoo: {
+      yahooTicker,
+      stockBps: summary.xray.stockBps,
+      bondBps: summary.xray.bondBps,
+      cashBps: summary.xray.cashBps,
+      otherBps: summary.xray.otherBps,
+      peHundredths: summary.xray.peHundredths,
+      pbHundredths: summary.xray.pbHundredths,
+      peCategoryHundredths: summary.xray.peCategoryHundredths,
+      pbCategoryHundredths: summary.xray.pbCategoryHundredths,
+      topHoldings: summary.xray.topHoldings,
+      sectorWeights: summary.xray.sectorWeights,
+    },
+    resetManual,
+  });
+
   return createInstrumentXRaySnapshot({
-    id,
+    id: existing?.id ?? crypto.randomUUID(),
     userId,
-    scope,
-    analysisInstrumentId: scope === "analysis" ? instrumentId : null,
-    watchlistInstrumentId: scope === "watchlist" ? instrumentId : null,
-    yahooTicker,
-    coverageStatus,
-    stockBps: summary.xray.stockBps,
-    bondBps: summary.xray.bondBps,
-    cashBps: summary.xray.cashBps,
-    otherBps: summary.xray.otherBps,
-    peHundredths: summary.xray.peHundredths,
-    pbHundredths: summary.xray.pbHundredths,
-    peCategoryHundredths: summary.xray.peCategoryHundredths,
-    pbCategoryHundredths: summary.xray.pbCategoryHundredths,
-    topHoldings: summary.xray.topHoldings,
-    sectorWeights: summary.xray.sectorWeights,
+    scope: target.canonicalScope,
+    vehicleId: target.vehicleId,
+    analysisInstrumentId: target.analysisInstrumentId,
+    watchlistInstrumentId: target.watchlistInstrumentId,
+    yahooTicker: merged.yahooTicker,
+    coverageStatus: merged.coverageStatus,
+    stockBps: merged.stockBps,
+    bondBps: merged.bondBps,
+    cashBps: merged.cashBps,
+    otherBps: merged.otherBps,
+    assetAllocationSource: merged.assetAllocationSource,
+    peHundredths: merged.peHundredths,
+    pbHundredths: merged.pbHundredths,
+    peCategoryHundredths: merged.peCategoryHundredths,
+    pbCategoryHundredths: merged.pbCategoryHundredths,
+    topHoldings: merged.topHoldings,
+    sectorWeights: merged.sectorWeights,
+    sectorWeightsSource: merged.sectorWeightsSource,
     fetchedAt: nowIso,
     updatedAt: nowIso,
   });

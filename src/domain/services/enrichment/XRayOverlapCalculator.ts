@@ -1,4 +1,8 @@
-import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+import {
+  computeXRayCompositionOrigin,
+  computeXRayHoldingsTotalWeightBps,
+  type InstrumentXRaySnapshot,
+} from "@/domain/entities/InstrumentXRaySnapshot";
 import type {
   MarketDataScope,
   XRayOverlapMode,
@@ -7,6 +11,7 @@ import type {
   XRayOverlapExclusionReason,
   XRayOverlapResponseDto,
 } from "@/shared/contracts/xray.contract";
+import { XRayCoverageEvaluator } from "./XRayCoverageEvaluator";
 import {
   aggregateOverlapHoldings,
   aggregateOverlapSectors,
@@ -17,6 +22,8 @@ import {
   computeRatioBps,
   distributeWeightsBpsExact,
 } from "./xray-overlap-helpers";
+
+const MAX_WEIGHT_BPS = 10_000;
 
 export interface XRayOverlapCandidateInstrument {
   readonly id: string;
@@ -41,6 +48,7 @@ interface CoveredInstrumentEntry extends CoveredInstrumentSummary {
 
 interface ExcludedInstrumentEntry {
   readonly instrumentId: string;
+  readonly vehicleId: string | null;
   readonly instrumentName: string;
   readonly yahooTicker: string | null;
   readonly reason: XRayOverlapExclusionReason;
@@ -58,10 +66,6 @@ function selectCandidateInstruments(
   return instruments.filter((item) => !item.isBenchmark);
 }
 
-function hasUsableXRayData(snapshot: InstrumentXRaySnapshot): boolean {
-  return snapshot.topHoldings.length > 0 || snapshot.sectorWeights.length > 0;
-}
-
 function evaluatePortfolioValue(
   instrument: XRayOverlapCandidateInstrument,
   portfolioValuesByVehicleId: ReadonlyMap<string, number>,
@@ -73,6 +77,7 @@ function evaluatePortfolioValue(
       ok: false,
       excluded: {
         instrumentId: instrument.id,
+        vehicleId: null,
         instrumentName: instrument.name,
         yahooTicker: instrument.yahooTicker,
         reason: "not_linked_vehicle",
@@ -86,6 +91,7 @@ function evaluatePortfolioValue(
       ok: false,
       excluded: {
         instrumentId: instrument.id,
+        vehicleId: instrument.linkedVehicleId,
         instrumentName: instrument.name,
         yahooTicker: instrument.yahooTicker,
         reason: "zero_portfolio_value",
@@ -145,12 +151,16 @@ function evaluateCandidateEntry(params: {
   }
 
   const snapshot = snapshotsByInstrumentId.get(instrument.id);
-  if (snapshot === undefined || !hasUsableXRayData(snapshot)) {
+  if (
+    snapshot === undefined ||
+    !XRayCoverageEvaluator.hasUsableOverlapData(snapshot)
+  ) {
     return {
       kind: "excluded",
       portfolioValueCents,
       entry: {
         instrumentId: instrument.id,
+        vehicleId: instrument.linkedVehicleId,
         instrumentName: instrument.name,
         yahooTicker: instrument.yahooTicker,
         reason: snapshot === undefined ? "no_snapshot" : "no_xray_data",
@@ -226,6 +236,7 @@ function classifyCandidates(params: {
   const covered: CoveredInstrumentEntry[] = pendingCovered
     .map((item) => ({
       instrumentId: item.instrument.id,
+      vehicleId: item.snapshot.vehicleId ?? item.instrument.linkedVehicleId,
       instrumentName: item.instrument.name,
       yahooTicker: item.instrument.yahooTicker,
       snapshot: item.snapshot,
@@ -276,6 +287,7 @@ export class XRayOverlapCalculator {
 
     const {
       holdings,
+      totalHoldingsCount,
       overlappingCompaniesCount,
       top5CombinedWeightBps,
       holdingsMapsByInstrumentId,
@@ -295,16 +307,24 @@ export class XRayOverlapCalculator {
       coveredPortfolioValueCents,
       coveredInstruments: covered.map((entry) => ({
         instrumentId: entry.instrumentId,
+        vehicleId: entry.vehicleId,
         instrumentName: entry.instrumentName,
         yahooTicker: entry.yahooTicker,
         coverageStatus: entry.snapshot.coverageStatus,
+        compositionOrigin: computeXRayCompositionOrigin(entry.snapshot),
+        holdingsCount: entry.snapshot.topHoldings.length,
+        hasWeightOverflow:
+          computeXRayHoldingsTotalWeightBps(entry.snapshot.topHoldings) >
+          MAX_WEIGHT_BPS,
         weightBps: entry.weightBps,
         portfolioValueCents: entry.portfolioValueCents,
         fetchedAt: entry.snapshot.fetchedAt,
+        updatedAt: entry.snapshot.updatedAt,
       })),
       excludedInstruments: excluded,
       overlappingCompaniesCount,
       top5CombinedWeightBps,
+      totalHoldingsCount,
       holdings,
       aggregatedSectors,
       pairOverlaps,

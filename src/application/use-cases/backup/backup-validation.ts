@@ -27,7 +27,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function formatZodIssue(issue: ZodIssue): string {
   const path = issue.path.join(".");
   if (path === "schemaVersion") {
-    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8 o 9).";
+    return "schemaVersion: Versión de esquema no soportada (solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9 o 10).";
   }
   return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
 }

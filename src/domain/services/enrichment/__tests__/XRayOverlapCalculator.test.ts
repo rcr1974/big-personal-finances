@@ -20,11 +20,17 @@ const VEH_D = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 function makeSnapshot(params: {
   id: string;
-  scope: "analysis" | "watchlist";
+  scope: "vehicle" | "analysis" | "watchlist";
   instrumentId: string;
-  yahooTicker: string;
+  yahooTicker: string | null;
   coverageStatus: "full" | "partial" | "unavailable";
-  topHoldings: { symbol: string | null; name: string; weightBps: number }[];
+  topHoldings: {
+    symbol: string | null;
+    name: string;
+    weightBps: number;
+    source?: "yahoo" | "manual" | "manual_override";
+    yahooWeightBps?: number | null;
+  }[];
   sectorWeights: {
     sector:
       | "technology"
@@ -34,11 +40,15 @@ function makeSnapshot(params: {
       | "consumer_cyclical";
     weightBps: number;
   }[];
+  assetAllocationSource?: "yahoo" | "manual";
+  sectorWeightsSource?: "yahoo" | "manual";
+  fetchedAt?: string | null;
 }) {
   return createInstrumentXRaySnapshot({
     id: params.id,
     userId: "local-user",
     scope: params.scope,
+    vehicleId: params.scope === "vehicle" ? params.instrumentId : null,
     analysisInstrumentId:
       params.scope === "analysis" ? params.instrumentId : null,
     watchlistInstrumentId:
@@ -46,9 +56,11 @@ function makeSnapshot(params: {
     yahooTicker: params.yahooTicker,
     coverageStatus: params.coverageStatus,
     stockBps: params.coverageStatus === "unavailable" ? null : 9900,
+    assetAllocationSource: params.assetAllocationSource,
     topHoldings: params.topHoldings,
     sectorWeights: params.sectorWeights,
-    fetchedAt: NOW,
+    sectorWeightsSource: params.sectorWeightsSource,
+    fetchedAt: params.fetchedAt !== undefined ? params.fetchedAt : NOW,
     updatedAt: NOW,
   });
 }
@@ -354,6 +366,7 @@ describe("XRayOverlapCalculator", () => {
     expect(result.excludedInstruments).toEqual([
       {
         instrumentId: ID_D,
+        vehicleId: null,
         instrumentName: "Fondo 4 Sin Snapshot",
         yahooTicker: "D.DE",
         reason: "no_snapshot",
@@ -380,5 +393,130 @@ describe("XRayOverlapCalculator", () => {
       minOverlapBps: 200,
       level: "low",
     });
+  });
+
+  it("Escenario 8: cruza posición manual sin ticker por nombre unívoco, evita falsos positivos y propaga source en breakdown", () => {
+    const instruments: XRayOverlapCandidateInstrument[] = [
+      { id: ID_B, name: "Fondo Manual UCITS", yahooTicker: null, isBenchmark: false, linkedVehicleId: VEH_B },
+      { id: ID_A, name: "ETF Híbrido", yahooTicker: "VWCE.DE", isBenchmark: false, linkedVehicleId: VEH_A },
+      { id: ID_C, name: "Fondo Sin Cobertura", yahooTicker: null, isBenchmark: false, linkedVehicleId: VEH_C },
+    ];
+
+    const snapManual = makeSnapshot({
+      id: "30000000-0000-4000-8000-000000000001",
+      scope: "vehicle",
+      instrumentId: VEH_B,
+      yahooTicker: null,
+      coverageStatus: "partial",
+      assetAllocationSource: "manual",
+      sectorWeightsSource: "manual",
+      fetchedAt: null,
+      topHoldings: [
+        { symbol: null, name: "Apple", weightBps: 6000, source: "manual" },
+        { symbol: null, name: "Alphabet Inc.", weightBps: 4700, source: "manual" },
+      ],
+      sectorWeights: [],
+    });
+
+    const snapHybrid = makeSnapshot({
+      id: "30000000-0000-4000-8000-000000000002",
+      scope: "vehicle",
+      instrumentId: VEH_A,
+      yahooTicker: "VWCE.DE",
+      coverageStatus: "full",
+      topHoldings: [
+        { symbol: "AAPL", name: "Apple Inc.", weightBps: 412, source: "yahoo" },
+        { symbol: "MSFT", name: "Microsoft Corp.", weightBps: 390, source: "manual_override", yahooWeightBps: 378 },
+        { symbol: "GOOG", name: "Alphabet Inc. Class C", weightBps: 200, source: "yahoo" },
+        { symbol: "GOOGL", name: "Alphabet Inc. Class A", weightBps: 210, source: "yahoo" },
+      ],
+      sectorWeights: [{ sector: "technology", weightBps: 2500 }],
+    });
+
+    const result = XRayOverlapCalculator.calculate({
+      scope: "analysis",
+      mode: "equal",
+      instruments,
+      snapshotsByInstrumentId: new Map([
+        [ID_B, snapManual],
+        [ID_A, snapHybrid],
+      ]),
+    });
+
+    // Apple sin ticker se cruza con AAPL mostrando "Apple Inc. (AAPL)" y source por instrumento
+    const apple = result.holdings.find((h) => h.canonicalKey === "AAPL");
+    expect(apple).toMatchObject({
+      canonicalKey: "AAPL",
+      symbol: "AAPL",
+      name: "Apple Inc.",
+      instrumentsCount: 2,
+    });
+    expect(apple?.breakdown).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ instrumentId: ID_A, source: "yahoo" }),
+        expect.objectContaining({ instrumentId: ID_B, source: "manual" }),
+      ]),
+    );
+
+    const msft = result.holdings.find((h) => h.canonicalKey === "MSFT");
+    expect(msft?.breakdown[0]?.source).toBe("manual_override");
+
+    // Alphabet ambiguo (GOOG + GOOGL) NO colisiona con "Alphabet Inc." sin ticker
+    expect(result.holdings.find((h) => h.canonicalKey === "alphabet")?.instrumentsCount).toBe(1);
+
+    // Metadatos híbridos y vehicleId en covered y excluded
+    const manualMeta = result.coveredInstruments.find((c) => c.instrumentId === ID_B);
+    expect(manualMeta).toMatchObject({
+      vehicleId: VEH_B,
+      compositionOrigin: "manual",
+      holdingsCount: 2,
+      hasWeightOverflow: true,
+      fetchedAt: null,
+      updatedAt: NOW,
+    });
+    const hybridMeta = result.coveredInstruments.find((c) => c.instrumentId === ID_A);
+    expect(hybridMeta).toMatchObject({
+      vehicleId: VEH_A,
+      compositionOrigin: "hybrid",
+      holdingsCount: 4,
+      hasWeightOverflow: false,
+      fetchedAt: NOW,
+      updatedAt: NOW,
+    });
+    expect(result.excludedInstruments[0]).toMatchObject({
+      instrumentId: ID_C,
+      vehicleId: VEH_C,
+    });
+  });
+
+  it("eleva el límite de filas combinadas a 50 y expone totalHoldingsCount cuando hay más de 50 compañías", () => {
+    const instruments: XRayOverlapCandidateInstrument[] = [
+      { id: ID_A, name: "Fondo Amplio A", yahooTicker: "A.DE", isBenchmark: false, linkedVehicleId: VEH_A },
+      { id: ID_B, name: "Fondo Amplio B", yahooTicker: "B.DE", isBenchmark: false, linkedVehicleId: VEH_B },
+    ];
+
+    const holdingsA = Array.from({ length: 35 }, (_, idx) => ({
+      symbol: `HA${idx + 1}`,
+      name: `Holding A ${idx + 1}`,
+      weightBps: 200 - idx,
+    }));
+    const holdingsB = Array.from({ length: 25 }, (_, idx) => ({
+      symbol: `HB${idx + 1}`,
+      name: `Holding B ${idx + 1}`,
+      weightBps: 180 - idx,
+    }));
+
+    const result = XRayOverlapCalculator.calculate({
+      scope: "analysis",
+      mode: "equal",
+      instruments,
+      snapshotsByInstrumentId: new Map([
+        [ID_A, makeSnapshot({ id: "40000000-0000-4000-8000-000000000001", scope: "vehicle", instrumentId: VEH_A, yahooTicker: "A.DE", coverageStatus: "partial", topHoldings: holdingsA, sectorWeights: [] })],
+        [ID_B, makeSnapshot({ id: "40000000-0000-4000-8000-000000000002", scope: "vehicle", instrumentId: VEH_B, yahooTicker: "B.DE", coverageStatus: "partial", topHoldings: holdingsB, sectorWeights: [] })],
+      ]),
+    });
+
+    expect(result.totalHoldingsCount).toBe(60);
+    expect(result.holdings).toHaveLength(50);
   });
 });

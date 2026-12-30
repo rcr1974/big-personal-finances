@@ -2,6 +2,9 @@ import {
   GetInstrumentDividendsUseCase,
   GetInstrumentXRayUseCase,
   GetXRayOverlapUseCase,
+  ListKnownXRayHoldingsUseCase,
+  SaveManualXRayCompositionUseCase,
+  type SaveManualXRayCompositionRepositories,
 } from "@/application/use-cases/enrichment";
 import {
   CreateAnalysisInstrumentUseCase,
@@ -35,6 +38,7 @@ import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistenc
 import { DrizzleCatalogOptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleCatalogOptionRepository";
 import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentAnnualReturnRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
+import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { DrizzleUnitOfWork } from "@/infrastructure/persistence/drizzle/unit-of-work";
 import type { AppRepositories } from "./repositories.module";
@@ -57,6 +61,8 @@ export interface InstrumentsUseCases {
   readonly previewCsvImport: PreviewInstrumentCsvImportUseCase;
   readonly importCsv: ImportInstrumentCsvUseCase;
   readonly getXRay: GetInstrumentXRayUseCase;
+  readonly saveXRay: SaveManualXRayCompositionUseCase;
+  readonly listKnownXRayHoldings: ListKnownXRayHoldingsUseCase;
   readonly getXRayOverlap: GetXRayOverlapUseCase;
   readonly getDividends: GetInstrumentDividendsUseCase;
 }
@@ -84,7 +90,8 @@ type InstrumentsUnitOfWorkRepositories = EnsureDefaultBenchmarkRepositories &
   UpsertAnnualReturnsRepositories &
   UpsertAnnualReturnsByYearRepositories &
   UpsertMonthlyReturnsRepositories &
-  ImportInstrumentCsvRepositories;
+  ImportInstrumentCsvRepositories &
+  SaveManualXRayCompositionRepositories;
 
 function createInstrumentsUnitOfWork(
   db: AppDatabase,
@@ -93,6 +100,7 @@ function createInstrumentsUnitOfWork(
     analysisInstruments: new DrizzleAnalysisInstrumentRepository(tx),
     instrumentAnnualReturns: new DrizzleInstrumentAnnualReturnRepository(tx),
     instrumentMonthlyReturns: new DrizzleInstrumentMonthlyReturnRepository(tx),
+    instrumentXraySnapshots: new DrizzleInstrumentXRaySnapshotRepository(tx),
     vehicles: new DrizzleVehicleRepository(tx),
     catalogOptions: new DrizzleCatalogOptionRepository(tx),
   }));
@@ -171,8 +179,16 @@ export function createInstrumentsModule(
     ),
     importCsv: new ImportInstrumentCsvUseCase(instrumentsUnitOfWork, clock),
     getXRay: new GetInstrumentXRayUseCase({
+      vehicles: repos.vehicles,
       analysisInstruments: repos.analysisInstruments,
       watchlistInstruments: repos.watchlistInstruments,
+      instrumentXraySnapshots: repos.instrumentXraySnapshots,
+    }),
+    saveXRay: new SaveManualXRayCompositionUseCase({
+      unitOfWork: instrumentsUnitOfWork,
+      clock,
+    }),
+    listKnownXRayHoldings: new ListKnownXRayHoldingsUseCase({
       instrumentXraySnapshots: repos.instrumentXraySnapshots,
     }),
     getXRayOverlap: new GetXRayOverlapUseCase({

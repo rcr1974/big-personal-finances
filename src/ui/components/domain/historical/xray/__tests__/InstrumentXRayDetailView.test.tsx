@@ -27,6 +27,7 @@ const FULL_XRAY_DATA: GetInstrumentXRayResponseDto = {
     id: SNAPSHOT_ID,
     scope: "analysis",
     instrumentId: INSTRUMENT_ID,
+    targetId: INSTRUMENT_ID,
     yahooTicker: "VWCE.DE",
     coverageStatus: "full",
     assetAllocation: {
@@ -35,6 +36,7 @@ const FULL_XRAY_DATA: GetInstrumentXRayResponseDto = {
       cashBps: 110,
       otherBps: 40,
     },
+    assetAllocationSource: "yahoo",
     valuation: {
       peHundredths: 2145,
       pbHundredths: 312,
@@ -42,15 +44,37 @@ const FULL_XRAY_DATA: GetInstrumentXRayResponseDto = {
       pbCategoryHundredths: 285,
     },
     topHoldings: [
-      { symbol: "AAPL", name: "Apple Inc.", weightBps: 412 },
-      { symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 385 },
-      { symbol: null, name: "Taiwan Semiconductor", weightBps: 106 },
+      {
+        symbol: "AAPL",
+        name: "Apple Inc.",
+        weightBps: 412,
+        source: "yahoo",
+        yahooWeightBps: null,
+      },
+      {
+        symbol: "NVDA",
+        name: "NVIDIA Corp.",
+        weightBps: 385,
+        source: "yahoo",
+        yahooWeightBps: null,
+      },
+      {
+        symbol: null,
+        name: "Taiwan Semiconductor",
+        weightBps: 106,
+        source: "yahoo",
+        yahooWeightBps: null,
+      },
     ],
     sectorWeights: [
       { sector: "technology", weightBps: 2480 },
       { sector: "financial_services", weightBps: 1620 },
       { sector: "healthcare", weightBps: 1090 },
     ],
+    sectorWeightsSource: "yahoo",
+    compositionOrigin: "yahoo",
+    totalHoldingsWeightBps: 903,
+    hasWeightOverflow: false,
     fetchedAt: "2026-12-20T10:00:00.000Z",
     updatedAt: "2026-12-20T10:00:00.000Z",
   },
@@ -91,6 +115,7 @@ describe("InstrumentXRayDetailView", () => {
   it("pinta cobertura completa: reparto, PER/P/B con categoría, Gráfica 13, Top 10 y botón refrescar", async () => {
     const user = userEvent.setup();
     const onRefresh = vi.fn();
+    const onOpenEditor = vi.fn();
 
     render(
       <InstrumentXRayDetailView
@@ -101,6 +126,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={vi.fn()}
         onRefresh={onRefresh}
+        onOpenEditor={onOpenEditor}
       />,
     );
 
@@ -140,6 +166,11 @@ describe("InstrumentXRayDetailView", () => {
       screen.getByRole("button", { name: /Actualizar desde Yahoo/i }),
     );
     expect(onRefresh).toHaveBeenCalledWith("VWCE.DE");
+
+    await user.click(
+      screen.getByRole("button", { name: /Editar composición/i }),
+    );
+    expect(onOpenEditor).toHaveBeenCalledTimes(1);
   });
 
   it("formatea correctamente XRaySectorTooltipContent", () => {
@@ -172,6 +203,8 @@ describe("InstrumentXRayDetailView", () => {
       },
     };
 
+    const onOpenEditor = vi.fn();
+
     const { rerender } = render(
       <InstrumentXRayDetailView
         data={partialData}
@@ -181,6 +214,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={vi.fn()}
         onRefresh={vi.fn()}
+        onOpenEditor={onOpenEditor}
       />,
     );
 
@@ -222,6 +256,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={vi.fn()}
         onRefresh={vi.fn()}
+        onOpenEditor={onOpenEditor}
       />,
     );
 
@@ -230,7 +265,121 @@ describe("InstrumentXRayDetailView", () => {
       screen.getByText(/Yahoo Finance no publica desglose X-Ray/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/fondos de inversión UCITS europeos/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /Editar composición/i }).length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("muestra columna Origen, banner hasWeightOverflow, título dinámico Posiciones (N) y edición en estado vacío", async () => {
+    const user = userEvent.setup();
+    const onOpenEditor = vi.fn();
+
+    const manyHoldings = [
+      {
+        symbol: "AAPL",
+        name: "Apple Inc.",
+        weightBps: 1500,
+        source: "yahoo" as const,
+        yahooWeightBps: null,
+      },
+      {
+        symbol: "MSFT",
+        name: "Microsoft Corp.",
+        weightBps: 1200,
+        source: "manual_override" as const,
+        yahooWeightBps: 1000,
+      },
+      {
+        symbol: "ASML",
+        name: "ASML Holding N.V.",
+        weightBps: 1100,
+        source: "manual" as const,
+        yahooWeightBps: null,
+      },
+      ...Array.from({ length: 9 }, (_, idx) => ({
+        symbol: `SYM${idx + 1}`,
+        name: `Empresa Extra ${idx + 1}`,
+        weightBps: 800,
+        source: "manual" as const,
+        yahooWeightBps: null,
+      })),
+    ];
+
+    const hybridOverflowData: GetInstrumentXRayResponseDto = {
+      ...FULL_XRAY_DATA,
+      snapshot: {
+        ...FULL_XRAY_DATA.snapshot!,
+        compositionOrigin: "hybrid",
+        topHoldings: manyHoldings,
+        totalHoldingsWeightBps: 11000,
+        hasWeightOverflow: true,
+        fetchedAt: null,
+        updatedAt: "2026-12-22T10:00:00.000Z",
+      },
+    };
+
+    const { rerender } = render(
+      <InstrumentXRayDetailView
+        data={hybridOverflowData}
+        isLoading={false}
+        error={null}
+        isRefreshing={false}
+        refreshError={null}
+        onRetry={vi.fn()}
+        onRefresh={vi.fn()}
+        onOpenEditor={onOpenEditor}
+      />,
+    );
+
+    expect(screen.getByText("Híbrido")).toBeInTheDocument();
+    expect(screen.getByText("Actualizado el 22 dic 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(/La suma de posiciones supera el 100,00%/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Posiciones (12)")).toBeInTheDocument();
+
+    const table = screen.getByRole("table");
+    expect(
+      within(table).getByRole("columnheader", { name: "Origen" }),
+    ).toBeInTheDocument();
+    expect(within(table).getByText("Yahoo")).toBeInTheDocument();
+    expect(within(table).getByText("Editado")).toBeInTheDocument();
+    expect(within(table).getAllByText("Manual").length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(
+      within(table).queryByText("Empresa Extra 9"),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /Ver las 12 posiciones/i }),
+    );
+    expect(within(table).getByText("Empresa Extra 9")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Mostrar menos/i }));
+    expect(
+      within(table).queryByText("Empresa Extra 9"),
+    ).not.toBeInTheDocument();
+
+    // Estado vacío (snapshot === null) también ofrece Editar composición
+    rerender(
+      <InstrumentXRayDetailView
+        data={{ ...FULL_XRAY_DATA, yahooTicker: null, snapshot: null }}
+        isLoading={false}
+        error={null}
+        isRefreshing={false}
+        refreshError={null}
+        onRetry={vi.fn()}
+        onRefresh={vi.fn()}
+        onOpenEditor={onOpenEditor}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /Editar composición/i }),
+    );
+    expect(onOpenEditor).toHaveBeenCalledTimes(1);
   });
 
   it("gestiona snapshot nulo con ticker existente, validación Zod sin ticker, Loading y Error", async () => {
@@ -247,6 +396,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={onRetry}
         onRefresh={onRefresh}
+        onOpenEditor={vi.fn()}
       />,
     );
     expect(screen.getByLabelText("Cargando radiografía X-Ray")).toBeInTheDocument();
@@ -260,6 +410,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={onRetry}
         onRefresh={onRefresh}
+        onOpenEditor={vi.fn()}
       />,
     );
     expect(screen.getByText("Error de red local")).toBeInTheDocument();
@@ -276,6 +427,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={onRetry}
         onRefresh={onRefresh}
+        onOpenEditor={vi.fn()}
       />,
     );
     await user.click(
@@ -293,6 +445,7 @@ describe("InstrumentXRayDetailView", () => {
         refreshError={null}
         onRetry={onRetry}
         onRefresh={onRefresh}
+        onOpenEditor={vi.fn()}
       />,
     );
     const tickerInput = screen.getByLabelText(/Ticker Yahoo Finance/i);

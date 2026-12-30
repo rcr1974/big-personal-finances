@@ -400,7 +400,7 @@ test.describe("Escenario E2E 4 — Watchlist, CSV Yahoo Adj Close, Detalle /watc
         watchlistMonthlyReturns: unknown[];
       };
     };
-    expect(parsedBackup.schemaVersion).toBe(9);
+    expect(parsedBackup.schemaVersion).toBe(10);
     expect(parsedBackup.data.watchlistInstruments.length).toBeGreaterThanOrEqual(
       2,
     );

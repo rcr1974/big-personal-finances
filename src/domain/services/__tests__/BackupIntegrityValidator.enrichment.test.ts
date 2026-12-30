@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BackupIntegrityValidator } from "@/domain/services/BackupIntegrityValidator";
-import type { BackupFileV6Dto } from "@/shared/contracts/backup.contract";
+import { buildDefaultCatalogOptions } from "@/domain/services/CatalogOptionSeed";
+import type {
+  BackupFileV10Dto,
+  BackupFileV6Dto,
+} from "@/shared/contracts/backup.contract";
 
 const INST_ANALYSIS_ID = "11111111-1111-4111-8111-111111111111";
 const INST_WATCHLIST_ID = "22222222-2222-4222-8222-222222222222";
@@ -160,5 +164,115 @@ describe("BackupIntegrityValidator — schemaVersion 6 (Spec 19 — S49)", () =>
     });
     const sectorErrors = BackupIntegrityValidator.validate(dupSectors);
     expect(sectorErrors.some((e) => e.includes("sector"))).toBe(true);
+  });
+
+  it("valida schemaVersion 10: acepta scope='vehicle' 100% manual con hasta 50 holdings y rechaza FK vehicleId inexistente o XOR roto", () => {
+    const vehicleId = "66666666-6666-4666-8666-666666666666";
+    const baseV6 = buildValidV6Backup();
+    const defaultCatalogs = buildDefaultCatalogOptions("local-user", NOW_ISO).map(
+      ({ userId: _u, normalizedLabel: _n, ...rest }) => rest,
+    );
+
+    const validV10: BackupFileV10Dto = {
+      schemaVersion: 10,
+      exportedAt: NOW_ISO,
+      appVersion: "1.0.0",
+      data: {
+        ...baseV6.data,
+        vehicles: [
+          {
+            id: vehicleId,
+            name: "Fondo UCITS Manual",
+            isinOrTicker: null,
+            yahooTicker: null,
+            type: "fund",
+            institution: "MyInvestor",
+            initialValueCents: 100_000,
+            startMonth: "2026-01",
+            infoUnits: null,
+            infoUnitPriceCents: null,
+            infoUpdatedAt: null,
+            bucketKey: "liquid_growth",
+            kidRiskLevel: 4,
+            archivedAt: null,
+            createdAt: NOW_ISO,
+            updatedAt: NOW_ISO,
+          },
+        ],
+        stressTestAssumptions: [],
+        stressTestCustomCrises: [],
+        catalogOptions: defaultCatalogs,
+        retirementScenarios: [],
+        instrumentXraySnapshots: [
+          {
+            id: XRAY_ID_1,
+            scope: "vehicle",
+            vehicleId,
+            analysisInstrumentId: null,
+            watchlistInstrumentId: null,
+            yahooTicker: null,
+            coverageStatus: "full",
+            stockBps: 9800,
+            bondBps: 0,
+            cashBps: 200,
+            otherBps: 0,
+            assetAllocationSource: "manual",
+            peHundredths: null,
+            pbHundredths: null,
+            peCategoryHundredths: null,
+            pbCategoryHundredths: null,
+            topHoldings: Array.from({ length: 50 }, (_, idx) => ({
+              symbol: `S${idx + 1}`,
+              name: `Holding ${idx + 1}`,
+              weightBps: 100,
+              source: "manual",
+              yahooWeightBps: null,
+            })),
+            sectorWeights: [{ sector: "technology", weightBps: 2500 }],
+            sectorWeightsSource: "manual",
+            fetchedAt: null,
+            updatedAt: NOW_ISO,
+          },
+        ],
+      },
+    };
+
+    expect(BackupIntegrityValidator.validate(validV10)).toEqual([]);
+
+    const orphanVehicle: BackupFileV10Dto = {
+      ...validV10,
+      data: {
+        ...validV10.data,
+        instrumentXraySnapshots: [
+          {
+            ...validV10.data.instrumentXraySnapshots[0]!,
+            vehicleId: "99999999-9999-4999-8999-999999999999",
+          },
+        ],
+      },
+    };
+    expect(
+      BackupIntegrityValidator.validate(orphanVehicle).some((e) =>
+        e.includes("vehículo inexistente"),
+      ),
+    ).toBe(true);
+
+    const xorVehicleBroken: BackupFileV10Dto = {
+      ...validV10,
+      data: {
+        ...validV10.data,
+        instrumentXraySnapshots: [
+          {
+            ...validV10.data.instrumentXraySnapshots[0]!,
+            analysisInstrumentId: INST_ANALYSIS_ID,
+          },
+        ],
+      },
+    };
+    expect(
+      BackupIntegrityValidator.validate(xorVehicleBroken).some((e) =>
+        e.includes("analysisInstrumentId"),
+      ),
+    ).toBe(true);
   });
 });

@@ -20,6 +20,8 @@ import {
 } from "@/ui/features/portfolio/vehicle-form.helpers";
 import { VehicleClassificationSection } from "@/ui/features/portfolio/VehicleClassificationSection";
 import { VehicleIdentityFields } from "@/ui/features/portfolio/VehicleIdentityFields";
+import { useVehicleDrawerXRay } from "@/ui/features/portfolio/xray/useVehicleDrawerXRay";
+import { VehicleXRaySection } from "@/ui/features/portfolio/xray/VehicleXRaySection";
 
 const FORM_ID = "vehicle-drawer-form";
 
@@ -80,6 +82,16 @@ export function VehicleDrawer({
     watch("infoUnitsInput"),
     watch("infoUnitPriceCents"),
   );
+  const watchedName = watch("name");
+  const watchedType = watch("type");
+  const watchedYahooTicker = watch("yahooTicker");
+
+  const xrayController = useVehicleDrawerXRay({
+    open,
+    vehicleId: vehicle?.id ?? null,
+    vehicleName: watchedName,
+    yahooTicker: watchedYahooTicker,
+  });
 
   function handleOpenChange(nextOpen: boolean) {
     if (isSubmitting && !nextOpen) {
@@ -99,13 +111,18 @@ export function VehicleDrawer({
   }
 
   async function handleFormSubmit(values: VehicleFormValues) {
-    await onSubmit(buildCreateVehiclePayload(values));
+    const xrayValidation = xrayController.validateForSubmit();
+    if (!xrayValidation.ok) {
+      return;
+    }
+    await onSubmit(buildCreateVehiclePayload(values, xrayValidation.payload));
   }
 
   return (
     <DrawerShell
       open={open}
       onOpenChange={handleOpenChange}
+      contentClassName="w-full sm:max-w-[540px]"
       title={isEditing ? "Editar vehículo" : "Nuevo vehículo"}
       description={
         isEditing
@@ -160,6 +177,14 @@ export function VehicleDrawer({
         <VehicleClassificationSection
           control={control}
           errors={errors}
+          isSubmitting={isSubmitting}
+        />
+
+        <VehicleXRaySection
+          controller={xrayController}
+          yahooTicker={watchedYahooTicker}
+          vehicleName={watchedName}
+          vehicleType={watchedType}
           isSubmitting={isSubmitting}
         />
 

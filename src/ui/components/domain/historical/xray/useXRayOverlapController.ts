@@ -6,9 +6,11 @@ import type {
 } from "@/shared/contracts/enums.contract";
 import type { RefreshInstrumentXRayBatchResponseDto } from "@/shared/contracts/xray.contract";
 import {
+  useInstrumentXRay,
   useRefreshXRayBatch,
   useXRayOverlap,
 } from "@/ui/api/enrichment.api";
+import type { OverlapEditTarget } from "@/ui/components/domain/historical/xray/XRayOverlapCoverageStrip";
 import {
   buildRefreshBatchItems,
   type XRayOverlapCandidateOption,
@@ -103,6 +105,38 @@ function useXRayOverlapSelection(
   };
 }
 
+function useXRayOverlapEditorTarget(scope: MarketDataScope) {
+  const [editingTarget, setEditingTarget] =
+    useState<OverlapEditTarget | null>(null);
+
+  const editorXRayQuery = useInstrumentXRay(scope, editingTarget?.instrumentId, {
+    enabled: editingTarget !== null,
+  });
+
+  useEffect(() => {
+    if (editingTarget === null || !editorXRayQuery.isError) {
+      return;
+    }
+    const message =
+      editorXRayQuery.error instanceof Error
+        ? editorXRayQuery.error.message
+        : "No se pudo cargar la composición X-Ray del instrumento.";
+    toast.error(message);
+    setEditingTarget(null);
+  }, [editingTarget, editorXRayQuery.isError, editorXRayQuery.error]);
+
+  return {
+    editingTarget,
+    editorData: editorXRayQuery.data,
+    isEditorReady:
+      editingTarget !== null &&
+      !editorXRayQuery.isLoading &&
+      editorXRayQuery.data !== undefined,
+    handleOpenEditor: (target: OverlapEditTarget) => setEditingTarget(target),
+    handleCloseEditor: () => setEditingTarget(null),
+  };
+}
+
 export function useXRayOverlapController({
   scope,
   instruments,
@@ -110,6 +144,7 @@ export function useXRayOverlapController({
   const [analysisMode, setAnalysisMode] =
     useState<XRayOverlapMode>("portfolio_weighted");
   const selection = useXRayOverlapSelection(instruments);
+  const editor = useXRayOverlapEditorTarget(scope);
 
   const effectiveMode: XRayOverlapMode =
     scope === "watchlist" ? "equal" : analysisMode;
@@ -163,5 +198,10 @@ export function useXRayOverlapController({
     handleToggleInstrument: selection.handleToggleInstrument,
     handleRestoreSelection: selection.handleRestoreSelection,
     handleRefreshBatch,
+    editingTarget: editor.editingTarget,
+    editorData: editor.editorData,
+    isEditorReady: editor.isEditorReady,
+    handleOpenEditor: editor.handleOpenEditor,
+    handleCloseEditor: editor.handleCloseEditor,
   };
 }

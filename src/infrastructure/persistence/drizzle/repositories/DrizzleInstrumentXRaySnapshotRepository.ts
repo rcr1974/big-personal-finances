@@ -8,7 +8,21 @@ import {
 } from "@/infrastructure/persistence/drizzle/mappers/instrument-xray-snapshot.mapper";
 import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import { instrumentXraySnapshots } from "@/infrastructure/persistence/drizzle/schema";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import type { XRaySnapshotScope } from "@/shared/contracts/enums.contract";
+
+function resolveScopeFkColumn(scope: XRaySnapshotScope) {
+  if (scope === "vehicle") {
+    return instrumentXraySnapshots.vehicleId;
+  }
+  if (scope === "analysis") {
+    return instrumentXraySnapshots.analysisInstrumentId;
+  }
+  return instrumentXraySnapshots.watchlistInstrumentId;
+}
+
+function resolveConflictTarget(scope: XRaySnapshotScope) {
+  return [instrumentXraySnapshots.userId, resolveScopeFkColumn(scope)];
+}
 
 export class DrizzleInstrumentXRaySnapshotRepository
   implements InstrumentXRaySnapshotRepository
@@ -33,7 +47,7 @@ export class DrizzleInstrumentXRaySnapshotRepository
 
   async findByScope(
     userId: string,
-    scope: MarketDataScope,
+    scope: XRaySnapshotScope,
   ): Promise<InstrumentXRaySnapshot[]> {
     const rows = await this.db
       .select()
@@ -50,13 +64,10 @@ export class DrizzleInstrumentXRaySnapshotRepository
 
   async findByScopeAndInstrumentId(
     userId: string,
-    scope: MarketDataScope,
-    instrumentId: string,
+    scope: XRaySnapshotScope,
+    targetId: string,
   ): Promise<InstrumentXRaySnapshot | null> {
-    const fkColumn =
-      scope === "analysis"
-        ? instrumentXraySnapshots.analysisInstrumentId
-        : instrumentXraySnapshots.watchlistInstrumentId;
+    const fkColumn = resolveScopeFkColumn(scope);
 
     const rows = await this.db
       .select()
@@ -65,7 +76,7 @@ export class DrizzleInstrumentXRaySnapshotRepository
         and(
           eq(instrumentXraySnapshots.userId, userId),
           eq(instrumentXraySnapshots.scope, scope),
-          eq(fkColumn, instrumentId),
+          eq(fkColumn, targetId),
         ),
       )
       .limit(1);
@@ -76,18 +87,15 @@ export class DrizzleInstrumentXRaySnapshotRepository
 
   async findByScopeAndInstrumentIds(
     userId: string,
-    scope: MarketDataScope,
-    instrumentIds: readonly string[],
+    scope: XRaySnapshotScope,
+    targetIds: readonly string[],
   ): Promise<InstrumentXRaySnapshot[]> {
-    const uniqueIds = [...new Set(instrumentIds)];
+    const uniqueIds = [...new Set(targetIds)];
     if (uniqueIds.length === 0) {
       return [];
     }
 
-    const fkColumn =
-      scope === "analysis"
-        ? instrumentXraySnapshots.analysisInstrumentId
-        : instrumentXraySnapshots.watchlistInstrumentId;
+    const fkColumn = resolveScopeFkColumn(scope);
 
     const found: InstrumentXRaySnapshot[] = [];
     for (const batch of chunkArray(uniqueIds)) {
@@ -108,21 +116,26 @@ export class DrizzleInstrumentXRaySnapshotRepository
     return found;
   }
 
+  async findByVehicleId(
+    userId: string,
+    vehicleId: string,
+  ): Promise<InstrumentXRaySnapshot | null> {
+    return this.findByScopeAndInstrumentId(userId, "vehicle", vehicleId);
+  }
+
+  async findByVehicleIds(
+    userId: string,
+    vehicleIds: readonly string[],
+  ): Promise<InstrumentXRaySnapshot[]> {
+    return this.findByScopeAndInstrumentIds(userId, "vehicle", vehicleIds);
+  }
+
   async upsert(
     userId: string,
     snapshot: InstrumentXRaySnapshot,
   ): Promise<void> {
     const row = mapInstrumentXRaySnapshotToRow(userId, snapshot);
-    const conflictTarget =
-      snapshot.scope === "analysis"
-        ? [
-            instrumentXraySnapshots.userId,
-            instrumentXraySnapshots.analysisInstrumentId,
-          ]
-        : [
-            instrumentXraySnapshots.userId,
-            instrumentXraySnapshots.watchlistInstrumentId,
-          ];
+    const conflictTarget = resolveConflictTarget(snapshot.scope);
 
     await this.db
       .insert(instrumentXraySnapshots)
@@ -136,12 +149,14 @@ export class DrizzleInstrumentXRaySnapshotRepository
           bondBps: row.bondBps,
           cashBps: row.cashBps,
           otherBps: row.otherBps,
+          assetAllocationSource: row.assetAllocationSource,
           peHundredths: row.peHundredths,
           pbHundredths: row.pbHundredths,
           peCategoryHundredths: row.peCategoryHundredths,
           pbCategoryHundredths: row.pbCategoryHundredths,
           topHoldingsJson: row.topHoldingsJson,
           sectorWeightsJson: row.sectorWeightsJson,
+          sectorWeightsSource: row.sectorWeightsSource,
           fetchedAt: row.fetchedAt,
           updatedAt: row.updatedAt,
         },
@@ -150,13 +165,10 @@ export class DrizzleInstrumentXRaySnapshotRepository
 
   async deleteByScopeAndInstrumentId(
     userId: string,
-    scope: MarketDataScope,
-    instrumentId: string,
+    scope: XRaySnapshotScope,
+    targetId: string,
   ): Promise<void> {
-    const fkColumn =
-      scope === "analysis"
-        ? instrumentXraySnapshots.analysisInstrumentId
-        : instrumentXraySnapshots.watchlistInstrumentId;
+    const fkColumn = resolveScopeFkColumn(scope);
 
     await this.db
       .delete(instrumentXraySnapshots)
@@ -164,7 +176,7 @@ export class DrizzleInstrumentXRaySnapshotRepository
         and(
           eq(instrumentXraySnapshots.userId, userId),
           eq(instrumentXraySnapshots.scope, scope),
-          eq(fkColumn, instrumentId),
+          eq(fkColumn, targetId),
         ),
       );
   }

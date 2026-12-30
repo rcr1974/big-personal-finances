@@ -3,6 +3,7 @@ import type {
   BackupFileV7Dto,
   BackupFileV8Dto,
   BackupFileV9Dto,
+  BackupFileV10Dto,
 } from "@/shared/contracts/backup.contract";
 
 function assert(condition: boolean, message: string): void {
@@ -14,7 +15,11 @@ function assert(condition: boolean, message: string): void {
 export async function validateStressTestSampleData(params: {
   readonly container: AppContainer;
   readonly userId: string;
-  readonly backup: BackupFileV7Dto | BackupFileV8Dto | BackupFileV9Dto;
+  readonly backup:
+    | BackupFileV7Dto
+    | BackupFileV8Dto
+    | BackupFileV9Dto
+    | BackupFileV10Dto;
   readonly assertNoBadNumbers: (value: unknown, pathLabel: string) => void;
 }): Promise<void> {
   const { container, userId, backup, assertNoBadNumbers } = params;

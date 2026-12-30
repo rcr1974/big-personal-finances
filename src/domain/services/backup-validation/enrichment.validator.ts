@@ -1,93 +1,126 @@
 import type {
+  BackupFileV10Dto,
   BackupFileV6Dto,
   BackupInstrumentDividendSnapshotDto,
   BackupInstrumentXRaySnapshotDto,
+  BackupInstrumentXRaySnapshotV10Dto,
 } from "@/shared/contracts/backup.contract";
 import { IsoDateSchema } from "@/shared/contracts/common.contract";
 import {
   DividendEventSchema,
   SplitEventSchema,
 } from "@/shared/contracts/dividends.contract";
+import type { XRaySnapshotScope } from "@/shared/contracts/enums.contract";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 import {
   MAX_AUM_MILLIONS,
   MAX_DIVIDEND_YIELD_BPS,
 } from "@/shared/contracts/watchlist-fields.contract";
+import { MAX_XRAY_HOLDINGS } from "@/shared/contracts/xray.contract";
 import { validateYahooTickerField } from "./field-validators";
 
-type EnrichmentBackupData = Pick<
-  BackupFileV6Dto["data"],
-  | "watchlistInstruments"
-  | "instrumentXraySnapshots"
-  | "instrumentDividendSnapshots"
->;
+type BackupXRaySnapshotInput =
+  | BackupInstrumentXRaySnapshotDto
+  | BackupInstrumentXRaySnapshotV10Dto;
+
+type EnrichmentBackupData = {
+  readonly watchlistInstruments:
+    | BackupFileV6Dto["data"]["watchlistInstruments"]
+    | BackupFileV10Dto["data"]["watchlistInstruments"];
+  readonly instrumentXraySnapshots: readonly BackupXRaySnapshotInput[];
+  readonly instrumentDividendSnapshots: readonly BackupInstrumentDividendSnapshotDto[];
+};
 
 interface SnapshotReferenceContext {
+  readonly vehicleIds?: ReadonlySet<string> | undefined;
   readonly analysisInstrumentIds: ReadonlySet<string>;
   readonly watchlistInstrumentIds: ReadonlySet<string>;
 }
 
-function validateSnapshotScopeFk(params: {
+interface ScopeFkMeta {
+  readonly fkField:
+    | "vehicleId"
+    | "analysisInstrumentId"
+    | "watchlistInstrumentId";
+  readonly missingTargetLabel: string;
+  readonly duplicateTargetLabel: string;
+}
+
+const SCOPE_FK_META: Readonly<Record<XRaySnapshotScope, ScopeFkMeta>> = {
+  vehicle: {
+    fkField: "vehicleId",
+    missingTargetLabel: "un vehículo inexistente",
+    duplicateTargetLabel: "el vehículo",
+  },
+  analysis: {
+    fkField: "analysisInstrumentId",
+    missingTargetLabel: "un instrumento de análisis inexistente",
+    duplicateTargetLabel: "el instrumento de análisis",
+  },
+  watchlist: {
+    fkField: "watchlistInstrumentId",
+    missingTargetLabel: "un instrumento de Watchlist inexistente",
+    duplicateTargetLabel: "el instrumento de Watchlist",
+  },
+};
+
+function getScopeReferenceSet(
+  refs: SnapshotReferenceContext,
+  scope: XRaySnapshotScope,
+): ReadonlySet<string> | undefined {
+  if (scope === "vehicle") {
+    return refs.vehicleIds;
+  }
+  if (scope === "analysis") {
+    return refs.analysisInstrumentIds;
+  }
+  return refs.watchlistInstrumentIds;
+}
+
+function validateScopedSnapshotFk(params: {
   readonly errors: string[];
   readonly label: string;
   readonly snapshotId: string;
-  readonly scope: "analysis" | "watchlist";
-  readonly analysisInstrumentId: string | null;
-  readonly watchlistInstrumentId: string | null;
+  readonly scope: XRaySnapshotScope;
+  readonly fkValues: Readonly<
+    Record<"vehicleId" | "analysisInstrumentId" | "watchlistInstrumentId", string | null>
+  >;
+  readonly allowedFields: readonly (
+    | "vehicleId"
+    | "analysisInstrumentId"
+    | "watchlistInstrumentId"
+  )[];
   readonly refs: SnapshotReferenceContext;
   readonly seenTargets: Set<string>;
 }): void {
-  const {
-    errors,
-    label,
-    snapshotId,
-    scope,
-    analysisInstrumentId,
-    watchlistInstrumentId,
-    refs,
-    seenTargets,
-  } = params;
+  const { errors, label, snapshotId, scope, fkValues, allowedFields, refs, seenTargets } =
+    params;
+  const meta = SCOPE_FK_META[scope];
+  const targetId = fkValues[meta.fkField];
+  const otherFields = allowedFields.filter((field) => field !== meta.fkField);
+  const hasInvalidNulls =
+    targetId === null || otherFields.some((field) => fkValues[field] !== null);
 
-  if (scope === "analysis") {
-    if (analysisInstrumentId === null || watchlistInstrumentId !== null) {
-      errors.push(
-        `${label} "${snapshotId}": scope="analysis" requiere analysisInstrumentId y watchlistInstrumentId nulo.`,
-      );
-      return;
-    }
-    if (!refs.analysisInstrumentIds.has(analysisInstrumentId)) {
-      errors.push(
-        `${label} "${snapshotId}" referencia un instrumento de análisis inexistente ("${analysisInstrumentId}").`,
-      );
-      return;
-    }
-    const targetKey = `analysis::${analysisInstrumentId}`;
-    if (seenTargets.has(targetKey)) {
-      errors.push(
-        `${label} duplicado para el instrumento de análisis "${analysisInstrumentId}".`,
-      );
-    } else {
-      seenTargets.add(targetKey);
-    }
-    return;
-  }
-
-  if (watchlistInstrumentId === null || analysisInstrumentId !== null) {
+  if (hasInvalidNulls) {
+    const othersLabel = otherFields.join("/");
+    const nullWord = otherFields.length > 1 ? "nulos" : "nulo";
     errors.push(
-      `${label} "${snapshotId}": scope="watchlist" requiere watchlistInstrumentId y analysisInstrumentId nulo.`,
+      `${label} "${snapshotId}": scope="${scope}" requiere ${meta.fkField} y ${othersLabel} ${nullWord}.`,
     );
     return;
   }
-  if (!refs.watchlistInstrumentIds.has(watchlistInstrumentId)) {
+
+  if (!getScopeReferenceSet(refs, scope)?.has(targetId)) {
     errors.push(
-      `${label} "${snapshotId}" referencia un instrumento de Watchlist inexistente ("${watchlistInstrumentId}").`,
+      `${label} "${snapshotId}" referencia ${meta.missingTargetLabel} ("${targetId}").`,
     );
     return;
   }
-  const targetKey = `watchlist::${watchlistInstrumentId}`;
+
+  const targetKey = `${scope}::${targetId}`;
   if (seenTargets.has(targetKey)) {
     errors.push(
-      `${label} duplicado para el instrumento de Watchlist "${watchlistInstrumentId}".`,
+      `${label} duplicado para ${meta.duplicateTargetLabel} "${targetId}".`,
     );
   } else {
     seenTargets.add(targetKey);
@@ -124,10 +157,17 @@ function validateWatchlistV6Fields(
 
 function validateXRaySnapshotPayload(
   errors: string[],
-  snapshot: BackupInstrumentXRaySnapshotDto,
+  snapshot: BackupXRaySnapshotInput,
+  maxHoldings: number,
 ): void {
   const ctx = `Snapshot X-Ray "${snapshot.id}"`;
-  validateYahooTickerField(errors, `${ctx} (yahooTicker)`, snapshot.yahooTicker);
+  if (snapshot.yahooTicker !== null) {
+    validateYahooTickerField(
+      errors,
+      `${ctx} (yahooTicker)`,
+      snapshot.yahooTicker,
+    );
+  }
 
   const allocFields: Array<[string, number | null]> = [
     ["stockBps", snapshot.stockBps],
@@ -144,8 +184,33 @@ function validateXRaySnapshotPayload(
     }
   }
 
-  if (snapshot.topHoldings.length > 10) {
-    errors.push(`${ctx} (topHoldings): máximo 10 posiciones permitidas.`);
+  if (snapshot.topHoldings.length > maxHoldings) {
+    errors.push(
+      `${ctx} (topHoldings): máximo ${maxHoldings} posiciones permitidas.`,
+    );
+  }
+
+  for (const holding of snapshot.topHoldings) {
+    if (
+      !Number.isSafeInteger(holding.weightBps) ||
+      holding.weightBps < 1 ||
+      holding.weightBps > 10000
+    ) {
+      errors.push(
+        `${ctx} (topHoldings): peso "${holding.name}" fuera de rango (1..10000).`,
+      );
+    }
+    if (
+      "yahooWeightBps" in holding &&
+      holding.yahooWeightBps !== null &&
+      (!Number.isSafeInteger(holding.yahooWeightBps) ||
+        holding.yahooWeightBps < 1 ||
+        holding.yahooWeightBps > 10000)
+    ) {
+      errors.push(
+        `${ctx} (topHoldings): yahooWeightBps de "${holding.name}" fuera de rango (1..10000).`,
+      );
+    }
   }
 
   const seenSectors = new Set<string>();
@@ -195,6 +260,7 @@ export function validateEnrichmentSection(
   errors: string[],
   data: EnrichmentBackupData,
   refs: SnapshotReferenceContext,
+  maxXrayHoldings: number = MAX_XRAY_HOLDINGS,
 ): void {
   validateWatchlistV6Fields(errors, data.watchlistInstruments);
 
@@ -207,17 +273,26 @@ export function validateEnrichmentSection(
       seenXrayIds.add(snapshot.id);
     }
 
-    validateSnapshotScopeFk({
+    const vehicleId = "vehicleId" in snapshot ? snapshot.vehicleId : null;
+    validateScopedSnapshotFk({
       errors,
       label: "Snapshot X-Ray",
       snapshotId: snapshot.id,
       scope: snapshot.scope,
-      analysisInstrumentId: snapshot.analysisInstrumentId,
-      watchlistInstrumentId: snapshot.watchlistInstrumentId,
+      fkValues: {
+        vehicleId,
+        analysisInstrumentId: snapshot.analysisInstrumentId,
+        watchlistInstrumentId: snapshot.watchlistInstrumentId,
+      },
+      allowedFields: [
+        "vehicleId",
+        "analysisInstrumentId",
+        "watchlistInstrumentId",
+      ],
       refs,
       seenTargets: seenXrayTargets,
     });
-    validateXRaySnapshotPayload(errors, snapshot);
+    validateXRaySnapshotPayload(errors, snapshot, maxXrayHoldings);
   }
 
   const seenDivIds = new Set<string>();
@@ -229,13 +304,17 @@ export function validateEnrichmentSection(
       seenDivIds.add(snapshot.id);
     }
 
-    validateSnapshotScopeFk({
+    validateScopedSnapshotFk({
       errors,
       label: "Snapshot de dividendos",
       snapshotId: snapshot.id,
       scope: snapshot.scope,
-      analysisInstrumentId: snapshot.analysisInstrumentId,
-      watchlistInstrumentId: snapshot.watchlistInstrumentId,
+      fkValues: {
+        vehicleId: null,
+        analysisInstrumentId: snapshot.analysisInstrumentId,
+        watchlistInstrumentId: snapshot.watchlistInstrumentId,
+      },
+      allowedFields: ["analysisInstrumentId", "watchlistInstrumentId"],
       refs,
       seenTargets: seenDivTargets,
     });

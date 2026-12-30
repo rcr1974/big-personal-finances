@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { KidRiskLevelSchema } from "./buckets.contract";
 import {
-  CentsSchema,
+  NonNegativeCentsSchema,
   OptionalYahooTickerInputSchema,
   YearMonthSchema,
 } from "./common.contract";
@@ -9,17 +9,15 @@ import {
   PatrimonialBucketSchema,
   VehicleTypeSchema,
 } from "./enums.contract";
+import { SaveManualXRayCompositionInputSchema } from "./xray.contract";
+
+export { NonNegativeCentsSchema };
 
 export const InfoUnitsSchema = z
   .string()
   .trim()
   .max(24, "Máximo 24 caracteres")
   .regex(/^\d{1,15}(?:\.\d{1,8})?$/, "Formato decimal inválido (ej. 12.3456)");
-
-export const NonNegativeCentsSchema = CentsSchema.min(
-  0,
-  "El importe no puede ser negativo",
-);
 
 export const VehicleDtoSchema = z.object({
   id: z.string().uuid(),
@@ -96,6 +94,7 @@ export const CreateVehicleInputSchema = z.object({
     .transform((v) => v ?? null),
   bucketKey: PatrimonialBucketSchema.nullable().optional(),
   kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
+  xrayComposition: SaveManualXRayCompositionInputSchema.optional(),
 });
 
 export type CreateVehicleInput = z.input<typeof CreateVehicleInputSchema>;
@@ -131,6 +130,7 @@ export const UpdateVehicleInputSchema = z
     infoUnitPriceCents: NonNegativeCentsSchema.nullable().optional(),
     bucketKey: PatrimonialBucketSchema.nullable().optional(),
     kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
+    xrayComposition: SaveManualXRayCompositionInputSchema.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "Debe proporcionar al menos un campo para actualizar",

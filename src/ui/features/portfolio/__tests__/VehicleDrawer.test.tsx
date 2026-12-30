@@ -1,16 +1,37 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type {
   CreateVehicleInput,
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
+import type { PreviewYahooXRayResponseDto } from "@/shared/contracts/xray.contract";
 import { VehicleDrawer } from "@/ui/features/portfolio/VehicleDrawer";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+function renderWithQuery(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
 
 const SAMPLE_VEHICLE: VehicleDto = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -38,7 +59,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -67,7 +88,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -105,7 +126,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -186,7 +207,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -242,7 +263,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -281,7 +302,7 @@ describe("VehicleDrawer", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -375,7 +396,7 @@ describe("VehicleDrawer", () => {
       updatedAt: "2026-01-01T00:00:00.000Z",
     };
 
-    render(
+    renderWithQuery(
       <VehicleDrawer
         open={true}
         onOpenChange={vi.fn()}
@@ -398,6 +419,121 @@ describe("VehicleDrawer", () => {
     });
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ type: "roboadvisor" }),
+    );
+  });
+
+  it("permite precargar X-Ray desde Yahoo, añadir posición manual con autocompletado y enviar xrayComposition", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+    const previewDto: PreviewYahooXRayResponseDto = {
+      yahooTicker: "VWCE.DE",
+      shortName: "Vanguard FTSE All-World",
+      coverageStatus: "full",
+      assetAllocation: { stockBps: 9900, bondBps: 0, cashBps: 100, otherBps: 0 },
+      valuation: {
+        peHundredths: 1850,
+        pbHundredths: 290,
+        peCategoryHundredths: null,
+        pbCategoryHundredths: null,
+      },
+      topHoldings: [
+        { symbol: "AAPL", name: "Apple Inc.", weightBps: 412, source: "yahoo", yahooWeightBps: null },
+      ],
+      sectorWeights: [{ sector: "technology", weightBps: 2480 }],
+      fetchedAt: "2026-12-20T10:00:00.000Z",
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url.includes("/api/market-data/yahoo/xray/preview")) {
+          return jsonResponse(previewDto);
+        }
+        if (url.includes("/api/instruments/xray-known-holdings")) {
+          return jsonResponse({
+            items: [{ symbol: "ASML", name: "ASML Holding N.V.", instrumentsCount: 2 }],
+          });
+        }
+        return jsonResponse({ items: [] });
+      }),
+    );
+
+    renderWithQuery(
+      <VehicleDrawer open={true} onOpenChange={vi.fn()} onSubmit={onSubmit} />,
+    );
+
+    await user.type(screen.getByLabelText("Nombre del vehículo"), "Vanguard World");
+    await user.type(screen.getByLabelText("Ticker Yahoo Finance (opcional)"), "VWCE.DE");
+    await user.type(screen.getByLabelText("Entidad"), "Interactive Brokers");
+
+    await user.click(screen.getByRole("button", { name: /Composición y posiciones \(X-Ray\)/i }));
+    await user.click(screen.getByRole("button", { name: /Obtener de Yahoo/i }));
+
+    expect(await screen.findByText("Apple Inc.")).toBeInTheDocument();
+    expect(screen.getByText("Yahoo")).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Nombre o buscar conocida..."), "ASML");
+    await user.click(await screen.findByText("ASML Holding N.V."));
+    await user.type(screen.getByPlaceholderText("Peso %"), "1,15");
+    await user.click(screen.getByRole("button", { name: "Añadir posición" }));
+
+    expect(await screen.findByText("Manual")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const submitted = onSubmit.mock.calls[0]?.[0];
+    expect(submitted?.xrayComposition?.topHoldings).toEqual([
+      expect.objectContaining({ symbol: "AAPL", name: "Apple Inc.", weightBps: 412, source: "yahoo" }),
+      expect.objectContaining({ symbol: "ASML", name: "ASML Holding N.V.", weightBps: 115, source: "manual" }),
+    ]);
+    expect(submitted?.xrayComposition?.sectorWeights).toEqual([
+      { sector: "technology", weightBps: 2480 },
+    ]);
+  });
+
+  it("permite composición 100% manual con Pegado rápido y sectores, y bloquea si los pesos superan 100%", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<(values: CreateVehicleInput) => void>();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => jsonResponse({ items: [] })));
+
+    renderWithQuery(
+      <VehicleDrawer open={true} onOpenChange={vi.fn()} onSubmit={onSubmit} />,
+    );
+
+    await user.type(screen.getByLabelText("Nombre del vehículo"), "Fondo UCITS Manual");
+    await user.type(screen.getByLabelText("Entidad"), "MyInvestor");
+    await user.click(screen.getByRole("button", { name: /Composición y posiciones \(X-Ray\)/i }));
+
+    await user.click(screen.getByRole("button", { name: /Pegado rápido/i }));
+    await user.type(
+      screen.getByLabelText("Pegado rápido de posiciones"),
+      "MSFT; Microsoft Corp.; 60%\nAAPL; Apple Inc.; 50%",
+    );
+    await user.click(screen.getByRole("button", { name: "Añadir como manuales" }));
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+    expect(
+      await screen.findByText(/no puede superar el 100,00%/i),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Eliminar Apple Inc." }));
+    await user.click(
+      screen.getByRole("button", { name: /Sectores y reparto de activos/i }),
+    );
+    await user.type(screen.getByLabelText("Renta variable (%)"), "98,5");
+
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]?.[0]?.xrayComposition).toEqual(
+      expect.objectContaining({
+        assetAllocation: { stockBps: 9850, bondBps: null, cashBps: null, otherBps: null },
+        assetAllocationSource: "manual",
+        topHoldings: [
+          expect.objectContaining({ symbol: "MSFT", name: "Microsoft Corp.", weightBps: 6000, source: "manual" }),
+        ],
+      }),
     );
   });
 });

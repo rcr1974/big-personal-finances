@@ -1,11 +1,18 @@
 import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
-import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+import {
+  computeXRayCompositionOrigin,
+  computeXRayHoldingsTotalWeightBps,
+  type InstrumentXRaySnapshot,
+} from "@/domain/entities/InstrumentXRaySnapshot";
 import { DividendAnalyticsCalculator } from "@/domain/services/enrichment/DividendAnalyticsCalculator";
 import {
   GetInstrumentDividendsResponseSchema,
   type GetInstrumentDividendsResponseDto,
 } from "@/shared/contracts/dividends.contract";
-import type { MarketDataScope } from "@/shared/contracts/enums.contract";
+import type {
+  MarketDataScope,
+  XRaySnapshotScope,
+} from "@/shared/contracts/enums.contract";
 import {
   GetInstrumentXRayResponseSchema,
   InstrumentXRaySnapshotDtoSchema,
@@ -16,15 +23,21 @@ import {
 export function mapXRaySnapshotToDto(
   snapshot: InstrumentXRaySnapshot,
 ): InstrumentXRaySnapshotDto {
-  const instrumentId =
-    snapshot.scope === "analysis"
-      ? snapshot.analysisInstrumentId
-      : snapshot.watchlistInstrumentId;
+  const targetId =
+    snapshot.scope === "vehicle"
+      ? snapshot.vehicleId
+      : snapshot.scope === "analysis"
+        ? snapshot.analysisInstrumentId
+        : snapshot.watchlistInstrumentId;
+  const totalHoldingsWeightBps = computeXRayHoldingsTotalWeightBps(
+    snapshot.topHoldings,
+  );
 
   return InstrumentXRaySnapshotDtoSchema.parse({
     id: snapshot.id,
     scope: snapshot.scope,
-    instrumentId,
+    instrumentId: targetId,
+    targetId,
     yahooTicker: snapshot.yahooTicker,
     coverageStatus: snapshot.coverageStatus,
     assetAllocation: {
@@ -33,6 +46,7 @@ export function mapXRaySnapshotToDto(
       cashBps: snapshot.cashBps,
       otherBps: snapshot.otherBps,
     },
+    assetAllocationSource: snapshot.assetAllocationSource,
     valuation: {
       peHundredths: snapshot.peHundredths,
       pbHundredths: snapshot.pbHundredths,
@@ -41,13 +55,17 @@ export function mapXRaySnapshotToDto(
     },
     topHoldings: [...snapshot.topHoldings],
     sectorWeights: [...snapshot.sectorWeights],
+    sectorWeightsSource: snapshot.sectorWeightsSource,
+    compositionOrigin: computeXRayCompositionOrigin(snapshot),
+    totalHoldingsWeightBps,
+    hasWeightOverflow: totalHoldingsWeightBps > 10000,
     fetchedAt: snapshot.fetchedAt,
     updatedAt: snapshot.updatedAt,
   });
 }
 
 export function buildGetInstrumentXRayResponse(params: {
-  readonly scope: MarketDataScope;
+  readonly scope: XRaySnapshotScope;
   readonly instrumentId: string;
   readonly instrumentName: string;
   readonly yahooTicker: string | null;

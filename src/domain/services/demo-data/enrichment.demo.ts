@@ -9,23 +9,41 @@ import {
 } from "@/domain/entities/InstrumentXRaySnapshot";
 import type { WatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
 import type { DemoBuildContext } from "./deterministic-ids";
+import type { DemoVehicleRefs } from "./portfolio-goals.demo";
 
 export interface DemoEnrichmentDataResult {
   readonly instrumentXraySnapshots: readonly InstrumentXRaySnapshot[];
   readonly instrumentDividendSnapshots: readonly InstrumentDividendSnapshot[];
 }
 
-const WORLD_ETF_HOLDINGS = [
-  { symbol: "AAPL", name: "Apple Inc.", weightBps: 480 },
-  { symbol: "MSFT", name: "Microsoft Corp.", weightBps: 440 },
-  { symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 430 },
-  { symbol: "AMZN", name: "Amazon.com Inc.", weightBps: 270 },
-  { symbol: "META", name: "Meta Platforms Inc.", weightBps: 185 },
-  { symbol: "GOOGL", name: "Alphabet Inc. Class A", weightBps: 150 },
-  { symbol: "AVGO", name: "Broadcom Inc.", weightBps: 132 },
-  { symbol: "TSLA", name: "Tesla Inc.", weightBps: 120 },
-  { symbol: "BRK-B", name: "Berkshire Hathaway Inc.", weightBps: 98 },
-  { symbol: "JPM", name: "JPMorgan Chase & Co.", weightBps: 95 },
+const WORLD_ETF_HOLDINGS_HYBRID = [
+  { symbol: "AAPL", name: "Apple Inc.", weightBps: 480, source: "yahoo" },
+  {
+    symbol: "MSFT",
+    name: "Microsoft Corp.",
+    weightBps: 460,
+    source: "manual_override",
+    yahooWeightBps: 440,
+  },
+  { symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 430, source: "yahoo" },
+  { symbol: "AMZN", name: "Amazon.com Inc.", weightBps: 270, source: "yahoo" },
+  { symbol: "META", name: "Meta Platforms Inc.", weightBps: 185, source: "yahoo" },
+  { symbol: "GOOGL", name: "Alphabet Inc. Class A", weightBps: 150, source: "yahoo" },
+  { symbol: "AVGO", name: "Broadcom Inc.", weightBps: 132, source: "yahoo" },
+  { symbol: "TSLA", name: "Tesla Inc.", weightBps: 120, source: "yahoo" },
+  { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 115, source: "manual" },
+  { symbol: "NOVO-B.CO", name: "Novo Nordisk A/S", weightBps: 108, source: "manual" },
+  { symbol: "BRK-B", name: "Berkshire Hathaway Inc.", weightBps: 98, source: "yahoo" },
+  { symbol: "JPM", name: "JPMorgan Chase & Co.", weightBps: 95, source: "yahoo" },
+] as const;
+
+const UCITS_FUND_MANUAL_HOLDINGS = [
+  { symbol: "AAPL", name: "Apple Inc.", weightBps: 465, source: "manual" },
+  { symbol: "MSFT", name: "Microsoft Corp.", weightBps: 425, source: "manual" },
+  { symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 410, source: "manual" },
+  { symbol: "AMZN", name: "Amazon.com Inc.", weightBps: 255, source: "manual" },
+  { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 125, source: "manual" },
+  { symbol: "NOVO-B.CO", name: "Novo Nordisk A/S", weightBps: 110, source: "manual" },
 ] as const;
 
 const WORLD_SECTORS = [
@@ -125,41 +143,100 @@ const SAMPLE_SPLITS = [
   { date: "2022-06-06", numerator: 2, denominator: 1, splitRatio: "2:1" },
 ] as const;
 
-function buildAnalysisDemoSnapshots(
+function buildPortfolioAndAnalysisDemoSnapshots(
   ctx: DemoBuildContext,
+  vehicleRefs: DemoVehicleRefs,
   analysisInstruments: readonly AnalysisInstrument[],
 ): DemoEnrichmentDataResult {
   const { userId, nowIso, id } = ctx;
   const aiEtf = analysisInstruments.find((item) => item.type === "etf");
-  const aiFund = analysisInstruments.find((item) => item.type === "fund");
-  const xray: InstrumentXRaySnapshot[] = [];
+  const xray: InstrumentXRaySnapshot[] = [
+    // ETF híbrido en scope="vehicle" (Top 10 Yahoo + 1 override + 2 manuales)
+    createInstrumentXRaySnapshot({
+      id: id("demo:xray:vehicle:etf"),
+      userId,
+      scope: "vehicle",
+      vehicleId: vehicleRefs.etf.id,
+      analysisInstrumentId: null,
+      watchlistInstrumentId: null,
+      yahooTicker: "IWDA.AS",
+      coverageStatus: "full",
+      stockBps: 9910,
+      bondBps: 0,
+      cashBps: 70,
+      otherBps: 20,
+      assetAllocationSource: "yahoo",
+      peHundredths: 2230,
+      pbHundredths: 345,
+      peCategoryHundredths: 2050,
+      pbCategoryHundredths: 300,
+      topHoldings: WORLD_ETF_HOLDINGS_HYBRID,
+      sectorWeights: WORLD_SECTORS,
+      sectorWeightsSource: "yahoo",
+      fetchedAt: nowIso,
+      updatedAt: nowIso,
+    }),
+    // Fondo UCITS europeo 100 % manual (posiciones + sectores + reparto manuales)
+    createInstrumentXRaySnapshot({
+      id: id("demo:xray:vehicle:fund"),
+      userId,
+      scope: "vehicle",
+      vehicleId: vehicleRefs.fund.id,
+      analysisInstrumentId: null,
+      watchlistInstrumentId: null,
+      yahooTicker: vehicleRefs.fund.yahooTicker,
+      coverageStatus: "full",
+      stockBps: 9880,
+      bondBps: 0,
+      cashBps: 100,
+      otherBps: 20,
+      assetAllocationSource: "manual",
+      peHundredths: null,
+      pbHundredths: null,
+      peCategoryHundredths: null,
+      pbCategoryHundredths: null,
+      topHoldings: UCITS_FUND_MANUAL_HOLDINGS,
+      sectorWeights: WORLD_SECTORS.slice(0, 6),
+      sectorWeightsSource: "manual",
+      fetchedAt: null,
+      updatedAt: nowIso,
+    }),
+    // Acción directa 100 % este valor
+    createInstrumentXRaySnapshot({
+      id: id("demo:xray:vehicle:stock"),
+      userId,
+      scope: "vehicle",
+      vehicleId: vehicleRefs.stock.id,
+      analysisInstrumentId: null,
+      watchlistInstrumentId: null,
+      yahooTicker: vehicleRefs.stock.yahooTicker,
+      coverageStatus: "full",
+      stockBps: 10000,
+      bondBps: null,
+      cashBps: null,
+      otherBps: null,
+      assetAllocationSource: "manual",
+      peHundredths: null,
+      pbHundredths: null,
+      peCategoryHundredths: null,
+      pbCategoryHundredths: null,
+      topHoldings: [
+        {
+          symbol: "ITX.MC",
+          name: "Inditex S.A.",
+          weightBps: 10000,
+          source: "manual",
+        },
+      ],
+      sectorWeights: [{ sector: "consumer_cyclical", weightBps: 10000 }],
+      sectorWeightsSource: "manual",
+      fetchedAt: null,
+      updatedAt: nowIso,
+    }),
+  ];
   const dividends: InstrumentDividendSnapshot[] = [];
 
   if (aiEtf !== undefined) {
-    xray.push(
-      createInstrumentXRaySnapshot({
-        id: id("demo:xray:analysis:etf"),
-        userId,
-        scope: "analysis",
-        analysisInstrumentId: aiEtf.id,
-        watchlistInstrumentId: null,
-        yahooTicker: "IWDA.AS",
-        coverageStatus: "full",
-        stockBps: 9910,
-        bondBps: 0,
-        cashBps: 70,
-        otherBps: 20,
-        peHundredths: 2230,
-        pbHundredths: 345,
-        peCategoryHundredths: 2050,
-        pbCategoryHundredths: 300,
-        topHoldings: WORLD_ETF_HOLDINGS,
-        sectorWeights: WORLD_SECTORS,
-        fetchedAt: nowIso,
-        updatedAt: nowIso,
-      }),
-    );
-
     dividends.push(
       createInstrumentDividendSnapshot({
         id: id("demo:dividends:analysis:etf"),
@@ -173,33 +250,6 @@ function buildAnalysisDemoSnapshots(
         toDate: ctx.nowIso.slice(0, 10),
         dividends: SAMPLE_DIVIDENDS_EUR,
         splits: SAMPLE_SPLITS,
-        fetchedAt: nowIso,
-        updatedAt: nowIso,
-      }),
-    );
-  }
-
-  if (aiFund !== undefined) {
-    // Fondo UCITS europeo con cobertura parcial (reparto + valoración + sectores, sin Top 10)
-    xray.push(
-      createInstrumentXRaySnapshot({
-        id: id("demo:xray:analysis:fund"),
-        userId,
-        scope: "analysis",
-        analysisInstrumentId: aiFund.id,
-        watchlistInstrumentId: null,
-        yahooTicker: "0P00000RQC.F",
-        coverageStatus: "partial",
-        stockBps: 9880,
-        bondBps: 0,
-        cashBps: 100,
-        otherBps: 20,
-        peHundredths: 2180,
-        pbHundredths: 332,
-        peCategoryHundredths: 2050,
-        pbCategoryHundredths: 300,
-        topHoldings: [],
-        sectorWeights: WORLD_SECTORS.slice(0, 6),
         fetchedAt: nowIso,
         updatedAt: nowIso,
       }),
@@ -334,11 +384,13 @@ function buildWatchlistDemoSnapshots(
 
 export function buildDemoEnrichmentData(params: {
   readonly ctx: DemoBuildContext;
+  readonly vehicleRefs: DemoVehicleRefs;
   readonly analysisInstruments: readonly AnalysisInstrument[];
   readonly watchlistInstruments: readonly WatchlistInstrument[];
 }): DemoEnrichmentDataResult {
-  const analysis = buildAnalysisDemoSnapshots(
+  const analysis = buildPortfolioAndAnalysisDemoSnapshots(
     params.ctx,
+    params.vehicleRefs,
     params.analysisInstruments,
   );
   const watchlist = buildWatchlistDemoSnapshots(

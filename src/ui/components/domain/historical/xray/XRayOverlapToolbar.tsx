@@ -205,7 +205,16 @@ export function XRayOverlapToolbar({
           <RefreshCw
             className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
           />
-          {isRefreshing ? "Actualizando X-Ray..." : "Actualizar X-Ray"}
+          {isRefreshing ? (
+            "Actualizando X-Ray..."
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <span>Actualizar X-Ray (Yahoo)</span>
+              <span className="hidden text-[11px] font-normal text-ink-muted sm:inline">
+                (conserva manuales)
+              </span>
+            </span>
+          )}
         </Button>
       </div>
     </div>

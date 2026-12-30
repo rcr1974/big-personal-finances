@@ -2,7 +2,10 @@ export {
   ArchiveVehicleUseCase,
   type ArchiveVehicleRepositories,
 } from "@/application/use-cases/vehicles/ArchiveVehicle";
-export { CreateVehicleUseCase } from "@/application/use-cases/vehicles/CreateVehicle";
+export {
+  CreateVehicleUseCase,
+  type CreateVehicleRepositories,
+} from "@/application/use-cases/vehicles/CreateVehicle";
 export {
   DeleteVehicleUseCase,
   type DeleteVehicleRepositories,

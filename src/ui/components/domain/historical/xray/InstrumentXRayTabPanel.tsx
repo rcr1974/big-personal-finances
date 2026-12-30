@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { toast } from "sonner";
 import type { MarketDataScope } from "@/shared/contracts/enums.contract";
 import {
   useInstrumentXRay,
   useRefreshInstrumentXRay,
 } from "@/ui/api/enrichment.api";
+import { XRayCompositionEditorDrawer } from "@/ui/components/domain/historical/xray/editor/XRayCompositionEditorDrawer";
 import { InstrumentXRayDetailView } from "@/ui/components/domain/historical/xray/InstrumentXRayDetailView";
 
 export interface InstrumentXRayTabPanelProps {
@@ -17,6 +19,7 @@ export function InstrumentXRayTabPanel({
   instrumentId,
   isin,
 }: InstrumentXRayTabPanelProps) {
+  const [editorOpen, setEditorOpen] = useState(false);
   const xrayQuery = useInstrumentXRay(scope, instrumentId);
   const refreshMutation = useRefreshInstrumentXRay();
 
@@ -43,6 +46,7 @@ export function InstrumentXRayTabPanel({
         instrumentId,
         yahooTicker,
         saveYahooTicker: true,
+        resetManual: false,
       },
       {
         onSuccess: (updated) => {
@@ -52,24 +56,45 @@ export function InstrumentXRayTabPanel({
             );
             return;
           }
-          toast.success("Radiografía X-Ray actualizada desde Yahoo Finance.");
+          toast.success(
+            "Radiografía X-Ray actualizada desde Yahoo Finance conservando tus datos manuales.",
+          );
         },
       },
     );
   }
 
+  const data = xrayQuery.data;
+  const effectiveTicker =
+    data?.yahooTicker ?? data?.snapshot?.yahooTicker ?? null;
+
   return (
-    <InstrumentXRayDetailView
-      data={xrayQuery.data}
-      isLoading={xrayQuery.isLoading && xrayQuery.data === undefined}
-      error={loadError}
-      isRefreshing={refreshMutation.isPending}
-      refreshError={refreshError}
-      isin={isin}
-      onRetry={() => {
-        void xrayQuery.refetch();
-      }}
-      onRefresh={handleRefresh}
-    />
+    <>
+      <InstrumentXRayDetailView
+        data={data}
+        isLoading={xrayQuery.isLoading && data === undefined}
+        error={loadError}
+        isRefreshing={refreshMutation.isPending}
+        refreshError={refreshError}
+        isin={isin}
+        onRetry={() => {
+          void xrayQuery.refetch();
+        }}
+        onRefresh={handleRefresh}
+        onOpenEditor={() => setEditorOpen(true)}
+      />
+
+      {instrumentId !== undefined && data !== undefined && (
+        <XRayCompositionEditorDrawer
+          open={editorOpen}
+          onOpenChange={setEditorOpen}
+          scope={scope}
+          targetId={instrumentId}
+          instrumentName={data.instrumentName}
+          yahooTicker={effectiveTicker}
+          snapshot={data.snapshot}
+        />
+      )}
+    </>
   );
 }

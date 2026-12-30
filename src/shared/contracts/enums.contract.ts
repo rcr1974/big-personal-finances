@@ -170,6 +170,31 @@ export type YahooSearchQuoteType = z.infer<typeof YahooSearchQuoteTypeSchema>;
 export const MarketRegimeSchema = z.enum(["growth", "crisis", "recovery"]);
 export type MarketRegime = z.infer<typeof MarketRegimeSchema>;
 
+export const XRaySnapshotScopeSchema = z.enum([
+  "vehicle",
+  "analysis",
+  "watchlist",
+]);
+export type XRaySnapshotScope = z.infer<typeof XRaySnapshotScopeSchema>;
+
+export const XRayHoldingSourceSchema = z.enum([
+  "yahoo",
+  "manual",
+  "manual_override",
+]);
+export type XRayHoldingSource = z.infer<typeof XRayHoldingSourceSchema>;
+
+export const XRayBlockSourceSchema = z.enum(["yahoo", "manual"]);
+export type XRayBlockSource = z.infer<typeof XRayBlockSourceSchema>;
+
+export const XRayCompositionOriginSchema = z.enum([
+  "empty",
+  "yahoo",
+  "manual",
+  "hybrid",
+]);
+export type XRayCompositionOrigin = z.infer<typeof XRayCompositionOriginSchema>;
+
 export const XRayCoverageStatusSchema = z.enum([
   "full",
   "partial",

@@ -66,11 +66,14 @@ export class GetXRayOverlapUseCase {
     const parsedQuery = XRayOverlapQuerySchema.parse(query ?? {});
     const mode = resolveEffectiveMode(scope, parsedQuery.mode);
 
-    const [rawInstruments, snapshots] = await Promise.all([
+    const [rawInstruments, scopeSnapshots, vehicleSnapshots] = await Promise.all([
       scope === "analysis"
         ? this.deps.analysisInstruments.findAll(userId)
         : this.deps.watchlistInstruments.findAll(userId),
       this.deps.instrumentXraySnapshots.findByScope(userId, scope),
+      scope === "analysis"
+        ? this.deps.instrumentXraySnapshots.findByScope(userId, "vehicle")
+        : Promise.resolve([]),
     ]);
 
     const instruments: XRayOverlapCandidateInstrument[] = rawInstruments.map(
@@ -83,8 +86,8 @@ export class GetXRayOverlapUseCase {
       }),
     );
 
-    const snapshotsByInstrumentId = new Map(
-      snapshots.flatMap((snap) => {
+    const scopeSnapshotsByTargetId = new Map(
+      scopeSnapshots.flatMap((snap) => {
         const targetId =
           snap.scope === "analysis"
             ? snap.analysisInstrumentId
@@ -92,6 +95,26 @@ export class GetXRayOverlapUseCase {
         return targetId !== null ? [[targetId, snap] as const] : [];
       }),
     );
+    const vehicleSnapshotsById = new Map(
+      vehicleSnapshots.flatMap((snap) =>
+        snap.vehicleId !== null ? [[snap.vehicleId, snap] as const] : [],
+      ),
+    );
+
+    const snapshotsByInstrumentId = new Map<
+      string,
+      (typeof scopeSnapshots)[number]
+    >();
+    for (const inst of instruments) {
+      const resolved =
+        scope === "analysis" && inst.linkedVehicleId !== null
+          ? (vehicleSnapshotsById.get(inst.linkedVehicleId) ??
+            scopeSnapshotsByTargetId.get(inst.id))
+          : scopeSnapshotsByTargetId.get(inst.id);
+      if (resolved !== undefined) {
+        snapshotsByInstrumentId.set(inst.id, resolved);
+      }
+    }
 
     let portfolioValuesByVehicleId: Map<string, number> | undefined;
     if (

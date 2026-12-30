@@ -1,3 +1,4 @@
+import { buildManualXRaySnapshot } from "@/application/use-cases/enrichment/xray-canonical-target.helpers";
 import {
   assertCatalogKeyAllowed,
   type CatalogOptionSeedRepo,
@@ -8,6 +9,7 @@ import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   CapitalTransactionRepository,
+  InstrumentXRaySnapshotRepository,
   ValuationRepository,
   VehicleRepository,
 } from "@/domain/ports/repositories";
@@ -26,6 +28,12 @@ export interface UpdateVehicleRepositories {
   >;
   readonly valuations: Pick<ValuationRepository, "findByVehicle">;
   readonly transactions: Pick<CapitalTransactionRepository, "findByVehicle">;
+  readonly instrumentXraySnapshots?:
+    | Pick<
+        InstrumentXRaySnapshotRepository,
+        "findByScopeAndInstrumentId" | "upsert"
+      >
+    | undefined;
   readonly catalogOptions?: CatalogOptionSeedRepo | undefined;
 }
 
@@ -148,6 +156,36 @@ export class UpdateVehicleUseCase {
 
       const updated = updateVehicle(existing, parsed, nowIso);
       await repos.vehicles.update(userId, updated);
+
+      if (
+        parsed.xrayComposition !== undefined &&
+        repos.instrumentXraySnapshots !== undefined
+      ) {
+        const existingSnap =
+          await repos.instrumentXraySnapshots.findByScopeAndInstrumentId(
+            userId,
+            "vehicle",
+            updated.id,
+          );
+        const snapshot = buildManualXRaySnapshot({
+          userId,
+          target: {
+            requestedScope: "vehicle",
+            requestedTargetId: updated.id,
+            canonicalScope: "vehicle",
+            canonicalTargetId: updated.id,
+            vehicleId: updated.id,
+            analysisInstrumentId: null,
+            watchlistInstrumentId: null,
+            displayName: updated.name,
+            yahooTicker: updated.yahooTicker,
+          },
+          existing: existingSnap,
+          input: parsed.xrayComposition,
+          nowIso,
+        });
+        await repos.instrumentXraySnapshots.upsert(userId, snapshot);
+      }
 
       const [currentValueCents, hasHistory] = await Promise.all([
         repos.vehicles.getCurrentValueCents(userId, vehicleId),

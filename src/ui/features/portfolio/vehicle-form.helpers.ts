@@ -20,6 +20,7 @@ import {
   NonNegativeCentsSchema,
   type VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
+import type { SaveManualXRayCompositionInput } from "@/shared/contracts/xray.contract";
 import {
   getCurrentYearMonth,
   normalizeInfoUnitsInput,
@@ -120,6 +121,7 @@ export function getVehicleFormDefaults(
 
 export function buildCreateVehiclePayload(
   values: VehicleFormValues,
+  xrayComposition?: SaveManualXRayCompositionInput,
 ): CreateVehicleInput {
   return CreateVehicleInputSchema.parse({
     name: values.name,
@@ -134,6 +136,7 @@ export function buildCreateVehiclePayload(
     infoUnitPriceCents: values.infoUnitPriceCents,
     bucketKey: values.bucketKey,
     kidRiskLevel: values.kidRiskLevel,
+    ...(xrayComposition !== undefined ? { xrayComposition } : {}),
   });
 }
 

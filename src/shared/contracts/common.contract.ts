@@ -85,6 +85,11 @@ export const CentsSchema = z
   .min(MIN_SAFE_CENTS, "El importe es inferior al mínimo permitido")
   .max(MAX_SAFE_CENTS, "El importe supera el máximo permitido");
 
+export const NonNegativeCentsSchema = CentsSchema.min(
+  0,
+  "El importe no puede ser negativo",
+);
+
 export const YAHOO_TICKER_REGEX = /^[A-Z0-9^][A-Z0-9.\-=^]{0,23}$/;
 
 export const YahooTickerSchema = z

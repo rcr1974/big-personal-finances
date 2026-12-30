@@ -6,12 +6,11 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { KpiCard } from "@/ui/components/KpiCard";
 import { TableSkeleton } from "@/ui/components/TableSkeleton";
+import { XRayCompositionEditorDrawer } from "@/ui/components/domain/historical/xray/editor/XRayCompositionEditorDrawer";
 import { useXRayOverlapController } from "@/ui/components/domain/historical/xray/useXRayOverlapController";
-import {
-  buildCoverageBannerMessage,
-  type XRayOverlapCandidateOption,
-} from "@/ui/components/domain/historical/xray/xray-overlap.helpers";
+import type { XRayOverlapCandidateOption } from "@/ui/components/domain/historical/xray/xray-overlap.helpers";
 import { XRayAggregatedSectorsCard } from "@/ui/components/domain/historical/xray/XRayAggregatedSectorsCard";
+import { XRayOverlapCoverageStrip } from "@/ui/components/domain/historical/xray/XRayOverlapCoverageStrip";
 import { XRayOverlapHoldingsTable } from "@/ui/components/domain/historical/xray/XRayOverlapHoldingsTable";
 import { XRayOverlapToolbar } from "@/ui/components/domain/historical/xray/XRayOverlapToolbar";
 import { XRayPairOverlapTable } from "@/ui/components/domain/historical/xray/XRayPairOverlapTable";
@@ -79,7 +78,7 @@ function XRayOverlapKpiRow({
         subtitle={coverageSubtitle}
       />
       <KpiCard
-        title="Empresas solapadas (Top 10)"
+        title="Empresas solapadas"
         value={companiesLabel}
         subtitle={`Presentes en 2 o más ${entityLabel}`}
       />
@@ -149,9 +148,9 @@ export function XRayOverlapTabPanel({
       {data !== undefined &&
         (data.coveredInstruments.length > 0 ||
           data.excludedInstruments.length > 0) && (
-          <InlineBanner
-            variant="warning"
-            message={buildCoverageBannerMessage(data)}
+          <XRayOverlapCoverageStrip
+            data={data}
+            onEditInstrument={ctrl.handleOpenEditor}
           />
         )}
 
@@ -161,8 +160,8 @@ export function XRayOverlapTabPanel({
           title="Sin desglose X-Ray disponible para analizar"
           description={
             ctrl.refreshableCount > 0
-              ? "Actualiza los snapshots X-Ray bajo demanda desde Yahoo Finance para detectar empresas repetidas, exposición sectorial y solapamiento entre fondos."
-              : "Asocia un ticker de Yahoo Finance a tus instrumentos para consultar sus snapshots X-Ray bajo demanda."
+              ? "Actualiza los snapshots X-Ray bajo demanda desde Yahoo Finance o añade la composición manualmente pulsando en un vehículo superior."
+              : "Asocia un ticker de Yahoo Finance o añade la composición manualmente en tus vehículos para analizar solapamientos."
           }
           {...(ctrl.refreshableCount > 0
             ? {
@@ -182,7 +181,9 @@ export function XRayOverlapTabPanel({
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <XRayOverlapHoldingsTable
+                scope={scope}
                 holdings={data.holdings}
+                totalHoldingsCount={data.totalHoldingsCount}
                 coveredCount={data.coveredInstruments.length}
               />
             </div>
@@ -199,6 +200,26 @@ export function XRayOverlapTabPanel({
             pairOverlaps={data.pairOverlaps}
           />
         </>
+      )}
+
+      {ctrl.editingTarget !== null && ctrl.editorData !== undefined && (
+        <XRayCompositionEditorDrawer
+          open={ctrl.isEditorReady}
+          onOpenChange={(open) => {
+            if (!open) {
+              ctrl.handleCloseEditor();
+            }
+          }}
+          scope={scope}
+          targetId={ctrl.editingTarget.instrumentId}
+          instrumentName={ctrl.editorData.instrumentName}
+          yahooTicker={
+            ctrl.editorData.yahooTicker ??
+            ctrl.editorData.snapshot?.yahooTicker ??
+            ctrl.editingTarget.yahooTicker
+          }
+          snapshot={ctrl.editorData.snapshot}
+        />
       )}
     </div>
   );

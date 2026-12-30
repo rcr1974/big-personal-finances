@@ -3,6 +3,7 @@ import type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySna
 import { httpLogger } from "@/infrastructure/http/logger";
 import type { instrumentXraySnapshots } from "@/infrastructure/persistence/drizzle/schema";
 import {
+  MAX_XRAY_HOLDINGS,
   XRayHoldingSchema,
   XRaySectorWeightSchema,
   type XRayHolding,
@@ -14,8 +15,8 @@ export type InstrumentXRaySnapshotRow =
 export type NewInstrumentXRaySnapshotRow =
   typeof instrumentXraySnapshots.$inferInsert;
 
-const HoldingsArraySchema = z.array(XRayHoldingSchema);
-const SectorWeightsArraySchema = z.array(XRaySectorWeightSchema);
+const HoldingsArraySchema = z.array(XRayHoldingSchema).max(MAX_XRAY_HOLDINGS);
+const SectorWeightsArraySchema = z.array(XRaySectorWeightSchema).max(11);
 
 function parseHoldingsJson(raw: string, snapshotId: string): XRayHolding[] {
   try {
@@ -77,6 +78,7 @@ export function mapRowToInstrumentXRaySnapshot(
     id: row.id,
     userId: row.userId,
     scope: row.scope,
+    vehicleId: row.vehicleId,
     analysisInstrumentId: row.analysisInstrumentId,
     watchlistInstrumentId: row.watchlistInstrumentId,
     yahooTicker: row.yahooTicker,
@@ -85,12 +87,14 @@ export function mapRowToInstrumentXRaySnapshot(
     bondBps: row.bondBps,
     cashBps: row.cashBps,
     otherBps: row.otherBps,
+    assetAllocationSource: row.assetAllocationSource,
     peHundredths: row.peHundredths,
     pbHundredths: row.pbHundredths,
     peCategoryHundredths: row.peCategoryHundredths,
     pbCategoryHundredths: row.pbCategoryHundredths,
     topHoldings: parseHoldingsJson(row.topHoldingsJson, row.id),
     sectorWeights: parseSectorWeightsJson(row.sectorWeightsJson, row.id),
+    sectorWeightsSource: row.sectorWeightsSource,
     fetchedAt: row.fetchedAt,
     updatedAt: row.updatedAt,
   };
@@ -104,6 +108,7 @@ export function mapInstrumentXRaySnapshotToRow(
     id: snapshot.id,
     userId,
     scope: snapshot.scope,
+    vehicleId: snapshot.vehicleId,
     analysisInstrumentId: snapshot.analysisInstrumentId,
     watchlistInstrumentId: snapshot.watchlistInstrumentId,
     yahooTicker: snapshot.yahooTicker,
@@ -112,12 +117,14 @@ export function mapInstrumentXRaySnapshotToRow(
     bondBps: snapshot.bondBps,
     cashBps: snapshot.cashBps,
     otherBps: snapshot.otherBps,
+    assetAllocationSource: snapshot.assetAllocationSource,
     peHundredths: snapshot.peHundredths,
     pbHundredths: snapshot.pbHundredths,
     peCategoryHundredths: snapshot.peCategoryHundredths,
     pbCategoryHundredths: snapshot.pbCategoryHundredths,
     topHoldingsJson: JSON.stringify(snapshot.topHoldings),
     sectorWeightsJson: JSON.stringify(snapshot.sectorWeights),
+    sectorWeightsSource: snapshot.sectorWeightsSource,
     fetchedAt: snapshot.fetchedAt,
     updatedAt: snapshot.updatedAt,
   };

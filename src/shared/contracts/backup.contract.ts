@@ -1,5 +1,22 @@
 import { z } from "zod";
 import {
+  BACKUP_LIMITS,
+  BackupAccountV4Schema,
+  BackupAnalysisDataShape,
+  BackupAnalysisInstrumentV5Schema,
+  BackupAppVersionSchema,
+  BackupBucketTargetSchema,
+  BackupCommonDataShape,
+  BackupVehicleV4Schema,
+  BackupVehicleV5Schema,
+  BackupWatchlistDataShape,
+  BackupWatchlistInstrumentV5Schema,
+} from "./backup-core.contract";
+import {
+  BackupInstrumentXRaySnapshotV10Schema,
+  type BackupInstrumentXRaySnapshotV10Dto,
+} from "./backup-v10.contract";
+import {
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
   BackupWatchlistV6FieldsShape,
@@ -22,303 +39,47 @@ import {
   BackupRetirementScenarioSchema,
   type BackupRetirementScenarioDto,
 } from "./backup-v9.contract";
-import {
-  BucketBpsSchema,
-  KidRiskLevelSchema,
-} from "./buckets.contract";
-import {
-  CentsSchema,
-  IsoDateSchema,
-  YahooTickerSchema,
-  YearMonthSchema,
-} from "./common.contract";
-import {
-  AccountTypeSchema,
-  GoalScopeSchema,
-  GoalTypeSchema,
-  InstrumentTypeSchema,
-  PatrimonialBucketSchema,
-  ReturnSourceSchema,
-  TransactionTypeSchema,
-  VehicleTypeSchema,
-  WatchlistLinkProviderSchema,
-} from "./enums.contract";
-import {
-  AnalysisYearSchema,
-  ClosePriceTextSchema,
-  ReturnBpsSchema,
-} from "./instruments.contract";
 import { DataCountsSchema } from "./settings.contract";
-import { InfoUnitsSchema, NonNegativeCentsSchema } from "./vehicles.contract";
-import { SafeHttpsUrlSchema, TerBpsSchema } from "./watchlist.contract";
 
-const BACKUP_LIMITS = {
-  accounts: 500,
-  vehicles: 500,
-  goals: 500,
-  instruments: 500,
-  monthlyFlows: 50_000,
-  valuations: 50_000,
-  transactions: 50_000,
-  monthlyReturns: 50_000,
-  annualReturns: 10_000,
-  links: 5_000,
-  tags: 7_500,
-  bucketTargets: 20,
-  snapshots: 1_000,
-  stressTestAssumptions: 500,
-  stressTestCustomCrises: 100,
-  goalScopeIds: 100,
-  goalScopeIdLength: 64,
-  appVersionLength: 32,
-} as const;
+export {
+  BackupAccountSchema,
+  BackupAccountV4Schema,
+  BackupAnalysisInstrumentSchema,
+  BackupAnalysisInstrumentV5Schema,
+  BackupBucketTargetSchema,
+  BackupGoalSchema,
+  BackupInstrumentAnnualReturnSchema,
+  BackupInstrumentMonthlyReturnSchema,
+  BackupMonthlyFlowSchema,
+  BackupSettingsSchema,
+  BackupTransactionSchema,
+  BackupValuationSchema,
+  BackupVehicleSchema,
+  BackupVehicleV4Schema,
+  BackupVehicleV5Schema,
+  BackupWatchlistAnnualReturnSchema,
+  BackupWatchlistInstrumentSchema,
+  BackupWatchlistInstrumentV5Schema,
+  BackupWatchlistLinkSchema,
+  BackupWatchlistMonthlyReturnSchema,
+  BackupWatchlistTagSchema,
+} from "./backup-core.contract";
 
-const BackupAppVersionSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(BACKUP_LIMITS.appVersionLength);
-
-export const BackupSettingsSchema = z.object({
-  currency: z.literal("EUR"),
-  anomalyThresholdPct: z.number().int().min(5).max(100),
-  anomalyAlertsEnabled: z.boolean(),
-});
-
-export const BackupAccountSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().trim().min(1).max(80),
-  institution: z.string().trim().min(1).max(80),
-  type: AccountTypeSchema,
-  initialBalanceCents: CentsSchema,
-  startMonth: YearMonthSchema,
-  archivedAt: z.string().datetime().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupMonthlyFlowSchema = z.object({
-  id: z.string().uuid(),
-  accountId: z.string().uuid(),
-  yearMonth: YearMonthSchema,
-  incomeCents: NonNegativeCentsSchema,
-  expenseCents: NonNegativeCentsSchema,
-  adjustmentCents: CentsSchema,
-  isClosed: z.boolean(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupVehicleSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().trim().min(1).max(100),
-  isinOrTicker: z.string().max(24).nullable(),
-  type: VehicleTypeSchema,
-  institution: z.string().trim().min(1).max(80),
-  initialValueCents: NonNegativeCentsSchema,
-  startMonth: YearMonthSchema,
-  infoUnits: InfoUnitsSchema.nullable(),
-  infoUnitPriceCents: NonNegativeCentsSchema.nullable(),
-  infoUpdatedAt: z.string().datetime().nullable(),
-  archivedAt: z.string().datetime().nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupValuationSchema = z.object({
-  id: z.string().uuid(),
-  vehicleId: z.string().uuid(),
-  yearMonth: YearMonthSchema,
-  totalValueCents: NonNegativeCentsSchema,
-  infoUnits: InfoUnitsSchema.nullable(),
-  infoUnitPriceCents: NonNegativeCentsSchema.nullable(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupTransactionSchema = z.object({
-  id: z.string().uuid(),
-  date: IsoDateSchema,
-  yearMonth: YearMonthSchema,
-  type: TransactionTypeSchema,
-  sourceAccountId: z.string().uuid().nullable(),
-  targetAccountId: z.string().uuid().nullable(),
-  sourceVehicleId: z.string().uuid().nullable(),
-  targetVehicleId: z.string().uuid().nullable(),
-  amountCents: CentsSchema.min(1),
-  isFullLiquidation: z.boolean(),
-  notes: z.string().max(500).nullable(),
-  createdAt: z.string().datetime(),
-});
-
-export const BackupGoalSchema = z.object({
-  id: z.string().uuid(),
-  year: z.number().int().min(2000).max(2100),
-  name: z.string().trim().min(1).max(100),
-  type: GoalTypeSchema,
-  scope: GoalScopeSchema,
-  scopeIds: z
-    .array(z.string().trim().min(1).max(BACKUP_LIMITS.goalScopeIdLength))
-    .max(BACKUP_LIMITS.goalScopeIds),
-  targetCents: CentsSchema.min(1),
-  priorAccumulatedCents: NonNegativeCentsSchema,
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupAnalysisInstrumentSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().trim().min(1).max(120),
-  isinOrTicker: z.string().max(40).nullable(),
-  type: InstrumentTypeSchema,
-  linkedVehicleId: z.string().uuid().nullable(),
-  benchmarkKey: z.string().max(40).nullable(),
-  isBenchmark: z.boolean(),
-  notes: z.string().max(500).nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupInstrumentAnnualReturnSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  year: AnalysisYearSchema,
-  returnBps: ReturnBpsSchema,
-  source: ReturnSourceSchema,
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupInstrumentMonthlyReturnSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  yearMonth: YearMonthSchema,
-  closePrice: ClosePriceTextSchema.nullable(),
-  returnBps: ReturnBpsSchema.nullable(),
-  source: ReturnSourceSchema,
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupWatchlistInstrumentSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().trim().min(1).max(120),
-  isin: z.string().max(20).nullable(),
-  ticker: z.string().max(24).nullable(),
-  morningstarId: z.string().max(32).nullable(),
-  type: InstrumentTypeSchema,
-  assetManager: z.string().max(100).nullable(),
-  terBps: TerBpsSchema.nullable(),
-  benchmarkInstrumentId: z.string().uuid().nullable(),
-  benchmarkLabel: z.string().max(120).nullable(),
-  linkedVehicleId: z.string().uuid().nullable(),
-  benchmarkKey: z.string().max(40).nullable(),
-  isBenchmark: z.boolean(),
-  description: z.string().max(2000).nullable(),
-  notes: z.string().max(2000).nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupWatchlistLinkSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  provider: WatchlistLinkProviderSchema,
-  label: z.string().trim().min(1).max(60),
-  url: SafeHttpsUrlSchema,
-  sortOrder: z.number().int().min(0),
-  createdAt: z.string().datetime(),
-});
-
-export const BackupWatchlistTagSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  tag: z.string().trim().min(1).max(40),
-  normalizedTag: z.string().trim().min(1).max(40),
-  createdAt: z.string().datetime(),
-});
-
-export const BackupWatchlistAnnualReturnSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  year: AnalysisYearSchema,
-  returnBps: ReturnBpsSchema,
-  source: ReturnSourceSchema,
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupWatchlistMonthlyReturnSchema = z.object({
-  id: z.string().uuid(),
-  instrumentId: z.string().uuid(),
-  yearMonth: YearMonthSchema,
-  closePrice: ClosePriceTextSchema.nullable(),
-  returnBps: ReturnBpsSchema.nullable(),
-  source: ReturnSourceSchema,
-  updatedAt: z.string().datetime(),
-});
-
-export const BackupAccountV4Schema = BackupAccountSchema.extend({
-  bucketKey: PatrimonialBucketSchema.nullable(),
-  kidRiskLevel: KidRiskLevelSchema.nullable(),
-});
-
-export const BackupVehicleV4Schema = BackupVehicleSchema.extend({
-  bucketKey: PatrimonialBucketSchema.nullable(),
-  kidRiskLevel: KidRiskLevelSchema.nullable(),
-});
-
-export const BackupVehicleV5Schema = BackupVehicleV4Schema.extend({
-  yahooTicker: YahooTickerSchema.nullable(),
-});
-
-export const BackupAnalysisInstrumentV5Schema =
-  BackupAnalysisInstrumentSchema.extend({
-    yahooTicker: YahooTickerSchema.nullable(),
-  });
-
-export const BackupWatchlistInstrumentV5Schema =
-  BackupWatchlistInstrumentSchema.extend({
-    yahooTicker: YahooTickerSchema.nullable(),
-  });
-
-export const BackupBucketTargetSchema = z.object({
-  id: z.string().uuid(),
-  bucketKey: PatrimonialBucketSchema,
-  targetBps: BucketBpsSchema,
-  toleranceBps: BucketBpsSchema,
-  updatedAt: z.string().datetime(),
-});
-
-const BackupCommonDataShape = {
-  settings: BackupSettingsSchema,
-  accounts: z.array(BackupAccountSchema).max(BACKUP_LIMITS.accounts),
-  monthlyFlows: z.array(BackupMonthlyFlowSchema).max(BACKUP_LIMITS.monthlyFlows),
-  vehicles: z.array(BackupVehicleSchema).max(BACKUP_LIMITS.vehicles),
-  valuations: z.array(BackupValuationSchema).max(BACKUP_LIMITS.valuations),
-  transactions: z.array(BackupTransactionSchema).max(BACKUP_LIMITS.transactions),
-  goals: z.array(BackupGoalSchema).max(BACKUP_LIMITS.goals),
-};
-
-const BackupAnalysisDataShape = {
-  analysisInstruments: z
-    .array(BackupAnalysisInstrumentSchema)
-    .max(BACKUP_LIMITS.instruments),
-  instrumentAnnualReturns: z
-    .array(BackupInstrumentAnnualReturnSchema)
-    .max(BACKUP_LIMITS.annualReturns),
-  instrumentMonthlyReturns: z
-    .array(BackupInstrumentMonthlyReturnSchema)
-    .max(BACKUP_LIMITS.monthlyReturns),
-};
-
-const BackupWatchlistDataShape = {
-  watchlistInstruments: z
-    .array(BackupWatchlistInstrumentSchema)
-    .max(BACKUP_LIMITS.instruments),
-  watchlistLinks: z.array(BackupWatchlistLinkSchema).max(BACKUP_LIMITS.links),
-  watchlistTags: z.array(BackupWatchlistTagSchema).max(BACKUP_LIMITS.tags),
-  watchlistAnnualReturns: z
-    .array(BackupWatchlistAnnualReturnSchema)
-    .max(BACKUP_LIMITS.annualReturns),
-  watchlistMonthlyReturns: z
-    .array(BackupWatchlistMonthlyReturnSchema)
-    .max(BACKUP_LIMITS.monthlyReturns),
+export {
+  BackupCatalogOptionSchema,
+  BackupCustomStressCrisisSchema,
+  BackupInstrumentDividendSnapshotSchema,
+  BackupInstrumentXRaySnapshotSchema,
+  BackupInstrumentXRaySnapshotV10Schema,
+  BackupRetirementScenarioSchema,
+  BackupStressTestAssumptionSchema,
+  type BackupCatalogOptionDto,
+  type BackupCustomStressCrisisDto,
+  type BackupInstrumentDividendSnapshotDto,
+  type BackupInstrumentXRaySnapshotDto,
+  type BackupInstrumentXRaySnapshotV10Dto,
+  type BackupRetirementScenarioDto,
+  type BackupStressTestAssumptionDto,
 };
 
 export const BackupFileV1Schema = z.object({
@@ -397,21 +158,6 @@ export const BackupFileV5Schema = z.object({
 
 export type BackupFileV5Dto = z.infer<typeof BackupFileV5Schema>;
 
-export {
-  BackupCatalogOptionSchema,
-  BackupCustomStressCrisisSchema,
-  BackupInstrumentDividendSnapshotSchema,
-  BackupInstrumentXRaySnapshotSchema,
-  BackupRetirementScenarioSchema,
-  BackupStressTestAssumptionSchema,
-  type BackupCatalogOptionDto,
-  type BackupCustomStressCrisisDto,
-  type BackupInstrumentDividendSnapshotDto,
-  type BackupInstrumentXRaySnapshotDto,
-  type BackupRetirementScenarioDto,
-  type BackupStressTestAssumptionDto,
-};
-
 export const BackupWatchlistInstrumentV6Schema =
   BackupWatchlistInstrumentV5Schema.extend(BackupWatchlistV6FieldsShape);
 
@@ -482,19 +228,35 @@ export const BackupFileV8Schema = z.object({
 
 export type BackupFileV8Dto = z.infer<typeof BackupFileV8Schema>;
 
+const BackupV9DataShape = {
+  ...BackupV8DataShape,
+  retirementScenarios: z
+    .array(BackupRetirementScenarioSchema)
+    .max(BACKUP_RETIREMENT_SCENARIOS_MAX),
+};
+
 export const BackupFileV9Schema = z.object({
   schemaVersion: z.literal(9),
   exportedAt: z.string().datetime(),
   appVersion: BackupAppVersionSchema,
-  data: z.object({
-    ...BackupV8DataShape,
-    retirementScenarios: z
-      .array(BackupRetirementScenarioSchema)
-      .max(BACKUP_RETIREMENT_SCENARIOS_MAX),
-  }),
+  data: z.object(BackupV9DataShape),
 });
 
 export type BackupFileV9Dto = z.infer<typeof BackupFileV9Schema>;
+
+export const BackupFileV10Schema = z.object({
+  schemaVersion: z.literal(10),
+  exportedAt: z.string().datetime(),
+  appVersion: BackupAppVersionSchema,
+  data: z.object({
+    ...BackupV9DataShape,
+    instrumentXraySnapshots: z
+      .array(BackupInstrumentXRaySnapshotV10Schema)
+      .max(BACKUP_LIMITS.snapshots),
+  }),
+});
+
+export type BackupFileV10Dto = z.infer<typeof BackupFileV10Schema>;
 
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
@@ -506,6 +268,7 @@ export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV7Schema,
   BackupFileV8Schema,
   BackupFileV9Schema,
+  BackupFileV10Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

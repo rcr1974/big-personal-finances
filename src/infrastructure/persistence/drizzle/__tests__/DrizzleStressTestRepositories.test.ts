@@ -227,7 +227,7 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
       const exportedV9 = await container.useCases.backup.exportJson.execute(
         USER_A,
       );
-      expect(exportedV9.schemaVersion).toBe(9);
+      expect(exportedV9.schemaVersion).toBe(10);
       expect(exportedV9.data.stressTestAssumptions).toHaveLength(
         loaded.counts.stressTestAssumptions,
       );
@@ -250,7 +250,7 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
         exportedV9,
       );
       expect(previewV9.isValid).toBe(true);
-      expect(previewV9.schemaVersion).toBe(9);
+      expect(previewV9.schemaVersion).toBe(10);
       expect(previewV9.incomingCounts?.stressTestAssumptions).toBe(
         loaded.counts.stressTestAssumptions,
       );
@@ -269,19 +269,27 @@ describe("DrizzleStressTestRepositories — SQLite :memory: con migraciones 0000
         loaded.counts.stressTestCustomCrises,
       );
 
-      // Retrocompatibilidad v6 -> v9: importa sin errores con 0 en las tablas nuevas
+      // Retrocompatibilidad v6 -> v10: importa sin errores con 0 en las tablas nuevas
       const {
         retirementScenarios: _rs,
         catalogOptions: _co,
         stressTestAssumptions: _a,
         stressTestCustomCrises: _c,
-        ...v6Data
+        ...v6Base
       } = exportedV9.data;
       const backupV6 = {
         schemaVersion: 6 as const,
         exportedAt: exportedV9.exportedAt,
         appVersion: exportedV9.appVersion,
-        data: v6Data,
+        data: {
+          ...v6Base,
+          instrumentXraySnapshots: v6Base.instrumentXraySnapshots.filter(
+            (snap) =>
+              snap.scope !== "vehicle" &&
+              snap.yahooTicker !== null &&
+              snap.fetchedAt !== null,
+          ),
+        },
       };
       const importedV6 = await container.useCases.backup.importJson.execute(
         USER_A,

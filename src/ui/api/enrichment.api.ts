@@ -1,5 +1,4 @@
 import {
-  type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
@@ -11,99 +10,48 @@ import {
 } from "@/shared/contracts/dividends.contract";
 import type {
   MarketDataScope,
-  XRayOverlapMode,
+  XRaySnapshotScope,
 } from "@/shared/contracts/enums.contract";
 import {
   type GetInstrumentXRayResponseDto,
   GetInstrumentXRayResponseSchema,
+  type ListKnownXRayHoldingsResponseDto,
+  ListKnownXRayHoldingsResponseSchema,
+  type PreviewYahooXRayInput,
+  type PreviewYahooXRayResponseDto,
+  PreviewYahooXRayResponseSchema,
   type RefreshInstrumentXRayBatchInput,
   type RefreshInstrumentXRayBatchResponseDto,
   RefreshInstrumentXRayBatchResponseSchema,
   type RefreshInstrumentXRayInput,
+  type SaveManualXRayCompositionInput,
   type XRayOverlapResponseDto,
   XRayOverlapResponseSchema,
 } from "@/shared/contracts/xray.contract";
+import {
+  buildXRayOverlapQueryString,
+  enrichmentKeys,
+  getMarketDataScopeBasePath,
+  getXRayScopeBasePath,
+  invalidateScopeMetadataIfTickerSaved,
+  invalidateXRayCrossScopeQueries,
+  type XRayOverlapQueryParams,
+} from "@/ui/api/enrichment.helpers";
 import { apiFetch } from "@/ui/api/http-client";
-import { instrumentsKeys } from "@/ui/api/instruments.api";
-import { watchlistKeys } from "@/ui/api/watchlist.api";
+
+export { enrichmentKeys, type XRayOverlapQueryParams };
 
 export interface UseEnrichmentQueryOptions {
   readonly enabled?: boolean;
 }
 
-export interface XRayOverlapQueryParams {
-  readonly mode?: XRayOverlapMode | undefined;
-  readonly instrumentIds?: readonly string[] | undefined;
+export interface SaveManualXRayCompositionVariables {
+  readonly scope: XRaySnapshotScope;
+  readonly targetId: string;
+  readonly input: SaveManualXRayCompositionInput;
 }
 
-function getScopeRootKey(scope: MarketDataScope) {
-  return scope === "analysis" ? instrumentsKeys.all : watchlistKeys.all;
-}
-
-function getScopeBasePath(scope: MarketDataScope): string {
-  return scope === "analysis" ? "/api/instruments" : "/api/watchlist";
-}
-
-function buildXRayOverlapQueryString(
-  scope: MarketDataScope,
-  params?: XRayOverlapQueryParams,
-): string {
-  const search = new URLSearchParams();
-  const effectiveMode =
-    scope === "watchlist" ? "equal" : (params?.mode ?? undefined);
-  if (effectiveMode !== undefined) {
-    search.set("mode", effectiveMode);
-  }
-  if (
-    params?.instrumentIds !== undefined &&
-    params.instrumentIds.length > 0
-  ) {
-    search.set("instrumentIds", params.instrumentIds.join(","));
-  }
-  const qs = search.toString();
-  return qs.length > 0 ? `?${qs}` : "";
-}
-
-export const enrichmentKeys = {
-  xray: (scope: MarketDataScope, id: string) =>
-    [...getScopeRootKey(scope), "xray", id] as const,
-  xrayOverlapPrefix: (scope: MarketDataScope) =>
-    [...getScopeRootKey(scope), "xray-overlap"] as const,
-  xrayOverlap: (
-    scope: MarketDataScope,
-    params: XRayOverlapQueryParams = {},
-  ) => [...getScopeRootKey(scope), "xray-overlap", params] as const,
-  dividends: (scope: MarketDataScope, id: string) =>
-    [...getScopeRootKey(scope), "dividends", id] as const,
-};
-
-async function invalidateScopeMetadataIfTickerSaved(
-  queryClient: QueryClient,
-  scope: MarketDataScope,
-  instrumentId: string,
-  saveYahooTicker: boolean | undefined,
-): Promise<void> {
-  if (saveYahooTicker === false) {
-    return;
-  }
-
-  if (scope === "analysis") {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: instrumentsKeys.list() }),
-      queryClient.invalidateQueries({
-        queryKey: ["instruments", "detail", instrumentId],
-      }),
-    ]);
-    return;
-  }
-
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: watchlistKeys.list() }),
-    queryClient.invalidateQueries({
-      queryKey: ["watchlist", "detail", instrumentId],
-    }),
-  ]);
-}
+const KNOWN_HOLDINGS_STALE_TIME_MS = 60_000;
 
 export function useInstrumentXRay(
   scope: MarketDataScope,
@@ -115,10 +63,86 @@ export function useInstrumentXRay(
     queryKey: enrichmentKeys.xray(scope, resolvedId),
     queryFn: () =>
       apiFetch(
-        `${getScopeBasePath(scope)}/${encodeURIComponent(resolvedId)}/xray`,
+        `${getXRayScopeBasePath(scope)}/${encodeURIComponent(resolvedId)}/xray`,
         GetInstrumentXRayResponseSchema,
       ),
     enabled: (options?.enabled ?? true) && resolvedId.length > 0,
+  });
+}
+
+export function useVehicleXRay(
+  vehicleId: string | undefined,
+  options?: UseEnrichmentQueryOptions,
+) {
+  const resolvedId = vehicleId ?? "";
+  return useQuery<GetInstrumentXRayResponseDto>({
+    queryKey: enrichmentKeys.xray("vehicle", resolvedId),
+    queryFn: () =>
+      apiFetch(
+        `/api/vehicles/${encodeURIComponent(resolvedId)}/xray`,
+        GetInstrumentXRayResponseSchema,
+      ),
+    enabled: (options?.enabled ?? true) && resolvedId.length > 0,
+  });
+}
+
+export function usePreviewYahooXRay() {
+  return useMutation<PreviewYahooXRayResponseDto, Error, PreviewYahooXRayInput>(
+    {
+      mutationFn: (input) =>
+        apiFetch(
+          "/api/market-data/yahoo/xray/preview",
+          PreviewYahooXRayResponseSchema,
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        ),
+    },
+  );
+}
+
+export function useSaveManualXRayComposition() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    GetInstrumentXRayResponseDto,
+    Error,
+    SaveManualXRayCompositionVariables
+  >({
+    mutationFn: ({ scope, targetId, input }) =>
+      apiFetch(
+        `${getXRayScopeBasePath(scope)}/${encodeURIComponent(targetId)}/xray`,
+        GetInstrumentXRayResponseSchema,
+        {
+          method: "PUT",
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async (data, variables) => {
+      queryClient.setQueryData(
+        enrichmentKeys.xray(variables.scope, variables.targetId),
+        data,
+      );
+      await invalidateXRayCrossScopeQueries(
+        queryClient,
+        variables.scope,
+        variables.targetId,
+      );
+    },
+  });
+}
+
+export function useKnownXRayHoldings(options?: UseEnrichmentQueryOptions) {
+  return useQuery<ListKnownXRayHoldingsResponseDto>({
+    queryKey: enrichmentKeys.knownXRayHoldings(),
+    queryFn: () =>
+      apiFetch(
+        "/api/instruments/xray-known-holdings",
+        ListKnownXRayHoldingsResponseSchema,
+      ),
+    enabled: options?.enabled ?? true,
+    staleTime: KNOWN_HOLDINGS_STALE_TIME_MS,
   });
 }
 
@@ -146,10 +170,11 @@ export function useRefreshInstrumentXRay() {
       );
       queryClient.setQueryData(xrayKey, data);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: xrayKey }),
-        queryClient.invalidateQueries({
-          queryKey: enrichmentKeys.xrayOverlapPrefix(variables.scope),
-        }),
+        invalidateXRayCrossScopeQueries(
+          queryClient,
+          variables.scope,
+          variables.instrumentId,
+        ),
         invalidateScopeMetadataIfTickerSaved(
           queryClient,
           variables.scope,
@@ -178,7 +203,7 @@ export function useXRayOverlap(
     queryKey: enrichmentKeys.xrayOverlap(scope, normalizedParams),
     queryFn: () =>
       apiFetch(
-        `${getScopeBasePath(scope)}/xray-overlap${buildXRayOverlapQueryString(scope, normalizedParams)}`,
+        `${getMarketDataScopeBasePath(scope)}/xray-overlap${buildXRayOverlapQueryString(scope, normalizedParams)}`,
         XRayOverlapResponseSchema,
       ),
     enabled: options?.enabled ?? true,
@@ -207,12 +232,23 @@ export function useRefreshXRayBatch() {
         queryClient.invalidateQueries({
           queryKey: enrichmentKeys.xrayOverlapPrefix(variables.scope),
         }),
+        queryClient.invalidateQueries({
+          queryKey: enrichmentKeys.knownXRayHoldings(),
+        }),
         ...variables.items.map((item) =>
           queryClient.invalidateQueries({
             queryKey: enrichmentKeys.xray(variables.scope, item.instrumentId),
           }),
         ),
       ];
+
+      if (variables.scope === "analysis") {
+        invalidations.push(
+          queryClient.invalidateQueries({
+            queryKey: enrichmentKeys.vehicleXRayPrefix(),
+          }),
+        );
+      }
 
       if (variables.saveYahooTickers === true) {
         for (const item of variables.items) {
@@ -242,7 +278,7 @@ export function useInstrumentDividends(
     queryKey: enrichmentKeys.dividends(scope, resolvedId),
     queryFn: () =>
       apiFetch(
-        `${getScopeBasePath(scope)}/${encodeURIComponent(resolvedId)}/dividends`,
+        `${getMarketDataScopeBasePath(scope)}/${encodeURIComponent(resolvedId)}/dividends`,
         GetInstrumentDividendsResponseSchema,
       ),
     enabled: (options?.enabled ?? true) && resolvedId.length > 0,

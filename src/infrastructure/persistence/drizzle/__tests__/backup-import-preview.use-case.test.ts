@@ -251,13 +251,13 @@ describe("PreviewBackupImport (v1–v5 y validaciones) sobre SQLite :memory:", (
     await seedExistingUserData(container, USER_A);
     const validV4 = buildPortableBackupV4(clock, "invalid-preview-v4");
 
-    // 1. schemaVersion: 10 (no soportada)
+    // 1. schemaVersion: 11 (no soportada)
     const badVersion = await container.useCases.backup.previewImport.execute(
       USER_A,
-      { ...validV4, schemaVersion: 10 },
+      { ...validV4, schemaVersion: 11 },
     );
     expect(badVersion.isValid).toBe(false);
-    expect(badVersion.schemaVersion).toBe(10);
+    expect(badVersion.schemaVersion).toBe(11);
     expect(badVersion.incomingCounts).toBeNull();
     expect(badVersion.currentCounts.watchlistInstruments).toBe(1);
     expect(badVersion.currentCounts.bucketTargets).toBe(4);
