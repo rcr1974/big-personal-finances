@@ -1,9 +1,8 @@
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
+import { XRayCompositionMerger } from "@/domain/services/enrichment/XRayCompositionMerger";
 import { XRayCoverageEvaluator } from "@/domain/services/enrichment/XRayCoverageEvaluator";
-import { normalizeHoldingSymbol } from "@/domain/services/enrichment/XRayHoldingMatcher";
 import {
-  MAX_XRAY_HOLDINGS,
   PreviewYahooXRayInputSchema,
   PreviewYahooXRayResponseSchema,
   type PreviewYahooXRayInput,
@@ -34,19 +33,9 @@ export class PreviewYahooXRayUseCase {
       symbol: parsed.yahooTicker,
     });
 
-    const topHoldings = summary.xray.topHoldings
-      .map((item) => ({
-        symbol: normalizeHoldingSymbol(item.symbol),
-        name: item.name.trim(),
-        weightBps: item.weightBps,
-        source: "yahoo" as const,
-        yahooWeightBps: null,
-      }))
-      .sort(
-        (a, b) =>
-          b.weightBps - a.weightBps || a.name.localeCompare(b.name, "es-ES"),
-      )
-      .slice(0, MAX_XRAY_HOLDINGS);
+    const topHoldings = XRayCompositionMerger.normalizeIncomingYahooHoldings(
+      summary.xray.topHoldings,
+    );
 
     const sectorWeights = [...summary.xray.sectorWeights].sort(
       (a, b) => b.weightBps - a.weightBps || a.sector.localeCompare(b.sector),

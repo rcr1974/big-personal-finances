@@ -12,6 +12,7 @@ import {
   formatBpsToInput,
   parsePercentInputToBps,
 } from "@/shared/formatters/percent";
+import { XRayHoldingMatcher } from "@/shared/formatters/xray-holding-matcher";
 import type { ParsedXRayHoldingPasteItem } from "@/shared/formatters/xray-holdings-paste";
 import type {
   DraftAssetAllocation,
@@ -21,10 +22,6 @@ import type {
 } from "./xray-editor.types";
 
 export const MAX_WEIGHT_BPS = 10_000;
-const DIACRITICS_REGEX = /[\u0300-\u036f]/g;
-const CORPORATE_SUFFIX_REGEX =
-  /\b(inc|corp|corporation|plc|ltd|limited|sa|nv|ag|co|company|holdings|holding|class\s+[a-z])\b/gi;
-const NON_ALNUM_REGEX = /[^a-z0-9]+/g;
 
 export const XRAY_GICS_SECTORS: readonly XRaySector[] = XRaySectorSchema.options;
 
@@ -148,24 +145,6 @@ export function buildInitialEditorDraft(
   };
 }
 
-export function normalizeEditorHoldingKey(
-  symbol: string | null | undefined,
-  name: string,
-): string {
-  const cleanSymbol = symbol?.trim().toUpperCase() ?? "";
-  if (cleanSymbol.length > 0) {
-    return `sym:${cleanSymbol}`;
-  }
-  const normalizedName = name
-    .normalize("NFD")
-    .replace(DIACRITICS_REGEX, "")
-    .toLowerCase()
-    .replace(CORPORATE_SUFFIX_REGEX, " ")
-    .replace(NON_ALNUM_REGEX, " ")
-    .trim();
-  return `name:${normalizedName}`;
-}
-
 export function filterKnownHoldingsSuggestions(
   knownHoldings: readonly KnownXRayHoldingDto[],
   query: string,
@@ -189,11 +168,15 @@ export function mergePastedHoldingsIntoDraft(
   pastedItems: readonly ParsedXRayHoldingPasteItem[],
 ): readonly DraftHoldingRow[] {
   const nextRows = [...currentRows];
+  const matchIndex = XRayHoldingMatcher.buildIndex([
+    ...currentRows,
+    ...pastedItems,
+  ]);
 
   for (const item of pastedItems) {
-    const pastedKey = normalizeEditorHoldingKey(item.symbol, item.name);
+    const pastedKey = XRayHoldingMatcher.resolveCanonicalKey(item, matchIndex);
     const existingIndex = nextRows.findIndex(
-      (row) => normalizeEditorHoldingKey(row.symbol, row.name) === pastedKey,
+      (row) => XRayHoldingMatcher.resolveCanonicalKey(row, matchIndex) === pastedKey,
     );
 
     if (existingIndex >= 0) {
@@ -250,20 +233,28 @@ function mergeHoldingsWithYahooPreview(
   currentRows: readonly DraftHoldingRow[],
   previewHoldings: PreviewYahooXRayResponseDto["topHoldings"],
 ): readonly DraftHoldingRow[] {
-  const yahooByKey = new Map(
-    previewHoldings.map((item) => [
-      normalizeEditorHoldingKey(item.symbol, item.name),
-      item,
-    ]),
-  );
+  const manualRows = currentRows.filter((row) => row.source !== "yahoo");
+  const matchIndex = XRayHoldingMatcher.buildIndex([
+    ...manualRows,
+    ...previewHoldings,
+  ]);
+
+  const yahooByKey = new Map<
+    string,
+    PreviewYahooXRayResponseDto["topHoldings"][number]
+  >();
+  for (const item of previewHoldings) {
+    const key = XRayHoldingMatcher.resolveCanonicalKey(item, matchIndex);
+    if (!yahooByKey.has(key)) {
+      yahooByKey.set(key, item);
+    }
+  }
+
   const preservedManual: DraftHoldingRow[] = [];
   const matchedKeys = new Set<string>();
 
-  for (const row of currentRows) {
-    if (row.source === "yahoo") {
-      continue;
-    }
-    const key = normalizeEditorHoldingKey(row.symbol, row.name);
+  for (const row of manualRows) {
+    const key = XRayHoldingMatcher.resolveCanonicalKey(row, matchIndex);
     const match = yahooByKey.get(key);
     if (match !== undefined) {
       matchedKeys.add(key);
@@ -280,22 +271,25 @@ function mergeHoldingsWithYahooPreview(
   }
 
   const remaining = Math.max(0, MAX_XRAY_HOLDINGS - preservedManual.length);
-  const freshYahoo: DraftHoldingRow[] = previewHoldings
-    .filter(
-      (item) =>
-        !matchedKeys.has(normalizeEditorHoldingKey(item.symbol, item.name)),
-    )
-    .slice(0, remaining)
-    .map((item) => ({
+  const freshYahoo: DraftHoldingRow[] = [];
+  for (const [key, item] of yahooByKey.entries()) {
+    if (matchedKeys.has(key)) {
+      continue;
+    }
+    if (freshYahoo.length >= remaining) {
+      break;
+    }
+    freshYahoo.push({
       localId: createRowLocalId(),
       name: item.name,
       symbol: item.symbol ?? "",
       weightText: formatBpsForEditor(item.weightBps),
-      source: "yahoo" as const,
+      source: "yahoo",
       yahooWeightBps: item.weightBps,
       originalYahooName: item.name,
       originalYahooSymbol: item.symbol ?? "",
-    }));
+    });
+  }
 
   return [...preservedManual, ...freshYahoo].sort((a, b) => {
     const diff =

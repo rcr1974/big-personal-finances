@@ -5,15 +5,13 @@ import {
   MAX_XRAY_HOLDINGS,
   type SaveManualXRayCompositionInput,
 } from "@/shared/contracts/xray.contract";
+import { XRayHoldingMatcher } from "@/shared/formatters/xray-holding-matcher";
 import type { ParsedXRayHoldingPasteItem } from "@/shared/formatters/xray-holdings-paste";
-import type { EditableHoldingField } from "@/ui/components/domain/historical/xray/editor/useXRayCompositionEditor";
 import {
   buildSingleHolding100Row,
-  createEmptySectorDraft,
   createRowLocalId,
   formatBpsForEditor,
   mergePastedHoldingsIntoDraft,
-  normalizeEditorHoldingKey,
   parsePositiveHoldingBps,
 } from "@/ui/components/domain/historical/xray/editor/xray-editor.helpers";
 import type {
@@ -21,6 +19,16 @@ import type {
   DraftHoldingRow,
   XRayEditorDraft,
 } from "@/ui/components/domain/historical/xray/editor/xray-editor.types";
+import {
+  clearDraftSectors,
+  type EditableHoldingField,
+  omitRowError,
+  removeDraftRow,
+  restoreDraftRowToYahoo,
+  updateDraftAllocationField,
+  updateDraftRowField,
+  updateDraftSectorField,
+} from "@/ui/components/domain/historical/xray/editor/xray-editor-draft.helpers";
 import { validateAndBuildSavePayload } from "@/ui/components/domain/historical/xray/editor/xray-editor-validation.helpers";
 
 export interface DrawerPanelsState {
@@ -70,25 +78,6 @@ export const INITIAL_INLINE_HOLDING: InlineHoldingInputState = {
   error: null,
 };
 
-function updateRowOnEdit(
-  row: DraftHoldingRow,
-  field: EditableHoldingField,
-  value: string,
-): DraftHoldingRow {
-  const nextValue = field === "symbol" ? value.toUpperCase() : value;
-  if (row.source === "yahoo") {
-    const yahooBps =
-      row.yahooWeightBps ?? parsePositiveHoldingBps(row.weightText);
-    return {
-      ...row,
-      [field]: nextValue,
-      source: "manual_override",
-      yahooWeightBps: yahooBps,
-    };
-  }
-  return { ...row, [field]: nextValue };
-}
-
 export function buildInlineRowCandidate(
   rows: readonly DraftHoldingRow[],
   input: InlineHoldingInputState,
@@ -113,9 +102,14 @@ export function buildInlineRowCandidate(
   if (weightBps === null) {
     return { ok: false, error: "Indica un peso entre 0,01% y 100,00%." };
   }
-  const key = normalizeEditorHoldingKey(cleanSymbol, cleanName);
+  const candidate = {
+    symbol: cleanSymbol.length > 0 ? cleanSymbol : null,
+    name: cleanName,
+  };
+  const matchIndex = XRayHoldingMatcher.buildIndex([...rows, candidate]);
+  const key = XRayHoldingMatcher.resolveCanonicalKey(candidate, matchIndex);
   const exists = rows.some(
-    (item) => normalizeEditorHoldingKey(item.symbol, item.name) === key,
+    (item) => XRayHoldingMatcher.resolveCanonicalKey(item, matchIndex) === key,
   );
   if (exists) {
     return { ok: false, error: "Esta posición ya está en la lista." };
@@ -151,68 +145,28 @@ export function createDrawerXRayMutators(deps: DrawerXRayMutatorDeps) {
       value: string,
     ): void {
       deps.markDirty();
-      deps.setRowErrors((prev) => {
-        if (!(localId in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[localId];
-        return next;
-      });
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.map((row) =>
-          row.localId === localId ? updateRowOnEdit(row, field, value) : row,
-        ),
-      }));
+      deps.setRowErrors((prev) => omitRowError(prev, localId));
+      deps.setDraft((prev) => updateDraftRowField(prev, localId, field, value));
     },
     restoreRowToYahoo(localId: string): void {
       deps.markDirty();
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.map((row) =>
-          row.localId === localId && row.yahooWeightBps !== null
-            ? {
-                ...row,
-                name: row.originalYahooName ?? row.name,
-                symbol: row.originalYahooSymbol ?? row.symbol,
-                weightText: formatBpsForEditor(row.yahooWeightBps),
-                source: "yahoo",
-              }
-            : row,
-        ),
-      }));
+      deps.setDraft((prev) => restoreDraftRowToYahoo(prev, localId));
     },
     removeRow(localId: string): void {
       deps.markDirty();
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.filter((row) => row.localId !== localId),
-      }));
+      deps.setDraft((prev) => removeDraftRow(prev, localId));
     },
     updateAllocationField(key: DraftAssetAllocationKey, value: string): void {
       deps.markDirty();
-      deps.setDraft((prev) => ({
-        ...prev,
-        allocation: { ...prev.allocation, [key]: value },
-        assetAllocationSource: "manual",
-      }));
+      deps.setDraft((prev) => updateDraftAllocationField(prev, key, value));
     },
     updateSectorField(sector: XRaySector, value: string): void {
       deps.markDirty();
-      deps.setDraft((prev) => ({
-        ...prev,
-        sectors: { ...prev.sectors, [sector]: value },
-        sectorWeightsSource: "manual",
-      }));
+      deps.setDraft((prev) => updateDraftSectorField(prev, sector, value));
     },
     clearSectors(): void {
       deps.markDirty();
-      deps.setDraft((prev) => ({
-        ...prev,
-        sectors: createEmptySectorDraft(),
-        sectorWeightsSource: "manual",
-      }));
+      deps.setDraft(clearDraftSectors);
     },
   };
 }

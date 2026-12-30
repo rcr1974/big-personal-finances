@@ -5,9 +5,12 @@ import type {
   XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
 import {
+  XRayHoldingMatcher,
+  type XRayHoldingMatchIndex,
+} from "@/shared/formatters/xray-holding-matcher";
+import {
   hasAnyNonEmptyAllocation,
   MAX_WEIGHT_BPS,
-  normalizeEditorHoldingKey,
   parseNonNegativeBps,
   parsePositiveHoldingBps,
   XRAY_GICS_SECTORS,
@@ -61,6 +64,7 @@ export function computeDraftMetrics(draft: XRayEditorDraft): XRayEditorMetrics {
 function validateSingleHoldingRow(
   row: DraftHoldingRow,
   seenKeys: Set<string>,
+  matchIndex: XRayHoldingMatchIndex,
 ):
   | { readonly ok: true; readonly holding: SaveManualXRayHoldingInput }
   | { readonly ok: false; readonly message: string } {
@@ -81,7 +85,10 @@ function validateSingleHoldingRow(
     return { ok: false, message: "Peso entre 0,01% y 100,00%." };
   }
 
-  const key = normalizeEditorHoldingKey(trimmedSymbol, trimmedName);
+  const key = XRayHoldingMatcher.resolveCanonicalKey(
+    { symbol: trimmedSymbol.length > 0 ? trimmedSymbol : null, name: trimmedName },
+    matchIndex,
+  );
   if (seenKeys.has(key)) {
     return { ok: false, message: "Posición duplicada en la composición." };
   }
@@ -109,11 +116,12 @@ function validateHoldingsRows(rows: readonly DraftHoldingRow[]):
     } {
   const rowErrors: Record<string, string> = {};
   const holdings: SaveManualXRayHoldingInput[] = [];
+  const matchIndex = XRayHoldingMatcher.buildIndex(rows);
   const seenKeys = new Set<string>();
   let totalWeightBps = 0;
 
   for (const row of rows) {
-    const result = validateSingleHoldingRow(row, seenKeys);
+    const result = validateSingleHoldingRow(row, seenKeys, matchIndex);
     if (!result.ok) {
       rowErrors[row.localId] = result.message;
       continue;

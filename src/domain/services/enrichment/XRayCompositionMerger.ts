@@ -79,33 +79,6 @@ function sortSectorWeightsDesc(
     );
 }
 
-function normalizeIncomingYahooHoldings(
-  rawHoldings: readonly XRayHoldingInput[],
-): XRayHolding[] {
-  const normalized: XRayHolding[] = rawHoldings.map((item) => ({
-    symbol: normalizeHoldingSymbol(item.symbol),
-    name: item.name.trim(),
-    weightBps: item.weightBps,
-    source: "yahoo",
-    yahooWeightBps: null,
-  }));
-
-  const index = XRayHoldingMatcher.buildIndex(normalized);
-  const byKey = new Map<string, XRayHolding>();
-
-  for (const holding of sortHoldingsDesc(normalized)) {
-    const key = XRayHoldingMatcher.resolveCanonicalKey(holding, index);
-    if (!byKey.has(key)) {
-      byKey.set(key, holding);
-    }
-  }
-
-  return sortHoldingsDesc(Array.from(byKey.values())).slice(
-    0,
-    MAX_XRAY_HOLDINGS,
-  );
-}
-
 function mergeHoldingsPreservingManual(
   existingHoldings: readonly XRayHolding[],
   incomingYahooHoldings: readonly XRayHolding[],
@@ -259,13 +232,41 @@ function mergeSectorWeights(
 }
 
 export class XRayCompositionMerger {
+  static normalizeIncomingYahooHoldings(
+    rawHoldings: readonly XRayHoldingInput[],
+  ): XRayHolding[] {
+    const normalized: XRayHolding[] = rawHoldings.map((item) => ({
+      symbol: normalizeHoldingSymbol(item.symbol),
+      name: item.name.trim(),
+      weightBps: item.weightBps,
+      source: "yahoo",
+      yahooWeightBps: null,
+    }));
+
+    const index = XRayHoldingMatcher.buildIndex(normalized);
+    const byKey = new Map<string, XRayHolding>();
+
+    for (const holding of sortHoldingsDesc(normalized)) {
+      const key = XRayHoldingMatcher.resolveCanonicalKey(holding, index);
+      if (!byKey.has(key)) {
+        byKey.set(key, holding);
+      }
+    }
+
+    return sortHoldingsDesc(Array.from(byKey.values())).slice(
+      0,
+      MAX_XRAY_HOLDINGS,
+    );
+  }
+
   static merge(params: MergeXRayCompositionParams): MergedXRayCompositionResult {
     const { existing, incomingYahoo } = params;
     const resetManual = params.resetManual === true;
 
-    const incomingYahooHoldings = normalizeIncomingYahooHoldings(
-      incomingYahoo.topHoldings,
-    );
+    const incomingYahooHoldings =
+      XRayCompositionMerger.normalizeIncomingYahooHoldings(
+        incomingYahoo.topHoldings,
+      );
 
     const topHoldings =
       resetManual || existing === null

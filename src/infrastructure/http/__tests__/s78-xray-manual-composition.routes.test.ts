@@ -32,6 +32,19 @@ function jsonAuthHeaders(): Record<string, string> {
   };
 }
 
+function jsonReq(
+  app: Hono<AppEnv>,
+  method: "POST" | "PUT" | "PATCH",
+  path: string,
+  body: unknown,
+) {
+  return app.request(path, {
+    method,
+    headers: jsonAuthHeaders(),
+    body: JSON.stringify(body),
+  });
+}
+
 describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehículo, Vehículos Atómicos y OWASP", () => {
   let container: AppContainer;
   let provider: FakeMarketDataProvider;
@@ -55,11 +68,12 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
 
   it("Escenarios 1, 2 y 3: preview Yahoo solo lectura + POST/PATCH /api/vehicles atómicos con xrayComposition offline y rollback si Σ > 100%", async () => {
     // 1. Preview solo lectura (0 escrituras en BD)
-    const previewRes = await app.request("/api/market-data/yahoo/xray/preview", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({ yahooTicker: "vwce.de" }),
-    });
+    const previewRes = await jsonReq(
+      app,
+      "POST",
+      "/api/market-data/yahoo/xray/preview",
+      { yahooTicker: "vwce.de" },
+    );
     expect(previewRes.status).toBe(200);
     const preview = PreviewYahooXRayResponseSchema.parse(
       await previewRes.json(),
@@ -76,41 +90,37 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     const callsBeforeCreate = provider.summaryCalls.length;
 
     // 2. POST /api/vehicles atómico (híbrido Yahoo preview + 2 manuales, 0 llamadas de red extra)
-    const createRes = await app.request("/api/vehicles", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        name: "Vanguard FTSE All-World",
-        isinOrTicker: "IE00BK5BQT80",
-        yahooTicker: "VWCE.DE",
-        type: "etf",
-        institution: "DEGIRO",
-        initialValueCents: 600_000,
-        startMonth: "2026-01",
-        xrayComposition: {
-          topHoldings: [
-            ...preview.topHoldings,
-            {
-              symbol: "ASML",
-              name: "ASML Holding N.V.",
-              weightBps: 115,
-              source: "manual",
-            },
-            {
-              symbol: "NOVO-B.CO",
-              name: "Novo Nordisk A/S",
-              weightBps: 108,
-              source: "manual",
-            },
-          ],
-          assetAllocation: preview.assetAllocation,
-          assetAllocationSource: "yahoo",
-          sectorWeights: preview.sectorWeights,
-          sectorWeightsSource: "yahoo",
-          valuation: preview.valuation,
-          fetchedAt: preview.fetchedAt,
-        },
-      }),
+    const createRes = await jsonReq(app, "POST", "/api/vehicles", {
+      name: "Vanguard FTSE All-World",
+      isinOrTicker: "IE00BK5BQT80",
+      yahooTicker: "VWCE.DE",
+      type: "etf",
+      institution: "DEGIRO",
+      initialValueCents: 600_000,
+      startMonth: "2026-01",
+      xrayComposition: {
+        topHoldings: [
+          ...preview.topHoldings,
+          {
+            symbol: "ASML",
+            name: "ASML Holding N.V.",
+            weightBps: 115,
+            source: "manual",
+          },
+          {
+            symbol: "NOVO-B.CO",
+            name: "Novo Nordisk A/S",
+            weightBps: 108,
+            source: "manual",
+          },
+        ],
+        assetAllocation: preview.assetAllocation,
+        assetAllocationSource: "yahoo",
+        sectorWeights: preview.sectorWeights,
+        sectorWeightsSource: "yahoo",
+        valuation: preview.valuation,
+        fetchedAt: preview.fetchedAt,
+      },
     });
     expect(createRes.status).toBe(201);
     const createdVehicle = VehicleDtoSchema.parse(await createRes.json());
@@ -130,41 +140,33 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     expect(vehXray.snapshot?.topHoldings).toHaveLength(12);
 
     // 3. POST /api/vehicles 100% manual sin ticker (UCITS) y PATCH atómico con 100% este valor
-    const ucitsCreate = await app.request("/api/vehicles", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        name: "ASML Directa",
-        isinOrTicker: "NL0010273215",
-        yahooTicker: null,
-        type: "stock",
-        institution: "IBKR",
-        initialValueCents: 400_000,
-        startMonth: "2026-01",
-      }),
+    const ucitsCreate = await jsonReq(app, "POST", "/api/vehicles", {
+      name: "ASML Directa",
+      isinOrTicker: "NL0010273215",
+      yahooTicker: null,
+      type: "stock",
+      institution: "IBKR",
+      initialValueCents: 400_000,
+      startMonth: "2026-01",
     });
     expect(ucitsCreate.status).toBe(201);
     const stockVeh = VehicleDtoSchema.parse(await ucitsCreate.json());
 
-    const patchRes = await app.request(`/api/vehicles/${stockVeh.id}`, {
-      method: "PATCH",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        xrayComposition: {
-          topHoldings: [
-            { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 10000 },
-          ],
-          assetAllocation: {
-            stockBps: 10000,
-            bondBps: null,
-            cashBps: null,
-            otherBps: null,
-          },
-          assetAllocationSource: "manual",
-          sectorWeights: [{ sector: "technology", weightBps: 10000 }],
-          sectorWeightsSource: "manual",
+    const patchRes = await jsonReq(app, "PATCH", `/api/vehicles/${stockVeh.id}`, {
+      xrayComposition: {
+        topHoldings: [
+          { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 10000 },
+        ],
+        assetAllocation: {
+          stockBps: 10000,
+          bondBps: null,
+          cashBps: null,
+          otherBps: null,
         },
-      }),
+        assetAllocationSource: "manual",
+        sectorWeights: [{ sector: "technology", weightBps: 10000 }],
+        sectorWeightsSource: "manual",
+      },
     });
     expect(patchRes.status).toBe(200);
     const stockXrayRes = await app.request(`/api/vehicles/${stockVeh.id}/xray`, {
@@ -181,27 +183,50 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     // 4. POST /api/vehicles con Σ > 100% falla 400 y hace rollback (0 vehículos extra creados)
     const countBeforeFail =
       await container.repositories.vehicles.countByUser(LOCAL_USER_ID);
-    const invalidCreate = await app.request("/api/vehicles", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        name: "Vehículo Inválido",
-        type: "fund",
-        institution: "MyInvestor",
-        initialValueCents: 100_000,
-        startMonth: "2026-01",
+    const invalidCreate = await jsonReq(app, "POST", "/api/vehicles", {
+      name: "Vehículo Inválido",
+      type: "fund",
+      institution: "MyInvestor",
+      initialValueCents: 100_000,
+      startMonth: "2026-01",
+      xrayComposition: {
+        topHoldings: [
+          { symbol: "A", name: "Empresa A", weightBps: 6000 },
+          { symbol: "B", name: "Empresa B", weightBps: 5000 },
+        ],
+      },
+    });
+    expect(invalidCreate.status).toBe(400);
+    expect(
+      await container.repositories.vehicles.countByUser(LOCAL_USER_ID),
+    ).toBe(countBeforeFail);
+
+    // 5. PATCH /api/vehicles/:id cambiando name + xrayComposition inválida (Σ > 100%) hace rollback atómico
+    const invalidPatch = await jsonReq(
+      app,
+      "PATCH",
+      `/api/vehicles/${stockVeh.id}`,
+      {
+        name: "Nombre Que Debe Revertirse",
         xrayComposition: {
           topHoldings: [
             { symbol: "A", name: "Empresa A", weightBps: 6000 },
             { symbol: "B", name: "Empresa B", weightBps: 5000 },
           ],
         },
-      }),
-    });
-    expect(invalidCreate.status).toBe(400);
-    expect(
-      await container.repositories.vehicles.countByUser(LOCAL_USER_ID),
-    ).toBe(countBeforeFail);
+      },
+    );
+    expect(invalidPatch.status).toBe(400);
+    const vehicleAfterRollback =
+      await container.repositories.vehicles.findById(LOCAL_USER_ID, stockVeh.id);
+    expect(vehicleAfterRollback?.name).toBe("ASML Directa");
+    const xrayAfterRollback =
+      await container.repositories.instrumentXraySnapshots.findByVehicleId(
+        LOCAL_USER_ID,
+        stockVeh.id,
+      );
+    expect(xrayAfterRollback?.topHoldings).toHaveLength(1);
+    expect(xrayAfterRollback?.topHoldings[0]?.symbol).toBe("ASML");
   });
 
   it("Escenarios 4, 5, 6, 9 y 10: fuente única vehículo↔Análisis, fusión no destructiva refresh/batch, overflow, resetManual y known-holdings", async () => {
@@ -226,28 +251,24 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     });
 
     // Guardar composición manual en vehA (incluye override en MSFT + manuales que provocarán overflow > 100% al fusionar)
-    const putVehA = await app.request(`/api/vehicles/${vehA.id}/xray`, {
-      method: "PUT",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        topHoldings: [
-          {
-            symbol: "MSFT",
-            name: "Microsoft Corp.",
-            weightBps: 4500,
-            source: "manual_override",
-            yahooWeightBps: 370,
-          },
-          {
-            symbol: "MAN1",
-            name: "Posición Manual Grande",
-            weightBps: 4500,
-            source: "manual",
-          },
-        ],
-        sectorWeights: [{ sector: "healthcare", weightBps: 2000 }],
-        sectorWeightsSource: "manual",
-      }),
+    const putVehA = await jsonReq(app, "PUT", `/api/vehicles/${vehA.id}/xray`, {
+      topHoldings: [
+        {
+          symbol: "MSFT",
+          name: "Microsoft Corp.",
+          weightBps: 4500,
+          source: "manual_override",
+          yahooWeightBps: 370,
+        },
+        {
+          symbol: "MAN1",
+          name: "Posición Manual Grande",
+          weightBps: 4500,
+          source: "manual",
+        },
+      ],
+      sectorWeights: [{ sector: "healthcare", weightBps: 2000 }],
+      sectorWeightsSource: "manual",
     });
     expect(putVehA.status).toBe(200);
 
@@ -272,15 +293,16 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     );
 
     // Editar vehB desde PUT /api/instruments/:id/xray (con "Apple" sin ticker) se refleja en GET /api/vehicles/:id/xray
-    const putAiB = await app.request(`/api/instruments/${aiB.id}/xray`, {
-      method: "PUT",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
+    const putAiB = await jsonReq(
+      app,
+      "PUT",
+      `/api/instruments/${aiB.id}/xray`,
+      {
         topHoldings: [
           { symbol: null, name: "Apple", weightBps: 500, source: "manual" },
         ],
-      }),
-    });
+      },
+    );
     expect(putAiB.status).toBe(200);
     const readVehB = GetInstrumentXRayResponseSchema.parse(
       await (
@@ -292,16 +314,17 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     expect(readVehB.snapshot?.topHoldings[0]?.name).toBe("Apple");
 
     // Refresco individual scope="vehicle" con resetManual=false => fusiona sin borrar manuales/sectores y marca overflow
-    const refreshVehA = await app.request("/api/market-data/yahoo/xray/refresh", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
+    const refreshVehA = await jsonReq(
+      app,
+      "POST",
+      "/api/market-data/yahoo/xray/refresh",
+      {
         scope: "vehicle",
         instrumentId: vehA.id,
         yahooTicker: "VWCE.DE",
         saveYahooTicker: false,
-      }),
-    });
+      },
+    );
     expect(refreshVehA.status).toBe(200);
     const mergedA = GetInstrumentXRayResponseSchema.parse(
       await refreshVehA.json(),
@@ -322,16 +345,14 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     expect(msftMerged?.yahooWeightBps).not.toBeNull();
 
     // Refresco por lote sobre Análisis tampoco destruye manuales ni sectores
-    const batchRes = await app.request(
+    const batchRes = await jsonReq(
+      app,
+      "POST",
       "/api/market-data/yahoo/xray/refresh-batch",
       {
-        method: "POST",
-        headers: jsonAuthHeaders(),
-        body: JSON.stringify({
-          scope: "analysis",
-          items: [{ instrumentId: aiA.id, yahooTicker: "VWCE.DE" }],
-          saveYahooTickers: false,
-        }),
+        scope: "analysis",
+        items: [{ instrumentId: aiA.id, yahooTicker: "VWCE.DE" }],
+        saveYahooTickers: false,
       },
     );
     expect(batchRes.status).toBe(200);
@@ -382,16 +403,17 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
     ).toBe(2);
 
     // resetManual=true restablece completamente a datos puros de Yahoo
-    const resetRes = await app.request("/api/market-data/yahoo/xray/refresh", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
+    const resetRes = await jsonReq(
+      app,
+      "POST",
+      "/api/market-data/yahoo/xray/refresh",
+      {
         scope: "vehicle",
         instrumentId: vehA.id,
         yahooTicker: "VWCE.DE",
         resetManual: true,
-      }),
-    });
+      },
+    );
     expect(resetRes.status).toBe(200);
     const resetDto = GetInstrumentXRayResponseSchema.parse(
       await resetRes.json(),
@@ -417,31 +439,25 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
       type: "fund",
     });
 
-    const putWl = await app.request(`/api/watchlist/${wl.id}/xray`, {
-      method: "PUT",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        topHoldings: [
-          { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 650 },
-        ],
-        sectorWeights: [{ sector: "technology", weightBps: 4000 }],
-        sectorWeightsSource: "manual",
-      }),
+    const putWl = await jsonReq(app, "PUT", `/api/watchlist/${wl.id}/xray`, {
+      topHoldings: [
+        { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 650 },
+      ],
+      sectorWeights: [{ sector: "technology", weightBps: 4000 }],
+      sectorWeightsSource: "manual",
     });
     expect(putWl.status).toBe(200);
     expect(putWl.headers.get("cache-control")).toContain("no-store");
 
     // Copiar a Análisis escribe en clave canónica (scope="vehicle", vehicleId=vehicle.id)
-    const copyRes = await app.request(
+    const copyRes = await jsonReq(
+      app,
+      "POST",
       `/api/watchlist/${wl.id}/copy-to-analysis`,
       {
-        method: "POST",
-        headers: jsonAuthHeaders(),
-        body: JSON.stringify({
-          targetVehicleId: vehicle.id,
-          conflictPolicy: "overwrite_conflicts",
-          linkVehicle: true,
-        }),
+        targetVehicleId: vehicle.id,
+        conflictPolicy: "overwrite_conflicts",
+        linkVehicle: true,
       },
     );
     expect(copyRes.status).toBe(200);
@@ -455,21 +471,13 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
 
     // Si el vehículo recibe edición manual más reciente, re-copiar NO la sobrescribe
     clock.setIso("2026-12-31T10:00:00.000Z");
-    await app.request(`/api/vehicles/${vehicle.id}/xray`, {
-      method: "PUT",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        topHoldings: [{ symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 800 }],
-      }),
+    await jsonReq(app, "PUT", `/api/vehicles/${vehicle.id}/xray`, {
+      topHoldings: [{ symbol: "NVDA", name: "NVIDIA Corp.", weightBps: 800 }],
     });
-    await app.request(`/api/watchlist/${wl.id}/copy-to-analysis`, {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        targetVehicleId: vehicle.id,
-        conflictPolicy: "skip_conflicts",
-        linkVehicle: true,
-      }),
+    await jsonReq(app, "POST", `/api/watchlist/${wl.id}/copy-to-analysis`, {
+      targetVehicleId: vehicle.id,
+      conflictPolicy: "skip_conflicts",
+      linkVehicle: true,
     });
     const afterRecopy =
       await container.repositories.instrumentXraySnapshots.findByVehicleId(
@@ -511,25 +519,22 @@ describe("Rutas HTTP S78: Composición X-Ray Híbrida, Fuente Única por Vehícu
       ).status,
     ).toBe(403);
 
-    const ssrfRes = await app.request("/api/market-data/yahoo/xray/preview", {
-      method: "POST",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({ yahooTicker: "https://169.254.169.254/latest" }),
-    });
+    const ssrfRes = await jsonReq(
+      app,
+      "POST",
+      "/api/market-data/yahoo/xray/preview",
+      { yahooTicker: "https://169.254.169.254/latest" },
+    );
     expect(ssrfRes.status).toBe(400);
     expect(ApiErrorSchema.parse(await ssrfRes.json()).code).toBe(
       "VALIDATION_ERROR",
     );
 
-    const dupRes = await app.request(`/api/vehicles/${vehicle.id}/xray`, {
-      method: "PUT",
-      headers: jsonAuthHeaders(),
-      body: JSON.stringify({
-        topHoldings: [
-          { symbol: "AAPL", name: "Apple Inc.", weightBps: 500 },
-          { symbol: null, name: "Apple", weightBps: 300 },
-        ],
-      }),
+    const dupRes = await jsonReq(app, "PUT", `/api/vehicles/${vehicle.id}/xray`, {
+      topHoldings: [
+        { symbol: "AAPL", name: "Apple Inc.", weightBps: 500 },
+        { symbol: null, name: "Apple", weightBps: 300 },
+      ],
     });
     expect(dupRes.status).toBe(400);
 

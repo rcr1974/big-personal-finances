@@ -1,4 +1,11 @@
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { XRaySector } from "@/shared/contracts/enums.contract";
 import {
   type KnownXRayHoldingDto,
@@ -15,50 +22,40 @@ import {
   buildInitialEditorDraft,
   buildSingleHolding100Row,
   createEmptyHoldingRow,
-  createEmptySectorDraft,
-  formatBpsForEditor,
   mergePastedHoldingsIntoDraft,
   mergeYahooPreviewIntoDraft,
-  parsePositiveHoldingBps,
 } from "./xray-editor.helpers";
 import type {
   DraftAssetAllocationKey,
-  DraftHoldingRow,
   XRayCompositionEditorDrawerProps,
   XRayEditorDraft,
   XRayEditorTab,
 } from "./xray-editor.types";
 import {
+  clearDraftSectors,
+  type EditableHoldingField,
+  omitRowError,
+  removeDraftRow,
+  restoreDraftRowToYahoo,
+  selectKnownHoldingInDraft,
+  updateDraftAllocationField,
+  updateDraftRowField,
+  updateDraftSectorField,
+} from "./xray-editor-draft.helpers";
+import {
   computeDraftMetrics,
   validateAndBuildSavePayload,
 } from "./xray-editor-validation.helpers";
 
-export type EditableHoldingField = "name" | "symbol" | "weightText";
-
-function updateRowOnEdit(
-  row: DraftHoldingRow,
-  field: EditableHoldingField,
-  value: string,
-): DraftHoldingRow {
-  const nextValue = field === "symbol" ? value.toUpperCase() : value;
-  if (row.source === "yahoo") {
-    const yahooBps =
-      row.yahooWeightBps ?? parsePositiveHoldingBps(row.weightText);
-    return {
-      ...row,
-      [field]: nextValue,
-      source: "manual_override",
-      yahooWeightBps: yahooBps,
-    };
-  }
-  return { ...row, [field]: nextValue };
-}
+export type { EditableHoldingField };
 
 interface DraftActionsDeps {
   readonly setDraft: Dispatch<SetStateAction<XRayEditorDraft>>;
-  readonly setRowErrors: Dispatch<SetStateAction<Readonly<Record<string, string>>>>;
+  readonly setRowErrors: Dispatch<
+    SetStateAction<Readonly<Record<string, string>>>
+  >;
   readonly setIsQuickPasteOpen: Dispatch<SetStateAction<boolean>>;
-  readonly clearFeedback: () => void;
+  readonly markDirtyAndClearFeedback: () => void;
   readonly instrumentName: string;
   readonly yahooTicker: string | null;
 }
@@ -66,68 +63,33 @@ interface DraftActionsDeps {
 function createDraftRowActions(deps: DraftActionsDeps) {
   return {
     addRow(): void {
-      deps.clearFeedback();
+      deps.markDirtyAndClearFeedback();
       deps.setDraft((prev) =>
         prev.rows.length >= MAX_XRAY_HOLDINGS
           ? prev
           : { ...prev, rows: [...prev.rows, createEmptyHoldingRow()] },
       );
     },
-    updateRowField(localId: string, field: EditableHoldingField, value: string): void {
-      deps.clearFeedback();
-      deps.setRowErrors((prev) => {
-        if (!(localId in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[localId];
-        return next;
-      });
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.map((row) =>
-          row.localId === localId ? updateRowOnEdit(row, field, value) : row,
-        ),
-      }));
+    updateRowField(
+      localId: string,
+      field: EditableHoldingField,
+      value: string,
+    ): void {
+      deps.markDirtyAndClearFeedback();
+      deps.setRowErrors((prev) => omitRowError(prev, localId));
+      deps.setDraft((prev) => updateDraftRowField(prev, localId, field, value));
     },
     selectKnownHolding(localId: string, holding: KnownXRayHoldingDto): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.map((row) => {
-          if (row.localId !== localId) {
-            return row;
-          }
-          const edited = updateRowOnEdit(row, "name", holding.name);
-          return holding.symbol !== null
-            ? { ...edited, symbol: holding.symbol.toUpperCase() }
-            : edited;
-        }),
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft((prev) => selectKnownHoldingInDraft(prev, localId, holding));
     },
     restoreRowToYahoo(localId: string): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.map((row) =>
-          row.localId === localId && row.yahooWeightBps !== null
-            ? {
-                ...row,
-                name: row.originalYahooName ?? row.name,
-                symbol: row.originalYahooSymbol ?? row.symbol,
-                weightText: formatBpsForEditor(row.yahooWeightBps),
-                source: "yahoo",
-              }
-            : row,
-        ),
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft((prev) => restoreDraftRowToYahoo(prev, localId));
     },
     removeRow(localId: string): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        rows: prev.rows.filter((row) => row.localId !== localId),
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft((prev) => removeDraftRow(prev, localId));
     },
   };
 }
@@ -135,7 +97,7 @@ function createDraftRowActions(deps: DraftActionsDeps) {
 function createDraftBulkAndSectorActions(deps: DraftActionsDeps) {
   return {
     applySingleAsset100(): void {
-      deps.clearFeedback();
+      deps.markDirtyAndClearFeedback();
       deps.setRowErrors({});
       deps.setDraft((prev) => ({
         ...prev,
@@ -143,7 +105,7 @@ function createDraftBulkAndSectorActions(deps: DraftActionsDeps) {
       }));
     },
     applyQuickPaste(items: readonly ParsedXRayHoldingPasteItem[]): void {
-      deps.clearFeedback();
+      deps.markDirtyAndClearFeedback();
       deps.setRowErrors({});
       deps.setDraft((prev) => ({
         ...prev,
@@ -152,28 +114,16 @@ function createDraftBulkAndSectorActions(deps: DraftActionsDeps) {
       deps.setIsQuickPasteOpen(false);
     },
     updateAllocationField(key: DraftAssetAllocationKey, value: string): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        allocation: { ...prev.allocation, [key]: value },
-        assetAllocationSource: "manual",
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft((prev) => updateDraftAllocationField(prev, key, value));
     },
     updateSectorField(sector: XRaySector, value: string): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        sectors: { ...prev.sectors, [sector]: value },
-        sectorWeightsSource: "manual",
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft((prev) => updateDraftSectorField(prev, sector, value));
     },
     clearSectors(): void {
-      deps.clearFeedback();
-      deps.setDraft((prev) => ({
-        ...prev,
-        sectors: createEmptySectorDraft(),
-        sectorWeightsSource: "manual",
-      }));
+      deps.markDirtyAndClearFeedback();
+      deps.setDraft(clearDraftSectors);
     },
   };
 }
@@ -182,10 +132,13 @@ interface EditorAsyncDeps {
   readonly props: XRayCompositionEditorDrawerProps;
   readonly draft: XRayEditorDraft;
   readonly setDraft: Dispatch<SetStateAction<XRayEditorDraft>>;
+  readonly setIsDirty: Dispatch<SetStateAction<boolean>>;
   readonly setActiveTab: Dispatch<SetStateAction<XRayEditorTab>>;
   readonly setIsResetConfirmOpen: Dispatch<SetStateAction<boolean>>;
   readonly setValidationError: Dispatch<SetStateAction<string | null>>;
-  readonly setRowErrors: Dispatch<SetStateAction<Readonly<Record<string, string>>>>;
+  readonly setRowErrors: Dispatch<
+    SetStateAction<Readonly<Record<string, string>>>
+  >;
   readonly setActionError: Dispatch<SetStateAction<string | null>>;
   readonly clearFeedback: () => void;
 }
@@ -204,9 +157,12 @@ function useXRayEditorAsyncActions(deps: EditorAsyncDeps) {
     try {
       const preview = await previewYahooMutation.mutateAsync({ yahooTicker });
       deps.setDraft((prev) => mergeYahooPreviewIntoDraft(prev, preview));
+      deps.setIsDirty(true);
     } catch (error) {
       deps.setActionError(
-        error instanceof Error ? error.message : "No se pudo consultar Yahoo Finance.",
+        error instanceof Error
+          ? error.message
+          : "No se pudo consultar Yahoo Finance.",
       );
     }
   }
@@ -226,6 +182,7 @@ function useXRayEditorAsyncActions(deps: EditorAsyncDeps) {
       });
       deps.setIsResetConfirmOpen(false);
       deps.setDraft(buildInitialEditorDraft(updated.snapshot));
+      deps.setIsDirty(false);
       onSaved?.(updated);
     } catch (error) {
       deps.setIsResetConfirmOpen(false);
@@ -252,6 +209,7 @@ function useXRayEditorAsyncActions(deps: EditorAsyncDeps) {
         targetId,
         input: validation.payload,
       });
+      deps.setIsDirty(false);
       onSaved?.(saved);
       onOpenChange(false);
     } catch (error) {
@@ -276,33 +234,61 @@ function useXRayEditorAsyncActions(deps: EditorAsyncDeps) {
 export function useXRayCompositionEditor(
   props: XRayCompositionEditorDrawerProps,
 ) {
-  const { open, instrumentName, yahooTicker, snapshot, initialTab = "holdings" } =
-    props;
+  const {
+    open,
+    scope,
+    targetId,
+    instrumentName,
+    yahooTicker,
+    snapshot,
+    initialTab = "holdings",
+  } = props;
 
   const [activeTab, setActiveTab] = useState<XRayEditorTab>(initialTab);
   const [draft, setDraft] = useState<XRayEditorDraft>(() =>
     buildInitialEditorDraft(snapshot),
   );
+  const [isDirty, setIsDirty] = useState(false);
   const [isQuickPasteOpen, setIsQuickPasteOpen] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({});
+  const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const wasOpenRef = useRef(false);
+  const lastSessionKeyRef = useRef<string | null>(null);
+  const sessionKey = `${scope}:${targetId}`;
 
   const knownHoldingsQuery = useKnownXRayHoldings({ enabled: open });
 
   useEffect(() => {
     if (!open) {
+      wasOpenRef.current = false;
       return;
     }
-    setActiveTab(initialTab);
-    setDraft(buildInitialEditorDraft(snapshot));
-    setIsQuickPasteOpen(false);
-    setIsResetConfirmOpen(false);
-    setValidationError(null);
-    setRowErrors({});
-    setActionError(null);
-  }, [open, snapshot, initialTab]);
+
+    const isFreshSession =
+      !wasOpenRef.current || lastSessionKeyRef.current !== sessionKey;
+    if (isFreshSession) {
+      wasOpenRef.current = true;
+      lastSessionKeyRef.current = sessionKey;
+      setActiveTab(initialTab);
+      setDraft(buildInitialEditorDraft(snapshot));
+      setIsDirty(false);
+      setIsQuickPasteOpen(false);
+      setIsResetConfirmOpen(false);
+      setValidationError(null);
+      setRowErrors({});
+      setActionError(null);
+      return;
+    }
+
+    if (!isDirty) {
+      setDraft(buildInitialEditorDraft(snapshot));
+    }
+  }, [open, sessionKey, initialTab, snapshot, isDirty]);
 
   const metrics = useMemo(() => computeDraftMetrics(draft), [draft]);
   const knownHoldings = knownHoldingsQuery.data?.items ?? [];
@@ -312,11 +298,16 @@ export function useXRayCompositionEditor(
     setActionError(null);
   }
 
+  function markDirtyAndClearFeedback(): void {
+    setIsDirty(true);
+    clearFeedback();
+  }
+
   const draftActionDeps: DraftActionsDeps = {
     setDraft,
     setRowErrors,
     setIsQuickPasteOpen,
-    clearFeedback,
+    markDirtyAndClearFeedback,
     instrumentName,
     yahooTicker,
   };
@@ -326,6 +317,7 @@ export function useXRayCompositionEditor(
     props,
     draft,
     setDraft,
+    setIsDirty,
     setActiveTab,
     setIsResetConfirmOpen,
     setValidationError,
