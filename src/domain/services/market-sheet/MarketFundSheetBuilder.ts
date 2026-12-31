@@ -10,7 +10,6 @@ import type { Clock } from "@/domain/ports/Clock";
 import type {
   MarketDailySeries,
   MarketFullHistoryOutput,
-  MarketFundExtendedSummaryData,
   MarketInstrumentSummary,
 } from "@/domain/ports/MarketDataProvider";
 import {
@@ -64,31 +63,21 @@ export interface BuildErrorStatusSheetParams extends BuildSyncStatusSheetParams 
   readonly syncError: string;
 }
 
-const EMPTY_EXTENDED_DATA: MarketFundExtendedSummaryData = {
-  exchangeName: null,
-  legalType: null,
-  fundInceptionDate: null,
-  categoryTerBps: null,
-  annualHoldingsTurnoverBps: null,
-  managerName: null,
-  managerStartDate: null,
-  morningstarOverallRating: null,
-  morningstarReturnRating: null,
-  morningstarRiskRating: null,
-  lastPriceText: null,
-  lastPriceDate: null,
-  fiftyTwoWeekLowText: null,
-  fiftyTwoWeekHighText: null,
-  fiftyDayAvgText: null,
-  twoHundredDayAvgText: null,
-  averageVolume: null,
-  trailingReturns: null,
-  performanceOverview: null,
-  riskStats: [],
-  equityMetrics: null,
-  bondMetrics: null,
-  quarterlyReturns: [],
-};
+function isPopulatedMonthlyRow<
+  T extends {
+    readonly status: string;
+    readonly lastTradingDate: string | null;
+    readonly closePrice: string | null;
+  },
+>(
+  row: T,
+): row is T & { readonly lastTradingDate: string; readonly closePrice: string } {
+  return (
+    row.status !== "no_data" &&
+    row.lastTradingDate !== null &&
+    row.closePrice !== null
+  );
+}
 
 function findValidMonthBounds(
   series: MarketDailySeries,
@@ -139,12 +128,7 @@ function buildMonthlyQuotes(
     existingMonthlyByPeriod: new Map(),
   });
 
-  const populatedRows = preview.rows.filter(
-    (row) =>
-      row.status !== "no_data" &&
-      row.lastTradingDate !== null &&
-      row.closePrice !== null,
-  );
+  const populatedRows = preview.rows.filter(isPopulatedMonthlyRow);
 
   const boundedRows =
     populatedRows.length > MAX_MARKET_FUND_MONTHLY_QUOTES
@@ -157,8 +141,8 @@ function buildMonthlyQuotes(
       userId: params.userId,
       yahooTicker,
       yearMonth: row.period,
-      lastTradingDate: row.lastTradingDate as string,
-      closePrice: row.closePrice as string,
+      lastTradingDate: row.lastTradingDate,
+      closePrice: row.closePrice,
       returnBps: row.returnBps,
       isPartialMonth: row.isPartialPeriod,
       updatedAt: nowIso,
@@ -182,16 +166,16 @@ function buildSheetFromSummary(params: {
   readonly existing: MarketFundSheet | null;
 }) {
   const { summary, history, latestQuote, existing } = params;
-  const ext = summary.marketSheet ?? EMPTY_EXTENDED_DATA;
+  const ext = summary.marketSheet;
   const meta = history?.meta ?? null;
   const fallbackPrice = history === null ? existing?.lastPriceText : null;
   const fallbackDate = history === null ? existing?.lastPriceDate : null;
 
   return {
-    ...ext,
+    ...(ext ?? {}),
     shortName: firstNonNull(summary.profile.shortName, meta?.shortName),
     currency: firstNonNull(summary.profile.currency, meta?.currency),
-    exchangeName: firstNonNull(ext.exchangeName, meta?.exchangeName),
+    exchangeName: firstNonNull(ext?.exchangeName, meta?.exchangeName),
     assetManager: summary.profile.assetManager,
     category: summary.profile.category,
     terBps: summary.profile.terBps,
@@ -200,12 +184,12 @@ function buildSheetFromSummary(params: {
     dividendYieldBps: summary.profile.dividendYieldBps,
     description: summary.profile.description,
     lastPriceText: firstNonNull(
-      ext.lastPriceText,
+      ext?.lastPriceText,
       latestQuote?.closePrice,
       fallbackPrice,
     ),
     lastPriceDate: firstNonNull(
-      ext.lastPriceDate,
+      ext?.lastPriceDate,
       latestQuote?.lastTradingDate,
       fallbackDate,
     ),
@@ -219,10 +203,9 @@ function buildSheetPreservingExistingSummary(params: {
 }) {
   const { existing, history, latestQuote } = params;
   const meta = history?.meta ?? null;
-  const base = existing ?? EMPTY_EXTENDED_DATA;
 
   return {
-    ...base,
+    ...(existing ?? {}),
     shortName: firstNonNull(existing?.shortName, meta?.shortName),
     currency: firstNonNull(existing?.currency, meta?.currency),
     exchangeName: firstNonNull(existing?.exchangeName, meta?.exchangeName),

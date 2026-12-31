@@ -568,7 +568,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 - `401` → `UNAUTHORIZED` (cookie `cierre_session` ausente o inválida).
 - `403` → `FORBIDDEN` (`Host` inválido, `Origin` no permitido o ausencia de `X-Cierre-Client: web`).
 - `404` → `NOT_FOUND` (`NotFoundError` o ruta `/api/*` inexistente) | `MARKET_DATA_NOT_FOUND` (ticker inexistente en Yahoo Finance).
-- `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `CONFLICT`.
+- `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `VEHICLE_DUPLICATE_ACTIVE` | `VEHICLE_DUPLICATE_ARCHIVED` | `CONFLICT`.
 - `413` → `PAYLOAD_TOO_LARGE` (body superior al `bodyLimit` permitido).
 - `429` → `TOO_MANY_REQUESTS` (rate limit local con `Retry-After`) | `MARKET_DATA_RATE_LIMITED` (límite de peticiones de proveedor externo).
 - `500` → `INTERNAL_ERROR`.
@@ -589,10 +589,10 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **02** | `POST /api/accounts/:id/unarchive` | `UnarchiveAccount` | — |
 | **02** | `DELETE /api/accounts/:id` | `DeleteAccount` | Bloqueado si `hasHistory` (`409`). |
 | **03** | `GET /api/vehicles` | `ListVehicles` | `?search=&type=&institution=&includeArchived=` |
-| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`; desde Spec 24 acepta `xrayComposition` opcional y lo persiste atómicamente en `UnitOfWork` (100 % offline). |
-| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | Desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline). |
+| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`; desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline); desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` (`409 VEHICLE_DUPLICATE_ACTIVE`, `409 VEHICLE_DUPLICATE_ARCHIVED`, opt-in `allowArchivedDuplicate?: boolean`). |
+| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | Desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline); desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` (`409 VEHICLE_DUPLICATE_ACTIVE`, `409 VEHICLE_DUPLICATE_ARCHIVED`, opt-in `allowArchivedDuplicate?: boolean`). |
 | **03** | `POST /api/vehicles/:id/archive` | `ArchiveVehicle` | Valida valor `0,00 €` (`409`). |
-| **03** | `POST /api/vehicles/:id/unarchive` | `UnarchiveVehicle` | — |
+| **03** | `POST /api/vehicles/:id/unarchive` | `UnarchiveVehicle` | Desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` contra vehículos activos (`409 VEHICLE_DUPLICATE_ACTIVE`). |
 | **03** | `DELETE /api/vehicles/:id` | `DeleteVehicle` | Bloqueado si `hasHistory` (`409`). |
 | **04** | `GET /api/transactions` | `ListTransactions` | `?fromDate=&toDate=&type=&accountId=&vehicleId=` |
 | **04** | `POST /api/transactions` | `RecordTransaction` | HTTP `201`; atómico (`UnitOfWork`). |
@@ -700,7 +700,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **24** | `PUT /api/watchlist/:id/xray` | `SaveManualXRayComposition` | Persistencia manual/híbrida atómica en Watchlist (`<= 50` posiciones, sectores y reparto opcionales). |
 | **24** | `GET /api/instruments/xray-known-holdings` | `ListKnownXRayHoldings` | 100 % local/offline; catálogo deduplicado `{ symbol, name, instrumentsCount }` de todos los snapshots del `userId` para autocompletado del editor. |
 | **25** | `GET /api/market-data/fund-sheet/:ticker` | `GetMarketFundSheet` | 100 % local/offline; devuelve `{ exists, yahooTicker, sheet, monthlyQuotes, yearRows, coverageSummary, linkedEntities }` para el ticker normalizado del `userId` (`400` si no cumple `YahooTickerSchema`). |
-| **25** | `POST /api/market-data/yahoo/fund-sheet/sync` | `SyncMarketFundSheet` | Body `{ yahooTicker, forceRefresh?: boolean }` (rate-limit bucket `marketData`); Política **1.A**: descarga paralela `quoteSummary` + `chart(events: "div\|split")` fuera de transacción, reutiliza caché si `forceRefresh: false` y ya está `ready`, y aplica reemplazo atómico en `UnitOfWork` propagando a X-Ray (vía `XRayCompositionMerger`), dividendos, históricos `yahoo_finance` y campos `null` de Watchlist sin alterar datos manuales/CSV ni `valuations`. |
+| **25** | `POST /api/market-data/yahoo/fund-sheet/sync` | `SyncMarketFundSheet` | Body `{ yahooTicker, forceRefresh?: boolean }` (rate-limit bucket `market_data`); Política **1.A**: descarga paralela `quoteSummary` + `chart(events: "div\|split")` fuera de transacción, reutiliza caché si `forceRefresh: false` y ya está `ready`, y aplica reemplazo atómico en `UnitOfWork` propagando a X-Ray (vía `XRayCompositionMerger`), dividendos, históricos `yahoo_finance` y campos `null` de Watchlist sin alterar datos manuales/CSV ni `valuations`. |
 
 ---
 

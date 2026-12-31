@@ -36,6 +36,9 @@ function SyncStatusBadge({
   if (hasError) {
     return <Badge variant="negative">Error de sincronización</Badge>;
   }
+  if (syncStatus === "syncing") {
+    return <Badge variant="warning">Sincronización interrumpida</Badge>;
+  }
   if (syncStatus === "ready") {
     return <Badge variant="positive">Actualizado</Badge>;
   }
@@ -90,8 +93,7 @@ export function MarketFundSheetHeader({
   const currencyCode = sheet.currency?.trim().toUpperCase() ?? null;
   const isNonEur = currencyCode !== null && currencyCode !== "EUR";
   const fetchedLabel = formatFetchedAtEs(sheet.fetchedAt);
-  const effectiveSyncing = isSyncing || sheet.syncStatus === "syncing";
-  const hasError = !effectiveSyncing && (syncError !== null || sheet.syncStatus === "error");
+  const hasError = !isSyncing && (syncError !== null || sheet.syncStatus === "error");
 
   return (
     <section className="rounded-card border border-border bg-surface p-6 shadow-card">
@@ -119,7 +121,7 @@ export function MarketFundSheetHeader({
 
           <div className="flex flex-wrap items-center gap-3">
             <SyncStatusBadge
-              isSyncing={effectiveSyncing}
+              isSyncing={isSyncing}
               hasError={hasError}
               syncStatus={sheet.syncStatus}
             />
@@ -133,9 +135,9 @@ export function MarketFundSheetHeader({
         </div>
 
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          <Button type="button" variant="secondary" size="sm" disabled={effectiveSyncing} onClick={onRefresh}>
-            <RefreshCw className={cn("h-3.5 w-3.5", effectiveSyncing && "animate-spin")} />
-            {effectiveSyncing ? "Sincronizando…" : "Actualizar desde Yahoo Finance"}
+          <Button type="button" variant="secondary" size="sm" disabled={isSyncing} onClick={onRefresh}>
+            <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin")} />
+            {isSyncing ? "Sincronizando…" : "Actualizar desde Yahoo Finance"}
           </Button>
           <p className="text-[11px] text-ink-muted">
             Reemplaza los datos de Yahoo Finance y conserva tus datos manuales y CSV.

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { MarketDataUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
 import type { AppEnv } from "@/infrastructure/http/types";
+import { YahooTickerSchema } from "@/shared/contracts/common.contract";
 import {
   GetInstrumentDividendsResponseSchema,
   RefreshInstrumentDividendsInputSchema,
@@ -139,7 +140,7 @@ export function createMarketDataRoutes(
 
   router.get("/fund-sheet/:ticker", async (c) => {
     const userId = c.get("userId");
-    const ticker = c.req.param("ticker");
+    const ticker = YahooTickerSchema.parse(c.req.param("ticker"));
     const result = await useCases.getMarketFundSheet.execute(userId, ticker);
     return c.json(GetMarketFundSheetResponseSchema.parse(result), 200);
   });

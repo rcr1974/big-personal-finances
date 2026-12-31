@@ -194,3 +194,75 @@ export function buildSyncMarketFundSheetResponseFixture(
     ...overrides,
   };
 }
+
+export function buildBondMarketFundSheetResponseFixture(
+  yahooTicker = "0P0000BONO.F",
+): GetMarketFundSheetResponseDto {
+  return {
+    ...buildMarketFundSheetResponseFixture(yahooTicker, {
+      shortName: "Vanguard Euro Government Bond Index",
+      currency: "EUR",
+      morningstarOverallRating: null,
+      morningstarReturnRating: null,
+      morningstarRiskRating: null,
+      trailingReturns: null,
+      performanceOverview: null,
+      riskStats: [],
+      equityMetrics: null,
+      bondMetrics: {
+        ratings: {
+          aaaBps: 4500,
+          aaBps: 2500,
+          aBps: 2000,
+          bbbBps: 1000,
+          bbBps: null,
+          bBps: null,
+          belowBBps: null,
+          usGovernmentBps: null,
+          otherBps: null,
+        },
+        effectiveDurationHundredths: 725,
+        effectiveMaturityHundredths: 890,
+        creditQuality: "AA-",
+      },
+    }),
+    yearRows: [],
+    coverageSummary: {
+      monthlyQuotesCount: 0,
+      firstYearMonth: null,
+      lastYearMonth: null,
+      yearsCount: 0,
+      hasPerformance: false,
+      hasRiskStats: false,
+      hasEquityMetrics: false,
+      hasBondMetrics: true,
+    },
+  };
+}
+
+export function buildPartialUcitsSheetResponseFixture(
+  yahooTicker = "0P0001UCITS.F",
+): GetMarketFundSheetResponseDto {
+  const bondBase = buildBondMarketFundSheetResponseFixture(yahooTicker);
+  return {
+    ...bondBase,
+    sheet: {
+      ...bondBase.sheet!,
+      shortName: "Fondo UCITS Parcial",
+      assetManager: null,
+      category: null,
+      terBps: null,
+      categoryTerBps: null,
+      aumMillions: null,
+      dividendYieldBps: null,
+      annualHoldingsTurnoverBps: null,
+      managerName: null,
+      description: null,
+      fiftyTwoWeekLowText: null,
+      fiftyTwoWeekHighText: null,
+      fiftyDayAvgText: null,
+      twoHundredDayAvgText: null,
+      bondMetrics: null,
+    },
+  };
+}

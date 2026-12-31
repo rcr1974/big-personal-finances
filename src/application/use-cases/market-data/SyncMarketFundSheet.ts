@@ -323,24 +323,28 @@ export class SyncMarketFundSheetUseCase {
     });
     await this.deps.marketFundSheets.upsert(userId, syncingSheet);
 
-    const outcome = await this.fetchFromYahooParallel(yahooTicker);
-    if (outcome.fatalError !== null) {
+    try {
+      const outcome = await this.fetchFromYahooParallel(yahooTicker);
+      if (outcome.fatalError !== null) {
+        throw outcome.fatalError;
+      }
+
+      return await this.persistAtomicSync({
+        userId,
+        yahooTicker,
+        sheetId,
+        existingSheet,
+        outcome,
+      });
+    } catch (error) {
       await this.persistErrorStatus({
         userId,
         yahooTicker,
         existingSheet,
         sheetId,
-        error: outcome.fatalError,
+        error,
       });
-      throw outcome.fatalError;
+      throw error;
     }
-
-    return this.persistAtomicSync({
-      userId,
-      yahooTicker,
-      sheetId,
-      existingSheet,
-      outcome,
-    });
   }
 }

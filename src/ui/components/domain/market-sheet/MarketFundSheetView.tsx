@@ -29,6 +29,29 @@ export interface MarketFundSheetViewProps {
   readonly onEditTicker?: (() => void) | undefined;
 }
 
+interface ScopedMutationState {
+  readonly isPendingForTicker: boolean;
+  readonly errorMessage: string | null;
+  readonly warnings: readonly string[];
+}
+
+function resolveScopedMutationState(
+  normalizedTicker: string,
+  syncMutation: ReturnType<typeof useSyncMarketFundSheet>,
+): ScopedMutationState {
+  const mutationTicker = normalizeMarketFundSheetTicker(
+    syncMutation.variables?.yahooTicker,
+  );
+  if (mutationTicker.length === 0 || mutationTicker !== normalizedTicker) {
+    return { isPendingForTicker: false, errorMessage: null, warnings: [] };
+  }
+  return {
+    isPendingForTicker: syncMutation.isPending,
+    errorMessage: syncMutation.error?.message ?? null,
+    warnings: syncMutation.data?.warnings ?? [],
+  };
+}
+
 export function MarketFundSheetView({
   yahooTicker,
   instrumentName,
@@ -46,7 +69,11 @@ export function MarketFundSheetView({
     return <MarketFundSheetNoTickerState onEditTicker={onEditTicker} />;
   }
 
-  const isSyncing = isStoreSyncing || syncMutation.isPending;
+  const scopedMutation = resolveScopedMutationState(
+    normalizedTicker,
+    syncMutation,
+  );
+  const isSyncing = isStoreSyncing || scopedMutation.isPendingForTicker;
   const triggerSync = () => {
     syncMutation.mutate({ yahooTicker: normalizedTicker, forceRefresh: true });
   };
@@ -70,7 +97,7 @@ export function MarketFundSheetView({
 
   const data = sheetQuery.data;
   const liveSyncError =
-    syncMutation.error?.message ??
+    scopedMutation.errorMessage ??
     backgroundError ??
     data?.sheet?.syncError ??
     null;
@@ -94,7 +121,7 @@ export function MarketFundSheetView({
       isArchived={isArchived}
       isSyncing={isSyncing}
       liveSyncError={liveSyncError}
-      warnings={syncMutation.data?.warnings ?? []}
+      warnings={scopedMutation.warnings}
       hiddenBlocks={hiddenBlocks}
       onRefresh={triggerSync}
     />
