@@ -27,6 +27,15 @@ describe("string-trim helpers (O(N) sin regex de backtracking)", () => {
     expect(trimTrailingDecimalZeros("0.000120")).toBe("0.00012");
   });
 
+  it("devuelve el texto sin cambios si char no es un único carácter o value está vacío", () => {
+    expect(trimCharFromEnds("''abc''", "")).toBe("''abc''");
+    expect(trimCharFromEnds("''abc''", "''")).toBe("''abc''");
+    expect(trimCharFromEnds("", "'")).toBe("");
+    expect(trimTrailingChar("abc__", "")).toBe("abc__");
+    expect(trimTrailingChar("abc__", "__")).toBe("abc__");
+    expect(trimTrailingChar("", "_")).toBe("");
+  });
+
   it("ejecuta en tiempo lineal ante cadenas largas repetitivas", () => {
     const huge = `'${"'".repeat(50_000)}a${"'".repeat(50_000)}`;
     const startedAt = performance.now();

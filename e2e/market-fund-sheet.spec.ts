@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { escapeRegExp } from "./helpers/regex";
 import { resetAppState } from "./helpers/reset-db";
 
 const VEHICLE_NAME = "Vanguard FTSE All-World S87";
@@ -218,10 +219,7 @@ async function verifyReuseInWatchlistAndAnalysis(page: Page): Promise<void> {
   await analysisDrawer.locator("#analysis-instrument-type").click();
   await page.getByRole("option", { name: "ETF", exact: true }).click();
   await analysisDrawer.locator("#analysis-instrument-vehicle").click();
-  const escapedVehicleName = VEHICLE_NAME.replace(
-    /[.*+?^${}()|[\]\\]/g,
-    "\\$&",
-  );
+  const escapedVehicleName = escapeRegExp(VEHICLE_NAME);
   await page.getByRole("option", { name: new RegExp(escapedVehicleName) }).click();
   await analysisDrawer.getByLabel(/Ticker Yahoo Finance/i).fill("VWCE.DE");
 

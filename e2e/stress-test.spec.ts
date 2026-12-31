@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { escapeRegExp } from "./helpers/regex";
 import { resetAppState } from "./helpers/reset-db";
 
 const CUSTOM_CRISIS_NAME = "Burbuja puntocom E2E (2000–2002)";
@@ -212,10 +213,7 @@ async function verifyCustomCrisisLifecycle(page: Page): Promise<void> {
   await expect(dialog).not.toBeVisible();
 
   // Seleccionar el nuevo episodio en el selector y verificar replay
-  const escapedCrisisName = CUSTOM_CRISIS_NAME.replace(
-    /[.*+?^${}()|[\]\\]/g,
-    "\\$&",
-  );
+  const escapedCrisisName = escapeRegExp(CUSTOM_CRISIS_NAME);
   const customEpisodeCard = selectorGroup.getByRole("button", {
     name: new RegExp(escapedCrisisName),
   });

@@ -99,8 +99,8 @@ function registerPostAuthRateLimits(
   const computeHeavyLimiter = buildBucketRateLimiter("compute_heavy", config);
   app.use("/api/retirement/evaluate", computeHeavyLimiter);
   app.use("/api/stress-test/evaluate", computeHeavyLimiter);
-  app.use("/api/instruments/*/import-csv", computeHeavyLimiter);
-  app.use("/api/watchlist/*/import-csv", computeHeavyLimiter);
+  app.use("/api/instruments/*/import-csv/*", computeHeavyLimiter);
+  app.use("/api/watchlist/*/import-csv/*", computeHeavyLimiter);
 }
 
 const DEFAULT_PORT = 3456;

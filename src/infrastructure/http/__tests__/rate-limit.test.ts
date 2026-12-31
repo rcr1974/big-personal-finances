@@ -255,27 +255,46 @@ describe("Middleware HTTP de rate limiting (SEC-08)", () => {
       },
     });
 
-    const eval1 = await app.request("/api/retirement/evaluate", {
-      method: "POST",
-      headers: authHeaders({
-        Host: "127.0.0.1:3456",
-        Origin: "http://127.0.0.1:3456",
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify({}),
-    });
+    const expectRateLimited = async (res: Response): Promise<void> => {
+      expect(res.status).toBe(429);
+      const retryAfter = Number.parseInt(
+        res.headers.get("retry-after") ?? "0",
+        10,
+      );
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      const payload = ApiErrorSchema.parse(await res.json());
+      expect(payload.code).toBe("TOO_MANY_REQUESTS");
+    };
+
+    const postJson = (path: string): Promise<Response> =>
+      Promise.resolve(
+        app.request(path, {
+          method: "POST",
+          headers: authHeaders({
+            Host: "127.0.0.1:3456",
+            Origin: "http://127.0.0.1:3456",
+            "Content-Type": "application/json",
+          }),
+          body: JSON.stringify({}),
+        }),
+      );
+
+    const eval1 = await postJson("/api/retirement/evaluate");
     expect(eval1.status).not.toBe(429);
 
-    const eval2 = await app.request("/api/stress-test/evaluate", {
-      method: "POST",
-      headers: authHeaders({
-        Host: "127.0.0.1:3456",
-        Origin: "http://127.0.0.1:3456",
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify({}),
-    });
-    expect(eval2.status).toBe(429);
+    await expectRateLimited(await postJson("/api/stress-test/evaluate"));
+    await expectRateLimited(
+      await postJson("/api/instruments/inst-1/import-csv/preview"),
+    );
+    await expectRateLimited(
+      await postJson("/api/instruments/inst-1/import-csv/apply"),
+    );
+    await expectRateLimited(
+      await postJson("/api/watchlist/wl-1/import-csv/preview"),
+    );
+    await expectRateLimited(
+      await postJson("/api/watchlist/wl-1/import-csv/apply"),
+    );
 
     const static1 = await app.request("/dashboard", {
       headers: { Host: "127.0.0.1:3456" },
@@ -288,6 +307,6 @@ describe("Middleware HTTP de rate limiting (SEC-08)", () => {
     const static3 = await app.request("/portfolio", {
       headers: { Host: "127.0.0.1:3456" },
     });
-    expect(static3.status).toBe(429);
+    await expectRateLimited(static3);
   });
 });

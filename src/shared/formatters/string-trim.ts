@@ -1,5 +1,5 @@
 export function trimCharFromEnds(value: string, char: string): string {
-  if (char.length === 0 || value.length === 0) {
+  if (char.length !== 1 || value.length === 0) {
     return value;
   }
   let start = 0;
@@ -14,7 +14,7 @@ export function trimCharFromEnds(value: string, char: string): string {
 }
 
 export function trimTrailingChar(value: string, char: string): string {
-  if (char.length === 0 || value.length === 0) {
+  if (char.length !== 1 || value.length === 0) {
     return value;
   }
   let end = value.length;

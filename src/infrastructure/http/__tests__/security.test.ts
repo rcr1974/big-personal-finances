@@ -334,7 +334,7 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     expect(parsed.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  it("añade el atributo Secure a la cookie cierre_session cuando la petición llega por HTTPS", async () => {
+  it("añade el atributo Secure a la cookie cierre_session cuando la petición llega por HTTPS en bootstrap y logout", async () => {
     const manager = createSessionManager({ sessionToken: TEST_SESSION_TOKEN });
     const authRoutes = createAuthRoutes(manager);
 
@@ -349,5 +349,19 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     });
     expect(httpRes.status).toBe(204);
     expect(httpRes.headers.get("set-cookie")).not.toContain("Secure");
+
+    const httpsLogoutRes = await authRoutes.request("https://127.0.0.1:3456/logout", {
+      method: "POST",
+    });
+    expect(httpsLogoutRes.status).toBe(204);
+    expect(httpsLogoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(httpsLogoutRes.headers.get("set-cookie")).toContain("Secure");
+
+    const httpLogoutRes = await authRoutes.request("http://127.0.0.1:3456/logout", {
+      method: "POST",
+    });
+    expect(httpLogoutRes.status).toBe(204);
+    expect(httpLogoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(httpLogoutRes.headers.get("set-cookie")).not.toContain("Secure");
   });
 });
