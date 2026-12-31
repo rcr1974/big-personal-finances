@@ -49,11 +49,6 @@ export {
   trimTrailingDecimalZeros,
 } from "./string-trim";
 export {
-  trimCharFromEnds,
-  trimTrailingChar,
-  trimTrailingDecimalZeros,
-} from "./string-trim";
-export {
   formatBpsToInput,
   formatBpsToPercent,
   formatBpsToPercentagePoints,
