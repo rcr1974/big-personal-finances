@@ -68,7 +68,7 @@ export const ANALYSIS_HELP_SECTION: HelpSectionEntry = {
       title: "Pestaña 4 · «Solapamiento (X-Ray)»",
       badge: "Ponderado vs. Equitativo",
       summary:
-        "Detecta empresas repetidas, concentración Top 5 combinada, exposición sectorial agregada y solapamiento por pares (sobre Top 10).",
+        "Detecta empresas repetidas, concentración Top 5 combinada, exposición sectorial agregada y solapamiento por pares (sobre hasta 50 posiciones Yahoo + manuales).",
       details: [
         "A diferencia de Watchlist, permite alternar entre «Ponderado por Cartera» (pondera cada fondo por su peso real en Cartera) y «Comparativa equitativa».",
         "La banda interactiva de cobertura muestra el origen de cada vehículo («Yahoo», «Manual», «Híbrido» o excluido con motivo y botón «+ Añadir composición») y permite abrir directamente «Editar composición (X-Ray)».",

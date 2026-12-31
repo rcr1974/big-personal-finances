@@ -253,4 +253,69 @@ describe("HelpPage", () => {
       "/help/watchlist",
     );
   });
+
+  it("ignora silenciosamente un parámetro ?calc inválido sin abrir el diálogo", () => {
+    renderHelpRoute("/help/analysis?calc=calculo-inventado");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: "Análisis de instrumentos",
+        level: 2,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("permite navegar desde el selector móvil a una sección y al índice de cálculos", async () => {
+    const user = userEvent.setup();
+    renderHelpRoute("/help/dashboard");
+
+    const mobileSelect = screen.getByLabelText("Elegir sección del manual");
+    await user.selectOptions(mobileSelect, "goals");
+
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(
+      "/help/goals",
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Objetivos y Previsiones",
+        level: 2,
+      }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(mobileSelect, "__calculations__");
+
+    expect(screen.getByTestId("location-probe").textContent).toContain(
+      "view=calculations",
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Índice de cálculos y metodología (19)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("navega a una sección relacionada desde CalculationDetailDialog y cierra la modal", async () => {
+    const user = userEvent.setup();
+    renderHelpRoute("/help/analysis?calc=xray-overlap");
+
+    const dialog = screen.getByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Watchlist" }),
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(
+      "/help/watchlist",
+    );
+    expect(screen.getByTestId("location-probe").textContent).not.toContain(
+      "calc=",
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Watchlist de instrumentos",
+        level: 2,
+      }),
+    ).toBeInTheDocument();
+  });
 });

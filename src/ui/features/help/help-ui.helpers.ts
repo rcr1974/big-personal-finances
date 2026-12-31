@@ -37,7 +37,8 @@ export function splitHighlightSegments(
     return [{ text, highlighted: false }];
   }
 
-  const chars = Array.from(text);
+  const nfcText = text.normalize("NFC");
+  const chars = Array.from(nfcText);
   const normalizedChars = chars.map((ch) =>
     ch.normalize("NFD").replace(DIACRITICS_REGEX, "").toLowerCase(),
   );

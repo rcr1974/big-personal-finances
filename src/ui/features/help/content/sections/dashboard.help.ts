@@ -138,7 +138,7 @@ export const DASHBOARD_HELP_SECTION: HelpSectionEntry = {
     {
       variant: "info",
       title: "Qué significa el badge «Est.» junto a Patrimonio neto",
-      body: "Indica que al menos un vehículo activo todavía no tiene valoración explícita en el mes de referencia y FinTrack está proyectando su valor por arrastre (última valoración + flujos netos posteriores).",
+      body: "Indica que al menos un vehículo activo todavía no tiene valoración explícita en el mes de referencia y FinTrack está proyectando su valor por arrastre (última valoración registrada con fecha igual o anterior al mes, o su valor inicial si aún no tiene valoraciones).",
     },
     {
       variant: "info",

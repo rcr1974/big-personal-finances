@@ -20,7 +20,7 @@ const PUBLIC_ROUTE_FILES = new Set([
 ]);
 
 const PROTECTED_PATTERNS = [
-  /^AGENTS\.md$/,
+  /^AGENTS\.md$/i,
   /^eslint\.config\.js$/,
   /^tsconfig\.json$/,
   /^scripts\/check-guardrails\.mjs$/,

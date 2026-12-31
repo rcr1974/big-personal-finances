@@ -2,6 +2,7 @@ import { Calculator } from "lucide-react";
 import {
   HELP_SECTION_GROUP_LABELS,
   HELP_SECTION_GROUPS,
+  HelpSectionIdSchema,
   type HelpSectionId,
 } from "@/shared/contracts/help.contract";
 import { HELP_CALCULATIONS } from "@/ui/features/help/content/calculations";
@@ -38,7 +39,10 @@ export function HelpSidebarNav({
               onSelectCalculationsIndex();
               return;
             }
-            onSelectSection(value as HelpSectionId);
+            const parsed = HelpSectionIdSchema.safeParse(value);
+            if (parsed.success) {
+              onSelectSection(parsed.data);
+            }
           }}
           className="h-9 flex-1 rounded-control border border-border bg-surface px-3 text-sm text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/30"
         >
