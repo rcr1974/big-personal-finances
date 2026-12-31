@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   createRetirementScenario,
   type RetirementScenario,
@@ -116,6 +117,9 @@ export class UpdateRetirementScenarioUseCase {
       return nextScenario;
     });
 
-    return RetirementScenarioDtoSchema.parse(toRetirementScenarioDto(updated));
+    return parseOutputDto(
+      RetirementScenarioDtoSchema,
+      toRetirementScenarioDto(updated),
+    );
   }
 }

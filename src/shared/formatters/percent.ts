@@ -1,3 +1,5 @@
+import { formatIntegerWithDots, groupDigitsWithDots } from "./number";
+
 const MIN_RETURN_BPS_BIGINT = -10000n;
 const MAX_RETURN_BPS_BIGINT = 1000000n;
 const MAX_NUMERIC_INPUT_LENGTH = 64;
@@ -15,10 +17,13 @@ interface ParsedDecimalParts {
   readonly fractionDigits: string;
 }
 
+const DOT_GROUPED_INTEGER_REGEX = /^\d{1,3}(?:\.\d{3})+$/;
+const COMMA_GROUPED_INTEGER_REGEX = /^\d{1,3}(?:,\d{3})+$/;
+
 function isValidGroupedInteger(value: string, separator: "," | "."): boolean {
-  const escaped = separator === "." ? "\\." : ",";
-  const pattern = new RegExp(`^\\d{1,3}(?:${escaped}\\d{3})+$`);
-  return pattern.test(value);
+  return separator === "."
+    ? DOT_GROUPED_INTEGER_REGEX.test(value)
+    : COMMA_GROUPED_INTEGER_REGEX.test(value);
 }
 
 function splitUnsignedDecimal(raw: string): ParsedDecimalParts | null {
@@ -88,24 +93,6 @@ function splitUnsignedDecimal(raw: string): ParsedDecimalParts | null {
     integerDigits: raw,
     fractionDigits: "",
   };
-}
-
-function groupDigitsWithDots(digits: string): string {
-  const len = digits.length;
-  if (len <= 3) {
-    return digits;
-  }
-  const chunks: string[] = [];
-  const firstGroupLen = len % 3 || 3;
-  chunks.push(digits.slice(0, firstGroupLen));
-  for (let i = firstGroupLen; i < len; i += 3) {
-    chunks.push(digits.slice(i, i + 3));
-  }
-  return chunks.join(".");
-}
-
-function formatIntegerWithDots(whole: number): string {
-  return groupDigitsWithDots(String(whole));
 }
 
 export function formatRatioToPercent(

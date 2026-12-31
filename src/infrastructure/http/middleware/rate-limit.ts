@@ -4,6 +4,7 @@ import { httpLogger } from "@/infrastructure/http/logger";
 import type { AppEnv } from "@/infrastructure/http/types";
 
 export type RateLimitBucket =
+  | "api_general"
   | "auth_bootstrap"
   | "market_data"
   | "suggest_valuations"
@@ -44,6 +45,7 @@ const DEFAULT_MAX_ENTRIES = 1_000;
 export const DEFAULT_RATE_LIMIT_RULES: Readonly<
   Record<RateLimitBucket, RateLimitRule>
 > = {
+  api_general: { maxRequests: 1_200, windowMs: 60_000 },
   auth_bootstrap: { maxRequests: 60, windowMs: 60_000 },
   market_data: { maxRequests: 60, windowMs: 60_000 },
   suggest_valuations: { maxRequests: 20, windowMs: 60_000 },

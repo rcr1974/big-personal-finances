@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { Valuation } from "@/domain/entities/Valuation";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import {
@@ -198,6 +199,6 @@ export class SuggestMonthlyCloseValuationsUseCase {
       outcomesByTicker,
     });
 
-    return SuggestMonthlyCloseValuationsResponseSchema.parse(response);
+    return parseOutputDto(SuggestMonthlyCloseValuationsResponseSchema, response);
   }
 }

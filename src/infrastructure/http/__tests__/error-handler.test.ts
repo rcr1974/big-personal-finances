@@ -1,6 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { OutputDtoValidationError } from "@/application/helpers/parse-output-dto";
 import {
   ConflictError,
   ExternalMarketDataError,
@@ -17,6 +18,7 @@ import {
   TEST_SESSION_TOKEN,
   authHeaders,
 } from "@/infrastructure/http/__tests__/test-auth";
+import { PersistenceCorruptionError } from "@/infrastructure/persistence/drizzle/mappers/persisted-json";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 
 describe("errorHandler — mapeo DomainError a HTTP", () => {
@@ -196,7 +198,7 @@ describe("errorHandler — mapeo DomainError a HTTP", () => {
   });
 
   it("sanitiza mensajes de HTTPException 4xx, aplica fallback seguro en createApiErrorPayload y devuelve 500 en sendValidatedJson", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     const fallback = createApiErrorPayload("", "");
     expect(fallback).toEqual({
@@ -274,5 +276,42 @@ describe("errorHandler — mapeo DomainError a HTTP", () => {
     expect(redacted.constructor).toBe("ok injected");
     expect(redacted.toString).toBe("val line2");
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it("mapea OutputDtoValidationError y PersistenceCorruptionError a HTTP 500 INTERNAL_ERROR sin filtrar campos internos", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
+    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+    app.get("/api/_test/output-dto-error", () => {
+      throw new OutputDtoValidationError(3);
+    });
+    app.get("/api/_test/persistence-corruption", () => {
+      throw new PersistenceCorruptionError();
+    });
+
+    const outputRes = await app.request("/api/_test/output-dto-error", {
+      headers: authHeaders(),
+    });
+    expect(outputRes.status).toBe(500);
+    const outputBody = ApiErrorSchema.parse(await outputRes.json());
+    expect(outputBody).toEqual({
+      code: "INTERNAL_ERROR",
+      message: "Error interno del servidor.",
+    });
+
+    const persistenceRes = await app.request(
+      "/api/_test/persistence-corruption",
+      {
+        headers: authHeaders(),
+      },
+    );
+    expect(persistenceRes.status).toBe(500);
+    const persistenceBody = ApiErrorSchema.parse(await persistenceRes.json());
+    expect(persistenceBody).toEqual({
+      code: "INTERNAL_ERROR",
+      message: "Error interno del servidor.",
+    });
+
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+    errorSpy.mockRestore();
   });
 });

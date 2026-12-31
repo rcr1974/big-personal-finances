@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import { httpLogger } from "@/infrastructure/http/logger";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { ShutdownResponseSchema } from "@/shared/contracts/shutdown.contract";
@@ -30,8 +31,12 @@ export function createShutdownRoutes(
       }, delayMs);
     }
 
-    const payload = ShutdownResponseSchema.parse({ shuttingDown: true });
-    return c.json(payload, 200);
+    return sendValidatedJson(
+      c,
+      ShutdownResponseSchema,
+      { shuttingDown: true },
+      200,
+    );
   });
 
   return routes;

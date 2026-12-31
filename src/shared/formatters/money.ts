@@ -1,22 +1,9 @@
+import { formatIntegerWithDots } from "./number";
+
 const INTEGER_OR_GROUPED_REGEX = /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/;
 const DECIMAL_COMMA_REGEX = /^((?:\d+|\d{1,3}(?:\.\d{3})+)),(\d{1,2})$/;
 const DECIMAL_DOT_REGEX = /^(\d+)\.(\d{1,2})$/;
 const MAX_EUR_INPUT_LENGTH = 64;
-
-function formatIntegerWithDots(whole: number): string {
-  const digits = String(whole);
-  const len = digits.length;
-  if (len <= 3) {
-    return digits;
-  }
-  const chunks: string[] = [];
-  const firstGroupLen = len % 3 || 3;
-  chunks.push(digits.slice(0, firstGroupLen));
-  for (let i = firstGroupLen; i < len; i += 3) {
-    chunks.push(digits.slice(i, i + 3));
-  }
-  return chunks.join(".");
-}
 
 function stripEdgeEuroSymbol(raw: string): string {
   let cleaned = raw.trim();

@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   assertBatchInstrumentsExist,
   buildErrorBatchRow,
@@ -241,7 +242,7 @@ export class PreviewYahooMonthlyBatchUseCase {
       rows.push(buildResolvedBatchRow(context, single));
     }
 
-    return PreviewYahooMonthlyBatchResponseSchema.parse({
+    return parseOutputDto(PreviewYahooMonthlyBatchResponseSchema, {
       yearMonth: parsed.yearMonth,
       isPartialPeriod,
       nonEurCount,

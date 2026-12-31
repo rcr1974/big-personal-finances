@@ -26,10 +26,13 @@ export function buildRollingChartData(
   return Array.from(monthSet)
     .sort()
     .map((ym) => {
-      const datum: RollingChartDatum = { endMonth: ym };
+      const entries = new Map<string, string | number | null>();
       for (const row of selectedRows) {
-        datum[row.instrument.id] = lookup.get(row.instrument.id)?.get(ym) ?? null;
+        entries.set(
+          row.instrument.id,
+          lookup.get(row.instrument.id)?.get(ym) ?? null,
+        );
       }
-      return datum;
+      return { ...Object.fromEntries(entries), endMonth: ym };
     });
 }

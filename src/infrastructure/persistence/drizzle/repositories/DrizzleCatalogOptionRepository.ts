@@ -3,13 +3,13 @@ import {
   sortCatalogOptions,
   type CatalogOption,
 } from "@/domain/entities/CatalogOption";
-import { ValidationError } from "@/domain/errors/DomainError";
 import type { CatalogOptionRepository } from "@/domain/ports/repositories";
 import type { DbExecutor } from "@/infrastructure/persistence/drizzle/client";
 import {
   mapCatalogOptionToRow,
   mapRowToCatalogOption,
 } from "@/infrastructure/persistence/drizzle/mappers/catalog-option.mapper";
+import { parsePersistedStringArrayJson } from "@/infrastructure/persistence/drizzle/mappers/persisted-json";
 import { chunkArray } from "@/infrastructure/persistence/drizzle/repositories/batch";
 import {
   accounts,
@@ -26,26 +26,6 @@ function addCount(map: Map<string, number>, key: string, delta: number): void {
     return;
   }
   map.set(key, (map.get(key) ?? 0) + delta);
-}
-
-function parseGoalScopeKeys(scopeIdsJson: string): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(scopeIdsJson);
-  } catch {
-    throw new ValidationError("El campo scope_ids_json almacenado es inválido.");
-  }
-
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every((item): item is string => typeof item === "string")
-  ) {
-    throw new ValidationError(
-      "El campo scope_ids_json debe ser un array JSON de cadenas.",
-    );
-  }
-
-  return parsed;
 }
 
 export class DrizzleCatalogOptionRepository implements CatalogOptionRepository {
@@ -229,7 +209,10 @@ export class DrizzleCatalogOptionRepository implements CatalogOptionRepository {
           .where(eq(watchlistInstruments.userId, userId))
           .groupBy(watchlistInstruments.type),
         this.db
-          .select({ scopeIdsJson: annualGoals.scopeIdsJson })
+          .select({
+            id: annualGoals.id,
+            scopeIdsJson: annualGoals.scopeIdsJson,
+          })
           .from(annualGoals)
           .where(
             and(
@@ -253,7 +236,12 @@ export class DrizzleCatalogOptionRepository implements CatalogOptionRepository {
       }
     }
     for (const row of goalRows) {
-      for (const key of parseGoalScopeKeys(row.scopeIdsJson)) {
+      const keys = parsePersistedStringArrayJson(row.scopeIdsJson, {
+        mapper: "catalog_option_usage",
+        field: "scopeIdsJson",
+        recordId: row.id,
+      });
+      for (const key of keys) {
         addCount(counts, key, 1);
       }
     }

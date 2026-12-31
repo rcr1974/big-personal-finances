@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   assertBatchInstrumentsExist,
   partitionUniqueBatchTargets,
@@ -279,7 +280,7 @@ export class ApplyYahooMonthlyBatchUseCase {
         );
       }
 
-      return ApplyYahooMonthlyBatchResponseSchema.parse({
+      return parseOutputDto(ApplyYahooMonthlyBatchResponseSchema, {
         yearMonth: parsed.yearMonth,
         analysisImportedCount: analysisEntries.length,
         watchlistImportedCount: watchlistEntries.length,

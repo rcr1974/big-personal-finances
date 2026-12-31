@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
 import {
   computeXRayCompositionOrigin,
@@ -33,7 +34,7 @@ export function mapXRaySnapshotToDto(
     snapshot.topHoldings,
   );
 
-  return InstrumentXRaySnapshotDtoSchema.parse({
+  return parseOutputDto(InstrumentXRaySnapshotDtoSchema, {
     id: snapshot.id,
     scope: snapshot.scope,
     instrumentId: targetId,
@@ -71,7 +72,7 @@ export function buildGetInstrumentXRayResponse(params: {
   readonly yahooTicker: string | null;
   readonly snapshot: InstrumentXRaySnapshot | null;
 }): GetInstrumentXRayResponseDto {
-  return GetInstrumentXRayResponseSchema.parse({
+  return parseOutputDto(GetInstrumentXRayResponseSchema, {
     scope: params.scope,
     instrumentId: params.instrumentId,
     instrumentName: params.instrumentName,
@@ -92,7 +93,7 @@ export function buildGetInstrumentDividendsResponse(params: {
   const { snapshot, currentYear } = params;
 
   if (snapshot === null) {
-    return GetInstrumentDividendsResponseSchema.parse({
+    return parseOutputDto(GetInstrumentDividendsResponseSchema, {
       scope: params.scope,
       instrumentId: params.instrumentId,
       instrumentName: params.instrumentName,
@@ -123,7 +124,7 @@ export function buildGetInstrumentDividendsResponse(params: {
     currentYear,
   });
 
-  return GetInstrumentDividendsResponseSchema.parse({
+  return parseOutputDto(GetInstrumentDividendsResponseSchema, {
     scope: params.scope,
     instrumentId: params.instrumentId,
     instrumentName: params.instrumentName,

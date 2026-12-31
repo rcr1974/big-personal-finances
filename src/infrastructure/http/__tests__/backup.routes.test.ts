@@ -8,6 +8,8 @@ import {
 import {
   TEST_SESSION_TOKEN,
   authHeaders,
+  authHeadersWithToken,
+  extractSessionToken,
 } from "@/infrastructure/http/__tests__/test-auth";
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
@@ -373,12 +375,16 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
     expect(
       ImportBackupResponseSchema.parse(await importOver1Mb.json()).imported,
     ).toBe(true);
+    const rotatedToken = extractSessionToken(importOver1Mb);
+    expect(rotatedToken).toBeDefined();
+    const rotatedHeaders = (extra?: Record<string, string>) =>
+      authHeadersWithToken(rotatedToken ?? TEST_SESSION_TOKEN, extra);
 
     const over10MbPayload = "x".repeat(TEN_MEGABYTES + 128);
 
     const previewOver10Mb = await app.request("/api/backup/preview", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: rotatedHeaders({ "Content-Type": "application/json" }),
       body: over10MbPayload,
     });
     expect(previewOver10Mb.status).toBe(413);
@@ -388,7 +394,7 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
 
     const importOver10Mb = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: rotatedHeaders({ "Content-Type": "application/json" }),
       body: over10MbPayload,
     });
     expect(importOver10Mb.status).toBe(413);
@@ -398,7 +404,7 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
 
     const settingsOver1Mb = await app.request("/api/settings", {
       method: "PATCH",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: rotatedHeaders({ "Content-Type": "application/json" }),
       body:
         JSON.stringify({ anomalyAlertsEnabled: true }) +
         " ".repeat(ONE_MEGABYTE + 128),
@@ -410,7 +416,7 @@ describe("Rutas HTTP de Previsualización y Límites Backup v1–v5 (S39)", () =
 
     const putPreviewOver1Mb = await app.request("/api/backup/preview", {
       method: "PUT",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: rotatedHeaders({ "Content-Type": "application/json" }),
       body: largeValidJson,
     });
     expect(putPreviewOver1Mb.status).toBe(413);

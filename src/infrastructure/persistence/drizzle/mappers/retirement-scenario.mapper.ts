@@ -1,9 +1,6 @@
 import { z } from "zod";
-import type {
-  CashFlowEvent,
-  RetirementScenario,
-} from "@/domain/entities/RetirementScenario";
-import { ValidationError } from "@/domain/errors/DomainError";
+import type { RetirementScenario } from "@/domain/entities/RetirementScenario";
+import { parsePersistedJson } from "@/infrastructure/persistence/drizzle/mappers/persisted-json";
 import type { retirementScenarios } from "@/infrastructure/persistence/drizzle/schema";
 import { CashFlowEventSchema } from "@/shared/contracts/retirement-scenario.contract";
 
@@ -11,27 +8,6 @@ export type RetirementScenarioRow = typeof retirementScenarios.$inferSelect;
 export type NewRetirementScenarioRow = typeof retirementScenarios.$inferInsert;
 
 const StoredCashFlowEventsSchema = z.array(CashFlowEventSchema);
-
-function parseEventsJson(rawJson: string, scenarioId: string): CashFlowEvent[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(rawJson);
-  } catch {
-    throw new ValidationError(
-      `events_json corrupto en el escenario de jubilación "${scenarioId}".`,
-      { scenarioId },
-    );
-  }
-
-  const parsed = StoredCashFlowEventsSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ValidationError(
-      `events_json inválido en el escenario de jubilación "${scenarioId}".`,
-      { scenarioId },
-    );
-  }
-  return parsed.data;
-}
 
 export function mapRowToRetirementScenario(
   row: RetirementScenarioRow,
@@ -54,7 +30,11 @@ export function mapRowToRetirementScenario(
     customRealReturnBps: row.customRealReturnBps,
     withdrawalTaxRateBps: row.withdrawalTaxRateBps,
     referenceInflationBps: row.referenceInflationBps,
-    events: parseEventsJson(row.eventsJson, row.id),
+    events: parsePersistedJson(row.eventsJson, StoredCashFlowEventsSchema, {
+      mapper: "retirement_scenario",
+      field: "eventsJson",
+      recordId: row.id,
+    }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

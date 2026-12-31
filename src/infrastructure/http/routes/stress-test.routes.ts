@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { StressTestUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { UuidParamSchema } from "@/shared/contracts/common.contract";
 import {
@@ -42,7 +43,7 @@ export function createStressTestRoutes(
     const userId = c.get("userId");
     const input = await parseOptionalEvaluateBody(c);
     const result = await useCases.evaluate.execute(userId, input);
-    return c.json(EvaluateStressTestResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, EvaluateStressTestResponseSchema, result, 200);
   });
 
   router.put("/assumptions/:vehicleId", async (c) => {
@@ -54,7 +55,7 @@ export function createStressTestRoutes(
       vehicleId,
       input,
     );
-    return c.json(StressTestAssumptionDtoSchema.parse(saved), 200);
+    return sendValidatedJson(c, StressTestAssumptionDtoSchema, saved, 200);
   });
 
   router.delete("/assumptions/:vehicleId", async (c) => {
@@ -68,7 +69,7 @@ export function createStressTestRoutes(
     const userId = c.get("userId");
     const input = await parseJsonBody(c, CreateCustomStressCrisisInputSchema);
     const created = await useCases.createCustomCrisis.execute(userId, input);
-    return c.json(CustomStressCrisisDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, CustomStressCrisisDtoSchema, created, 201);
   });
 
   router.patch("/custom-crises/:id", async (c) => {
@@ -80,7 +81,7 @@ export function createStressTestRoutes(
       crisisId,
       input,
     );
-    return c.json(CustomStressCrisisDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, CustomStressCrisisDtoSchema, updated, 200);
   });
 
   router.delete("/custom-crises/:id", async (c) => {

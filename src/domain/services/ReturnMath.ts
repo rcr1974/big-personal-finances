@@ -15,10 +15,13 @@ function normalizeZero(value: number): number {
   return Object.is(value, -0) || value === 0 ? 0 : value;
 }
 
+const DOT_GROUPED_INTEGER_REGEX = /^\d{1,3}(?:\.\d{3})+$/;
+const COMMA_GROUPED_INTEGER_REGEX = /^\d{1,3}(?:,\d{3})+$/;
+
 function isValidGroupedInteger(value: string, separator: "," | "."): boolean {
-  const escaped = separator === "." ? "\\." : ",";
-  const pattern = new RegExp(`^\\d{1,3}(?:${escaped}\\d{3})+$`);
-  return pattern.test(value);
+  return separator === "."
+    ? DOT_GROUPED_INTEGER_REGEX.test(value)
+    : COMMA_GROUPED_INTEGER_REGEX.test(value);
 }
 
 interface DecimalParts {
@@ -292,7 +295,7 @@ function calculateBase100ByYear(
   years: readonly number[],
   returnBpsByYear: ReadonlyMap<number, number | null>,
 ): Record<string, number | null> {
-  const result: Record<string, number | null> = {};
+  const result = new Map<string, number | null>();
   let currentValue: number | null = null;
   let previousYear: number | null = null;
 
@@ -300,7 +303,7 @@ function calculateBase100ByYear(
     const returnBps = returnBpsByYear.get(year) ?? null;
 
     if (returnBps === null) {
-      result[String(year)] = null;
+      result.set(String(year), null);
       currentValue = null;
       previousYear = year;
       continue;
@@ -317,16 +320,16 @@ function calculateBase100ByYear(
     currentValue = currentValue * (1 + returnBps / BPS_SCALE);
     const rounded = Math.round(currentValue * 100) / 100;
     if (!Number.isFinite(rounded)) {
-      result[String(year)] = null;
+      result.set(String(year), null);
       currentValue = null;
       previousYear = year;
       continue;
     }
-    result[String(year)] = normalizeZero(rounded);
+    result.set(String(year), normalizeZero(rounded));
     previousYear = year;
   }
 
-  return result;
+  return Object.fromEntries(result);
 }
 
 export const ReturnMath = {

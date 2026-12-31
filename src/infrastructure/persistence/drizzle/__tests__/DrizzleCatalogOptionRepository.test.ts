@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccount } from "@/domain/entities/Account";
 import { createAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import { createAnnualGoal } from "@/domain/entities/AnnualGoal";
@@ -8,13 +8,13 @@ import {
 } from "@/domain/entities/CatalogOption";
 import { createVehicle } from "@/domain/entities/Vehicle";
 import { createWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
-import { ValidationError } from "@/domain/errors/DomainError";
 import { buildDefaultCatalogOptions } from "@/domain/services/CatalogOptionSeed";
 import {
   createDatabase,
   runMigrations,
   type DatabaseConnection,
 } from "@/infrastructure/persistence/drizzle/client";
+import { PersistenceCorruptionError } from "@/infrastructure/persistence/drizzle/mappers/persisted-json";
 import { DrizzleAccountRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAccountRepository";
 import { DrizzleAnalysisInstrumentRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnalysisInstrumentRepository";
 import { DrizzleAnnualGoalRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleAnnualGoalRepository";
@@ -188,7 +188,8 @@ describe("DrizzleCatalogOptionRepository (SQLite :memory:)", () => {
     expect(vehicleUsages.get("index")).toBeUndefined();
   });
 
-  it("falla rápido con ValidationError si scope_ids_json de annual_goals está corrupto", async () => {
+  it("falla rápido con PersistenceCorruptionError si scope_ids_json de annual_goals está corrupto", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     await connection.db.insert(annualGoals).values({
       id: crypto.randomUUID(),
       userId: USER_A,
@@ -205,6 +206,8 @@ describe("DrizzleCatalogOptionRepository (SQLite :memory:)", () => {
 
     await expect(
       repo.countUsagesByKey(USER_A, "vehicle_type"),
-    ).rejects.toThrow(ValidationError);
+    ).rejects.toThrow(PersistenceCorruptionError);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });

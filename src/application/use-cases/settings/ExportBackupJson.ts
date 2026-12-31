@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   createDefaultAppSettings,
   DEFAULT_CURRENCY,
@@ -185,7 +186,7 @@ export class ExportBackupJsonUseCase {
 
       await repos.settings.upsert(userId, updatedSettings);
 
-      return BackupFileV11Schema.parse({
+      return parseOutputDto(BackupFileV11Schema, {
         schemaVersion: 11,
         exportedAt: nowIso,
         appVersion: this.appVersion,

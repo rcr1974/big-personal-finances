@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { RetirementScenarioRepository } from "@/domain/ports/repositories";
 import {
   ListRetirementScenariosResponseSchema,
@@ -22,7 +23,7 @@ export class ListRetirementScenariosUseCase {
   async execute(userId: string): Promise<ListRetirementScenariosResponseDto> {
     const scenarios =
       await this.deps.retirementScenarioRepository.findAll(userId);
-    return ListRetirementScenariosResponseSchema.parse({
+    return parseOutputDto(ListRetirementScenariosResponseSchema, {
       scenarios: scenarios.map(toRetirementScenarioDto),
     });
   }

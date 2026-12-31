@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -225,7 +226,7 @@ export class LoadDemoDataUseCase {
       replaceAllDemoTables(repos, userId, demo),
     );
 
-    return LoadDemoDataResponseSchema.parse({
+    return parseOutputDto(LoadDemoDataResponseSchema, {
       loaded: true,
       counts: {
         accounts: demo.accounts.length,

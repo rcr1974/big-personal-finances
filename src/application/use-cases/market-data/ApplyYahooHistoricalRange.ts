@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import { createInstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualReturn";
 import { createInstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
@@ -318,7 +319,7 @@ export class ApplyYahooHistoricalRangeUseCase {
           ? await applyAnalysisRange(repos, userId, parsed, nowIso)
           : await applyWatchlistRange(repos, userId, parsed, nowIso);
 
-      return ApplyYahooRangeResponseSchema.parse({
+      return parseOutputDto(ApplyYahooRangeResponseSchema, {
         scope: parsed.scope,
         instrumentId: parsed.instrumentId,
         granularity: parsed.granularity,

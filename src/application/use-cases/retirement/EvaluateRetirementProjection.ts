@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { buildRetirementPatrimonialSnapshot } from "@/domain/services/retirement/retirement-defaults";
 import { resolveStressStatus } from "@/domain/services/retirement/retirement-diagnostic";
 import { RetirementProjectionCalculator } from "@/domain/services/retirement/RetirementProjectionCalculator";
@@ -72,7 +73,7 @@ export class EvaluateRetirementProjectionUseCase {
     });
 
     if (parsed.includeStressTest !== true) {
-      return EvaluateRetirementResponseSchema.parse(evaluated);
+      return parseOutputDto(EvaluateRetirementResponseSchema, evaluated);
     }
 
     const seed = parsed.stressSeed ?? DEFAULT_RETIREMENT_STRESS_SEED;
@@ -92,7 +93,7 @@ export class EvaluateRetirementProjectionUseCase {
           )
         : null;
 
-    return EvaluateRetirementResponseSchema.parse({
+    return parseOutputDto(EvaluateRetirementResponseSchema, {
       ...evaluated,
       projectionA,
       projectionB,

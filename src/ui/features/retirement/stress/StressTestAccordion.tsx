@@ -2,7 +2,11 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { RetirementStressStatus } from "@/shared/contracts/enums.contract";
 import type { RetirementStressResultDto } from "@/shared/contracts/retirement.contract";
-import { formatBpsToPercent, formatCentsToEur } from "@/shared/formatters";
+import {
+  formatBpsToPercent,
+  formatCentsToEur,
+  formatIntegerWithDots,
+} from "@/shared/formatters";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -122,10 +126,6 @@ function StressLoadingSkeleton() {
   );
 }
 
-function formatGroupedInteger(value: number): string {
-  return String(Math.trunc(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
 export function StressTestAccordion({
   stressTest,
   stressStatus,
@@ -143,7 +143,7 @@ export function StressTestAccordion({
 
   const subtitle =
     stressTest !== null
-      ? `${formatGroupedInteger(stressTest.iterations)} simulaciones · Semilla fija · Volatilidad cubos ${formatBpsToPercent(stressTest.annualVolatilityBps, { decimals: 1 })}`
+      ? `${formatIntegerWithDots(stressTest.iterations)} simulaciones · Semilla fija · Volatilidad cubos ${formatBpsToPercent(stressTest.annualVolatilityBps, { decimals: 1 })}`
       : "Disponible bajo demanda · 1.500 simulaciones con semilla fija";
 
   function handleToggle() {

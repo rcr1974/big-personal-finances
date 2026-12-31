@@ -142,14 +142,14 @@ export function validateScenarioDraft(
   if (parsed.success) {
     return {};
   }
-  const errors: Record<string, string> = {};
+  const errors = new Map<string, string>();
   for (const issue of parsed.error.issues) {
     const key = issue.path.length > 0 ? String(issue.path[0]) : "_form";
-    if (errors[key] === undefined) {
-      errors[key] = issue.message;
+    if (!errors.has(key)) {
+      errors.set(key, issue.message);
     }
   }
-  return errors;
+  return Object.fromEntries(errors);
 }
 
 export function scenarioDtoToParams(

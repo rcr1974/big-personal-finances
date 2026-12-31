@@ -44,8 +44,11 @@ async function main(): Promise<void> {
     envNonce: process.env.CIERRE_BOOTSTRAP_NONCE,
     serveStatic: serveStaticEnabled,
     nodeEnv: process.env.NODE_ENV,
+    disableBootstrapNonceForTest:
+      process.env.CIERRE_DISABLE_BOOTSTRAP_NONCE === "true",
   });
   delete process.env.CIERRE_BOOTSTRAP_NONCE;
+  delete process.env.CIERRE_DISABLE_BOOTSTRAP_NONCE;
 
   const sessionToken = crypto.randomBytes(32).toString("hex");
   const container = await createContainer({ databaseUrl });

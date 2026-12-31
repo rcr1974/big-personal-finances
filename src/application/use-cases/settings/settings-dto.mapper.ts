@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { AppSettings } from "@/domain/entities/AppSettings";
 import {
   AppSettingsDtoSchema,
@@ -5,7 +6,7 @@ import {
 } from "@/shared/contracts/settings.contract";
 
 export function toAppSettingsDto(settings: AppSettings): AppSettingsDto {
-  return AppSettingsDtoSchema.parse({
+  return parseOutputDto(AppSettingsDtoSchema, {
     currency: "EUR",
     anomalyThresholdPct: settings.anomalyThresholdPct,
     anomalyAlertsEnabled: settings.anomalyAlertsEnabled,

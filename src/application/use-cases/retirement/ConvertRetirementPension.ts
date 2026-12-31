@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { PensionConverter } from "@/domain/services/retirement/PensionConverter";
 import {
   ConvertRetirementPensionInputSchema,
@@ -12,6 +13,6 @@ export class ConvertRetirementPensionUseCase {
   ): ConvertRetirementPensionResponseDto {
     const parsed = ConvertRetirementPensionInputSchema.parse(input);
     const converted = PensionConverter.convert(parsed);
-    return ConvertRetirementPensionResponseSchema.parse(converted);
+    return parseOutputDto(ConvertRetirementPensionResponseSchema, converted);
   }
 }

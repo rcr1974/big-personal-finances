@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   buildRestoredBackupData,
   type RestoredBackupData,
@@ -249,7 +250,7 @@ export class ImportBackupJsonUseCase {
       replaceAllBackupTables(repos, userId, restored),
     );
 
-    return ImportBackupResponseSchema.parse({
+    return parseOutputDto(ImportBackupResponseSchema, {
       imported: true,
       counts: validation.counts,
     });

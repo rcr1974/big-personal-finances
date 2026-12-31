@@ -188,9 +188,11 @@ async function main() {
     stdio: ["ignore", "pipe", "pipe"],
     env: {
       ...process.env,
+      NODE_ENV: "test",
       PORT: String(E2E_PORT),
       SERVE_STATIC: "true",
       DATABASE_URL: "file:data/e2e-test.db",
+      CIERRE_DISABLE_BOOTSTRAP_NONCE: "true",
       CIERRE_FAKE_MARKET_DATA: "true",
       CIERRE_ALLOW_FAKE_IN_PROD: "true",
     },

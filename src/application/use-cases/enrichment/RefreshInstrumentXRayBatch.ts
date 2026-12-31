@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import { updateWatchlistInstrument } from "@/domain/entities/WatchlistInstrument";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
@@ -231,7 +232,7 @@ export class RefreshInstrumentXRayBatchUseCase {
         }
       }
 
-      return RefreshInstrumentXRayBatchResponseSchema.parse({
+      return parseOutputDto(RefreshInstrumentXRayBatchResponseSchema, {
         scope: parsed.scope,
         refreshedCount,
         unavailableCount,

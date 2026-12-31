@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import type { WatchlistInstrumentRepository } from "@/domain/ports/repositories";
@@ -79,6 +80,6 @@ export class PreviewWatchlistYahooProfileUseCase {
       current,
     });
 
-    return PreviewWatchlistYahooProfileResponseSchema.parse(preview);
+    return parseOutputDto(PreviewWatchlistYahooProfileResponseSchema, preview);
   }
 }

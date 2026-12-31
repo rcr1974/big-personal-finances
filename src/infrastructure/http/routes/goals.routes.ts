@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { GoalsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
   CreateGoalInputSchema,
@@ -34,7 +35,7 @@ export function createGoalsRoutes(useCases: GoalsUseCases): Hono<AppEnv> {
       year: query.year,
     });
 
-    return c.json(GetAnnualGoalsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetAnnualGoalsResponseSchema, result, 200);
   });
 
   router.post("/", async (c) => {
@@ -43,7 +44,7 @@ export function createGoalsRoutes(useCases: GoalsUseCases): Hono<AppEnv> {
 
     const created = await useCases.create.execute(userId, input);
 
-    return c.json(GoalDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, GoalDtoSchema, created, 201);
   });
 
   router.patch("/:id", async (c) => {
@@ -53,7 +54,7 @@ export function createGoalsRoutes(useCases: GoalsUseCases): Hono<AppEnv> {
 
     const updated = await useCases.update.execute(userId, goalId, input);
 
-    return c.json(GoalDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, GoalDtoSchema, updated, 200);
   });
 
   router.delete("/:id", async (c) => {

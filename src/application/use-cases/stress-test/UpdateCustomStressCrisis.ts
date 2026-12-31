@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { createCustomStressCrisis } from "@/domain/entities/CustomStressCrisis";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -66,6 +67,9 @@ export class UpdateCustomStressCrisisUseCase {
 
     await this.deps.customCrisisRepository.update(userId, updated);
 
-    return CustomStressCrisisDtoSchema.parse(toCustomStressCrisisDto(updated));
+    return parseOutputDto(
+      CustomStressCrisisDtoSchema,
+      toCustomStressCrisisDto(updated),
+    );
   }
 }

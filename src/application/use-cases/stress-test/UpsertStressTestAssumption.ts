@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { createStressTestAssumption } from "@/domain/entities/StressTestAssumption";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -67,7 +68,8 @@ export class UpsertStressTestAssumptionUseCase {
 
     await this.deps.assumptionRepository.upsert(userId, assumption);
 
-    return StressTestAssumptionDtoSchema.parse(
+    return parseOutputDto(
+      StressTestAssumptionDtoSchema,
       toStressTestAssumptionDto(assumption),
     );
   }
