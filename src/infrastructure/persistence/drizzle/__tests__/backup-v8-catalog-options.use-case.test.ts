@@ -5,7 +5,7 @@ import {
   type AppContainer,
 } from "@/infrastructure/di/container";
 import {
-  BackupFileV10Schema,
+  BackupFileV11Schema,
   type BackupFileV7Dto,
 } from "@/shared/contracts/backup.contract";
 import { buildPortableBackupV7 } from "./fixtures/backup-import.fixtures";
@@ -61,10 +61,10 @@ describe("Backup v8, Reset y Demo con catalogOptions (Spec 22 — S2B)", () => {
     });
 
     // Exportar v10
-    const exported = BackupFileV10Schema.parse(
+    const exported = BackupFileV11Schema.parse(
       await container.useCases.backup.exportJson.execute(USER_ID),
     );
-    expect(exported.schemaVersion).toBe(10);
+    expect(exported.schemaVersion).toBe(11);
     expect(exported.data.catalogOptions).toHaveLength(10); // 4 cuentas + 5 vehículos + 1 custom
     expect(
       exported.data.catalogOptions.some(
@@ -96,7 +96,7 @@ describe("Backup v8, Reset y Demo con catalogOptions (Spec 22 — S2B)", () => {
       exported,
     );
     expect(preview.isValid).toBe(true);
-    expect(preview.schemaVersion).toBe(10);
+    expect(preview.schemaVersion).toBe(11);
     expect(preview.currentCounts.catalogOptions).toBe(9);
     expect(preview.incomingCounts?.catalogOptions).toBe(10);
 

@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Vehicle } from "@/domain/entities/Vehicle";
 import { NotFoundError } from "@/domain/errors/DomainError";
 import type {
+  VehicleIdentifierLookup,
   VehicleListFilters,
   VehicleRepository,
 } from "@/domain/ports/repositories";
@@ -90,6 +91,58 @@ export class DrizzleVehicleRepository implements VehicleRepository {
 
     const row = rows[0];
     return row !== undefined ? mapRowToVehicle(row) : null;
+  }
+
+  async findByIdentifiers(
+    userId: string,
+    lookup: VehicleIdentifierLookup,
+  ): Promise<Vehicle[]> {
+    const normalizedIsin = lookup.isinOrTicker?.trim().toUpperCase() ?? "";
+    const normalizedTicker = lookup.yahooTicker?.trim().toUpperCase() ?? "";
+    const idConditions: SQL[] = [];
+
+    if (normalizedIsin.length > 0) {
+      idConditions.push(
+        sql`UPPER(TRIM(${vehicles.isinOrTicker})) = ${normalizedIsin}`,
+      );
+    }
+    if (normalizedTicker.length > 0) {
+      idConditions.push(
+        sql`UPPER(TRIM(${vehicles.yahooTicker})) = ${normalizedTicker}`,
+      );
+    }
+
+    const firstIdCondition = idConditions[0];
+    if (firstIdCondition === undefined) {
+      return [];
+    }
+
+    const identifierPredicate =
+      idConditions.length === 1 ? firstIdCondition : or(...idConditions);
+    if (identifierPredicate === undefined) {
+      return [];
+    }
+
+    const conditions: SQL[] = [
+      eq(vehicles.userId, userId),
+      identifierPredicate,
+    ];
+
+    if (lookup.excludeVehicleId !== undefined) {
+      conditions.push(ne(vehicles.id, lookup.excludeVehicleId));
+    }
+
+    const rows = await this.db
+      .select()
+      .from(vehicles)
+      .where(and(...conditions))
+      .orderBy(
+        sql`CASE WHEN ${vehicles.archivedAt} IS NULL THEN 0 ELSE 1 END`,
+        sql`LOWER(${vehicles.name})`,
+        asc(vehicles.id),
+      );
+
+    return rows.map(mapRowToVehicle);
   }
 
   async save(userId: string, vehicle: Vehicle): Promise<void> {

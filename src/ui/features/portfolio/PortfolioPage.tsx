@@ -18,6 +18,7 @@ import { KpiCard } from "@/ui/components/KpiCard";
 import { PercentBadge } from "@/ui/components/PercentBadge";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { ArchivedDuplicateConfirmDialog } from "@/ui/features/portfolio/ArchivedDuplicateConfirmDialog";
 import { PortfolioEvolutionChart } from "@/ui/features/portfolio/PortfolioEvolutionChart";
 import { PortfolioFiltersBar } from "@/ui/features/portfolio/PortfolioFiltersBar";
 import { PortfolioPositionsTable } from "@/ui/features/portfolio/PortfolioPositionsTable";
@@ -124,6 +125,13 @@ function PortfolioDialogsHost({
         onSubmit={actions.handleVehicleSubmit}
         isSubmitting={actions.isVehicleSubmitting}
         submitError={actions.vehicleDrawerError}
+      />
+
+      <ArchivedDuplicateConfirmDialog
+        prompt={actions.archivedDuplicatePrompt}
+        isLoading={actions.isVehicleSubmitting}
+        onCancel={actions.clearArchivedDuplicatePrompt}
+        onConfirm={actions.handleConfirmArchivedDuplicate}
       />
 
       <ConfirmDialog

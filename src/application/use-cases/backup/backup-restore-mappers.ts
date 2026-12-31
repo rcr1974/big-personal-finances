@@ -11,6 +11,8 @@ import type {
   InstrumentDividendSnapshot,
   InstrumentMonthlyReturn,
   InstrumentXRaySnapshot,
+  MarketFundMonthlyQuote,
+  MarketFundSheet,
   MonthlyFlow,
   RetirementScenario,
   StressTestAssumption,
@@ -34,6 +36,7 @@ import {
   mapWatchlistBackupEntities,
 } from "./backup-restore-enrichment.mapper";
 import { mapCatalogOptionsBackupEntities } from "./backup-restore-catalog-options.mapper";
+import { mapMarketFundSheetBackupEntities } from "./backup-restore-market-sheet.mapper";
 import { mapRetirementBackupEntities } from "./backup-restore-retirement.mapper";
 import { mapStressTestBackupEntities } from "./backup-restore-stress-test.mapper";
 
@@ -60,6 +63,8 @@ export interface RestoredBackupData {
   readonly stressTestAssumptions: StressTestAssumption[];
   readonly stressTestCustomCrises: CustomStressCrisis[];
   readonly retirementScenarios: RetirementScenario[];
+  readonly marketFundSheets: MarketFundSheet[];
+  readonly marketFundMonthlyQuotes: MarketFundMonthlyQuote[];
 }
 
 function normalizeOptionalTrimmed(value: string | null): string | null {
@@ -116,7 +121,8 @@ function mapBackupVehicles(
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
     backup.schemaVersion === 9 ||
-    backup.schemaVersion === 10
+    backup.schemaVersion === 10 ||
+    backup.schemaVersion === 11
   ) {
     return backup.data.vehicles.map((item) => ({
       ...item,
@@ -251,7 +257,8 @@ function mapAnalysisBackupEntities(
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
     backup.schemaVersion === 9 ||
-    backup.schemaVersion === 10
+    backup.schemaVersion === 10 ||
+    backup.schemaVersion === 11
       ? backup.data.analysisInstruments.map((item) => ({
           ...item,
           name: item.name.trim(),
@@ -319,5 +326,6 @@ export function buildRestoredBackupData(
     ...mapEnrichmentBackupSnapshots(backup, userId),
     ...mapStressTestBackupEntities(backup, userId),
     ...mapRetirementBackupEntities(backup, userId),
+    ...mapMarketFundSheetBackupEntities(backup, userId),
   };
 }

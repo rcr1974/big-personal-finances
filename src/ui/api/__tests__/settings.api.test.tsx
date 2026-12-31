@@ -90,6 +90,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   currentCounts: {
     accounts: 1,
@@ -113,6 +115,8 @@ const SAMPLE_PREVIEW: PreviewBackupImportResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
   errors: [],
 };
@@ -141,6 +145,8 @@ const SAMPLE_IMPORT_RESPONSE: ImportBackupResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
 };
 
@@ -168,6 +174,8 @@ const SAMPLE_DEMO_RESPONSE: LoadDemoDataResponseDto = {
     stressTestCustomCrises: 0,
     catalogOptions: 0,
     retirementScenarios: 0,
+    marketFundSheets: 0,
+    marketFundMonthlyQuotes: 0,
   },
 };
 

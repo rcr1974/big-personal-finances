@@ -12,6 +12,8 @@ import { valuations } from "@/infrastructure/persistence/drizzle/schema";
 import { ApiErrorSchema } from "@/shared/contracts/common.contract";
 import {
   ListVehiclesResponseSchema,
+  VEHICLE_DUPLICATE_ACTIVE_CODE,
+  VEHICLE_DUPLICATE_ARCHIVED_CODE,
   VehicleDtoSchema,
 } from "@/shared/contracts/vehicles.contract";
 
@@ -384,6 +386,97 @@ describe("Rutas HTTP /api/vehicles", () => {
     expect(deleteRes.status).toBe(400);
     expect(ApiErrorSchema.parse(await deleteRes.json()).code).toBe(
       "VALIDATION_ERROR",
+    );
+  });
+
+  it("POST/PATCH/unarchive devuelven 409 ante ISIN o ticker Yahoo duplicado (activo bloqueado y archivado confirmable)", async () => {
+    const firstRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Azvalor Internacional",
+        isinOrTicker: "ES0112611001",
+        yahooTicker: "0P000171H9.F",
+        type: "fund",
+        institution: "Azvalor",
+        initialValueCents: 0,
+        startMonth: "2026-01",
+      }),
+    });
+    expect(firstRes.status).toBe(201);
+    const first = VehicleDtoSchema.parse(await firstRes.json());
+
+    // Duplicado contra vehículo activo -> 409 VEHICLE_DUPLICATE_ACTIVE
+    const activeDupRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Azvalor Repetido",
+        yahooTicker: "0p000171h9.f",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-02",
+      }),
+    });
+    expect(activeDupRes.status).toBe(409);
+    const activeDupRaw = await activeDupRes.text();
+    expect(activeDupRaw).not.toContain("stack");
+    const activeDupErr = ApiErrorSchema.parse(JSON.parse(activeDupRaw));
+    expect(activeDupErr.code).toBe(VEHICLE_DUPLICATE_ACTIVE_CODE);
+    expect(activeDupErr.message).toContain("activo");
+
+    // Archivamos el primero -> crear con mismo ticker devuelve 409 VEHICLE_DUPLICATE_ARCHIVED
+    const archiveRes = await app.request(`/api/vehicles/${first.id}/archive`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
+    expect(archiveRes.status).toBe(200);
+
+    const archivedDupRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Azvalor Nuevo",
+        yahooTicker: "0P000171H9.F",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-03",
+      }),
+    });
+    expect(archivedDupRes.status).toBe(409);
+    expect(ApiErrorSchema.parse(await archivedDupRes.json()).code).toBe(
+      VEHICLE_DUPLICATE_ARCHIVED_CODE,
+    );
+
+    // Con allowArchivedDuplicate: true -> 201
+    const confirmedRes = await app.request("/api/vehicles", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: "Azvalor Nuevo",
+        yahooTicker: "0P000171H9.F",
+        type: "fund",
+        institution: "MyInvestor",
+        initialValueCents: 100_000,
+        startMonth: "2026-03",
+        allowArchivedDuplicate: true,
+      }),
+    });
+    expect(confirmedRes.status).toBe(201);
+
+    // Intentar reactivar el archivado mientras el nuevo está activo -> 409 VEHICLE_DUPLICATE_ACTIVE
+    const unarchiveDupRes = await app.request(
+      `/api/vehicles/${first.id}/unarchive`,
+      {
+        method: "POST",
+        headers: authHeaders(),
+      },
+    );
+    expect(unarchiveDupRes.status).toBe(409);
+    expect(ApiErrorSchema.parse(await unarchiveDupRes.json()).code).toBe(
+      VEHICLE_DUPLICATE_ACTIVE_CODE,
     );
   });
 });

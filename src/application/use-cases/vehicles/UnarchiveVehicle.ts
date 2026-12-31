@@ -4,6 +4,7 @@ import type { Clock } from "@/domain/ports/Clock";
 import type { VehicleRepository } from "@/domain/ports/repositories";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
+import { assertNoDuplicateVehicleIdentifiers } from "@/application/use-cases/vehicles/vehicle-duplicate.helpers";
 
 export class UnarchiveVehicleUseCase {
   private readonly vehicleRepository: VehicleRepository;
@@ -24,6 +25,14 @@ export class UnarchiveVehicleUseCase {
     const unarchived = unarchiveVehicle(existing, this.clock.nowIso());
 
     if (existing.archivedAt !== null) {
+      await assertNoDuplicateVehicleIdentifiers({
+        repo: this.vehicleRepository,
+        userId,
+        isinOrTicker: existing.isinOrTicker,
+        yahooTicker: existing.yahooTicker,
+        excludeVehicleId: existing.id,
+        action: "unarchive",
+      });
       await this.vehicleRepository.update(userId, unarchived);
     }
 

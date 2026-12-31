@@ -5,10 +5,13 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GetInstrumentDividendsResponseDto } from "@/shared/contracts/dividends.contract";
 import type { GetInstrumentXRayResponseDto } from "@/shared/contracts/xray.contract";
+import { resetMarketFundSheetSyncStateForTests } from "@/ui/api/market-fund-sheet.api";
 import { HistoricalDetailViewTabsShell } from "@/ui/components/domain/historical/quantitative/HistoricalDetailViewTabsShell";
+import { buildMarketFundSheetResponseFixture } from "@/ui/components/domain/market-sheet/__tests__/market-sheet-test.fixtures";
 
 afterEach(() => {
   cleanup();
+  resetMarketFundSheetSyncStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -122,8 +125,8 @@ function renderWithQueryClient(ui: ReactNode) {
   );
 }
 
-describe("HistoricalDetailViewTabsShell (4 pestañas lazy)", () => {
-  it("renderiza las 4 pestañas y carga X-Ray y Dividendos solo al activarlos en /analysis/:id", async () => {
+describe("HistoricalDetailViewTabsShell (5 pestañas lazy)", () => {
+  it("renderiza las 5 pestañas y carga X-Ray, Dividendos y Ficha de mercado solo al activarlos en /analysis/:id", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
@@ -239,5 +242,99 @@ describe("HistoricalDetailViewTabsShell (4 pestañas lazy)", () => {
       `/api/watchlist/${INSTRUMENT_ID}/dividends`,
       expect.any(Object),
     );
+  });
+
+  it("muestra la pestaña Ficha de mercado sin duplicar el histórico mensual y manteniendo el botón Actualizar desde Yahoo Finance", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/market-data/fund-sheet/VWCE.DE")) {
+        return createJsonResponse(buildMarketFundSheetResponseFixture("VWCE.DE"));
+      }
+      return createJsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderWithQueryClient(
+      <HistoricalDetailViewTabsShell
+        scope="watchlist"
+        instrumentId={INSTRUMENT_ID}
+        isin="IE00BK5BQT80"
+        yahooTicker="VWCE.DE"
+        instrumentName="Vanguard FTSE All-World UCITS ETF"
+        summary={undefined}
+        availableYears={[]}
+        selectedYear={null}
+        selectedYearSeries={[]}
+        yearRows={[]}
+        isHistoryLoading={false}
+        onSelectYear={vi.fn()}
+        onEditYear={vi.fn()}
+        onImportCsv={vi.fn()}
+        onImportYahoo={vi.fn()}
+      />,
+    );
+
+    const marketSheetTab = screen.getByRole("tab", {
+      name: "Ficha de mercado",
+    });
+    expect(marketSheetTab).toHaveAttribute("aria-selected", "false");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(marketSheetTab);
+    expect(marketSheetTab).toHaveAttribute("aria-selected", "true");
+
+    expect(
+      await screen.findByRole("button", {
+        name: /Actualizar desde Yahoo Finance/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Actualizado")).toBeInTheDocument();
+    expect(screen.getByText("Morningstar")).toBeInTheDocument();
+    expect(screen.getByText(/Vanguard Equity Index Group/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Valoración y múltiplos de renta variable/i),
+    ).toBeInTheDocument();
+    // Evita duplicar el histórico mensual que ya tiene su propia pestaña
+    expect(
+      screen.queryByText("Histórico mensual de mercado"),
+    ).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/market-data/fund-sheet/VWCE.DE",
+      expect.any(Object),
+    );
+  });
+
+  it("muestra estado vacío guiado con CTA de edición en Ficha de mercado cuando no hay yahooTicker", async () => {
+    const user = userEvent.setup();
+    const onEditTicker = vi.fn();
+
+    renderWithQueryClient(
+      <HistoricalDetailViewTabsShell
+        scope="analysis"
+        instrumentId={INSTRUMENT_ID}
+        isin="IE00BK5BQT80"
+        yahooTicker={null}
+        instrumentName="Fondo sin ticker"
+        summary={undefined}
+        availableYears={[]}
+        selectedYear={null}
+        selectedYearSeries={[]}
+        yearRows={[]}
+        isHistoryLoading={false}
+        onSelectYear={vi.fn()}
+        onEditYear={vi.fn()}
+        onImportCsv={vi.fn()}
+        onImportYahoo={vi.fn()}
+        onEditTicker={onEditTicker}
+      />,
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Ficha de mercado" }));
+    const editBtn = await screen.findByRole("button", {
+      name: /Añadir ticker Yahoo/i,
+    });
+    await user.click(editBtn);
+    expect(onEditTicker).toHaveBeenCalledTimes(1);
   });
 });

@@ -13,6 +13,7 @@ import type {
 } from "@/shared/contracts/watchlist.contract";
 import { buildSelectedProfileUpdatePatch } from "@/ui/features/watchlist/yahoo-profile/watchlist-yahoo-profile.helpers";
 import { ApiClientError } from "@/ui/api/http-client";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useDeleteWatchlistInstrument,
   useImportWatchlistCsv,
@@ -34,35 +35,14 @@ interface WatchlistMutationCallbacks {
   onCloseDelete: () => void;
 }
 
-function useWatchlistDetailMutations(
+function useWatchlistDetailReturnsMutations(
   instrument: WatchlistInstrumentDto | null,
-  callbacks: WatchlistMutationCallbacks,
+  callbacks: Pick<WatchlistMutationCallbacks, "onCloseManual" | "onManualError">,
 ) {
-  const navigate = useNavigate();
-  const updateMutation = useUpdateWatchlistInstrument();
-  const deleteMutation = useDeleteWatchlistInstrument();
   const upsertAnnualMutation = useUpsertWatchlistAnnualReturns();
   const upsertMonthlyMutation = useUpsertWatchlistMonthlyReturns();
   const previewCsvMutation = usePreviewWatchlistCsvImport();
   const importCsvMutation = useImportWatchlistCsv();
-
-  async function handleSubmitForm(values: CreateWatchlistInstrumentInput) {
-    if (instrument === null) {
-      return;
-    }
-    callbacks.onFormError(null);
-    try {
-      await updateMutation.mutateAsync({ id: instrument.id, input: values });
-      toast.success(`Ficha de «${values.name}» actualizada.`);
-      callbacks.onCloseForm();
-    } catch (err) {
-      callbacks.onFormError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo actualizar la ficha del instrumento.",
-      );
-    }
-  }
 
   async function handleSubmitAnnual(input: UpsertAnnualReturnsInput) {
     if (instrument === null) {
@@ -110,6 +90,56 @@ function useWatchlistDetailMutations(
     }
   }
 
+  return {
+    previewCsvMutation,
+    importCsvMutation,
+    isSavingManual:
+      upsertAnnualMutation.isPending || upsertMonthlyMutation.isPending,
+    handleSubmitAnnual,
+    handleSubmitMonthly,
+  };
+}
+
+function useWatchlistDetailMutations(
+  instrument: WatchlistInstrumentDto | null,
+  callbacks: WatchlistMutationCallbacks,
+) {
+  const navigate = useNavigate();
+  const updateMutation = useUpdateWatchlistInstrument();
+  const deleteMutation = useDeleteWatchlistInstrument();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
+  const returnsMutations = useWatchlistDetailReturnsMutations(
+    instrument,
+    callbacks,
+  );
+
+  async function handleSubmitForm(values: CreateWatchlistInstrumentInput) {
+    if (instrument === null) {
+      return;
+    }
+    callbacks.onFormError(null);
+    const previousYahooTicker = instrument.yahooTicker;
+    try {
+      const updated = await updateMutation.mutateAsync({
+        id: instrument.id,
+        input: values,
+      });
+      toast.success(`Ficha de «${values.name}» actualizada.`);
+      callbacks.onCloseForm();
+
+      void triggerBackgroundSync({
+        yahooTicker: updated.yahooTicker,
+        previousYahooTicker,
+      });
+    } catch (err) {
+      callbacks.onFormError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo actualizar la ficha del instrumento.",
+      );
+    }
+  }
+
   async function handleConfirmDelete() {
     if (instrument === null) {
       return;
@@ -146,16 +176,11 @@ function useWatchlistDetailMutations(
   }
 
   return {
-    previewCsvMutation,
-    importCsvMutation,
+    ...returnsMutations,
     isUpdatingForm: updateMutation.isPending,
-    isSavingManual:
-      upsertAnnualMutation.isPending || upsertMonthlyMutation.isPending,
     isDeleting: deleteMutation.isPending,
     handleSubmitForm,
     handleApplyYahooProfile,
-    handleSubmitAnnual,
-    handleSubmitMonthly,
     handleConfirmDelete,
   };
 }

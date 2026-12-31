@@ -10,6 +10,8 @@ export type { InstrumentAnnualReturn } from "@/domain/entities/InstrumentAnnualR
 export type { InstrumentDividendSnapshot } from "@/domain/entities/InstrumentDividendSnapshot";
 export type { InstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
 export type { InstrumentXRaySnapshot } from "@/domain/entities/InstrumentXRaySnapshot";
+export type { MarketFundMonthlyQuote } from "@/domain/entities/MarketFundMonthlyQuote";
+export type { MarketFundSheet } from "@/domain/entities/MarketFundSheet";
 export type { MonthlyFlow } from "@/domain/entities/MonthlyFlow";
 export type {
   CashFlowEvent,

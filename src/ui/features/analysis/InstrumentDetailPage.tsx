@@ -183,6 +183,8 @@ export function InstrumentDetailPage() {
             scope="analysis"
             instrumentId={id}
             isin={controller.instrument?.isinOrTicker}
+            yahooTicker={controller.instrument?.yahooTicker}
+            instrumentName={controller.instrument?.name}
             summary={detail?.summary}
             availableYears={controller.availableYears}
             selectedYear={controller.activeYear}
@@ -193,6 +195,14 @@ export function InstrumentDetailPage() {
             onEditYear={(year) => controller.openManualDrawer("monthly", year)}
             onImportCsv={() => controller.setCsvDialogOpen(true)}
             onImportYahoo={() => controller.setYahooDialogOpen(true)}
+            onEditTicker={
+              controller.instrument !== null
+                ? () => {
+                    controller.setMetadataSubmitError(null);
+                    controller.setMetadataDrawerOpen(true);
+                  }
+                : undefined
+            }
           />
         </>
       )}

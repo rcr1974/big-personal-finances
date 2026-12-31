@@ -85,6 +85,13 @@
       "when": 1798641482785,
       "tag": "0011_wandering_giant_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798666854264,
+      "tag": "0012_typical_slapstick",
+      "breakpoints": true
     }
   ]
 }

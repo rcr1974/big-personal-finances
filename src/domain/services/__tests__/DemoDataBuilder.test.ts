@@ -347,6 +347,18 @@ describe("DemoDataBuilder (dominio puro — patrimonio + análisis + watchlist S
     expect(first.stressTestAssumptions).toHaveLength(2);
     expect(first.stressTestCustomCrises).toHaveLength(1);
     expect(first.retirementScenarios).toHaveLength(2);
+    expect(first.marketFundSheets).toHaveLength(3);
+    expect(
+      first.marketFundSheets.some(
+        (s) => s.yahooTicker === "IWDA.AS" && s.equityMetrics !== null,
+      ),
+    ).toBe(true);
+    expect(
+      first.marketFundSheets.some(
+        (s) => s.yahooTicker === "0P0000BONO.F" && s.bondMetrics !== null,
+      ),
+    ).toBe(true);
+    expect(first.marketFundMonthlyQuotes).toHaveLength(132);
 
     // Integridad referencial y cumplimiento total con BackupFileV10Schema + BackupIntegrityValidator
     const asBackupV10 = BackupFileV10Schema.parse({

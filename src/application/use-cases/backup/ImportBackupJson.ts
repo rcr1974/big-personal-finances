@@ -18,6 +18,8 @@ import type {
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
+  MarketFundMonthlyQuoteRepository,
+  MarketFundSheetRepository,
   MonthlyFlowRepository,
   RetirementScenarioRepository,
   StressTestAssumptionRepository,
@@ -112,6 +114,14 @@ export interface ImportBackupRepositories {
     RetirementScenarioRepository,
     "deleteAllByUser" | "insertMany"
   >;
+  readonly marketFundSheets: Pick<
+    MarketFundSheetRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
+  readonly marketFundMonthlyQuotes: Pick<
+    MarketFundMonthlyQuoteRepository,
+    "deleteAllByUser" | "insertMany"
+  >;
 }
 
 async function replaceAllBackupTables(
@@ -119,7 +129,9 @@ async function replaceAllBackupTables(
   userId: string,
   restored: RestoredBackupData,
 ): Promise<void> {
-  // Orden estricto de borrado por FKs: hijos -> padres (21 tablas de datos)
+  // Orden estricto de borrado por FKs: hijos -> padres (23 tablas de datos)
+  await repos.marketFundMonthlyQuotes.deleteAllByUser(userId);
+  await repos.marketFundSheets.deleteAllByUser(userId);
   await repos.retirementScenarios.deleteAllByUser(userId);
   await repos.stressTestCustomCrises.deleteAllByUser(userId);
   await repos.stressTestAssumptions.deleteAllByUser(userId);
@@ -142,7 +154,7 @@ async function replaceAllBackupTables(
   await repos.vehicles.deleteAllByUser(userId);
   await repos.catalogOptions.deleteAllByUser(userId);
 
-  // Orden estricto de inserción por FKs: padres -> hijos (22 tablas)
+  // Orden estricto de inserción por FKs: padres -> hijos (24 tablas)
   await repos.settings.upsert(userId, restored.settings);
   await repos.catalogOptions.insertMany(userId, restored.catalogOptions);
   await repos.accounts.insertMany(userId, restored.accounts);
@@ -197,6 +209,11 @@ async function replaceAllBackupTables(
   await repos.retirementScenarios.insertMany(
     userId,
     restored.retirementScenarios,
+  );
+  await repos.marketFundSheets.insertMany(userId, restored.marketFundSheets);
+  await repos.marketFundMonthlyQuotes.insertMany(
+    userId,
+    restored.marketFundMonthlyQuotes,
   );
 }
 

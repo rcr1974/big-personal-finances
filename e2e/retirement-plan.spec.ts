@@ -203,7 +203,7 @@ async function verifyBackupV9RoundTrip(
     };
   };
 
-  expect(parsedBackup.schemaVersion).toBe(10);
+  expect(parsedBackup.schemaVersion).toBe(11);
   expect(parsedBackup.data.retirementScenarios.length).toBeGreaterThanOrEqual(
     2,
   );

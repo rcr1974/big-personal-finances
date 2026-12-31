@@ -61,6 +61,26 @@ const DEFAULT_SERIES_SPECS: readonly DefaultSeriesSpec[] = [
     startPriceCents: 42_000,
     pattern: [210, 130, -110, 240, 160, -70, 260, 120, -160, 200, 250, 140],
   },
+  {
+    meta: {
+      symbol: "VUSA.AS",
+      shortName: "Vanguard S&P 500 UCITS ETF Dist",
+      exchangeName: "AMS",
+      currency: "EUR",
+    },
+    startPriceCents: 7200,
+    pattern: [200, 125, -100, 230, 150, -65, 250, 115, -145, 195, 235, 135],
+  },
+  {
+    meta: {
+      symbol: "0P0000BONO.F",
+      shortName: "Vanguard Euro Government Bond Index EUR Acc",
+      exchangeName: "FRA",
+      currency: "EUR",
+    },
+    startPriceCents: 9800,
+    pattern: [35, 25, -40, 45, 30, -25, 50, 20, -35, 40, 35, 30],
+  },
 ];
 
 function lastBusinessDayOfMonth(year: number, month: number): string {

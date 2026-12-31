@@ -11,6 +11,8 @@ import type {
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
+  MarketFundMonthlyQuoteRepository,
+  MarketFundSheetRepository,
   MonthlyFlowRepository,
   RetirementScenarioRepository,
   StressTestAssumptionRepository,
@@ -82,6 +84,11 @@ export interface PreviewBackupRepositories {
     RetirementScenarioRepository,
     "countByUser"
   >;
+  readonly marketFundSheets: Pick<MarketFundSheetRepository, "countByUser">;
+  readonly marketFundMonthlyQuotes: Pick<
+    MarketFundMonthlyQuoteRepository,
+    "countByUser"
+  >;
 }
 
 export class PreviewBackupImportUseCase {
@@ -117,6 +124,8 @@ export class PreviewBackupImportUseCase {
       stressTestCustomCrises,
       catalogOptions,
       retirementScenarios,
+      marketFundSheets,
+      marketFundMonthlyQuotes,
     ] = await Promise.all([
       this.repositories.accounts.countByUser(userId),
       this.repositories.monthlyFlows.countByUser(userId),
@@ -139,6 +148,8 @@ export class PreviewBackupImportUseCase {
       this.repositories.stressTestCustomCrises.countByUser(userId),
       this.repositories.catalogOptions.countByUser(userId),
       this.repositories.retirementScenarios.countByUser(userId),
+      this.repositories.marketFundSheets.countByUser(userId),
+      this.repositories.marketFundMonthlyQuotes.countByUser(userId),
     ]);
 
     const currentCounts = {
@@ -163,6 +174,8 @@ export class PreviewBackupImportUseCase {
       stressTestCustomCrises,
       catalogOptions,
       retirementScenarios,
+      marketFundSheets,
+      marketFundMonthlyQuotes,
     };
 
     const validation = validateBackupPayload(rawPayload);

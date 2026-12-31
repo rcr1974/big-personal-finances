@@ -6,12 +6,17 @@ import type {
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useDeleteValuation,
   useUpsertValuation,
 } from "@/ui/api/portfolio.api";
 import { useUpdateVehicle } from "@/ui/api/vehicles.api";
 import { getPortfolioErrorMessage } from "@/ui/features/portfolio/utils";
+import {
+  isArchivedDuplicateError,
+  useArchivedDuplicatePrompt,
+} from "@/ui/features/portfolio/useArchivedDuplicatePrompt";
 import type { ValuationDrawerSubmitPayload } from "@/ui/features/portfolio/ValuationDrawer";
 
 function useVehicleValuationActions(
@@ -118,10 +123,13 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
   );
 
   const updateVehicleMutation = useUpdateVehicle();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
   const valuationActions = useVehicleValuationActions(vehicle, setActionError);
+  const archivedDuplicate = useArchivedDuplicatePrompt(handleVehicleSubmit);
 
   function handleOpenEditVehicle() {
     setVehicleDrawerError(null);
+    archivedDuplicate.clearArchivedDuplicatePrompt();
     setVehicleDrawerOpen(true);
   }
 
@@ -129,6 +137,7 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
     setVehicleDrawerOpen(nextOpen);
     if (!nextOpen) {
       setVehicleDrawerError(null);
+      archivedDuplicate.clearArchivedDuplicatePrompt();
     }
   }
 
@@ -138,14 +147,29 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
     }
 
     setVehicleDrawerError(null);
+    const previousYahooTicker = vehicle.yahooTicker;
+
     try {
-      await updateVehicleMutation.mutateAsync({
+      const updatedVehicle = await updateVehicleMutation.mutateAsync({
         id: vehicle.id,
         input: values,
       });
       toast.success(`Vehículo «${values.name}» actualizado correctamente.`);
       setVehicleDrawerOpen(false);
+
+      void triggerBackgroundSync({
+        yahooTicker: updatedVehicle.yahooTicker,
+        previousYahooTicker,
+      });
     } catch (err) {
+      if (isArchivedDuplicateError(err)) {
+        archivedDuplicate.openArchivedDuplicatePrompt({
+          message: err.message,
+          isEditing: true,
+          payload: values,
+        });
+        return;
+      }
       const message = getPortfolioErrorMessage(
         err,
         "No se pudo actualizar el vehículo.",
@@ -164,6 +188,10 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
     handleOpenEditVehicle,
     handleVehicleDrawerOpenChange,
     handleVehicleSubmit,
+    archivedDuplicatePrompt: archivedDuplicate.archivedDuplicatePrompt,
+    clearArchivedDuplicatePrompt: archivedDuplicate.clearArchivedDuplicatePrompt,
+    handleConfirmArchivedDuplicate:
+      archivedDuplicate.handleConfirmArchivedDuplicate,
     ...valuationActions,
   };
 }

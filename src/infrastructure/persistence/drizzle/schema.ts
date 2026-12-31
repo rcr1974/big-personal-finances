@@ -18,6 +18,7 @@ import type {
 } from "@/shared/contracts/enums.contract";
 import { createCatalogOptionsTable } from "./schema-catalog-options";
 import { createEnrichmentTables } from "./schema-enrichment";
+import { createMarketSheetTables } from "./schema-market-sheet";
 import { createRetirementTables } from "./schema-retirement";
 import { createStressTestTables } from "./schema-stress-test";
 
@@ -391,6 +392,11 @@ export const catalogOptions = catalogOptionsTables.catalogOptions;
 const retirementTables = createRetirementTables("local-user");
 export const retirementScenarios = retirementTables.retirementScenarios;
 
+const marketSheetTables = createMarketSheetTables("local-user");
+export const marketFundSheets = marketSheetTables.marketFundSheets;
+export const marketFundMonthlyQuotes =
+  marketSheetTables.marketFundMonthlyQuotes;
+
 export const schema = {
   accounts,
   monthlyFlows,
@@ -414,4 +420,6 @@ export const schema = {
   stressTestAssumptions,
   stressTestCustomCrises,
   retirementScenarios,
+  marketFundSheets,
+  marketFundMonthlyQuotes,
 };

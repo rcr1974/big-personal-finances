@@ -15,7 +15,7 @@ import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persis
 import { DrizzleVehicleRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleVehicleRepository";
 import { instrumentXraySnapshots } from "@/infrastructure/persistence/drizzle/schema";
 import {
-  BackupFileV10Schema,
+  BackupFileV11Schema,
   type BackupFileV9Dto,
 } from "@/shared/contracts/backup.contract";
 
@@ -403,8 +403,8 @@ describe("DrizzleInstrumentXRaySnapshotRepository, migración 0011 y Backup v10 
       // 1. Exportar v10 -> Reset -> Preview -> Import v10
       const exported =
         await container.useCases.backup.exportJson.execute(USER_A);
-      const parsedV10 = BackupFileV10Schema.parse(exported);
-      expect(parsedV10.schemaVersion).toBe(10);
+      const parsedV10 = BackupFileV11Schema.parse(exported);
+      expect(parsedV10.schemaVersion).toBe(11);
 
       const exportedVehicleSnap = parsedV10.data.instrumentXraySnapshots.find(
         (s) => s.scope === "vehicle" && s.vehicleId === targetVehicle.id,
@@ -419,7 +419,7 @@ describe("DrizzleInstrumentXRaySnapshotRepository, migración 0011 y Backup v10 
         parsedV10,
       );
       expect(previewV10.isValid).toBe(true);
-      expect(previewV10.schemaVersion).toBe(10);
+      expect(previewV10.schemaVersion).toBe(11);
 
       await container.useCases.backup.importJson.execute(USER_A, parsedV10);
       const restoredVehicleSnap =

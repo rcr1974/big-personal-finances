@@ -13,7 +13,7 @@ import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { MSCI_WORLD_BENCHMARK_KEY } from "@/domain/services/DefaultBenchmarkSeed";
 import {
-  BackupFileV10Schema,
+  BackupFileV11Schema,
   ImportBackupResponseSchema,
   type BackupFileV1Dto,
   type BackupFileV2Dto,
@@ -95,12 +95,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       ).json(),
     );
 
-    const exportedV9 = BackupFileV10Schema.parse(
+    const exportedV9 = BackupFileV11Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),
     );
     const {
+      marketFundSheets: _mfs,
+      marketFundMonthlyQuotes: _mfmq,
       retirementScenarios: _rs,
       catalogOptions: _co,
       stressTestAssumptions: _sa,
@@ -199,6 +201,8 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         stressTestCustomCrises: 1,
         catalogOptions: 9,
         retirementScenarios: 2,
+        marketFundSheets: 3,
+        marketFundMonthlyQuotes: 132,
       },
     });
 
@@ -293,7 +297,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       body: JSON.stringify(exportedV4),
     });
     expect(importV4Res.status).toBe(200);
-    const exportedAfterV4 = BackupFileV10Schema.parse(
+    const exportedAfterV4 = BackupFileV11Schema.parse(
       await (
         await app.request("/api/backup/export", { headers: authHeaders() })
       ).json(),

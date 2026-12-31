@@ -1,23 +1,23 @@
 # Blueprint Técnico y Glosario Único (`docs/blueprint.md`)
 
-> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`24` y futuras) debe alinearse 1:1 con este glosario.
+> **Regla para agentes de IA:** Prohibido renombrar tablas, columnas, enums, códigos de error o rutas base definidos en este documento. Cualquier Spec (`00`–`25` y futuras) debe alinearse 1:1 con este glosario.
 > **Lectura selectiva (presupuesto de tokens):** Usa el índice siguiente con `StartLine`/`EndLine` para leer únicamente la sección necesaria para la sesión activa.
 
 ### Índice Rápido de Navegación
 | Sección | Contenido | Líneas aprox. |
 |---|---|---|
-| **1. Roadmap de Specs (`S01`–`S81`)** | Mapa de las 25 Specs, sesiones y capturas Stitch | `L18–L55` |
-| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, fechas y booleanos | `L53–L68` |
-| **3. Glosario de las 22 Tablas SQLite** | `accounts` (`3.1`) → `retirement_scenarios` (`3.22`) | `L69–L455` |
-| **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L456–L515` |
-| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L516–L645` |
-| **6. Contratos de Series Históricas** | Las 19 gráficas Recharts y contratos de series | `L646–fin` |
+| **1. Roadmap de Specs (`S01`–`S87`)** | Mapa de las 26 Specs, sesiones y capturas Stitch | `L18–L55` |
+| **2. Convenciones Globales** | UUID, `user_id`, `*_cents`, `*_bps`, `*Hundredths`, fechas y booleanos | `L56–L70` |
+| **3. Glosario de las 24 Tablas SQLite** | `accounts` (`3.1`) → `market_fund_monthly_quotes` (`3.24`) | `L71–L520` |
+| **4. Enums Cerrados, Catálogos Configurables y Etiquetas UI** | Enums cerrados, catálogos dinámicos (`account_type`, `vehicle_type`) y etiquetas `es-ES` | `L521–L585` |
+| **5. Contratos Base de API REST** | `ApiErrorSchema` (`5.1`) y mapa de endpoints (`5.2`) | `L586–L720` |
+| **6. Contratos de Series Históricas** | Las 19 gráficas Recharts y contratos de series | `L721–fin` |
 
 ---
 
-## 1. Roadmap de las 25 Specs y Plan de Sesiones Híbridas (`S01`–`S81`)
+## 1. Roadmap de las 26 Specs y Plan de Sesiones Híbridas (`S01`–`S87`)
 
-Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23` y `24` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
+Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Tests → Frontend conectado a la API real). Las Specs `04`, `06`, `07`, `10`, `12`, `13`, `14`, `15`, `16`, `17`, `18`, `19`, `20`, `21`, `22`, `23`, `24` y `25` aíslan sus casos de uso complejos en subsesiones dedicadas (`A1` / `A2` / `A3` / `B1` / `B2` / `B3`) para facilitar la auditoría de cálculos y rollbacks de `UnitOfWork`.
 
 | Spec | Archivo en `docs/specs/` | Sesiones | Casos de uso / Alcance principal | Captura Stitch |
 |---|---|---|---|---|
@@ -46,15 +46,16 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | **22** | `22-catalog-options.md` | `S65` (A1), `S66` (A2), `S67` (A3), `S68` (B1), `S69` (B2) | **A1:** Migración `0009_*` (`catalog_options`, 21 tablas), 9 semillas sistema (incl. `fund_portfolio` = *Cartera de fondos*), CRUD y rutas `/api/settings/catalog-options`. **A2:** Contratos abiertos `AccountType`/`VehicleType`, validación en casos de uso de escritura (manteniendo `"index"` reservado) y etiquetas dinámicas en calculadoras e informes. **A3:** Backup `schemaVersion: 8` retrocompatible `v1`–`v7`, `BackupIntegrityValidator`, Demo y Reset. **B1:** `catalog-options.api.ts`, `catalog-labels.ts` y tarjeta `Catálogos de tipos` en `/settings`. **B2:** Conexión dinámica en todas las pantallas consumidoras, Doc-Sync, `sample-data` `v8` y E2E `catalog-options.spec.ts`. | `07-settings.png` |
 | **23** | `23-retirement-plan.md` | `S70` (A1), `S71` (A2), `S72` (A3), `S73` (B1), `S74` (B2), `S75` (B3) | **A1:** Migración `0010_*` (`retirement_scenarios`, 22 tablas), entidades, contratos Zod, repositorio Drizzle, Backup `schemaVersion: 9` (retrocompatible `v1`–`v8`), Demo, Reset y `sample-data` `v9`. **A2:** Motor puro `RetirementProjectionCalculator` en euros constantes, presets derivados de cubos, fiscalidad del `19%` sobre plusvalía estimada, 3 palancas de corrección y `PensionConverter` (`14→12` pagas en `BigInt`). **A3:** `RetirementStressSimulator` (Monte Carlo determinista `Mulberry32` + Box-Muller, `1.500` iteraciones), 7 casos de uso, módulo DI y rutas `/api/retirement/*`. **B1:** 11.º enlace **Plan de jubilación** (`/retirement`), Capas 1–2, comparador A vs. B, diagnóstico, 4 KPIs y Gráfica 18. **B2:** Capa 3 (Eventos puente con 4 plantillas rápidas + Ajustes avanzados), bloque Monte Carlo (Gráfica 19), tabla anual y `RetirementHelpDrawer` con conversor `14→12`. **B3:** Vista imprimible A4 `/retirement/print` fuera de `AppShell`, Doc-Sync y E2E `retirement-plan.spec.ts`. | `34-retirement-plan-overview.png`, `35-retirement-bridge-events-and-stress.png`, `36-retirement-help-drawer.png`, `37-retirement-print-a4.png` |
 | **24** | `24-xray-manual-composition.md` | `S76` (A1), `S77` (A2), `S78` (A3), `S79` (B1), `S80` (B2), `S81` (B3) | **A1:** Migración `0011_*` en `instrument_xray_snapshots` (fuente única de verdad `scope = "vehicle"`, `vehicle_id`, `yahoo_ticker`/`fetched_at` nullable, `asset_allocation_source`, `sector_weights_source`, hasta `50` holdings con `source`/`yahooWeightBps`) y Backup `schemaVersion: 10` (retrocompatible `v1`–`v9`). **A2:** Parser puro de pegado rápido (`xray-holdings-paste.ts`, sin `parseFloat`), `XRayHoldingMatcher` (cruce unívoco por nombre normalizado), `XRayCompositionMerger` (fusión no destructiva Yahoo + Manual), `XRayCoverageEvaluator` y `XRayOverlapCalculator` ampliado a `50` posiciones. **A3:** Resolución canónica vehículo↔análisis, `PreviewYahooXRay`, `SaveManualXRayComposition`, `ListKnownXRayHoldings`, `CreateVehicle`/`UpdateVehicle` atómicos con `xrayComposition`, rutas REST, Demo y `sample-data` `v10`. **B1:** Hooks `enrichment.api.ts` y drawer reutilizable `XRayCompositionEditorDrawer` (autocompletado local, pegado rápido, atajo *100% este valor*, sectores y reparto). **B2:** `VehicleXRaySection` en `VehicleDrawer` y `VehicleXRayCompositionCard` en `/portfolio/:id`. **B3:** Radiografía y Solapamiento híbrido (`XRayOverlapCoverageStrip`, tabla `Mostrando 10 de N` / `(Manual)` / `(Editado)`), Doc-Sync y E2E `xray-manual-composition.spec.ts`. | `38-vehicle-drawer-xray.png`, `39-vehicle-detail-xray.png`, `40-xray-editor-holdings-drawer.png`, `41-xray-editor-sectors-drawer.png`, `42-xray-overlap-hybrid.png` |
+| **25** | `25-market-fund-sheet.md` | `S82` (A1), `S83` (A2), `S84` (A3), `S85` (B1), `S86` (B2), `S87` (B3) | **A1:** Migración `0012_*` (`market_fund_sheets`, `market_fund_monthly_quotes` en `schema-market-sheet.ts`, 24 tablas), entidades, contratos Zod, repositorios Drizzle y Backup `schemaVersion: 11` (retrocompatible `v1`–`v10`). **A2:** Extracción completa de `quoteSummary` (Morningstar, TER categoría, rentabilidad/riesgo 3y/5y/10y vs categoría, ratios RV ampliados, calidad crediticia RF `AAA`–`<B`, 52s/medias) + `fetchFullMarketHistory` unificado (`events: "div|split"`) y `FakeMarketDataProvider`. **A3:** `MarketFundSheetBuilder`, `GetMarketFundSheet`, `SyncMarketFundSheet` (Política **1.A**: descarga paralela fuera de transacción + reemplazo atómico en `UnitOfWork` con propagación a X-Ray/dividendos/históricos respetando manuales y CSV), rutas `/api/market-data/fund-sheet/:ticker` y `/api/market-data/yahoo/fund-sheet/sync`, Demo y `sample-data` `v11`. **B1:** `market-fund-sheet.api.ts` (`useBackgroundFundSheetSync` deduplicado Política **2.B**) y bloques compartidos Nivel 2b en `src/ui/components/domain/market-sheet/`. **B2:** Pestañas «Mi posición» \| «Ficha del fondo» en `/portfolio/:id` (`VehicleDetailTabsShell`) y sync automático en Cartera. **B3:** 5.ª pestaña «Ficha de mercado» en `HistoricalDetailViewTabsShell` (`/watchlist/:id` y `/analysis/:id`), sync automático en Watchlist/Análisis, Doc-Sync y E2E `market-fund-sheet.spec.ts`. | — *(reutiliza sistema de diseño y componentes existentes)* |
 
 ---
 
 ## 2. Convenciones Globales de Nomenclatura y Tipos
 
 - **Identificadores:** UUID v4 (`TEXT` en SQLite, `string` en TypeScript).
-- **Usuario local:** Columna `user_id` obligatoria en las 22 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
+- **Usuario local:** Columna `user_id` obligatoria en las 24 tablas (`DEFAULT 'local-user'`). En backend, `sessionAuthMiddleware` inyecta `LOCAL_USER_ID = "local-user"` en el contexto HTTP (`c.get("userId")`) y se pasa como primer parámetro `userId` a todos los casos de uso y repositorios.
 - **Dinero:** Siempre `INTEGER` en SQLite con sufijo `*_cents` y `number` entero en dominio/DTO con sufijo `*Cents`. Prohibido `REAL` o coma flotante.
-- **Porcentajes exactos, rentabilidades, TER, cubos, estrés y jubilación (Specs 12–23):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`, retención `19,0%` → `1900`) y `number` entero en dominio/DTO con sufijo `*Bps`. Precios de cierre mensuales (`close_price`) en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
+- **Porcentajes exactos, rentabilidades, TER, cubos, estrés, jubilación y ficha de mercado (Specs 12–25):** Siempre `INTEGER` en SQLite con sufijo `*_bps` (`1 bps = 0,01%`, ej. `+12,34%` → `1234`, `-2,98%` → `-298`, TER `0,12%` → `12`, objetivo cubo `40,00%` → `4000`, tolerancia `±5,00%` → `500`, retención `19,0%` → `1900`) y `number` entero en dominio/DTO con sufijo `*Bps`; ratios financieros (`P/E`, `P/B`, `P/S`, `P/CF`, `Beta`, `Sharpe`, `Treynor`, duración y vencimiento) siempre en centésimas enteras `*Hundredths` (`1,42` → `142`). Precios de cierre mensuales (`close_price`) y precios/medias de mercado en `TEXT` decimal exacto normalizado con `.` (ej. `"217.572"`), igual que `info_units`. Nivel de riesgo KID (`kid_risk_level`) siempre `INTEGER` en rango `0..7` (o `NULL`). Prohibido `REAL` o `parseFloat` en dominio.
 - **Periodos y fechas:**
   - `year`: entero `INTEGER` de 4 dígitos (ej. `2026`).
   - `year_month` / `yearMonth`: cadena `YYYY-MM` (ej. `"2026-11"`).
@@ -65,7 +66,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 ---
 
-## 3. Glosario Único de las 22 Tablas SQLite (`schema.ts`)
+## 3. Glosario Único de las 24 Tablas SQLite (`schema.ts`)
 
 ### 3.1 `accounts` (Cuentas bancarias y efectivo)
 | Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
@@ -440,6 +441,64 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 
 - **Reglas de negocio y Backup (`schemaVersion: 9`):** definida en `schema-retirement.ts`; máx. `20` escenarios por usuario y `30` eventos por escenario (defensa OWASP API4); integrada en `ExportBackupJson` (`schemaVersion: 9`, 22 tablas), `BackupIntegrityValidator` (`retirement.validator.ts`), retrocompatible con backups `v1`–`v8`, incluida en `LoadDemoData` (2 escenarios demo A/B) y `ResetAppData`.
 
+### 3.23 `market_fund_sheets` (Ficha de mercado unificada por `yahoo_ticker` — `Spec 25`, migración `0012_*`)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NOT NULL` (mayúsculas; `UNIQUE(user_id, yahoo_ticker)`) |
+| `short_name` | `shortName` | `TEXT` | `NULL` (`<= 120` chars) |
+| `currency` | `currency` | `TEXT` | `NULL` (`<= 12` chars, mayúsculas) |
+| `exchange_name` | `exchangeName` | `TEXT` | `NULL` (`<= 40` chars) |
+| `legal_type` | `legalType` | `TEXT` | `NULL` (`<= 60` chars) |
+| `fund_inception_date` | `fundInceptionDate` | `TEXT` | `NULL` (`YYYY-MM-DD`) |
+| `asset_manager` | `assetManager` | `TEXT` | `NULL` (`<= 100` chars) |
+| `category` | `category` | `TEXT` | `NULL` (`<= 100` chars) |
+| `ter_bps` | `terBps` | `INTEGER` | `NULL` (`0..10000`) |
+| `category_ter_bps` | `categoryTerBps` | `INTEGER` | `NULL` (`0..10000`) |
+| `aum_millions` | `aumMillions` | `INTEGER` | `NULL` (`>= 0`) |
+| `aum_currency` | `aumCurrency` | `TEXT` | `NULL` (`<= 12` chars) |
+| `dividend_yield_bps` | `dividendYieldBps` | `INTEGER` | `NULL` (`0..100000`) |
+| `annual_holdings_turnover_bps` | `annualHoldingsTurnoverBps` | `INTEGER` | `NULL` (`0..1000000`) |
+| `manager_name` | `managerName` | `TEXT` | `NULL` (`<= 120` chars) |
+| `manager_start_date` | `managerStartDate` | `TEXT` | `NULL` (`YYYY-MM-DD`) |
+| `description` | `description` | `TEXT` | `NULL` (`<= 2000` chars, sanitizado sin chars de control/bidi) |
+| `morningstar_overall_rating` | `morningstarOverallRating` | `INTEGER` | `NULL` (`1..5`) |
+| `morningstar_return_rating` | `morningstarReturnRating` | `INTEGER` | `NULL` (`1..5`) |
+| `morningstar_risk_rating` | `morningstarRiskRating` | `INTEGER` | `NULL` (`1..5`) |
+| `last_price_text` | `lastPriceText` | `TEXT` | `NULL` (decimal exacto `<= 6` decimales) |
+| `last_price_date` | `lastPriceDate` | `TEXT` | `NULL` (`YYYY-MM-DD`) |
+| `fifty_two_week_low_text` | `fiftyTwoWeekLowText` | `TEXT` | `NULL` (decimal exacto) |
+| `fifty_two_week_high_text` | `fiftyTwoWeekHighText` | `TEXT` | `NULL` (decimal exacto) |
+| `fifty_day_avg_text` | `fiftyDayAvgText` | `TEXT` | `NULL` (decimal exacto) |
+| `two_hundred_day_avg_text` | `twoHundredDayAvgText` | `TEXT` | `NULL` (decimal exacto) |
+| `average_volume` | `averageVolume` | `INTEGER` | `NULL` (`>= 0`) |
+| `trailing_returns_json` | `trailingReturns` | `TEXT` | `NULL` (JSON validado: `fund`, `category` en `bps` y `rankInCategory` `1..100`) |
+| `performance_overview_json` | `performanceOverview` | `TEXT` | `NULL` (JSON validado: años positivos/negativos y mejor/peor `1A`/`3A` en `bps`) |
+| `risk_stats_json` | `riskStats` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 5` periodos `3y`/`5y`/`10y` fondo vs categoría en `bps`/`hundredths`) |
+| `equity_metrics_json` | `equityMetrics` | `TEXT` | `NULL` (JSON validado RV fondo vs categoría: Cap. mediana, `P/E`, `P/B`, `P/S`, `P/CF`, crecimiento 3y) |
+| `bond_metrics_json` | `bondMetrics` | `TEXT` | `NULL` (JSON validado RF: ratings `AAA`–`<B` en `bps`, duración y vencimiento en `hundredths`) |
+| `quarterly_returns_json` | `quarterlyReturns` | `TEXT` | `NOT NULL DEFAULT '[]'` (JSON array `<= 25` años `{ year, q1Bps..q4Bps }`) |
+| `sync_status` | `syncStatus` | `TEXT` | `NOT NULL DEFAULT 'idle'` (`MarketFundSheetSyncStatus`) |
+| `sync_error` | `syncError` | `TEXT` | `NULL` (mensaje de usuario sanitizado `<= 300` chars; nunca `err.stack`) |
+| `fetched_at` | `fetchedAt` | `TEXT` | `NULL` (ISO 8601 UTC de última sincronización exitosa) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+### 3.24 `market_fund_monthly_quotes` (Serie mensual pura de mercado por `yahoo_ticker` — `Spec 25`, migración `0012_*`)
+| Columna SQL (`snake_case`) | Propiedad Dominio/DTO (`camelCase`) | Tipo SQLite | Restricciones |
+|---|---|---|---|
+| `id` | `id` | `TEXT` | `PRIMARY KEY` |
+| `user_id` | `userId` | `TEXT` | `NOT NULL DEFAULT 'local-user'` |
+| `yahoo_ticker` | `yahooTicker` | `TEXT` | `NOT NULL` (`UNIQUE(user_id, yahoo_ticker, year_month)` + `FK(user_id, yahoo_ticker) -> market_fund_sheets(user_id, yahoo_ticker) ON DELETE CASCADE`) |
+| `year_month` | `yearMonth` | `TEXT` | `NOT NULL` (`YYYY-MM`) |
+| `last_trading_date` | `lastTradingDate` | `TEXT` | `NOT NULL` (`YYYY-MM-DD`) |
+| `close_price` | `closePrice` | `TEXT` | `NOT NULL` (decimal exacto ajustado `<= 6` decimales) |
+| `return_bps` | `returnBps` | `INTEGER` | `NULL` (`bps` enteros respecto al mes previo en `BigInt`) |
+| `is_partial_month` | `isPartialMonth` | `INTEGER` | `NOT NULL DEFAULT 0` (boolean: mes en curso del `Clock`) |
+| `updated_at` | `updatedAt` | `TEXT` | `NOT NULL` (ISO 8601 UTC) |
+
+- **Reglas de negocio y Backup (`schemaVersion: 11`):** definidas en `schema-market-sheet.ts` (total **24 tablas**); fuente única de mercado por `(user_id, yahoo_ticker)` compartida entre Cartera, Watchlist y Análisis con aislamiento patrimonial absoluto (`valuations` y `capital_transactions` jamás se modifican); máx. `600` meses por ticker; integrada en `ExportBackupJson` (`schemaVersion: 11`, retrocompatible `v1`–`v10`), `BackupIntegrityValidator` (`market-fund-sheet.validator.ts`), `LoadDemoData` y `ResetAppData`.
+
 ---
 
 ## 4. Enums Cerrados, Catálogos Configurables y Etiquetas UI (`es-ES`)
@@ -497,6 +556,7 @@ Cada Spec se construye como un **corte vertical** (Contrato Zod → Backend + Te
 | `RetirementBridgeLiquidityStatus` | `not_applicable`, `strong`, `moderate`, `insufficient` | Sin años puente, Cobertura sólida (≥ 24m), Cobertura moderada (12–24m), Cobertura insuficiente (< 12m) |
 | `RetirementSwrStatus` | `comfortable`, `elevated`, `high` | Cómoda (≤ 4,0%), Elevada (4,0–5,5%), Exigente (> 5,5%) |
 | `RetirementStressStatus` | `robust`, `moderate`, `fragile` | Robusta (≥ 80%), Moderada (60–79%), Frágil (< 60%) |
+| `MarketFundSheetSyncStatus` | `idle`, `syncing`, `ready`, `error` | Sin sincronizar, Sincronizando…, Actualizado, Error de sincronización |
 
 ---
 
@@ -508,7 +568,7 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 - `401` → `UNAUTHORIZED` (cookie `cierre_session` ausente o inválida).
 - `403` → `FORBIDDEN` (`Host` inválido, `Origin` no permitido o ausencia de `X-Cierre-Client: web`).
 - `404` → `NOT_FOUND` (`NotFoundError` o ruta `/api/*` inexistente) | `MARKET_DATA_NOT_FOUND` (ticker inexistente en Yahoo Finance).
-- `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `CONFLICT`.
+- `409` → `ZERO_BALANCE_REQUIRED` | `HISTORY_EXISTS` | `VEHICLE_DUPLICATE_ACTIVE` | `VEHICLE_DUPLICATE_ARCHIVED` | `CONFLICT`.
 - `413` → `PAYLOAD_TOO_LARGE` (body superior al `bodyLimit` permitido).
 - `429` → `TOO_MANY_REQUESTS` (rate limit local con `Retry-After`) | `MARKET_DATA_RATE_LIMITED` (límite de peticiones de proveedor externo).
 - `500` → `INTERNAL_ERROR`.
@@ -529,10 +589,10 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **02** | `POST /api/accounts/:id/unarchive` | `UnarchiveAccount` | — |
 | **02** | `DELETE /api/accounts/:id` | `DeleteAccount` | Bloqueado si `hasHistory` (`409`). |
 | **03** | `GET /api/vehicles` | `ListVehicles` | `?search=&type=&institution=&includeArchived=` |
-| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`; desde Spec 24 acepta `xrayComposition` opcional y lo persiste atómicamente en `UnitOfWork` (100 % offline). |
-| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | Desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline). |
+| **03** | `POST /api/vehicles` | `CreateVehicle` | HTTP `201`; desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline); desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` (`409 VEHICLE_DUPLICATE_ACTIVE`, `409 VEHICLE_DUPLICATE_ARCHIVED`, opt-in `allowArchivedDuplicate?: boolean`). |
+| **03** | `PATCH /api/vehicles/:id` | `UpdateVehicle` | Desde Spec 24 acepta `xrayComposition` opcional atómico en `UnitOfWork` (100 % offline); desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` (`409 VEHICLE_DUPLICATE_ACTIVE`, `409 VEHICLE_DUPLICATE_ARCHIVED`, opt-in `allowArchivedDuplicate?: boolean`). |
 | **03** | `POST /api/vehicles/:id/archive` | `ArchiveVehicle` | Valida valor `0,00 €` (`409`). |
-| **03** | `POST /api/vehicles/:id/unarchive` | `UnarchiveVehicle` | — |
+| **03** | `POST /api/vehicles/:id/unarchive` | `UnarchiveVehicle` | Desde Spec 25 valida duplicados de `isinOrTicker`/`yahooTicker` contra vehículos activos (`409 VEHICLE_DUPLICATE_ACTIVE`). |
 | **03** | `DELETE /api/vehicles/:id` | `DeleteVehicle` | Bloqueado si `hasHistory` (`409`). |
 | **04** | `GET /api/transactions` | `ListTransactions` | `?fromDate=&toDate=&type=&accountId=&vehicleId=` |
 | **04** | `POST /api/transactions` | `RecordTransaction` | HTTP `201`; atómico (`UnitOfWork`). |
@@ -557,11 +617,11 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **09** | `GET /api/dashboard` | `GetDashboardSnapshot` | `?range=6m\|1y\|all` (KPIs + Gráfica 1 + distribución + objetivos). |
 | **10** | `GET /api/settings` | `GetSettings` | Devuelve defaults si aún no existe registro. |
 | **10** | `PATCH /api/settings` | `UpdateSettings` | — |
-| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 10` (22 tablas incluyendo snapshots X-Ray híbridos `scope = "vehicle"`) y actualiza `lastBackupAt`. |
-| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de catálogos, jubilación y XOR X-Ray sin escribir en BD (acepta `schemaVersion: 1`–`10`). |
-| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v9` promoviendo snapshots `analysis` vinculados a `vehicle`, y `v10`). |
-| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + `catalog_options` + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + Test de Estrés + 2 escenarios demo de Jubilación (`UnitOfWork`). |
-| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 22 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
+| **10** | `GET /api/backup/export` | `ExportBackupJson` | Devuelve JSON `schemaVersion: 11` (24 tablas incluyendo snapshots X-Ray híbridos `scope = "vehicle"` y fichas unificadas `market_fund_sheets` + `market_fund_monthly_quotes`) y actualiza `lastBackupAt`. |
+| **10** | `POST /api/backup/preview` | `PreviewBackupImport` | `bodyLimit` específico `10 MB`; valida Zod + FKs + coherencia de catálogos, jubilación, XOR X-Ray y fichas de mercado sin escribir en BD (acepta `schemaVersion: 1`–`11`). |
+| **10** | `POST /api/backup/import` | `ImportBackupJson` | `bodyLimit` específico `10 MB`; reemplazo atómico (`UnitOfWork`, retrocompatible `v1`–`v10` promoviendo snapshots `analysis` vinculados a `vehicle`, y `v11`). |
+| **10** | `POST /api/settings/demo-data` | `LoadDemoData` | Exige body `{ confirmOverwrite: true }`; escenario determinista completo + `catalog_options` + Cubos/KID + Análisis + Watchlist enriquecida + snapshots X-Ray/dividendos + Test de Estrés + 2 escenarios demo de Jubilación + fichas de mercado `v11` (`UnitOfWork`). |
+| **10** | `POST /api/settings/reset` | `ResetAppData` | Exige body `{ confirmation: "BORRAR" }`; borrado total atómico de las 24 tablas (`UnitOfWork`) re-sembrando únicamente `catalog_options` por defecto (4 tipos de cuenta + 5 tipos de vehículo) y el benchmark MSCI World base en Análisis y Watchlist. |
 | **22** | `GET /api/settings/catalog-options` | `ListCatalogOptions` | Devuelve `accountTypes` y `vehicleTypes` ordenados con `usageCount` calculado en vivo (garantizando la siembra idempotente de las 9 opciones base del sistema). |
 | **22** | `POST /api/settings/catalog-options` | `CreateCatalogOption` | HTTP `201`; alta de opción personalizada con clave `key` autogenerada única (`max 30` por catálogo → `400 VALIDATION_ERROR`, unicidad de etiqueta normalizada → `409 CONFLICT`). |
 | **22** | `PATCH /api/settings/catalog-options/:id` | `UpdateCatalogOption` | Renombra `label`/`shortLabel`, cambia `sortOrder` o alterna `isActive` (duplicado de etiqueta → `409 CONFLICT`; protege siempre `≥ 1` opción activa por catálogo → `400 VALIDATION_ERROR`). |
@@ -639,6 +699,8 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | **24** | `PUT /api/instruments/:id/xray` | `SaveManualXRayComposition` | Persistencia atómica; resuelve al snapshot canónico del vehículo si `linkedVehicleId !== null`, o al snapshot `analysis` si es índice. |
 | **24** | `PUT /api/watchlist/:id/xray` | `SaveManualXRayComposition` | Persistencia manual/híbrida atómica en Watchlist (`<= 50` posiciones, sectores y reparto opcionales). |
 | **24** | `GET /api/instruments/xray-known-holdings` | `ListKnownXRayHoldings` | 100 % local/offline; catálogo deduplicado `{ symbol, name, instrumentsCount }` de todos los snapshots del `userId` para autocompletado del editor. |
+| **25** | `GET /api/market-data/fund-sheet/:ticker` | `GetMarketFundSheet` | 100 % local/offline; devuelve `{ exists, yahooTicker, sheet, monthlyQuotes, yearRows, coverageSummary, linkedEntities }` para el ticker normalizado del `userId` (`400` si no cumple `YahooTickerSchema`). |
+| **25** | `POST /api/market-data/yahoo/fund-sheet/sync` | `SyncMarketFundSheet` | Body `{ yahooTicker, forceRefresh?: boolean }` (rate-limit bucket `market_data`); Política **1.A**: descarga paralela `quoteSummary` + `chart(events: "div\|split")` fuera de transacción, reutiliza caché si `forceRefresh: false` y ya está `ready`, y aplica reemplazo atómico en `UnitOfWork` propagando a X-Ray (vía `XRayCompositionMerger`), dividendos, históricos `yahoo_finance` y campos `null` de Watchlist sin alterar datos manuales/CSV ni `valuations`. |
 
 ---
 

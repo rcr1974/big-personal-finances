@@ -5,6 +5,8 @@ import {
   ListVehiclesQuerySchema,
   ListVehiclesResponseSchema,
   UpdateVehicleInputSchema,
+  VEHICLE_DUPLICATE_ACTIVE_CODE,
+  VEHICLE_DUPLICATE_ARCHIVED_CODE,
   VehicleDtoSchema,
 } from "@/shared/contracts/vehicles.contract";
 
@@ -172,6 +174,24 @@ describe("vehicles.contract — esquemas Zod", () => {
         }).success,
       ).toBe(false);
     });
+
+    it("acepta allowArchivedDuplicate opcional y expone códigos de conflicto de duplicados", () => {
+      expect(VEHICLE_DUPLICATE_ACTIVE_CODE).toBe("VEHICLE_DUPLICATE_ACTIVE");
+      expect(VEHICLE_DUPLICATE_ARCHIVED_CODE).toBe(
+        "VEHICLE_DUPLICATE_ARCHIVED",
+      );
+
+      const confirmed = CreateVehicleInputSchema.parse({
+        name: "Azvalor Internacional",
+        yahooTicker: "0P000171H9.F",
+        type: "fund",
+        institution: "Azvalor",
+        initialValueCents: 100_000,
+        startMonth: "2026-01",
+        allowArchivedDuplicate: true,
+      });
+      expect(confirmed.allowArchivedDuplicate).toBe(true);
+    });
   });
 
   describe("UpdateVehicleInputSchema", () => {
@@ -239,6 +259,24 @@ describe("vehicles.contract — esquemas Zod", () => {
       ).toEqual({
         bucketKey: null,
         kidRiskLevel: null,
+      });
+    });
+
+    it("acepta allowArchivedDuplicate junto a campos editables, pero lo rechaza si viene solo", () => {
+      expect(
+        UpdateVehicleInputSchema.safeParse({
+          allowArchivedDuplicate: true,
+        }).success,
+      ).toBe(false);
+
+      expect(
+        UpdateVehicleInputSchema.parse({
+          yahooTicker: "0p000171h9.f",
+          allowArchivedDuplicate: true,
+        }),
+      ).toEqual({
+        yahooTicker: "0P000171H9.F",
+        allowArchivedDuplicate: true,
       });
     });
   });

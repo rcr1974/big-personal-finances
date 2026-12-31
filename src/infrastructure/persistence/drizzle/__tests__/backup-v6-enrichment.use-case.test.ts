@@ -6,7 +6,7 @@ import {
   createContainer,
   type AppContainer,
 } from "@/infrastructure/di/container";
-import { BackupFileV10Schema } from "@/shared/contracts/backup.contract";
+import { BackupFileV11Schema } from "@/shared/contracts/backup.contract";
 
 const USER_A = "user-v6-a";
 const USER_B = "user-v6-b";
@@ -101,8 +101,8 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
 
     // Exportar backup v10
     const exported = await container.useCases.backup.exportJson.execute(USER_A);
-    const parsedV9 = BackupFileV10Schema.parse(exported);
-    expect(parsedV9.schemaVersion).toBe(10);
+    const parsedV9 = BackupFileV11Schema.parse(exported);
+    expect(parsedV9.schemaVersion).toBe(11);
     expect(parsedV9.data.instrumentXraySnapshots).toHaveLength(7);
     expect(parsedV9.data.instrumentDividendSnapshots).toHaveLength(3);
     const exportedWl = parsedV9.data.watchlistInstruments.find(
@@ -132,7 +132,7 @@ describe("Backup v6, PreviewBackupImport, ImportBackupJson v1-v6 y ResetAppData 
       parsedV9,
     );
     expect(preview.isValid).toBe(true);
-    expect(preview.schemaVersion).toBe(10);
+    expect(preview.schemaVersion).toBe(11);
     expect(preview.incomingCounts?.instrumentXraySnapshots).toBe(7);
     expect(preview.incomingCounts?.instrumentDividendSnapshots).toBe(3);
     expect(preview.currentCounts.instrumentXraySnapshots).toBe(0);

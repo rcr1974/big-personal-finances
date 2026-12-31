@@ -8,6 +8,7 @@ import type {
   UpsertAnnualReturnsInput,
   UpsertMonthlyReturnsInput,
 } from "@/shared/contracts/instruments.contract";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useCreateAnalysisInstrument,
   useDeleteAnalysisInstrument,
@@ -140,22 +141,33 @@ function useAnalysisCrudMutations(
   const createInstrumentMutation = useCreateAnalysisInstrument();
   const updateInstrumentMutation = useUpdateAnalysisInstrument();
   const deleteInstrumentMutation = useDeleteAnalysisInstrument();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
 
   async function handleSubmitInstrument(values: CreateAnalysisInstrumentInput) {
     overlays.setInstrumentSubmitError(null);
+    const editingInstrument = overlays.editingInstrument;
+    const isEditing = editingInstrument !== null;
+    const previousYahooTicker = editingInstrument?.yahooTicker ?? null;
     try {
-      if (overlays.editingInstrument !== null) {
-        await updateInstrumentMutation.mutateAsync({
-          id: overlays.editingInstrument.id,
-          input: values,
-        });
-        toast.success(`Instrumento «${values.name}» actualizado.`);
-      } else {
-        await createInstrumentMutation.mutateAsync(values);
-        toast.success(`Instrumento «${values.name}» añadido al comparador.`);
-      }
+      const savedInstrument =
+        editingInstrument !== null
+          ? await updateInstrumentMutation.mutateAsync({
+              id: editingInstrument.id,
+              input: values,
+            })
+          : await createInstrumentMutation.mutateAsync(values);
+      toast.success(
+        isEditing
+          ? `Instrumento «${values.name}» actualizado.`
+          : `Instrumento «${values.name}» añadido al comparador.`,
+      );
       overlays.setInstrumentDrawerOpen(false);
       overlays.setEditingInstrument(null);
+
+      void triggerBackgroundSync({
+        yahooTicker: savedInstrument.yahooTicker,
+        previousYahooTicker: isEditing ? previousYahooTicker : null,
+      });
     } catch (err) {
       overlays.setInstrumentSubmitError(
         err instanceof Error

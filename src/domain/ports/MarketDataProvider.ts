@@ -4,6 +4,14 @@ import type {
 } from "@/shared/contracts/dividends.contract";
 import type { YahooSearchQuoteType } from "@/shared/contracts/enums.contract";
 import type {
+  MarketFundBondMetrics,
+  MarketFundEquityMetrics,
+  MarketFundPerformanceOverview,
+  MarketFundQuarterlyReturn,
+  MarketFundRiskStat,
+  MarketFundTrailingReturns,
+} from "@/shared/contracts/market-fund-sheet.contract";
+import type {
   XRayHoldingInput,
   XRaySectorWeight,
 } from "@/shared/contracts/xray.contract";
@@ -83,10 +91,53 @@ export interface MarketInstrumentXRayData {
   readonly sectorWeights: readonly XRaySectorWeight[];
 }
 
+export interface MarketFundExtendedSummaryData {
+  readonly exchangeName: string | null;
+  readonly legalType: string | null;
+  readonly fundInceptionDate: string | null;
+  readonly categoryTerBps: number | null;
+  readonly annualHoldingsTurnoverBps: number | null;
+  readonly managerName: string | null;
+  readonly managerStartDate: string | null;
+  readonly morningstarOverallRating: number | null;
+  readonly morningstarReturnRating: number | null;
+  readonly morningstarRiskRating: number | null;
+  readonly lastPriceText: string | null;
+  readonly lastPriceDate: string | null;
+  readonly fiftyTwoWeekLowText: string | null;
+  readonly fiftyTwoWeekHighText: string | null;
+  readonly fiftyDayAvgText: string | null;
+  readonly twoHundredDayAvgText: string | null;
+  readonly averageVolume: number | null;
+  readonly trailingReturns: MarketFundTrailingReturns | null;
+  readonly performanceOverview: MarketFundPerformanceOverview | null;
+  readonly riskStats: readonly MarketFundRiskStat[];
+  readonly equityMetrics: MarketFundEquityMetrics | null;
+  readonly bondMetrics: MarketFundBondMetrics | null;
+  readonly quarterlyReturns: readonly MarketFundQuarterlyReturn[];
+}
+
 export interface MarketInstrumentSummary {
   readonly symbol: string;
   readonly profile: MarketInstrumentProfileData;
   readonly xray: MarketInstrumentXRayData;
+  readonly marketSheet?: MarketFundExtendedSummaryData | undefined;
+}
+
+export interface MarketFullHistoryQuery {
+  readonly symbol: string;
+  readonly fromDate: string; // ISO YYYY-MM-DD (inclusive)
+  readonly toDate: string; // ISO YYYY-MM-DD (inclusive)
+  readonly priceMode?: MarketPriceMode | undefined;
+}
+
+export interface MarketFullHistoryOutput {
+  readonly meta: MarketSymbolMeta;
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly quotes: readonly MarketDailyQuote[];
+  readonly dividends: readonly DividendEvent[];
+  readonly splits: readonly SplitEvent[];
 }
 
 export interface MarketDividendAndSplitQuery {
@@ -114,4 +165,7 @@ export interface MarketDataProvider {
   fetchDividendAndSplitEvents(
     query: MarketDividendAndSplitQuery,
   ): Promise<MarketDividendAndSplitEvents>;
+  fetchFullMarketHistory(
+    query: MarketFullHistoryQuery,
+  ): Promise<MarketFullHistoryOutput>;
 }

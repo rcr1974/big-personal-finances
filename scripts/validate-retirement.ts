@@ -2,6 +2,7 @@ import type { AppContainer } from "@/infrastructure/di/container";
 import type {
   BackupFileV9Dto,
   BackupFileV10Dto,
+  BackupFileV11Dto,
 } from "@/shared/contracts/backup.contract";
 import {
   EvaluateRetirementResponseSchema,
@@ -27,7 +28,7 @@ function toScenarioParams(
 export async function validateRetirementSampleData(params: {
   readonly container: AppContainer;
   readonly userId: string;
-  readonly backup: BackupFileV9Dto | BackupFileV10Dto;
+  readonly backup: BackupFileV9Dto | BackupFileV10Dto | BackupFileV11Dto;
   readonly assertNoBadNumbers: (value: unknown, pathLabel: string) => void;
 }): Promise<void> {
   const { container, userId, backup, assertNoBadNumbers } = params;

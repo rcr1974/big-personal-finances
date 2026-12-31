@@ -2,6 +2,7 @@ import type {
   MarketDividendAndSplitEvents,
   MarketInstrumentSummary,
 } from "@/domain/ports/MarketDataProvider";
+import { DEFAULT_MARKET_SHEET_BY_SYMBOL } from "./fake-market-sheet-fixtures";
 
 const DEFAULT_SUMMARIES: readonly MarketInstrumentSummary[] = [
   {
@@ -200,6 +201,34 @@ const DEFAULT_SUMMARIES: readonly MarketInstrumentSummary[] = [
       ],
     },
   },
+  {
+    // Fondo de renta fija europea con calidad crediticia AAA-BBB
+    symbol: "0P0000BONO.F",
+    profile: {
+      shortName: "Vanguard Euro Government Bond Index EUR Acc",
+      currency: "EUR",
+      assetManager: "Vanguard",
+      category: "Renta Fija Deuda Pública EUR",
+      terBps: 12,
+      aumMillions: 6420,
+      aumCurrency: "EUR",
+      dividendYieldBps: null,
+      description:
+        "Fondo UCITS indexado de renta fija soberana en euros con grado de inversión AAA a BBB.",
+    },
+    xray: {
+      stockBps: 0,
+      bondBps: 9650,
+      cashBps: 350,
+      otherBps: 0,
+      peHundredths: null,
+      pbHundredths: null,
+      peCategoryHundredths: null,
+      pbCategoryHundredths: null,
+      topHoldings: [],
+      sectorWeights: [],
+    },
+  },
 ];
 
 const DEFAULT_EVENTS: readonly MarketDividendAndSplitEvents[] = [
@@ -293,7 +322,11 @@ export function buildDefaultSummaryFixtures(): Map<
 > {
   const map = new Map<string, MarketInstrumentSummary>();
   for (const item of DEFAULT_SUMMARIES) {
-    map.set(item.symbol, item);
+    const marketSheet = DEFAULT_MARKET_SHEET_BY_SYMBOL[item.symbol];
+    map.set(
+      item.symbol,
+      marketSheet !== undefined ? { ...item, marketSheet } : item,
+    );
   }
   return map;
 }

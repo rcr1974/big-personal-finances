@@ -4,6 +4,7 @@ import {
   type CatalogOptionSeedRepo,
 } from "@/application/use-cases/settings/catalog-options.helpers";
 import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
+import { assertNoDuplicateVehicleIdentifiers } from "@/application/use-cases/vehicles/vehicle-duplicate.helpers";
 import { createVehicle } from "@/domain/entities/Vehicle";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -18,7 +19,7 @@ import {
 } from "@/shared/contracts/vehicles.contract";
 
 export interface CreateVehicleRepositories {
-  readonly vehicles: Pick<VehicleRepository, "save">;
+  readonly vehicles: Pick<VehicleRepository, "findByIdentifiers" | "save">;
   readonly instrumentXraySnapshots?:
     | Pick<InstrumentXRaySnapshotRepository, "upsert">
     | undefined;
@@ -68,6 +69,15 @@ export class CreateVehicleUseCase {
         bucketKey: parsed.bucketKey ?? null,
         kidRiskLevel: parsed.kidRiskLevel ?? null,
         nowIso,
+      });
+
+      await assertNoDuplicateVehicleIdentifiers({
+        repo: repos.vehicles,
+        userId,
+        isinOrTicker: vehicle.isinOrTicker,
+        yahooTicker: vehicle.yahooTicker,
+        allowArchivedDuplicate: parsed.allowArchivedDuplicate,
+        action: "create",
       });
 
       await repos.vehicles.save(userId, vehicle);

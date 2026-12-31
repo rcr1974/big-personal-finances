@@ -11,6 +11,7 @@ import {
 import { validateEnrichmentSection } from "./backup-validation/enrichment.validator";
 import { validateV5YahooTickers } from "./backup-validation/field-validators";
 import { validateAnalysisInstrumentsSection } from "./backup-validation/instruments.validator";
+import { validateMarketFundSheetSection } from "./backup-validation/market-fund-sheet.validator";
 import {
   validateGoals,
   validateTransactions,
@@ -22,7 +23,7 @@ import { validateStressTestSection } from "./backup-validation/stress-test.valid
 import { validateWatchlistSection } from "./backup-validation/watchlist.validator";
 
 const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
 ]);
 
 export class BackupIntegrityValidator {
@@ -31,7 +32,7 @@ export class BackupIntegrityValidator {
 
     if (!SUPPORTED_SCHEMA_VERSIONS.has(backup.schemaVersion)) {
       errors.push(
-        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9 o 10.`,
+        `schemaVersion no soportada (${String(backup.schemaVersion)}). Solo se admiten schemaVersion 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 o 11.`,
       );
       return errors;
     }
@@ -87,7 +88,7 @@ export class BackupIntegrityValidator {
         analysisInstrumentIds,
         watchlistInstrumentIds,
       },
-      backup.schemaVersion === 10 ? 50 : 10,
+      backup.schemaVersion >= 10 ? 50 : 10,
     );
 
     if (backup.schemaVersion === 6) {
@@ -99,6 +100,11 @@ export class BackupIntegrityValidator {
       return errors;
     }
     validateRetirementSection(errors, backup.data);
+
+    if (backup.schemaVersion === 9 || backup.schemaVersion === 10) {
+      return errors;
+    }
+    validateMarketFundSheetSection(errors, backup.data);
 
     return errors;
   }

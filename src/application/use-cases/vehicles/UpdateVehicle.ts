@@ -4,6 +4,7 @@ import {
   type CatalogOptionSeedRepo,
 } from "@/application/use-cases/settings/catalog-options.helpers";
 import { toVehicleDto } from "@/application/use-cases/vehicles/vehicle-dto.mapper";
+import { assertNoDuplicateVehicleIdentifiers } from "@/application/use-cases/vehicles/vehicle-duplicate.helpers";
 import { updateVehicle, type Vehicle } from "@/domain/entities/Vehicle";
 import { ConflictError, NotFoundError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -24,7 +25,11 @@ import {
 export interface UpdateVehicleRepositories {
   readonly vehicles: Pick<
     VehicleRepository,
-    "findById" | "update" | "getCurrentValueCents" | "hasHistory"
+    | "findById"
+    | "findByIdentifiers"
+    | "update"
+    | "getCurrentValueCents"
+    | "hasHistory"
   >;
   readonly valuations: Pick<ValuationRepository, "findByVehicle">;
   readonly transactions: Pick<CapitalTransactionRepository, "findByVehicle">;
@@ -155,6 +160,28 @@ export class UpdateVehicleUseCase {
       }
 
       const updated = updateVehicle(existing, parsed, nowIso);
+
+      const isinToValidate =
+        updated.isinOrTicker !== existing.isinOrTicker
+          ? updated.isinOrTicker
+          : null;
+      const tickerToValidate =
+        updated.yahooTicker !== existing.yahooTicker
+          ? updated.yahooTicker
+          : null;
+
+      if (isinToValidate !== null || tickerToValidate !== null) {
+        await assertNoDuplicateVehicleIdentifiers({
+          repo: repos.vehicles,
+          userId,
+          isinOrTicker: isinToValidate,
+          yahooTicker: tickerToValidate,
+          excludeVehicleId: existing.id,
+          allowArchivedDuplicate: parsed.allowArchivedDuplicate,
+          action: "update",
+        });
+      }
+
       await repos.vehicles.update(userId, updated);
 
       if (

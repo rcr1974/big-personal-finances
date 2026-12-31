@@ -107,6 +107,8 @@ export function createBackupSettingsModule(deps: BackupSettingsModuleDeps): {
         stressTestCustomCrises: repos.stressTestCustomCrises,
         catalogOptions: repos.catalogOptions,
         retirementScenarios: repos.retirementScenarios,
+        marketFundSheets: repos.marketFundSheets,
+        marketFundMonthlyQuotes: repos.marketFundMonthlyQuotes,
       }),
       importJson: new ImportBackupJsonUseCase(settingsUnitOfWork, clock),
     },

@@ -7,10 +7,16 @@ import type {
   InstrumentDetailResponseDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
+import { resetMarketFundSheetSyncStateForTests } from "@/ui/api/market-fund-sheet.api";
+import {
+  buildMarketFundSheetResponseFixture,
+  buildSyncMarketFundSheetResponseFixture,
+} from "@/ui/components/domain/market-sheet/__tests__/market-sheet-test.fixtures";
 import { InstrumentDetailPage } from "@/ui/features/analysis/InstrumentDetailPage";
 
 afterEach(() => {
   cleanup();
+  resetMarketFundSheetSyncStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -371,5 +377,134 @@ describe("InstrumentDetailPage (/analysis/:id)", () => {
       screen.getByText("Aún no hay históricos registrados para este instrumento"),
     ).toBeInTheDocument();
     expect(screen.getAllByText("N/D").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("muestra la pestaña Ficha de mercado en /analysis/:id y dispara sync en segundo plano al cambiar yahooTicker", async () => {
+    const user = userEvent.setup();
+    const syncBodies: Array<Record<string, unknown>> = [];
+    let currentYahooTicker = "VUSA.DE";
+
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === `/api/instruments/${INSTRUMENT_ID}/detail`) {
+          const base = createDetailResponse();
+          return createJsonResponse({
+            ...base,
+            instrument: {
+              ...base.instrument,
+              yahooTicker: currentYahooTicker,
+            },
+          });
+        }
+        if (url.pathname === "/api/instruments") {
+          const base = createDetailResponse();
+          return createJsonResponse({
+            instruments: [
+              { ...base.instrument, yahooTicker: currentYahooTicker },
+            ],
+          });
+        }
+        if (url.pathname === "/api/vehicles") {
+          return createJsonResponse({
+            vehicles: [
+              {
+                id: VEHICLE_ID,
+                name: "Vanguard S&P 500 Cartera",
+                isinOrTicker: "IE00B3XXRP09",
+                yahooTicker: currentYahooTicker,
+                type: "etf",
+                institution: "MyInvestor",
+                initialValueCents: 500_000,
+                currentValueCents: 550_000,
+                startMonth: "2025-01",
+                infoUnits: null,
+                infoUnitPriceCents: null,
+                infoUpdatedAt: null,
+                hasHistory: false,
+                archivedAt: null,
+                createdAt: "2025-01-01T00:00:00.000Z",
+                updatedAt: "2025-01-01T00:00:00.000Z",
+              },
+            ],
+            totalActiveValueCents: 550_000,
+            availableInstitutions: ["MyInvestor"],
+          });
+        }
+        if (url.pathname === "/api/settings/catalog-options") {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
+        if (
+          url.pathname === `/api/instruments/${INSTRUMENT_ID}` &&
+          init?.method === "PATCH"
+        ) {
+          currentYahooTicker = "VWCE.DE";
+          const base = createDetailResponse();
+          return createJsonResponse({
+            ...base.instrument,
+            yahooTicker: "VWCE.DE",
+          });
+        }
+        if (
+          url.pathname === "/api/market-data/yahoo/fund-sheet/sync" &&
+          init?.method === "POST"
+        ) {
+          syncBodies.push(
+            JSON.parse(String(init.body)) as Record<string, unknown>,
+          );
+          return createJsonResponse(
+            buildSyncMarketFundSheetResponseFixture("VWCE.DE"),
+          );
+        }
+        if (url.pathname === `/api/market-data/fund-sheet/${currentYahooTicker}`) {
+          return createJsonResponse(
+            buildMarketFundSheetResponseFixture(currentYahooTicker),
+          );
+        }
+        return createJsonResponse({}, 404);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDetailPage();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Vanguard S&P 500 UCITS ETF",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    // 1. Pestaña Ficha de mercado reutilizando MarketFundSheetView sin duplicar histórico mensual
+    await user.click(screen.getByRole("tab", { name: "Ficha de mercado" }));
+    expect(
+      await screen.findByRole("button", {
+        name: /Actualizar desde Yahoo Finance/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Morningstar")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Histórico mensual de mercado"),
+    ).not.toBeInTheDocument();
+
+    // 2. Cambiar yahooTicker en Editar metadatos -> dispara sync en segundo plano
+    await user.click(
+      screen.getByRole("button", {
+        name: /Más acciones para Vanguard S&P 500 UCITS ETF/i,
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Editar metadatos/i }),
+    );
+    const yahooInput = await screen.findByLabelText(/Ticker Yahoo Finance/i);
+    await user.clear(yahooInput);
+    await user.type(yahooInput, "VWCE.DE");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(syncBodies).toEqual([
+        { yahooTicker: "VWCE.DE", forceRefresh: false },
+      ]);
+    });
   });
 });

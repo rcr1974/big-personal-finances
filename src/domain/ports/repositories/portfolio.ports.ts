@@ -15,10 +15,20 @@ export interface VehicleListFilters {
   readonly includeArchived?: boolean | undefined;
 }
 
+export interface VehicleIdentifierLookup {
+  readonly isinOrTicker?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
+  readonly excludeVehicleId?: string | undefined;
+}
+
 export interface VehicleRepository {
   findAll(userId: string, filters?: VehicleListFilters): Promise<Vehicle[]>;
   findDistinctInstitutions(userId: string): Promise<string[]>;
   findById(userId: string, id: string): Promise<Vehicle | null>;
+  findByIdentifiers(
+    userId: string,
+    lookup: VehicleIdentifierLookup,
+  ): Promise<Vehicle[]>;
   save(userId: string, vehicle: Vehicle): Promise<void>;
   update(userId: string, vehicle: Vehicle): Promise<void>;
   delete(userId: string, id: string): Promise<void>;

@@ -110,11 +110,11 @@ describe("BackupIntegrityValidator (v1, v2, v3, v4 y v5 — integridad core)", (
     expect(BackupIntegrityValidator.validate(emptyV5)).toEqual([]);
   });
 
-  it("detecta schemaVersion distinta de 1..10 en runtime y valida yahooTicker en v5", () => {
+  it("detecta schemaVersion distinta de 1..11 en runtime y valida yahooTicker en v5", () => {
     const backup = buildValidDemoBackupV5();
     const invalidVersionBackup = {
       ...backup,
-      schemaVersion: 11,
+      schemaVersion: 12,
     } as unknown as BackupFileDto;
 
     const errors = BackupIntegrityValidator.validate(invalidVersionBackup);

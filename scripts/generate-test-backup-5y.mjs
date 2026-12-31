@@ -12,6 +12,7 @@ import {
   buildSyntheticBucketTargets,
   buildSyntheticGoals,
 } from "./sample-data/goals-buckets.mjs";
+import { buildSyntheticMarketFundSheets } from "./sample-data/market-fund-sheet.mjs";
 import { buildSyntheticTransactionsAndFlows } from "./sample-data/monthly-flows.mjs";
 import { buildSyntheticRetirementScenarios } from "./sample-data/retirement.mjs";
 import { buildSyntheticStressTest } from "./sample-data/stress-test.mjs";
@@ -26,12 +27,13 @@ import { buildSyntheticValuations } from "./sample-data/valuations.mjs";
 import { buildSyntheticWatchlist } from "./sample-data/watchlist.mjs";
 
 /**
- * Generador determinista de copia de seguridad sintética (schemaVersion: 10)
+ * Generador determinista de copia de seguridad sintética (schemaVersion: 11)
  * con histórico continuo configurable (--years 1..20, por defecto 5 años
- * cerrados completos + mes en curso abierto) cubriendo las 22 tablas, todos
+ * cerrados completos + mes en curso abierto) cubriendo las 24 tablas, todos
  * los enums persistidos/calculados (incluidos catálogos configurables v8,
  * escenarios de Plan de Jubilación v9, snapshots X-Ray híbridos/manuales por
- * vehículo v10, yahooTicker, metadatos Watchlist v6, dividendos/splits,
+ * vehículo v10, fichas unificadas de mercado y cotizaciones mensuales v11,
+ * yahooTicker, metadatos Watchlist v6, dividendos/splits,
  * source=yahoo_finance y supuestos/crisis de Test de Estrés v7) y los casos
  * borde de dominio.
  *
@@ -165,9 +167,11 @@ function buildSyntheticBackup(asOfDate, years) {
 
   const catalogOptions = buildSyntheticCatalogOptions(timeline);
   const retirementScenarios = buildSyntheticRetirementScenarios({ timeline });
+  const { marketFundSheets, marketFundMonthlyQuotes } =
+    buildSyntheticMarketFundSheets({ timeline });
 
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     exportedAt: timeline.exportedAt,
     appVersion: APP_VERSION,
     data: {
@@ -193,6 +197,8 @@ function buildSyntheticBackup(asOfDate, years) {
       stressTestAssumptions,
       stressTestCustomCrises,
       retirementScenarios,
+      marketFundSheets,
+      marketFundMonthlyQuotes,
     },
   };
 }
@@ -267,6 +273,8 @@ function printSummary(rootDir, backup, asOfDate, years, outputs, jsonText) {
   console.log(`  stressTestAssumptions:     ${data.stressTestAssumptions.length}`);
   console.log(`  stressTestCustomCrises:    ${data.stressTestCustomCrises.length}`);
   console.log(`  retirementScenarios:       ${data.retirementScenarios.length}`);
+  console.log(`  marketFundSheets:          ${data.marketFundSheets.length}`);
+  console.log(`  marketFundMonthlyQuotes:   ${data.marketFundMonthlyQuotes.length}`);
 }
 
 function main() {

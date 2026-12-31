@@ -85,7 +85,8 @@ function mapWatchlistInstrumentRows(
     backup.schemaVersion === 7 ||
     backup.schemaVersion === 8 ||
     backup.schemaVersion === 9 ||
-    backup.schemaVersion === 10
+    backup.schemaVersion === 10 ||
+    backup.schemaVersion === 11
   ) {
     return backup.data.watchlistInstruments.map((item) => ({
       ...item,
@@ -230,7 +231,7 @@ export function mapWatchlistBackupEntities(
 }
 
 function mapV10XRaySnapshots(
-  backup: Extract<BackupFileDto, { schemaVersion: 10 }>,
+  backup: Extract<BackupFileDto, { schemaVersion: 10 | 11 }>,
   userId: string,
 ): InstrumentXRaySnapshot[] {
   return backup.data.instrumentXraySnapshots.map((item) => ({
@@ -298,7 +299,8 @@ export function mapEnrichmentBackupSnapshots(
     backup.schemaVersion !== 7 &&
     backup.schemaVersion !== 8 &&
     backup.schemaVersion !== 9 &&
-    backup.schemaVersion !== 10
+    backup.schemaVersion !== 10 &&
+    backup.schemaVersion !== 11
   ) {
     return {
       instrumentXraySnapshots: [],
@@ -307,7 +309,7 @@ export function mapEnrichmentBackupSnapshots(
   }
 
   const instrumentXraySnapshots =
-    backup.schemaVersion === 10
+    backup.schemaVersion === 10 || backup.schemaVersion === 11
       ? mapV10XRaySnapshots(backup, userId)
       : mapLegacyV6ToV9XRaySnapshots(backup, userId);
 

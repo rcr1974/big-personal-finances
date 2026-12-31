@@ -17,6 +17,14 @@ import {
   type BackupInstrumentXRaySnapshotV10Dto,
 } from "./backup-v10.contract";
 import {
+  BACKUP_MARKET_FUND_MONTHLY_QUOTES_MAX,
+  BACKUP_MARKET_FUND_SHEETS_MAX,
+  BackupMarketFundMonthlyQuoteSchema,
+  BackupMarketFundSheetSchema,
+  type BackupMarketFundMonthlyQuoteDto,
+  type BackupMarketFundSheetDto,
+} from "./backup-v11.contract";
+import {
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
   BackupWatchlistV6FieldsShape,
@@ -71,6 +79,8 @@ export {
   BackupInstrumentDividendSnapshotSchema,
   BackupInstrumentXRaySnapshotSchema,
   BackupInstrumentXRaySnapshotV10Schema,
+  BackupMarketFundMonthlyQuoteSchema,
+  BackupMarketFundSheetSchema,
   BackupRetirementScenarioSchema,
   BackupStressTestAssumptionSchema,
   type BackupCatalogOptionDto,
@@ -78,6 +88,8 @@ export {
   type BackupInstrumentDividendSnapshotDto,
   type BackupInstrumentXRaySnapshotDto,
   type BackupInstrumentXRaySnapshotV10Dto,
+  type BackupMarketFundMonthlyQuoteDto,
+  type BackupMarketFundSheetDto,
   type BackupRetirementScenarioDto,
   type BackupStressTestAssumptionDto,
 };
@@ -244,19 +256,38 @@ export const BackupFileV9Schema = z.object({
 
 export type BackupFileV9Dto = z.infer<typeof BackupFileV9Schema>;
 
+const BackupV10DataShape = {
+  ...BackupV9DataShape,
+  instrumentXraySnapshots: z
+    .array(BackupInstrumentXRaySnapshotV10Schema)
+    .max(BACKUP_LIMITS.snapshots),
+};
+
 export const BackupFileV10Schema = z.object({
   schemaVersion: z.literal(10),
   exportedAt: z.string().datetime(),
   appVersion: BackupAppVersionSchema,
-  data: z.object({
-    ...BackupV9DataShape,
-    instrumentXraySnapshots: z
-      .array(BackupInstrumentXRaySnapshotV10Schema)
-      .max(BACKUP_LIMITS.snapshots),
-  }),
+  data: z.object(BackupV10DataShape),
 });
 
 export type BackupFileV10Dto = z.infer<typeof BackupFileV10Schema>;
+
+export const BackupFileV11Schema = z.object({
+  schemaVersion: z.literal(11),
+  exportedAt: z.string().datetime(),
+  appVersion: BackupAppVersionSchema,
+  data: z.object({
+    ...BackupV10DataShape,
+    marketFundSheets: z
+      .array(BackupMarketFundSheetSchema)
+      .max(BACKUP_MARKET_FUND_SHEETS_MAX),
+    marketFundMonthlyQuotes: z
+      .array(BackupMarketFundMonthlyQuoteSchema)
+      .max(BACKUP_MARKET_FUND_MONTHLY_QUOTES_MAX),
+  }),
+});
+
+export type BackupFileV11Dto = z.infer<typeof BackupFileV11Schema>;
 
 export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV1Schema,
@@ -269,6 +300,7 @@ export const BackupFileSchema = z.discriminatedUnion("schemaVersion", [
   BackupFileV8Schema,
   BackupFileV9Schema,
   BackupFileV10Schema,
+  BackupFileV11Schema,
 ]);
 
 export type BackupFileDto = z.infer<typeof BackupFileSchema>;

@@ -135,10 +135,17 @@ test.describe("Escenario E2E 6 — Yahoo Finance bajo demanda, ISIN vs. Ticker, 
       analysisDrawer.getByLabel(/Ticker Yahoo Finance/i),
     ).toHaveValue("VWCE.DE");
 
+    const vwceSyncPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/market-data/yahoo/fund-sheet/sync") &&
+        res.request().method() === "POST",
+    );
     await analysisDrawer
       .getByRole("button", { name: "Crear instrumento" })
       .click();
     await expect(analysisDrawer).not.toBeVisible();
+    const vwceSyncRes = await vwceSyncPromise;
+    expect(vwceSyncRes.ok()).toBe(true);
 
     // Crear también un índice en USD (^GSPC) en Análisis para validar alerta no bloqueante USD en lote
     await page
@@ -171,7 +178,17 @@ test.describe("Escenario E2E 6 — Yahoo Finance bajo demanda, ISIN vs. Ticker, 
 
     await expect(page.getByText("Yahoo: VWCE.DE")).toBeVisible();
 
-    // Sembrar dato manual en 2025-10 vía API para provocar conflicto explícito
+    // Sembrar dato manual en 2025-10 y limpiar meses auto-sincronizados de 2025-2026 (Política 2.B) para probar rango (3 nuevos + 1 conflicto) y lote mensual
+    const monthsToClear = [
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `2025-${String(i + 1).padStart(2, "0")}`,
+      ).filter((m) => m !== "2025-10"),
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `2026-${String(i + 1).padStart(2, "0")}`,
+      ),
+    ];
     const seedManualRes = await request.put(
       `/api/instruments/${analysisInstrumentId}/monthly-returns`,
       {
@@ -184,7 +201,7 @@ test.describe("Escenario E2E 6 — Yahoo Finance bajo demanda, ISIN vs. Ticker, 
           entries: [
             { yearMonth: "2025-10", closePrice: null, returnBps: 555 },
           ],
-          deletions: [],
+          deletions: monthsToClear,
         },
       },
     );
@@ -330,7 +347,7 @@ test.describe("Escenario E2E 6 — Yahoo Finance bajo demanda, ISIN vs. Ticker, 
       };
     };
 
-    expect(parsedBackup.schemaVersion).toBe(10);
+    expect(parsedBackup.schemaVersion).toBe(11);
     expect(
       parsedBackup.data.vehicles.some((v) => v.yahooTicker === "VWCE.DE"),
     ).toBe(true);

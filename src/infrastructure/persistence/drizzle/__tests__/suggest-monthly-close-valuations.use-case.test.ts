@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SuggestMonthlyCloseValuationsUseCase } from "@/application/use-cases/monthly-close";
+import { createVehicle } from "@/domain/entities/Vehicle";
 import {
   ExternalMarketDataError,
   ValidationError,
@@ -104,7 +105,9 @@ describe("SuggestMonthlyCloseValuationsUseCase sobre SQLite :memory: (Spec 19 ‚Ä
       infoUnits: "45.2000",
       infoUnitPriceCents: 13_274,
     });
-    const vwce2 = await container.useCases.vehicles.create.execute(USER_A, {
+    const vwce2 = createVehicle({
+      id: crypto.randomUUID(),
+      userId: USER_A,
       name: "VWCE IBKR",
       yahooTicker: "VWCE.DE",
       type: "etf",
@@ -113,7 +116,9 @@ describe("SuggestMonthlyCloseValuationsUseCase sobre SQLite :memory: (Spec 19 ‚Ä
       startMonth: "2026-01",
       infoUnits: "10",
       infoUnitPriceCents: 13_000,
+      nowIso: clock.nowIso(),
     });
+    await container.repositories.vehicles.save(USER_A, vwce2);
     const spyUsd = await container.useCases.vehicles.create.execute(USER_A, {
       name: "SPY USD",
       yahooTicker: "SPY",
@@ -134,7 +139,7 @@ describe("SuggestMonthlyCloseValuationsUseCase sobre SQLite :memory: (Spec 19 ‚Ä
     });
     const noUnits = await container.useCases.vehicles.create.execute(USER_A, {
       name: "Fondo Sin Unidades",
-      yahooTicker: "VWCE.DE",
+      yahooTicker: "NOUNITS.DE",
       type: "fund",
       institution: "MyInvestor",
       initialValueCents: 100_000,
@@ -162,7 +167,7 @@ describe("SuggestMonthlyCloseValuationsUseCase sobre SQLite :memory: (Spec 19 ‚Ä
     // Veh√≠culo archivado no debe aparecer ni en elegibles ni en excluidos
     const archived = await container.useCases.vehicles.create.execute(USER_A, {
       name: "ETF Archivado",
-      yahooTicker: "VWCE.DE",
+      yahooTicker: "ARCHIVED.DE",
       type: "etf",
       institution: "DEGIRO",
       initialValueCents: 0,

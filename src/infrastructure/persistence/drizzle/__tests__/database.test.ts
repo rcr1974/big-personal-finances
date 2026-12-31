@@ -25,6 +25,8 @@ const EXPECTED_TABLES = [
   "instrument_dividend_snapshots",
   "instrument_monthly_returns",
   "instrument_xray_snapshots",
+  "market_fund_monthly_quotes",
+  "market_fund_sheets",
   "monthly_flows",
   "retirement_scenarios",
   "stress_test_assumptions",

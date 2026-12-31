@@ -11,6 +11,8 @@ import type {
   InstrumentDividendSnapshotRepository,
   InstrumentMonthlyReturnRepository,
   InstrumentXRaySnapshotRepository,
+  MarketFundMonthlyQuoteRepository,
+  MarketFundSheetRepository,
   MonthlyFlowRepository,
   RetirementScenarioRepository,
   StressTestAssumptionRepository,
@@ -39,6 +41,8 @@ import { DrizzleInstrumentAnnualReturnRepository } from "@/infrastructure/persis
 import { DrizzleInstrumentDividendSnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentDividendSnapshotRepository";
 import { DrizzleInstrumentMonthlyReturnRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentMonthlyReturnRepository";
 import { DrizzleInstrumentXRaySnapshotRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleInstrumentXRaySnapshotRepository";
+import { DrizzleMarketFundMonthlyQuoteRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMarketFundMonthlyQuoteRepository";
+import { DrizzleMarketFundSheetRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMarketFundSheetRepository";
 import { DrizzleMonthlyFlowRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleMonthlyFlowRepository";
 import { DrizzleRetirementScenarioRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleRetirementScenarioRepository";
 import { DrizzleStressTestAssumptionRepository } from "@/infrastructure/persistence/drizzle/repositories/DrizzleStressTestAssumptionRepository";
@@ -73,6 +77,8 @@ export interface AppRepositories {
   readonly stressTestAssumptions: StressTestAssumptionRepository;
   readonly stressTestCustomCrises: CustomStressCrisisRepository;
   readonly retirementScenarios: RetirementScenarioRepository;
+  readonly marketFundSheets: MarketFundSheetRepository;
+  readonly marketFundMonthlyQuotes: MarketFundMonthlyQuoteRepository;
 }
 
 export function createRepositories(db: AppDatabase): AppRepositories {
@@ -100,6 +106,8 @@ export function createRepositories(db: AppDatabase): AppRepositories {
     stressTestAssumptions: new DrizzleStressTestAssumptionRepository(db),
     stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(db),
     retirementScenarios: new DrizzleRetirementScenarioRepository(db),
+    marketFundSheets: new DrizzleMarketFundSheetRepository(db),
+    marketFundMonthlyQuotes: new DrizzleMarketFundMonthlyQuoteRepository(db),
   };
 }
 
@@ -130,5 +138,7 @@ export function createTransactionalRepositories(
     stressTestAssumptions: new DrizzleStressTestAssumptionRepository(tx),
     stressTestCustomCrises: new DrizzleCustomStressCrisisRepository(tx),
     retirementScenarios: new DrizzleRetirementScenarioRepository(tx),
+    marketFundSheets: new DrizzleMarketFundSheetRepository(tx),
+    marketFundMonthlyQuotes: new DrizzleMarketFundMonthlyQuoteRepository(tx),
   };
 }

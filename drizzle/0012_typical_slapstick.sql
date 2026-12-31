@@ -1,0 +1,57 @@
+CREATE TABLE `market_fund_monthly_quotes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`user_id` text DEFAULT 'local-user' NOT NULL,
+	`yahoo_ticker` text NOT NULL,
+	`year_month` text NOT NULL,
+	`last_trading_date` text NOT NULL,
+	`close_price` text NOT NULL,
+	`return_bps` integer,
+	`is_partial_month` integer DEFAULT false NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`user_id`,`yahoo_ticker`) REFERENCES `market_fund_sheets`(`user_id`,`yahoo_ticker`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `market_fund_monthly_quotes_user_ticker_month_idx` ON `market_fund_monthly_quotes` (`user_id`,`yahoo_ticker`,`year_month`);--> statement-breakpoint
+CREATE TABLE `market_fund_sheets` (
+	`id` text PRIMARY KEY NOT NULL,
+	`user_id` text DEFAULT 'local-user' NOT NULL,
+	`yahoo_ticker` text NOT NULL,
+	`short_name` text,
+	`currency` text,
+	`exchange_name` text,
+	`legal_type` text,
+	`fund_inception_date` text,
+	`asset_manager` text,
+	`category` text,
+	`ter_bps` integer,
+	`category_ter_bps` integer,
+	`aum_millions` integer,
+	`aum_currency` text,
+	`dividend_yield_bps` integer,
+	`annual_holdings_turnover_bps` integer,
+	`manager_name` text,
+	`manager_start_date` text,
+	`description` text,
+	`morningstar_overall_rating` integer,
+	`morningstar_return_rating` integer,
+	`morningstar_risk_rating` integer,
+	`last_price_text` text,
+	`last_price_date` text,
+	`fifty_two_week_low_text` text,
+	`fifty_two_week_high_text` text,
+	`fifty_day_avg_text` text,
+	`two_hundred_day_avg_text` text,
+	`average_volume` integer,
+	`trailing_returns_json` text,
+	`performance_overview_json` text,
+	`risk_stats_json` text DEFAULT '[]' NOT NULL,
+	`equity_metrics_json` text,
+	`bond_metrics_json` text,
+	`quarterly_returns_json` text DEFAULT '[]' NOT NULL,
+	`sync_status` text DEFAULT 'idle' NOT NULL,
+	`sync_error` text,
+	`fetched_at` text,
+	`updated_at` text NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `market_fund_sheets_user_ticker_idx` ON `market_fund_sheets` (`user_id`,`yahoo_ticker`);

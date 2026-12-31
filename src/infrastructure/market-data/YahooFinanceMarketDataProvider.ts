@@ -6,6 +6,8 @@ import type {
   MarketDataProvider,
   MarketDividendAndSplitEvents,
   MarketDividendAndSplitQuery,
+  MarketFullHistoryOutput,
+  MarketFullHistoryQuery,
   MarketInstrumentSummary,
   MarketInstrumentSummaryQuery,
   MarketSymbolSearchOutput,
@@ -298,6 +300,41 @@ export class YahooFinanceMarketDataProvider implements MarketDataProvider {
       };
     } catch (error) {
       throw mapProviderError({ error, mode: "events", details: { symbol } });
+    }
+  }
+
+  async fetchFullMarketHistory(
+    query: MarketFullHistoryQuery,
+  ): Promise<MarketFullHistoryOutput> {
+    const { symbol, period1, period2 } = validateDailySeriesQuery(query);
+
+    try {
+      const response = await runWithTimeout(this.timeoutMs, (signal) =>
+        this.client.chart(
+          symbol,
+          { period1, period2, interval: "1d", events: "div|split" },
+          { fetchOptions: { signal } },
+        ),
+      );
+
+      return {
+        meta: mapChartMeta(response?.meta, symbol),
+        fromDate: query.fromDate,
+        toDate: query.toDate,
+        quotes: mapChartQuotes(response?.quotes, query.priceMode),
+        dividends: mapChartDividends(
+          response?.events?.dividends,
+          query.fromDate,
+          query.toDate,
+        ),
+        splits: mapChartSplits(
+          response?.events?.splits,
+          query.fromDate,
+          query.toDate,
+        ),
+      };
+    } catch (error) {
+      throw mapProviderError({ error, mode: "chart", details: { symbol } });
     }
   }
 }

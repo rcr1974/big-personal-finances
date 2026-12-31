@@ -71,6 +71,7 @@ describe("Casos de uso Watchlist: List, Delete y Comparador (Spec 14 — S32)", 
         institution: "MyInvestor",
         initialValueCents: 500_000,
         startMonth: "2026-01",
+        allowArchivedDuplicate: true,
       },
     );
 
