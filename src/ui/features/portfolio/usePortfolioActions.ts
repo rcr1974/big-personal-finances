@@ -6,6 +6,7 @@ import type {
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import { useUpsertValuation } from "@/ui/api/portfolio.api";
 import {
   useArchiveVehicle,
@@ -114,6 +115,7 @@ export function usePortfolioActions() {
   const createMutation = useCreateVehicle();
   const updateMutation = useUpdateVehicle();
   const upsertValuationMutation = useUpsertValuation();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
   const lifecycle = useVehicleLifecycleActions(setActionError);
 
   function handleOpenCreate() {
@@ -152,18 +154,28 @@ export function usePortfolioActions() {
 
   async function handleVehicleSubmit(values: CreateVehicleInput) {
     setVehicleDrawerError(null);
+    const isEditing = editingVehicle !== null;
+    const previousYahooTicker = editingVehicle?.yahooTicker ?? null;
+
     try {
-      if (editingVehicle !== null) {
-        await updateMutation.mutateAsync({
-          id: editingVehicle.id,
-          input: values,
-        });
-        toast.success(`Vehículo «${values.name}» actualizado correctamente.`);
-      } else {
-        await createMutation.mutateAsync(values);
-        toast.success(`Vehículo «${values.name}» creado correctamente.`);
-      }
+      const savedVehicle = isEditing
+        ? await updateMutation.mutateAsync({
+            id: editingVehicle.id,
+            input: values,
+          })
+        : await createMutation.mutateAsync(values);
+
+      toast.success(
+        isEditing
+          ? `Vehículo «${values.name}» actualizado correctamente.`
+          : `Vehículo «${values.name}» creado correctamente.`,
+      );
       handleVehicleDrawerOpenChange(false);
+
+      void triggerBackgroundSync({
+        yahooTicker: savedVehicle.yahooTicker,
+        previousYahooTicker: isEditing ? previousYahooTicker : null,
+      });
     } catch (err) {
       const message = getPortfolioErrorMessage(
         err,

@@ -3,135 +3,31 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type {
-  GetVehicleDetailResponseDto,
-  ValuationDto,
-} from "@/shared/contracts/portfolio.contract";
-import type { TransactionDto } from "@/shared/contracts/transactions.contract";
+import type { ValuationDto } from "@/shared/contracts/portfolio.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
-import type { GetInstrumentXRayResponseDto } from "@/shared/contracts/xray.contract";
+import { resetMarketFundSheetSyncStateForTests } from "@/ui/api/market-fund-sheet.api";
 import { Toaster } from "@/ui/components/ui/sonner";
+import {
+  buildSampleManualXRayResponse,
+  buildSampleMarketFundSheetResponse,
+  buildSampleSyncMarketFundSheetResponse,
+} from "@/ui/features/portfolio/__tests__/fixtures/portfolio-market-sheet.fixtures";
+import {
+  buildEmptyVehicleXRayResponse as buildEmptyXRayResponse,
+  buildVehicleDetail as buildDetail,
+  createJsonResponse,
+  DETAIL_SAMPLE_VEHICLE as SAMPLE_VEHICLE,
+  VALUATION_NOV,
+  VEHICLE_ID,
+} from "@/ui/features/portfolio/__tests__/fixtures/portfolio-page.fixtures";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
 
 afterEach(() => {
   cleanup();
+  resetMarketFundSheetSyncStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const VEHICLE_ID = "11111111-1111-4111-8111-111111111111";
-const ACCOUNT_ID = "22222222-2222-4222-8222-222222222222";
-
-const SAMPLE_VEHICLE: VehicleDto = {
-  id: VEHICLE_ID,
-  name: "Fidelity MSCI World Index Fund",
-  isinOrTicker: "IE00BYX5NX33",
-  yahooTicker: "0P000185P2.F",
-  type: "fund",
-  institution: "MyInvestor",
-  initialValueCents: 3000000,
-  currentValueCents: 4622000,
-  startMonth: "2025-01",
-  infoUnits: "312.5",
-  infoUnitPriceCents: 14790,
-  infoUpdatedAt: "2026-11-30T10:00:00.000Z",
-  bucketKey: null,
-  kidRiskLevel: null,
-  hasHistory: true,
-  archivedAt: null,
-  createdAt: "2025-01-01T10:00:00.000Z",
-  updatedAt: "2026-11-30T10:00:00.000Z",
-};
-
-const VALUATION_NOV: ValuationDto = {
-  id: "33333333-3333-4333-8333-333333333333",
-  vehicleId: VEHICLE_ID,
-  yearMonth: "2026-11",
-  totalValueCents: 4622000,
-  infoUnits: "312.5",
-  infoUnitPriceCents: 14790,
-  monthlyChangeCents: 122000,
-  monthlyChangeRatio: 0.027111,
-  updatedAt: "2026-11-30T10:00:00.000Z",
-};
-
-const SAMPLE_TX: TransactionDto = {
-  id: "44444444-4444-4444-8444-444444444444",
-  date: "2026-10-15",
-  yearMonth: "2026-10",
-  type: "buy",
-  sourceAccountId: ACCOUNT_ID,
-  sourceAccountName: "Cuenta Nómina",
-  targetAccountId: null,
-  targetAccountName: null,
-  sourceVehicleId: null,
-  sourceVehicleName: null,
-  targetVehicleId: VEHICLE_ID,
-  targetVehicleName: SAMPLE_VEHICLE.name,
-  amountCents: 850000,
-  isFullLiquidation: false,
-  notes: "Aportación mensual",
-  createdAt: "2026-10-15T10:00:00.000Z",
-};
-
-function buildDetail(
-  overrides?: Partial<GetVehicleDetailResponseDto>,
-): GetVehicleDetailResponseDto {
-  return {
-    asOfMonth: "2026-11",
-    range: "1y",
-    position: {
-      vehicle: SAMPLE_VEHICLE,
-      currentValueCents: 4622000,
-      netContributedCents: 3850000,
-      gainLossCents: 772000,
-      gainLossRatio: 0.200519,
-      weightRatio: 0.59,
-      isEstimated: false,
-      lastValuationMonth: "2026-11",
-    },
-    vehicleHistory: [
-      {
-        yearMonth: "2026-10",
-        totalValueCents: 4500000,
-        netContributedCents: 3850000,
-        gainLossCents: 650000,
-        gainLossRatio: 0.168831,
-        isEstimated: false,
-        monthlyChangeCents: null,
-      },
-      {
-        yearMonth: "2026-11",
-        totalValueCents: 4622000,
-        netContributedCents: 3850000,
-        gainLossCents: 772000,
-        gainLossRatio: 0.200519,
-        isEstimated: false,
-        monthlyChangeCents: 122000,
-      },
-    ],
-    valuations: [VALUATION_NOV],
-    transactions: [SAMPLE_TX],
-    ...overrides,
-  };
-}
-
-function buildEmptyXRayResponse(): GetInstrumentXRayResponseDto {
-  return {
-    scope: "vehicle",
-    instrumentId: VEHICLE_ID,
-    instrumentName: SAMPLE_VEHICLE.name,
-    yahooTicker: SAMPLE_VEHICLE.yahooTicker,
-    snapshot: null,
-  };
-}
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 function renderVehicleDetailPage(vehicleId = VEHICLE_ID) {
   const queryClient = new QueryClient({
@@ -423,45 +319,39 @@ describe("VehicleDetailPage", () => {
     ).toBeDisabled();
   });
 
-  it("integra la tarjeta Composición del vehículo (X-Ray) debajo del histórico y permite abrir el editor", async () => {
+  it("separa las pestañas «Mi posición» y «Ficha del fondo» con MarketFundSheetView, X-Ray editable y sync manual desde Yahoo", async () => {
     const user = userEvent.setup();
+    const syncRequests: string[] = [];
+
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>(async (input) => {
+      vi.fn<typeof fetch>(async (input, init) => {
         const url = String(input);
         if (url.includes("/api/instruments/xray-known-holdings")) {
           return createJsonResponse({ items: [] });
         }
+        if (url.includes("/api/market-data/fund-sheet/")) {
+          return createJsonResponse(
+            buildSampleMarketFundSheetResponse(SAMPLE_VEHICLE.yahooTicker!),
+          );
+        }
+        if (
+          init?.method === "POST" &&
+          url.includes("/api/market-data/yahoo/fund-sheet/sync")
+        ) {
+          syncRequests.push(String(init.body ?? ""));
+          return createJsonResponse(
+            buildSampleSyncMarketFundSheetResponse(SAMPLE_VEHICLE.yahooTicker!),
+          );
+        }
         if (url.includes("/xray")) {
-          return createJsonResponse({
-            ...buildEmptyXRayResponse(),
-            snapshot: {
-              id: "99999999-9999-4999-8999-999999999999",
-              scope: "vehicle",
-              instrumentId: VEHICLE_ID,
-              targetId: VEHICLE_ID,
-              yahooTicker: SAMPLE_VEHICLE.yahooTicker,
-              coverageStatus: "full",
-              assetAllocation: { stockBps: 10000, bondBps: null, cashBps: null, otherBps: null },
-              assetAllocationSource: "manual",
-              valuation: {
-                peHundredths: null,
-                pbHundredths: null,
-                peCategoryHundredths: null,
-                pbCategoryHundredths: null,
-              },
-              topHoldings: [
-                { symbol: "ASML", name: "ASML Holding N.V.", weightBps: 10000, source: "manual", yahooWeightBps: null },
-              ],
-              sectorWeights: [{ sector: "technology", weightBps: 10000 }],
-              sectorWeightsSource: "manual",
-              compositionOrigin: "manual",
-              totalHoldingsWeightBps: 10000,
-              hasWeightOverflow: false,
-              fetchedAt: null,
-              updatedAt: "2026-12-20T10:00:00.000Z",
-            },
-          } satisfies GetInstrumentXRayResponseDto);
+          return createJsonResponse(
+            buildSampleManualXRayResponse(
+              VEHICLE_ID,
+              SAMPLE_VEHICLE.name,
+              SAMPLE_VEHICLE.yahooTicker,
+            ),
+          );
         }
         if (url.includes("/api/settings/catalog-options")) {
           return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
@@ -472,23 +362,165 @@ describe("VehicleDetailPage", () => {
 
     renderVehicleDetailPage();
 
-    const historyHeading = await screen.findByText("Histórico del vehículo");
-    const xrayHeading = await screen.findByText("Composición del vehículo (X-Ray)");
-    const valuationsHeading = screen.getByText("Historial de valoraciones");
+    expect(
+      await screen.findByText("Historial de valoraciones"),
+    ).toBeInTheDocument();
+    const positionTab = screen.getByRole("tab", { name: "Mi posición" });
+    const fundSheetTab = screen.getByRole("tab", { name: "Ficha del fondo" });
+    expect(positionTab).toHaveAttribute("aria-selected", "true");
+    expect(fundSheetTab).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("Histórico del vehículo")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Composición del vehículo (X-Ray)"),
+    ).not.toBeInTheDocument();
+
+    await user.click(fundSheetTab);
+    expect(fundSheetTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.queryByText("Historial de valoraciones"),
+    ).not.toBeInTheDocument();
 
     expect(
-      historyHeading.compareDocumentPosition(xrayHeading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      await screen.findByText("Fidelity MSCI World Index P-ACC-EUR"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("FIL Investment Management")).toBeInTheDocument();
     expect(
-      xrayHeading.compareDocumentPosition(valuationsHeading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
+      await screen.findByText("Composición del vehículo (X-Ray)"),
+    ).toBeInTheDocument();
     expect(screen.getByText("ASML Holding N.V.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Editar composición/i }));
+
+    await user.click(
+      screen.getByRole("button", { name: "Actualizar desde Yahoo Finance" }),
+    );
+    await waitFor(() => {
+      expect(syncRequests).toHaveLength(1);
+      expect(JSON.parse(syncRequests[0]!)).toEqual({
+        yahooTicker: "0P000185P2.F",
+        forceRefresh: true,
+      });
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: /Editar composición/i }),
+    );
     expect(
       await screen.findByRole("heading", { name: "Editar composición (X-Ray)" }),
     ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await user.click(positionTab);
+    expect(await screen.findByText("Noviembre 2026")).toBeInTheDocument();
+  });
+
+  it("muestra estado sin ticker en «Ficha del fondo» con acceso directo a VehicleDrawer y dispara sync en segundo plano al añadir ticker", async () => {
+    const user = userEvent.setup();
+    let currentVehicle: VehicleDto = { ...SAMPLE_VEHICLE, yahooTicker: null };
+    const syncBodies: Array<Record<string, unknown>> = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (url.includes("/api/instruments/xray-known-holdings")) {
+          return createJsonResponse({ items: [] });
+        }
+        if (url.includes("/xray")) {
+          return createJsonResponse({
+            ...buildEmptyXRayResponse(),
+            yahooTicker: currentVehicle.yahooTicker,
+          });
+        }
+        if (url.includes("/api/settings/catalog-options")) {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
+        if (init?.method === "PATCH" && url.includes(`/api/vehicles/${VEHICLE_ID}`)) {
+          const parsed = JSON.parse(String(init.body ?? "{}")) as {
+            name?: string;
+            yahooTicker?: string | null;
+          };
+          currentVehicle = {
+            ...currentVehicle,
+            name: parsed.name ?? currentVehicle.name,
+            yahooTicker: parsed.yahooTicker ?? null,
+          };
+          return createJsonResponse(currentVehicle);
+        }
+        if (
+          init?.method === "POST" &&
+          url.includes("/api/market-data/yahoo/fund-sheet/sync")
+        ) {
+          const body = JSON.parse(String(init.body ?? "{}")) as Record<
+            string,
+            unknown
+          >;
+          syncBodies.push(body);
+          return createJsonResponse(
+            buildSampleSyncMarketFundSheetResponse(String(body.yahooTicker)),
+          );
+        }
+        if (url.includes("/api/market-data/fund-sheet/")) {
+          return createJsonResponse(
+            buildSampleMarketFundSheetResponse(currentVehicle.yahooTicker!),
+          );
+        }
+        return createJsonResponse(
+          buildDetail({
+            position: { ...buildDetail().position, vehicle: currentVehicle },
+          }),
+        );
+      }),
+    );
+
+    renderVehicleDetailPage();
+
+    const fundSheetTab = await screen.findByRole("tab", {
+      name: "Ficha del fondo",
+    });
+    await user.click(fundSheetTab);
+
+    expect(
+      await screen.findByText("Sin ticker de Yahoo Finance vinculado"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Composición del vehículo (X-Ray)"),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Añadir ticker Yahoo" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Editar vehículo" }),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText("Ticker Yahoo Finance (opcional)"),
+      "VWCE.DE",
+    );
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Editar vehículo" }),
+      ).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(syncBodies).toEqual([
+        { yahooTicker: "VWCE.DE", forceRefresh: false },
+      ]);
+    });
+
+    // Editar de nuevo sin cambiar yahooTicker no dispara otro sync
+    await user.click(screen.getByRole("button", { name: /Editar vehículo/i }));
+    const nameInput = await screen.findByLabelText("Nombre del vehículo");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Vanguard FTSE All-World");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Editar vehículo" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(syncBodies).toHaveLength(1);
   });
 });

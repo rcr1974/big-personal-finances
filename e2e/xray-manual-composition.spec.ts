@@ -122,6 +122,7 @@ async function createHybridVehicleViaUi(page: Page): Promise<string> {
 }
 
 async function editMergeAndRestoreOnVehicleDetail(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Ficha del fondo" }).click();
   const xrayCard = page
     .getByRole("heading", { name: "Composición del vehículo (X-Ray)" })
     .locator("xpath=ancestor::section[1]");
@@ -188,6 +189,7 @@ async function configureUcitsAndDirectStockViaUi(
 ): Promise<void> {
   // 1. Fondo UCITS sin ticker -> Pegado rápido + reparto de activos
   await page.goto(`/portfolio/${ucitsVehicleId}`);
+  await page.getByRole("tab", { name: "Ficha del fondo" }).click();
   await page.getByRole("button", { name: "Añadir composición manual" }).click();
   const ucitsDrawer = page.getByRole("dialog");
   await expect(ucitsDrawer).toBeVisible();
@@ -230,6 +232,7 @@ async function configureUcitsAndDirectStockViaUi(
 
   // 2. Acción directa -> atajo 100% este valor
   await page.goto(`/portfolio/${stockVehicleId}`);
+  await page.getByRole("tab", { name: "Ficha del fondo" }).click();
   await page.getByRole("button", { name: "Añadir composición manual" }).click();
   const stockDrawer = page.getByRole("dialog");
   await expect(stockDrawer).toBeVisible();
@@ -365,6 +368,7 @@ async function verifyBackupV10RoundTrip(
 
   // Verificar recuperación intacta en /portfolio/:id y Solapamiento
   await page.goto(`/portfolio/${ucitsVehicleId}`);
+  await page.getByRole("tab", { name: "Ficha del fondo" }).click();
   const restoredTable = page
     .getByRole("heading", { name: "Composición del vehículo (X-Ray)" })
     .locator("xpath=ancestor::section[1]")

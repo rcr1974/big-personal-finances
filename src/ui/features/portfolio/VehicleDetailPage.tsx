@@ -1,94 +1,19 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { ChartRange } from "@/shared/contracts/monthly-flows.contract";
-import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract";
-import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
-import { formatYearMonthLong } from "@/shared/formatters";
 import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { ApiClientError } from "@/ui/api/http-client";
 import { useVehicleDetail } from "@/ui/api/portfolio.api";
-import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { useVehicleDetailActions } from "@/ui/features/portfolio/useVehicleDetailActions";
 import { getPortfolioErrorMessage } from "@/ui/features/portfolio/utils";
-import { ValuationDrawer } from "@/ui/features/portfolio/ValuationDrawer";
+import { VehicleDetailDialogsHost } from "@/ui/features/portfolio/VehicleDetailDialogsHost";
 import {
   VehicleDetailHeader,
   VehicleDetailNotFound,
 } from "@/ui/features/portfolio/VehicleDetailHeader";
-import { VehicleDrawer } from "@/ui/features/portfolio/VehicleDrawer";
-import { VehicleHistoryChart } from "@/ui/features/portfolio/VehicleHistoryChart";
-import { VehicleLinkedTransactionsTable } from "@/ui/features/portfolio/VehicleLinkedTransactionsTable";
-import { VehicleValuationsTable } from "@/ui/features/portfolio/VehicleValuationsTable";
-import { VehicleXRayCompositionCard } from "@/ui/features/portfolio/xray/VehicleXRayCompositionCard";
-
-interface VehicleDetailDialogsHostProps {
-  vehicle: VehicleDto | null;
-  position: PortfolioPositionDto | undefined;
-  asOfMonth: string | undefined;
-  catalogOptions: ListCatalogOptionsResponseDto | undefined;
-  actions: ReturnType<typeof useVehicleDetailActions>;
-}
-
-function VehicleDetailDialogsHost({
-  vehicle,
-  position,
-  asOfMonth,
-  catalogOptions,
-  actions,
-}: VehicleDetailDialogsHostProps) {
-  return (
-    <>
-      <ValuationDrawer
-        open={actions.valuationDrawerOpen}
-        onOpenChange={actions.handleValuationDrawerOpenChange}
-        vehicle={vehicle}
-        initialValuation={actions.editingValuation}
-        {...(position !== undefined
-          ? {
-              netContributedCents: position.netContributedCents,
-              currentValueCents: position.currentValueCents,
-            }
-          : {})}
-        {...(asOfMonth !== undefined ? { defaultYearMonth: asOfMonth } : {})}
-        onSubmit={actions.handleValuationSubmit}
-        isSubmitting={actions.isSavingValuation}
-        submitError={actions.valuationError}
-      />
-
-      <VehicleDrawer
-        open={actions.vehicleDrawerOpen}
-        onOpenChange={actions.handleVehicleDrawerOpenChange}
-        vehicle={vehicle}
-        catalogOptions={catalogOptions}
-        onSubmit={actions.handleVehicleSubmit}
-        isSubmitting={actions.isUpdatingVehicle}
-        submitError={actions.vehicleDrawerError}
-      />
-
-      <ConfirmDialog
-        open={actions.deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            actions.setDeleteTarget(null);
-          }
-        }}
-        title={
-          actions.deleteTarget !== null
-            ? `¿Eliminar valoración de ${formatYearMonthLong(actions.deleteTarget.yearMonth)}?`
-            : "Eliminar valoración"
-        }
-        description="El mes pasará a calcularse automáticamente por arrastre desde la valoración anterior (o el valor inicial del vehículo)."
-        confirmLabel="Eliminar valoración"
-        variant="destructive"
-        isLoading={actions.isDeletingValuation}
-        onConfirm={actions.handleConfirmDeleteValuation}
-      />
-    </>
-  );
-}
+import { VehicleDetailTabsShell } from "@/ui/features/portfolio/VehicleDetailTabsShell";
 
 export function VehicleDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -155,42 +80,21 @@ export function VehicleDetailPage() {
             onCreateValuation={actions.handleOpenCreateValuation}
           />
 
-          <VehicleHistoryChart
-            points={detail?.vehicleHistory ?? []}
+          <VehicleDetailTabsShell
+            vehicle={vehicle}
+            detail={detail}
             range={range}
             onRangeChange={setRange}
-            isLoading={detailQuery.isLoading}
-          />
-
-          <VehicleXRayCompositionCard
-            vehicle={vehicle}
-            isVehicleLoading={detailQuery.isLoading}
-            isArchived={isArchived}
-          />
-
-          {actions.actionError !== null && (
-            <InlineBanner
-              variant="error"
-              title="No se pudo completar la acción"
-              message={actions.actionError}
-            />
-          )}
-
-          <VehicleValuationsTable
-            valuations={detail?.valuations ?? []}
             isArchived={isArchived}
             isLoading={detailQuery.isLoading}
+            actionError={actions.actionError}
+            onEditVehicle={actions.handleOpenEditVehicle}
             onCreateValuation={actions.handleOpenCreateValuation}
             onEditValuation={actions.handleOpenEditValuation}
             onRequestDeleteValuation={(valuation) => {
               actions.setActionError(null);
               actions.setDeleteTarget(valuation);
             }}
-          />
-
-          <VehicleLinkedTransactionsTable
-            transactions={detail?.transactions ?? []}
-            isLoading={detailQuery.isLoading}
           />
         </>
       )}

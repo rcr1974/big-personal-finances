@@ -6,6 +6,7 @@ import type {
   VehicleDto,
 } from "@/shared/contracts/vehicles.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useDeleteValuation,
   useUpsertValuation,
@@ -118,6 +119,7 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
   );
 
   const updateVehicleMutation = useUpdateVehicle();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
   const valuationActions = useVehicleValuationActions(vehicle, setActionError);
 
   function handleOpenEditVehicle() {
@@ -138,13 +140,20 @@ export function useVehicleDetailActions(vehicle: VehicleDto | null) {
     }
 
     setVehicleDrawerError(null);
+    const previousYahooTicker = vehicle.yahooTicker;
+
     try {
-      await updateVehicleMutation.mutateAsync({
+      const updatedVehicle = await updateVehicleMutation.mutateAsync({
         id: vehicle.id,
         input: values,
       });
       toast.success(`Vehículo «${values.name}» actualizado correctamente.`);
       setVehicleDrawerOpen(false);
+
+      void triggerBackgroundSync({
+        yahooTicker: updatedVehicle.yahooTicker,
+        previousYahooTicker,
+      });
     } catch (err) {
       const message = getPortfolioErrorMessage(
         err,

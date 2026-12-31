@@ -4,191 +4,33 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
-  GetPortfolioOverviewResponseDto,
   PortfolioPositionDto,
   ValuationDto,
 } from "@/shared/contracts/portfolio.contract";
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
+import { resetMarketFundSheetSyncStateForTests } from "@/ui/api/market-fund-sheet.api";
 import { Toaster } from "@/ui/components/ui/sonner";
+import { buildSampleSyncMarketFundSheetResponse } from "@/ui/features/portfolio/__tests__/fixtures/portfolio-market-sheet.fixtures";
+import {
+  ARCHIVED_POSITION,
+  ARCHIVED_VEHICLE,
+  buildPortfolioOverview as buildOverview,
+  createJsonResponse,
+  ETF_POSITION,
+  ETF_VEHICLE,
+  FUND_POSITION,
+  FUND_VEHICLE,
+  ZERO_POSITION,
+  ZERO_VALUE_VEHICLE,
+} from "@/ui/features/portfolio/__tests__/fixtures/portfolio-page.fixtures";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 
 afterEach(() => {
   cleanup();
+  resetMarketFundSheetSyncStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const FUND_VEHICLE: VehicleDto = {
-  id: "11111111-1111-4111-8111-111111111111",
-  name: "Fidelity MSCI World Index Fund",
-  isinOrTicker: "IE00BYX5NX33",
-  yahooTicker: null,
-  type: "fund",
-  institution: "MyInvestor",
-  initialValueCents: 3850000,
-  currentValueCents: 4622000,
-  startMonth: "2025-01",
-  infoUnits: null,
-  infoUnitPriceCents: null,
-  infoUpdatedAt: null,
-  bucketKey: null,
-  kidRiskLevel: null,
-  hasHistory: true,
-  archivedAt: null,
-  createdAt: "2025-01-01T10:00:00.000Z",
-  updatedAt: "2026-11-01T10:00:00.000Z",
-};
-
-const ETF_VEHICLE: VehicleDto = {
-  id: "22222222-2222-4222-8222-222222222222",
-  name: "Vanguard S&P 500 UCITS ETF",
-  isinOrTicker: "IE00B3XXRP09",
-  yahooTicker: null,
-  type: "etf",
-  institution: "Interactive Brokers",
-  initialValueCents: 2640000,
-  currentValueCents: 3210000,
-  startMonth: "2025-06",
-  infoUnits: "312.5",
-  infoUnitPriceCents: 10272,
-  infoUpdatedAt: "2026-11-01T10:00:00.000Z",
-  bucketKey: null,
-  kidRiskLevel: null,
-  hasHistory: false,
-  archivedAt: null,
-  createdAt: "2025-06-01T10:00:00.000Z",
-  updatedAt: "2026-11-01T10:00:00.000Z",
-};
-
-const ZERO_VALUE_VEHICLE: VehicleDto = {
-  id: "33333333-3333-4333-8333-333333333333",
-  name: "Plan Pensiones Liquidado",
-  isinOrTicker: "DGSFP N5138",
-  yahooTicker: null,
-  type: "pension_plan",
-  institution: "Indexa Capital",
-  initialValueCents: 0,
-  currentValueCents: 0,
-  startMonth: "2024-01",
-  infoUnits: null,
-  infoUnitPriceCents: null,
-  infoUpdatedAt: null,
-  bucketKey: null,
-  kidRiskLevel: null,
-  hasHistory: false,
-  archivedAt: null,
-  createdAt: "2024-01-01T10:00:00.000Z",
-  updatedAt: "2026-01-01T10:00:00.000Z",
-};
-
-const ARCHIVED_VEHICLE: VehicleDto = {
-  id: "44444444-4444-4444-8444-444444444444",
-  name: "Acción Histórica",
-  isinOrTicker: "NL0010273215",
-  yahooTicker: null,
-  type: "stock",
-  institution: "Interactive Brokers",
-  initialValueCents: 0,
-  currentValueCents: 0,
-  startMonth: "2024-03",
-  infoUnits: null,
-  infoUnitPriceCents: null,
-  infoUpdatedAt: null,
-  bucketKey: null,
-  kidRiskLevel: null,
-  hasHistory: true,
-  archivedAt: "2026-02-15T12:00:00.000Z",
-  createdAt: "2024-03-01T10:00:00.000Z",
-  updatedAt: "2026-02-15T12:00:00.000Z",
-};
-
-const FUND_POSITION: PortfolioPositionDto = {
-  vehicle: FUND_VEHICLE,
-  currentValueCents: 4622000,
-  netContributedCents: 3850000,
-  gainLossCents: 772000,
-  gainLossRatio: 0.200519,
-  weightRatio: 0.590143,
-  isEstimated: false,
-  lastValuationMonth: "2026-11",
-};
-
-const ETF_POSITION: PortfolioPositionDto = {
-  vehicle: ETF_VEHICLE,
-  currentValueCents: 3210000,
-  netContributedCents: 2640000,
-  gainLossCents: 570000,
-  gainLossRatio: 0.215909,
-  weightRatio: 0.409857,
-  isEstimated: true,
-  lastValuationMonth: "2026-10",
-};
-
-const ZERO_POSITION: PortfolioPositionDto = {
-  vehicle: ZERO_VALUE_VEHICLE,
-  currentValueCents: 0,
-  netContributedCents: 0,
-  gainLossCents: 0,
-  gainLossRatio: null,
-  weightRatio: 0,
-  isEstimated: false,
-  lastValuationMonth: "2026-11",
-};
-
-const ARCHIVED_POSITION: PortfolioPositionDto = {
-  vehicle: ARCHIVED_VEHICLE,
-  currentValueCents: 0,
-  netContributedCents: 0,
-  gainLossCents: 0,
-  gainLossRatio: null,
-  weightRatio: 0,
-  isEstimated: false,
-  lastValuationMonth: "2026-02",
-};
-
-function buildOverview(
-  positions: PortfolioPositionDto[],
-  overrides?: Partial<GetPortfolioOverviewResponseDto>,
-): GetPortfolioOverviewResponseDto {
-  return {
-    asOfMonth: "2026-11",
-    range: "1y",
-    kpis: {
-      totalValueCents: 7832000,
-      netContributedCents: 6490000,
-      gainLossCents: 1342000,
-      gainLossRatio: 0.20678,
-      hasEstimatedPositions: positions.some((p) => p.isEstimated),
-    },
-    positions,
-    portfolioHistory: [
-      {
-        yearMonth: "2026-10",
-        totalValueCents: 7400000,
-        netContributedCents: 6490000,
-        gainLossCents: 910000,
-        gainLossRatio: 0.140216,
-        isEstimated: false,
-      },
-      {
-        yearMonth: "2026-11",
-        totalValueCents: 7832000,
-        netContributedCents: 6490000,
-        gainLossCents: 1342000,
-        gainLossRatio: 0.20678,
-        isEstimated: true,
-      },
-    ],
-    ...overrides,
-  };
-}
-
-function createJsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 function renderPortfolioPage() {
   const queryClient = new QueryClient({
@@ -563,5 +405,142 @@ describe("PortfolioPage", () => {
     await waitFor(() => {
       expect(screen.queryByText("Archivado")).not.toBeInTheDocument();
     });
+  });
+
+  it("cierra el drawer al instante y dispara sync en segundo plano al crear o editar un vehículo con yahooTicker", async () => {
+    const user = userEvent.setup();
+    const syncBodies: Array<Record<string, unknown>> = [];
+    const deferredSync: { resolve: ((res: Response) => void) | null } = {
+      resolve: null,
+    };
+    const createdId = "55555555-5555-4555-8555-555555555555";
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (url.includes("/api/settings/catalog-options")) {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
+        if (url.includes("/api/instruments/xray-known-holdings")) {
+          return createJsonResponse({ items: [] });
+        }
+        if (init?.method === "POST" && url.endsWith("/api/vehicles")) {
+          const body = JSON.parse(String(init.body ?? "{}")) as {
+            name: string;
+            institution: string;
+            yahooTicker?: string | null;
+          };
+          return createJsonResponse(
+            {
+              ...ETF_VEHICLE,
+              id: createdId,
+              name: body.name,
+              institution: body.institution,
+              yahooTicker: body.yahooTicker ?? null,
+            } satisfies VehicleDto,
+            201,
+          );
+        }
+        if (init?.method === "PATCH" && url.includes(`/api/vehicles/${FUND_VEHICLE.id}`)) {
+          const body = JSON.parse(String(init.body ?? "{}")) as {
+            yahooTicker?: string | null;
+          };
+          return createJsonResponse({
+            ...FUND_VEHICLE,
+            yahooTicker: body.yahooTicker ?? null,
+          } satisfies VehicleDto);
+        }
+        if (
+          init?.method === "POST" &&
+          url.includes("/api/market-data/yahoo/fund-sheet/sync")
+        ) {
+          const body = JSON.parse(String(init.body ?? "{}")) as Record<
+            string,
+            unknown
+          >;
+          syncBodies.push(body);
+          if (syncBodies.length === 1) {
+            return new Promise<Response>((resolve) => {
+              deferredSync.resolve = resolve;
+            });
+          }
+          return createJsonResponse(
+            buildSampleSyncMarketFundSheetResponse(String(body.yahooTicker)),
+          );
+        }
+        return createJsonResponse(buildOverview([FUND_POSITION]));
+      }),
+    );
+
+    renderPortfolioPage();
+    expect(
+      await screen.findByText("Fidelity MSCI World Index Fund"),
+    ).toBeInTheDocument();
+
+    // 1. Alta con yahooTicker: drawer se cierra antes de resolver sync
+    await user.click(screen.getByRole("button", { name: /Nuevo vehículo/i }));
+    await user.type(
+      await screen.findByLabelText("Nombre del vehículo"),
+      "Vanguard FTSE All-World",
+    );
+    await user.type(screen.getByLabelText("Entidad"), "Interactive Brokers");
+    await user.type(
+      screen.getByLabelText("Ticker Yahoo Finance (opcional)"),
+      "VWCE.DE",
+    );
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Nuevo vehículo" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(syncBodies).toEqual([
+      { yahooTicker: "VWCE.DE", forceRefresh: false },
+    ]);
+
+    deferredSync.resolve?.(
+      createJsonResponse(buildSampleSyncMarketFundSheetResponse("VWCE.DE")),
+    );
+    expect(
+      await screen.findByText(/Ficha de VWCE\.DE sincronizada/i),
+    ).toBeInTheDocument();
+
+    // 2. Edición añadiendo yahooTicker dispara sync en segundo plano
+    await user.click(
+      screen.getByRole("button", {
+        name: "Acciones de Fidelity MSCI World Index Fund",
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+    await user.type(
+      await screen.findByLabelText("Ticker Yahoo Finance (opcional)"),
+      "IWDA.AS",
+    );
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => {
+      expect(syncBodies).toEqual([
+        { yahooTicker: "VWCE.DE", forceRefresh: false },
+        { yahooTicker: "IWDA.AS", forceRefresh: false },
+      ]);
+    });
+
+    // 3. Alta sin yahooTicker NO dispara sync en segundo plano
+    await user.click(screen.getByRole("button", { name: /Nuevo vehículo/i }));
+    await user.type(
+      await screen.findByLabelText("Nombre del vehículo"),
+      "Plan Pensiones Local",
+    );
+    await user.type(screen.getByLabelText("Entidad"), "Indexa Capital");
+    await user.click(screen.getByRole("button", { name: "Crear vehículo" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Nuevo vehículo" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(syncBodies).toHaveLength(2);
   });
 });
