@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { InstrumentXRaySnapshotRepository } from "@/domain/ports/repositories";
 import { XRayHoldingMatcher } from "@/domain/services/enrichment/XRayHoldingMatcher";
 import {
@@ -63,6 +64,6 @@ export class ListKnownXRayHoldingsUseCase {
           a.name.localeCompare(b.name, "es-ES"),
       );
 
-    return ListKnownXRayHoldingsResponseSchema.parse({ items });
+    return parseOutputDto(ListKnownXRayHoldingsResponseSchema, { items });
   }
 }

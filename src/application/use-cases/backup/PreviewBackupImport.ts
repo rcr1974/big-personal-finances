@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { validateBackupPayload } from "@/application/use-cases/backup/backup-validation";
 import type {
   AccountRepository,
@@ -181,7 +182,7 @@ export class PreviewBackupImportUseCase {
     const validation = validateBackupPayload(rawPayload);
 
     if (!validation.ok) {
-      return PreviewBackupImportResponseSchema.parse({
+      return parseOutputDto(PreviewBackupImportResponseSchema, {
         isValid: false,
         schemaVersion: validation.schemaVersion,
         exportedAt: validation.exportedAt,
@@ -191,7 +192,7 @@ export class PreviewBackupImportUseCase {
       });
     }
 
-    return PreviewBackupImportResponseSchema.parse({
+    return parseOutputDto(PreviewBackupImportResponseSchema, {
       isValid: true,
       schemaVersion: validation.backup.schemaVersion,
       exportedAt: validation.backup.exportedAt,

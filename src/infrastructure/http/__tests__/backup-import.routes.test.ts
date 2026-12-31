@@ -7,7 +7,8 @@ import {
 } from "@/infrastructure/di/container";
 import {
   TEST_SESSION_TOKEN,
-  authHeaders,
+  authHeadersWithToken,
+  extractSessionToken,
 } from "@/infrastructure/http/__tests__/test-auth";
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
@@ -55,33 +56,37 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
   });
 
   it("POST /api/backup/import ejecuta round-trip HTTP v4, soporta v1/v2/v3 retrocompatibles y rechaza FK rota con 400 sin alterar datos existentes", async () => {
+    let activeToken = TEST_SESSION_TOKEN;
+    const headers = (extra?: Record<string, string>) =>
+      authHeadersWithToken(activeToken, extra);
+
     // 1. Cargar demo, capturar Dashboard, Cubos, Análisis y Watchlist, exportar v4
     await app.request("/api/settings/demo-data", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify({ confirmOverwrite: true }),
     });
     const dashboardBefore = GetDashboardSnapshotResponseSchema.parse(
       await (
-        await app.request("/api/dashboard?range=6m", { headers: authHeaders() })
+        await app.request("/api/dashboard?range=6m", { headers: headers() })
       ).json(),
     );
     const bucketsBefore = BucketsOverviewResponseSchema.parse(
       await (
-        await app.request("/api/buckets", { headers: authHeaders() })
+        await app.request("/api/buckets", { headers: headers() })
       ).json(),
     );
     const comparisonBefore = InstrumentComparisonResponseSchema.parse(
       await (
         await app.request("/api/instruments/comparison", {
-          headers: authHeaders(),
+          headers: headers(),
         })
       ).json(),
     );
     const wlComparisonBefore = WatchlistComparisonResponseSchema.parse(
       await (
         await app.request("/api/watchlist/comparison", {
-          headers: authHeaders(),
+          headers: headers(),
         })
       ).json(),
     );
@@ -89,7 +94,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       await (
         await app.request("/api/stress-test/evaluate", {
           method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
+          headers: headers({ "Content-Type": "application/json" }),
           body: JSON.stringify({}),
         })
       ).json(),
@@ -97,7 +102,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
 
     const exportedV9 = BackupFileV11Schema.parse(
       await (
-        await app.request("/api/backup/export", { headers: authHeaders() })
+        await app.request("/api/backup/export", { headers: headers() })
       ).json(),
     );
     const {
@@ -136,24 +141,29 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       },
     };
 
-    // 2. Resetear BD -> Dashboard vacío y solo MSCI World en Análisis y Watchlist
-    await app.request("/api/settings/reset", {
+    // 2. Resetear BD -> rota cookie de sesión, Dashboard vacío y solo MSCI World en Análisis y Watchlist
+    const resetRes = await app.request("/api/settings/reset", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify({ confirmation: "BORRAR" }),
     });
+    expect(resetRes.status).toBe(200);
+    const tokenAfterReset = extractSessionToken(resetRes);
+    expect(tokenAfterReset).toBeDefined();
+    expect(tokenAfterReset).not.toBe(activeToken);
+    activeToken = tokenAfterReset ?? activeToken;
     expect(
       GetDashboardSnapshotResponseSchema.parse(
         await (
           await app.request("/api/dashboard?range=6m", {
-            headers: authHeaders(),
+            headers: headers(),
           })
         ).json(),
       ).hasData,
     ).toBe(false);
     const instrumentsAfterReset = ListAnalysisInstrumentsResponseSchema.parse(
       await (
-        await app.request("/api/instruments", { headers: authHeaders() })
+        await app.request("/api/instruments", { headers: headers() })
       ).json(),
     );
     expect(instrumentsAfterReset.instruments).toHaveLength(1);
@@ -162,7 +172,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     );
     const wlAfterReset = ListWatchlistInstrumentsResponseSchema.parse(
       await (
-        await app.request("/api/watchlist", { headers: authHeaders() })
+        await app.request("/api/watchlist", { headers: headers() })
       ).json(),
     );
     expect(wlAfterReset.instruments).toHaveLength(1);
@@ -170,13 +180,26 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       MSCI_WORLD_BENCHMARK_KEY,
     );
 
-    // 3. Importar v9 -> 200 y restauración exacta de Dashboard + Cubos + Análisis + Watchlist + yahooTicker + Test de Estrés + Catálogos + Jubilación
+    // 3. Importar v9 -> 200, rota cookie y restauración exacta
+    const tokenBeforeImportV9 = activeToken;
     const importV9Res = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(exportedV9),
     });
     expect(importV9Res.status).toBe(200);
+    const tokenAfterImportV9 = extractSessionToken(importV9Res);
+    expect(tokenAfterImportV9).toBeDefined();
+    expect(tokenAfterImportV9).not.toBe(tokenBeforeImportV9);
+    // La cookie previa queda invalidada tras rotación (SEC-05)
+    expect(
+      (
+        await app.request("/api/dashboard?range=6m", {
+          headers: authHeadersWithToken(tokenBeforeImportV9),
+        })
+      ).status,
+    ).toBe(401);
+    activeToken = tokenAfterImportV9 ?? activeToken;
     expect(ImportBackupResponseSchema.parse(await importV9Res.json())).toEqual({
       imported: true,
       counts: {
@@ -210,7 +233,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       GetDashboardSnapshotResponseSchema.parse(
         await (
           await app.request("/api/dashboard?range=6m", {
-            headers: authHeaders(),
+            headers: headers(),
           })
         ).json(),
       ),
@@ -218,7 +241,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     expect(
       BucketsOverviewResponseSchema.parse(
         await (
-          await app.request("/api/buckets", { headers: authHeaders() })
+          await app.request("/api/buckets", { headers: headers() })
         ).json(),
       ),
     ).toEqual(bucketsBefore);
@@ -227,7 +250,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
         await (
           await app.request("/api/stress-test/evaluate", {
             method: "POST",
-            headers: authHeaders({ "Content-Type": "application/json" }),
+            headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify({}),
           })
         ).json(),
@@ -237,7 +260,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       InstrumentComparisonResponseSchema.parse(
         await (
           await app.request("/api/instruments/comparison", {
-            headers: authHeaders(),
+            headers: headers(),
           })
         ).json(),
       ),
@@ -246,20 +269,20 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       WatchlistComparisonResponseSchema.parse(
         await (
           await app.request("/api/watchlist/comparison", {
-            headers: authHeaders(),
+            headers: headers(),
           })
         ).json(),
       ),
     ).toEqual(wlComparisonBefore);
 
-    // 4. Intentar importar v4 con FK rota -> 400 VALIDATION_ERROR y datos intactos
+    // 4. Intentar importar v4 con FK rota -> 400 VALIDATION_ERROR sin rotar cookie y datos intactos
     const firstFlow = exportedV4.data.monthlyFlows[0];
     if (!firstFlow) {
       return;
     }
     const invalidImportRes = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         ...exportedV4,
         data: {
@@ -274,6 +297,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       }),
     });
     expect(invalidImportRes.status).toBe(400);
+    expect(extractSessionToken(invalidImportRes)).toBeUndefined();
     const rawError = await invalidImportRes.text();
     expect(rawError).not.toContain("stack");
     const parsedError = ApiErrorSchema.parse(JSON.parse(rawError));
@@ -284,7 +308,7 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
       GetDashboardSnapshotResponseSchema.parse(
         await (
           await app.request("/api/dashboard?range=6m", {
-            headers: authHeaders(),
+            headers: headers(),
           })
         ).json(),
       ),
@@ -293,13 +317,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     // 4b. Importar v4 retrocompatible -> 200 y yahooTicker hidratado a null
     const importV4Res = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(exportedV4),
     });
     expect(importV4Res.status).toBe(200);
+    activeToken = extractSessionToken(importV4Res) ?? activeToken;
     const exportedAfterV4 = BackupFileV11Schema.parse(
       await (
-        await app.request("/api/backup/export", { headers: authHeaders() })
+        await app.request("/api/backup/export", { headers: headers() })
       ).json(),
     );
     expect(
@@ -335,13 +360,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     };
     const importV3Res = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(backupV3),
     });
     expect(importV3Res.status).toBe(200);
+    activeToken = extractSessionToken(importV3Res) ?? activeToken;
     const bucketsAfterV3 = BucketsOverviewResponseSchema.parse(
       await (
-        await app.request("/api/buckets", { headers: authHeaders() })
+        await app.request("/api/buckets", { headers: headers() })
       ).json(),
     );
     expect(bucketsAfterV3.hasCustomTargets).toBe(false);
@@ -364,13 +390,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     };
     const importV2Res = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(backupV2),
     });
     expect(importV2Res.status).toBe(200);
+    activeToken = extractSessionToken(importV2Res) ?? activeToken;
     const wlAfterV2 = ListWatchlistInstrumentsResponseSchema.parse(
       await (
-        await app.request("/api/watchlist", { headers: authHeaders() })
+        await app.request("/api/watchlist", { headers: headers() })
       ).json(),
     );
     expect(wlAfterV2.instruments).toHaveLength(1);
@@ -394,13 +421,14 @@ describe("Rutas HTTP de Importación Backup v1–v5 y Round-Trip (S39)", () => {
     };
     const importV1Res = await app.request("/api/backup/import", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
+      headers: headers({ "Content-Type": "application/json" }),
       body: JSON.stringify(backupV1),
     });
     expect(importV1Res.status).toBe(200);
+    activeToken = extractSessionToken(importV1Res) ?? activeToken;
     const instrumentsAfterV1 = ListAnalysisInstrumentsResponseSchema.parse(
       await (
-        await app.request("/api/instruments", { headers: authHeaders() })
+        await app.request("/api/instruments", { headers: headers() })
       ).json(),
     );
     expect(instrumentsAfterV1.instruments).toHaveLength(1);

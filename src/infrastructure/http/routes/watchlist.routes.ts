@@ -8,6 +8,7 @@ import {
   parseQuantitativeAnalyticsQuery,
   parseWatchlistQuantitativeAnalyticsQuery,
 } from "@/infrastructure/http/helpers/parse-quantitative-query";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import { GetInstrumentDividendsResponseSchema } from "@/shared/contracts/dividends.contract";
@@ -63,14 +64,14 @@ function registerStaticWatchlistRoutes(
   router.get("/", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.list.execute(userId);
-    return c.json(ListWatchlistInstrumentsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, ListWatchlistInstrumentsResponseSchema, result);
   });
 
   router.post("/", async (c) => {
     const userId = c.get("userId");
     const input = await parseJsonBody(c, CreateWatchlistInstrumentInputSchema);
     const created = await useCases.create.execute(userId, input);
-    return c.json(WatchlistInstrumentDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, WatchlistInstrumentDtoSchema, created, 201);
   });
 
   router.get("/comparison", async (c) => {
@@ -91,7 +92,7 @@ function registerStaticWatchlistRoutes(
       tag: query.tag,
       portfolioFilter: query.portfolioFilter,
     });
-    return c.json(WatchlistComparisonResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, WatchlistComparisonResponseSchema, result);
   });
 
   router.get("/analytics", async (c) => {
@@ -101,9 +102,10 @@ function registerStaticWatchlistRoutes(
       userId,
       query,
     );
-    return c.json(
-      QuantitativeComparisonAnalyticsResponseSchema.parse(result),
-      200,
+    return sendValidatedJson(
+      c,
+      QuantitativeComparisonAnalyticsResponseSchema,
+      result,
     );
   });
 
@@ -115,7 +117,7 @@ function registerStaticWatchlistRoutes(
       "watchlist",
       query,
     );
-    return c.json(XRayOverlapResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, XRayOverlapResponseSchema, result);
   });
 
   router.put("/annual-returns/by-year", async (c) => {
@@ -125,7 +127,7 @@ function registerStaticWatchlistRoutes(
       userId,
       input,
     );
-    return c.json(UpsertAnnualReturnsByYearResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, UpsertAnnualReturnsByYearResponseSchema, result);
   });
 }
 
@@ -142,7 +144,7 @@ function registerWatchlistReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(UpsertAnnualReturnsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, UpsertAnnualReturnsResponseSchema, result);
   });
 
   router.delete("/:id/annual-returns/:year", async (c) => {
@@ -162,7 +164,7 @@ function registerWatchlistReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(UpsertMonthlyReturnsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, UpsertMonthlyReturnsResponseSchema, result);
   });
 
   router.delete("/:id/monthly-returns/:yearMonth", async (c) => {
@@ -182,7 +184,7 @@ function registerWatchlistReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(CsvImportPreviewResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, CsvImportPreviewResponseSchema, result);
   });
 
   router.post("/:id/import-csv/apply", async (c) => {
@@ -194,7 +196,7 @@ function registerWatchlistReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(CsvImportApplyResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, CsvImportApplyResponseSchema, result);
   });
 }
 
@@ -211,7 +213,7 @@ function registerWatchlistItemRoutes(
     const result = await useCases.getDetail.execute(userId, instrumentId, {
       year: query.year,
     });
-    return c.json(WatchlistDetailResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, WatchlistDetailResponseSchema, result);
   });
 
   router.get("/:id/analytics", async (c) => {
@@ -223,9 +225,10 @@ function registerWatchlistItemRoutes(
       instrumentId,
       query,
     );
-    return c.json(
-      QuantitativeDetailAnalyticsResponseSchema.parse(result),
-      200,
+    return sendValidatedJson(
+      c,
+      QuantitativeDetailAnalyticsResponseSchema,
+      result,
     );
   });
 
@@ -237,7 +240,7 @@ function registerWatchlistItemRoutes(
       "watchlist",
       instrumentId,
     );
-    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, result);
   });
 
   router.put("/:id/xray", async (c) => {
@@ -250,7 +253,7 @@ function registerWatchlistItemRoutes(
       instrumentId,
       input,
     );
-    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, result);
   });
 
   router.get("/:id/dividends", async (c) => {
@@ -261,7 +264,7 @@ function registerWatchlistItemRoutes(
       "watchlist",
       instrumentId,
     );
-    return c.json(GetInstrumentDividendsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentDividendsResponseSchema, result);
   });
 
   registerWatchlistReturnRoutes(router, useCases);
@@ -275,7 +278,7 @@ function registerWatchlistItemRoutes(
       instrumentId,
       input,
     );
-    return c.json(CopyWatchlistToAnalysisResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, CopyWatchlistToAnalysisResponseSchema, result);
   });
 
   router.patch("/:id", async (c) => {
@@ -283,7 +286,7 @@ function registerWatchlistItemRoutes(
     const instrumentId = WatchlistIdParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateWatchlistInstrumentInputSchema);
     const updated = await useCases.update.execute(userId, instrumentId, input);
-    return c.json(WatchlistInstrumentDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, WatchlistInstrumentDtoSchema, updated);
   });
 
   router.delete("/:id", async (c) => {

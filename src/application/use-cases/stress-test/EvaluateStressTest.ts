@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -99,6 +100,6 @@ export class EvaluateStressTestUseCase {
       customMonthlyExpenseCents: parsed.customMonthlyExpenseCents,
     });
 
-    return EvaluateStressTestResponseSchema.parse(result);
+    return parseOutputDto(EvaluateStressTestResponseSchema, result);
   }
 }

@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { BackupUseCases } from "@/infrastructure/di/container";
 import { parseRawJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import { createBackupBodyLimitMiddleware } from "@/infrastructure/http/middleware/security";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
@@ -9,28 +10,36 @@ import {
   PreviewBackupImportResponseSchema,
 } from "@/shared/contracts/backup.contract";
 
-export function createBackupRoutes(useCases: BackupUseCases): Hono<AppEnv> {
+export interface BackupRoutesOptions {
+  readonly onSessionRotate?: (c: Context<AppEnv>) => void;
+}
+
+export function createBackupRoutes(
+  useCases: BackupUseCases,
+  options?: BackupRoutesOptions,
+): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
   const backupBodyLimit = createBackupBodyLimitMiddleware();
 
   router.get("/export", async (c) => {
     const userId = c.get("userId");
     const backup = await useCases.exportJson.execute(userId);
-    return c.json(BackupFileV11Schema.parse(backup), 200);
+    return sendValidatedJson(c, BackupFileV11Schema, backup, 200);
   });
 
   router.post("/preview", backupBodyLimit, async (c) => {
     const userId = c.get("userId");
     const rawPayload = await parseRawJsonBody(c);
     const preview = await useCases.previewImport.execute(userId, rawPayload);
-    return c.json(PreviewBackupImportResponseSchema.parse(preview), 200);
+    return sendValidatedJson(c, PreviewBackupImportResponseSchema, preview, 200);
   });
 
   router.post("/import", backupBodyLimit, async (c) => {
     const userId = c.get("userId");
     const rawPayload = await parseRawJsonBody(c);
     const result = await useCases.importJson.execute(userId, rawPayload);
-    return c.json(ImportBackupResponseSchema.parse(result), 200);
+    options?.onSessionRotate?.(c);
+    return sendValidatedJson(c, ImportBackupResponseSchema, result, 200);
   });
 
   return router;

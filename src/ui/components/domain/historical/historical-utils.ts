@@ -11,7 +11,11 @@ import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
-import { getVehicleTypeShortLabel, MONTHS_SHORT } from "@/shared/formatters";
+import {
+  getVehicleTypeShortLabel,
+  groupDigitsWithDots,
+  MONTHS_SHORT,
+} from "@/shared/formatters";
 
 export type HistoricalRangePreset = "5y" | "10y" | "all" | "custom";
 export type AnalysisRangePreset = HistoricalRangePreset;
@@ -291,7 +295,7 @@ export function formatBase100Value(value: number | null): string {
   const [wholePart = "0", fracPart = "00"] = fixed.split(".");
   const isNegative = wholePart.startsWith("-");
   const unsignedWhole = isNegative ? wholePart.slice(1) : wholePart;
-  const groupedWhole = unsignedWhole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const groupedWhole = groupDigitsWithDots(unsignedWhole);
   return `${isNegative ? "-" : ""}${groupedWhole},${fracPart}`;
 }
 

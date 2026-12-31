@@ -148,14 +148,14 @@ function useBatchTickersDraft(
     }
     setBatchTickersByKey((prev) => {
       let changed = false;
-      const next: Record<string, string> = { ...prev };
+      const next = new Map<string, string>(Object.entries(prev));
       for (const entry of allCatalogEntries) {
-        if (next[entry.key] === undefined) {
-          next[entry.key] = entry.yahooTicker ?? "";
+        if (!next.has(entry.key)) {
+          next.set(entry.key, entry.yahooTicker ?? "");
           changed = true;
         }
       }
-      return changed ? next : prev;
+      return changed ? Object.fromEntries(next) : prev;
     });
   }, [open, allCatalogEntries]);
 

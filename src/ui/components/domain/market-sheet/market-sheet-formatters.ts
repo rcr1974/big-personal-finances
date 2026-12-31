@@ -1,12 +1,9 @@
 import {
   formatBpsToPercentagePoints,
   formatDecimalPrice,
+  formatIntegerWithDots,
 } from "@/shared/formatters";
 import { formatIsoDateShortEs } from "@/ui/components/domain/historical/historical-utils";
-
-function groupUnsignedInt(whole: number): string {
-  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
 
 export function formatSignedHundredths(
   hundredths: number | null,
@@ -21,14 +18,14 @@ export function formatSignedHundredths(
   const sign =
     hundredths < 0 ? "-" : hundredths > 0 && options?.showSign ? "+" : "";
   const suffix = options?.suffix ?? "";
-  return `${sign}${groupUnsignedInt(whole)},${frac}${suffix}`;
+  return `${sign}${formatIntegerWithDots(whole)},${frac}${suffix}`;
 }
 
 export function formatIntegerCountEs(value: number | null): string {
   if (value === null || !Number.isSafeInteger(value) || value < 0) {
     return "N/D";
   }
-  return groupUnsignedInt(value);
+  return formatIntegerWithDots(value);
 }
 
 export function formatPriceWithCurrency(

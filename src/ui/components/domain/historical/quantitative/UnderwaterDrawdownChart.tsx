@@ -93,12 +93,14 @@ export function UnderwaterDrawdownChart({
       );
     }
     return monthsTimeline.map((ym) => {
-      const datum: DrawdownDatum = { yearMonth: ym };
+      const entries = new Map<string, string | number | null>();
       for (const row of selectedRows) {
-        datum[row.instrument.id] =
-          seriesLookup.get(row.instrument.id)?.get(ym) ?? null;
+        entries.set(
+          row.instrument.id,
+          seriesLookup.get(row.instrument.id)?.get(ym) ?? null,
+        );
       }
-      return datum;
+      return { ...Object.fromEntries(entries), yearMonth: ym };
     });
   }, [monthsTimeline, selectedRows]);
 

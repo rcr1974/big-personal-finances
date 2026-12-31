@@ -74,6 +74,27 @@ describe("http-client — validación segura de respuestas y bootstrap con nonce
     expect(secondHeaders.get("X-Cierre-Bootstrap-Nonce")).toBeNull();
   });
 
+  it("bootstrapSession tolera #bootstrap= con percent-encoding malformado sin lanzar URIError y limpia igualmente el hash", async () => {
+    window.history.replaceState(null, "", "/dashboard?tab=2#bootstrap=%E0%A4%A");
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    globalThis.fetch = fetchMock;
+
+    await expect(bootstrapSession()).resolves.toBeUndefined();
+
+    expect(window.location.hash).toBe("");
+    expect(window.location.pathname).toBe("/dashboard");
+    expect(window.location.search).toBe("?tab=2");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    const headers = new Headers(init?.headers);
+    expect(headers.get("X-Cierre-Client")).toBe("web");
+    expect(headers.get("X-Cierre-Bootstrap-Nonce")).toBeNull();
+  });
+
   it("logoutSession invoca POST /api/auth/logout con cabecera X-Cierre-Client: web", async () => {
     const fetchMock = vi
       .fn()

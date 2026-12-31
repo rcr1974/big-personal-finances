@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { NotFoundError, ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
@@ -117,7 +118,7 @@ export class PreviewYahooHistoricalRangeUseCase {
       existingMonthlyByPeriod,
     });
 
-    return PreviewYahooRangeResponseSchema.parse({
+    return parseOutputDto(PreviewYahooRangeResponseSchema, {
       scope: parsed.scope,
       instrumentId: parsed.instrumentId,
       instrumentName,
@@ -169,7 +170,7 @@ export class PreviewYahooHistoricalRangeUseCase {
       existingAnnualByYear,
     });
 
-    return PreviewYahooRangeResponseSchema.parse({
+    return parseOutputDto(PreviewYahooRangeResponseSchema, {
       scope: parsed.scope,
       instrumentId: parsed.instrumentId,
       instrumentName,

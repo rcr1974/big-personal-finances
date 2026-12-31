@@ -28,9 +28,11 @@ export default defineConfig({
     reuseExistingServer: process.env.E2E_EXTERNAL_SERVER === "true",
     timeout: 30_000,
     env: {
+      NODE_ENV: "test",
       PORT: "3457",
       SERVE_STATIC: "true",
       DATABASE_URL: "file:data/e2e-test.db",
+      CIERRE_DISABLE_BOOTSTRAP_NONCE: "true",
     },
   },
 });

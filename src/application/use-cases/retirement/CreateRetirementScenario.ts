@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { createRetirementScenario } from "@/domain/entities/RetirementScenario";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -75,6 +76,9 @@ export class CreateRetirementScenarioUseCase {
       await repos.retirementScenarios.save(userId, scenario);
     });
 
-    return RetirementScenarioDtoSchema.parse(toRetirementScenarioDto(scenario));
+    return parseOutputDto(
+      RetirementScenarioDtoSchema,
+      toRetirementScenarioDto(scenario),
+    );
   }
 }

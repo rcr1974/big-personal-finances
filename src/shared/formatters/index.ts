@@ -37,7 +37,12 @@ export {
   formatCentsToEur,
   parseEurInputToCents,
 } from "./money";
-export { normalizeOptionalZero, normalizeZero } from "./number";
+export {
+  formatIntegerWithDots,
+  groupDigitsWithDots,
+  normalizeOptionalZero,
+  normalizeZero,
+} from "./number";
 export {
   trimCharFromEnds,
   trimTrailingChar,

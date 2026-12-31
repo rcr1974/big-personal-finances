@@ -8,6 +8,8 @@ import {
 import {
   TEST_SESSION_TOKEN,
   authHeaders,
+  authHeadersWithToken,
+  extractSessionToken,
 } from "@/infrastructure/http/__tests__/test-auth";
 import { createApp } from "@/infrastructure/http/server";
 import type { AppEnv } from "@/infrastructure/http/types";
@@ -241,7 +243,7 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     );
     expect(afterExportSettings.lastBackupAt).toBe("2026-11-18T14:20:00.000Z");
 
-    // 5. POST /api/settings/reset borra todo, restablece defaults y re-siembra MSCI World en Análisis y Watchlist
+    // 5. POST /api/settings/reset borra todo, rota cookie de sesión, restablece defaults y re-siembra MSCI World
     clock.setIso("2026-11-19T18:00:00.000Z");
     const resetRes = await app.request("/api/settings/reset", {
       method: "POST",
@@ -252,9 +254,16 @@ describe("Rutas HTTP de Ajustes y Exportación Backup S22", () => {
     expect(ResetAppDataResponseSchema.parse(await resetRes.json())).toEqual({
       reset: true,
     });
+    const rotatedToken = extractSessionToken(resetRes);
+    expect(rotatedToken).toBeDefined();
+    expect(rotatedToken).not.toBe(TEST_SESSION_TOKEN);
+    const staleCookieRes = await app.request("/api/backup/export", {
+      headers: authHeaders(),
+    });
+    expect(staleCookieRes.status).toBe(401);
 
     const afterResetExportRes = await app.request("/api/backup/export", {
-      headers: authHeaders(),
+      headers: authHeadersWithToken(rotatedToken ?? TEST_SESSION_TOKEN),
     });
     expect(afterResetExportRes.status).toBe(200);
     const afterResetBackup = BackupFileV11Schema.parse(

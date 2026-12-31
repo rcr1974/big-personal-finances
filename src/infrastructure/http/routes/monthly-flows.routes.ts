@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { MonthlyFlowsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import {
@@ -36,7 +37,7 @@ export function createMonthlyFlowsRoutes(
 
     const result = await useCases.getByMonth.execute(userId, query.yearMonth);
 
-    return c.json(GetMonthlyFlowsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetMonthlyFlowsResponseSchema, result, 200);
   });
 
   router.get("/history", async (c) => {
@@ -47,7 +48,12 @@ export function createMonthlyFlowsRoutes(
 
     const result = await useCases.getHistory.execute(userId, query.range);
 
-    return c.json(GetMonthlyFlowsHistoryResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      GetMonthlyFlowsHistoryResponseSchema,
+      result,
+      200,
+    );
   });
 
   router.put("/:accountId/:yearMonth", async (c) => {
@@ -63,7 +69,7 @@ export function createMonthlyFlowsRoutes(
       input,
     );
 
-    return c.json(UpsertMonthlyFlowResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, UpsertMonthlyFlowResponseSchema, result, 200);
   });
 
   return router;

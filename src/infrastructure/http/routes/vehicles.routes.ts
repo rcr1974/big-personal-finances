@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { VehiclesUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { UuidParamSchema } from "@/shared/contracts/common.contract";
 import {
@@ -44,7 +45,7 @@ export function createVehiclesRoutes(
       includeArchived: query.includeArchived,
     });
 
-    return c.json(ListVehiclesResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, ListVehiclesResponseSchema, result, 200);
   });
 
   router.post("/", async (c) => {
@@ -53,7 +54,7 @@ export function createVehiclesRoutes(
 
     const created = await useCases.create.execute(userId, input);
 
-    return c.json(VehicleDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, VehicleDtoSchema, created, 201);
   });
 
   router.get("/:id/xray", async (c) => {
@@ -62,7 +63,7 @@ export function createVehiclesRoutes(
 
     const result = await useCases.getXRay.execute(userId, "vehicle", vehicleId);
 
-    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, result, 200);
   });
 
   router.put("/:id/xray", async (c) => {
@@ -77,7 +78,7 @@ export function createVehiclesRoutes(
       input,
     );
 
-    return c.json(GetInstrumentXRayResponseSchema.parse(saved), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, saved, 200);
   });
 
   router.patch("/:id", async (c) => {
@@ -87,7 +88,7 @@ export function createVehiclesRoutes(
 
     const updated = await useCases.update.execute(userId, vehicleId, input);
 
-    return c.json(VehicleDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, VehicleDtoSchema, updated, 200);
   });
 
   router.post("/:id/archive", async (c) => {
@@ -96,7 +97,7 @@ export function createVehiclesRoutes(
 
     const archived = await useCases.archive.execute(userId, vehicleId);
 
-    return c.json(VehicleDtoSchema.parse(archived), 200);
+    return sendValidatedJson(c, VehicleDtoSchema, archived, 200);
   });
 
   router.post("/:id/unarchive", async (c) => {
@@ -105,7 +106,7 @@ export function createVehiclesRoutes(
 
     const unarchived = await useCases.unarchive.execute(userId, vehicleId);
 
-    return c.json(VehicleDtoSchema.parse(unarchived), 200);
+    return sendValidatedJson(c, VehicleDtoSchema, unarchived, 200);
   });
 
   router.delete("/:id", async (c) => {

@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { ValidationError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -155,6 +156,6 @@ export class GetXRayOverlapUseCase {
       selectedInstrumentIds: parsedQuery.instrumentIds,
     });
 
-    return XRayOverlapResponseSchema.parse(result);
+    return parseOutputDto(XRayOverlapResponseSchema, result);
   }
 }

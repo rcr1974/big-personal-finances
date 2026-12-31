@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
   AccountRepository,
@@ -57,6 +58,6 @@ export class GetBucketsOverviewUseCase {
       asOfMonth,
     });
 
-    return BucketsOverviewResponseSchema.parse(overview);
+    return parseOutputDto(BucketsOverviewResponseSchema, overview);
   }
 }

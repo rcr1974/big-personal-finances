@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type {
   AnalysisInstrumentRepository,
   MarketFundMonthlyQuoteRepository,
@@ -89,7 +90,7 @@ export class GetMarketFundSheetUseCase {
       yearRows,
     );
 
-    return GetMarketFundSheetResponseSchema.parse({
+    return parseOutputDto(GetMarketFundSheetResponseSchema, {
       exists: sheet !== null,
       yahooTicker,
       sheet: sheet !== null ? toMarketFundSheetDto(sheet) : null,

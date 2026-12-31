@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { createDefaultAppSettings } from "@/domain/entities/AppSettings";
 import type { Clock } from "@/domain/ports/Clock";
 import type {
@@ -172,6 +173,6 @@ export class ResetAppDataUseCase {
       );
     });
 
-    return ResetAppDataResponseSchema.parse({ reset: true });
+    return parseOutputDto(ResetAppDataResponseSchema, { reset: true });
   }
 }

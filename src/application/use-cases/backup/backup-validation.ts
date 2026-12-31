@@ -1,5 +1,9 @@
 import type { ZodIssue } from "zod";
-import { BackupIntegrityValidator } from "@/domain/services/BackupIntegrityValidator";
+import {
+  BackupIntegrityValidator,
+  MAX_BACKUP_VALIDATION_ERRORS,
+  capBackupValidationErrors,
+} from "@/domain/services/BackupIntegrityValidator";
 import {
   BackupFileSchema,
   type BackupFileDto,
@@ -176,21 +180,32 @@ export function validateBackupPayload(raw: unknown): BackupValidationResult {
       }
     }
 
-    const errors = parsed.error.issues.map(formatZodIssue);
+    const issues = parsed.error.issues;
+    const formattedErrors = issues
+      .slice(0, MAX_BACKUP_VALIDATION_ERRORS)
+      .map(formatZodIssue);
+    if (issues.length > MAX_BACKUP_VALIDATION_ERRORS) {
+      formattedErrors.push(
+        `Se omitieron ${issues.length - MAX_BACKUP_VALIDATION_ERRORS} errores adicionales (se muestran los primeros ${MAX_BACKUP_VALIDATION_ERRORS}).`,
+      );
+    }
+
     return {
       ok: false,
       schemaVersion,
       exportedAt,
       incomingCounts: null,
       errors:
-        errors.length > 0
-          ? errors
+        formattedErrors.length > 0
+          ? formattedErrors
           : ["El archivo no tiene una estructura de copia de seguridad válida."],
     };
   }
 
   const counts = extractDataCounts(parsed.data);
-  const integrityErrors = BackupIntegrityValidator.validate(parsed.data);
+  const integrityErrors = capBackupValidationErrors(
+    BackupIntegrityValidator.validate(parsed.data),
+  );
 
   if (integrityErrors.length > 0) {
     return {

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { ReportsUseCases } from "@/infrastructure/di/container";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { buildLedgerFilename } from "@/infrastructure/reports/spreadsheet-sanitizer";
 import {
@@ -15,7 +16,7 @@ export function createReportsRoutes(useCases: ReportsUseCases): Hono<AppEnv> {
   router.get("/metadata", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.getMetadata.execute(userId);
-    return c.json(ReportsMetadataResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, ReportsMetadataResponseSchema, result, 200);
   });
 
   router.get("/executive", async (c) => {
@@ -26,7 +27,7 @@ export function createReportsRoutes(useCases: ReportsUseCases): Hono<AppEnv> {
     });
 
     const result = await useCases.getExecutive.execute(userId, query);
-    return c.json(ExecutiveReportResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, ExecutiveReportResponseSchema, result, 200);
   });
 
   router.get("/ledger.xlsx", async (c) => {

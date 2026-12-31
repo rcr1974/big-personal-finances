@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { ValuationsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import {
@@ -29,7 +30,7 @@ export function createValuationsRoutes(
       input,
     );
 
-    return c.json(ValuationDtoSchema.parse(result), 200);
+    return sendValidatedJson(c, ValuationDtoSchema, result, 200);
   });
 
   router.delete("/:vehicleId/:yearMonth", async (c) => {

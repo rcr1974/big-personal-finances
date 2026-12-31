@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { TransactionsUseCases } from "@/infrastructure/di/container";
 import { parseJsonBody } from "@/infrastructure/http/helpers/parse-json";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { UuidParamSchema } from "@/shared/contracts/common.contract";
 import {
@@ -36,7 +37,7 @@ export function createTransactionsRoutes(
 
     const result = await useCases.list.execute(userId, query);
 
-    return c.json(ListTransactionsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, ListTransactionsResponseSchema, result, 200);
   });
 
   router.post("/", async (c) => {
@@ -45,7 +46,7 @@ export function createTransactionsRoutes(
 
     const created = await useCases.record.execute(userId, input);
 
-    return c.json(TransactionDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, TransactionDtoSchema, created, 201);
   });
 
   router.patch("/:id", async (c) => {
@@ -55,7 +56,7 @@ export function createTransactionsRoutes(
 
     const updated = await useCases.update.execute(userId, transactionId, input);
 
-    return c.json(TransactionDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, TransactionDtoSchema, updated, 200);
   });
 
   router.delete("/:id", async (c) => {

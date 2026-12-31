@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import {
   createBucketTarget,
   sortBucketTargetsCanonical,
@@ -55,7 +56,7 @@ export class UpdateBucketTargetsUseCase {
       await repos.bucketTargets.upsertMany(userId, orderedTargets);
     });
 
-    return UpdateBucketTargetsResponseSchema.parse({
+    return parseOutputDto(UpdateBucketTargetsResponseSchema, {
       targets: orderedTargets.map((item) => ({
         bucketKey: item.bucketKey,
         targetBps: item.targetBps,

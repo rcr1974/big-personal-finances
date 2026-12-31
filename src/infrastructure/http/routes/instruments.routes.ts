@@ -7,6 +7,7 @@ import {
   nonEmptyQueryParam,
   parseQuantitativeAnalyticsQuery,
 } from "@/infrastructure/http/helpers/parse-quantitative-query";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { YearMonthSchema } from "@/shared/contracts/common.contract";
 import { GetInstrumentDividendsResponseSchema } from "@/shared/contracts/dividends.contract";
@@ -59,14 +60,19 @@ function registerStaticInstrumentRoutes(
   router.get("/", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.list.execute(userId);
-    return c.json(ListAnalysisInstrumentsResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      ListAnalysisInstrumentsResponseSchema,
+      result,
+      200,
+    );
   });
 
   router.post("/", async (c) => {
     const userId = c.get("userId");
     const input = await parseJsonBody(c, CreateAnalysisInstrumentInputSchema);
     const created = await useCases.create.execute(userId, input);
-    return c.json(AnalysisInstrumentDtoSchema.parse(created), 201);
+    return sendValidatedJson(c, AnalysisInstrumentDtoSchema, created, 201);
   });
 
   router.get("/comparison", async (c) => {
@@ -81,7 +87,12 @@ function registerStaticInstrumentRoutes(
       toYear: query.toYear,
       onlyCommonYears: query.onlyCommonYears,
     });
-    return c.json(InstrumentComparisonResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      InstrumentComparisonResponseSchema,
+      result,
+      200,
+    );
   });
 
   router.get("/analytics", async (c) => {
@@ -91,8 +102,10 @@ function registerStaticInstrumentRoutes(
       userId,
       query,
     );
-    return c.json(
-      QuantitativeComparisonAnalyticsResponseSchema.parse(result),
+    return sendValidatedJson(
+      c,
+      QuantitativeComparisonAnalyticsResponseSchema,
+      result,
       200,
     );
   });
@@ -105,13 +118,18 @@ function registerStaticInstrumentRoutes(
       "analysis",
       query,
     );
-    return c.json(XRayOverlapResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, XRayOverlapResponseSchema, result, 200);
   });
 
   router.get("/xray-known-holdings", async (c) => {
     const userId = c.get("userId");
     const result = await useCases.listKnownXRayHoldings.execute(userId);
-    return c.json(ListKnownXRayHoldingsResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      ListKnownXRayHoldingsResponseSchema,
+      result,
+      200,
+    );
   });
 
   router.put("/annual-returns/by-year", async (c) => {
@@ -121,7 +139,12 @@ function registerStaticInstrumentRoutes(
       userId,
       input,
     );
-    return c.json(UpsertAnnualReturnsByYearResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      UpsertAnnualReturnsByYearResponseSchema,
+      result,
+      200,
+    );
   });
 }
 
@@ -138,7 +161,7 @@ function registerInstrumentReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(UpsertAnnualReturnsResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, UpsertAnnualReturnsResponseSchema, result, 200);
   });
 
   router.delete("/:id/annual-returns/:year", async (c) => {
@@ -158,7 +181,12 @@ function registerInstrumentReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(UpsertMonthlyReturnsResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      UpsertMonthlyReturnsResponseSchema,
+      result,
+      200,
+    );
   });
 
   router.delete("/:id/monthly-returns/:yearMonth", async (c) => {
@@ -178,7 +206,7 @@ function registerInstrumentReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(CsvImportPreviewResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, CsvImportPreviewResponseSchema, result, 200);
   });
 
   router.post("/:id/import-csv/apply", async (c) => {
@@ -190,7 +218,7 @@ function registerInstrumentReturnRoutes(
       instrumentId,
       input,
     );
-    return c.json(CsvImportApplyResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, CsvImportApplyResponseSchema, result, 200);
   });
 }
 
@@ -207,7 +235,7 @@ function registerInstrumentItemRoutes(
     const result = await useCases.getDetail.execute(userId, instrumentId, {
       year: query.year,
     });
-    return c.json(InstrumentDetailResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, InstrumentDetailResponseSchema, result, 200);
   });
 
   router.get("/:id/analytics", async (c) => {
@@ -219,8 +247,10 @@ function registerInstrumentItemRoutes(
       instrumentId,
       query,
     );
-    return c.json(
-      QuantitativeDetailAnalyticsResponseSchema.parse(result),
+    return sendValidatedJson(
+      c,
+      QuantitativeDetailAnalyticsResponseSchema,
+      result,
       200,
     );
   });
@@ -233,7 +263,7 @@ function registerInstrumentItemRoutes(
       "analysis",
       instrumentId,
     );
-    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, result, 200);
   });
 
   router.put("/:id/xray", async (c) => {
@@ -246,7 +276,7 @@ function registerInstrumentItemRoutes(
       instrumentId,
       input,
     );
-    return c.json(GetInstrumentXRayResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetInstrumentXRayResponseSchema, result, 200);
   });
 
   router.get("/:id/dividends", async (c) => {
@@ -257,7 +287,12 @@ function registerInstrumentItemRoutes(
       "analysis",
       instrumentId,
     );
-    return c.json(GetInstrumentDividendsResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      GetInstrumentDividendsResponseSchema,
+      result,
+      200,
+    );
   });
 
   registerInstrumentReturnRoutes(router, useCases);
@@ -267,7 +302,7 @@ function registerInstrumentItemRoutes(
     const instrumentId = InstrumentIdParamSchema.parse(c.req.param("id"));
     const input = await parseJsonBody(c, UpdateAnalysisInstrumentInputSchema);
     const updated = await useCases.update.execute(userId, instrumentId, input);
-    return c.json(AnalysisInstrumentDtoSchema.parse(updated), 200);
+    return sendValidatedJson(c, AnalysisInstrumentDtoSchema, updated, 200);
   });
 
   router.delete("/:id", async (c) => {

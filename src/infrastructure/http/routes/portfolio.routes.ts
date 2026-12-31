@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { PortfolioUseCases } from "@/infrastructure/di/container";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
   GetPortfolioOverviewResponseSchema,
@@ -38,7 +39,7 @@ export function createPortfolioRoutes(
       includeArchived: query.includeArchived,
     });
 
-    return c.json(GetPortfolioOverviewResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetPortfolioOverviewResponseSchema, result, 200);
   });
 
   router.get("/:id", async (c) => {
@@ -54,7 +55,7 @@ export function createPortfolioRoutes(
       range: query.range,
     });
 
-    return c.json(GetVehicleDetailResponseSchema.parse(result), 200);
+    return sendValidatedJson(c, GetVehicleDetailResponseSchema, result, 200);
   });
 
   return router;

@@ -40,14 +40,20 @@ function consumeBootstrapNonceFromLocation(): string | null {
     hashChecked = true;
     const rawHash = window.location.hash;
     if (rawHash.startsWith(BOOTSTRAP_HASH_PREFIX)) {
-      const candidate = decodeURIComponent(
-        rawHash.slice(BOOTSTRAP_HASH_PREFIX.length),
-      ).trim();
-      if (candidate.length > 0) {
-        pendingBootstrapNonce = candidate;
+      try {
+        const candidate = decodeURIComponent(
+          rawHash.slice(BOOTSTRAP_HASH_PREFIX.length),
+        ).trim();
+        if (candidate.length > 0) {
+          pendingBootstrapNonce = candidate;
+        }
+      } catch {
+        // Ignora nonces con percent-encoding malformado (URIError) sin abortar el bootstrap
+        pendingBootstrapNonce = null;
+      } finally {
+        const cleanUrl = `${window.location.pathname}${window.location.search}`;
+        window.history.replaceState(null, "", cleanUrl);
       }
-      const cleanUrl = `${window.location.pathname}${window.location.search}`;
-      window.history.replaceState(null, "", cleanUrl);
     }
   }
 

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { AppContainer } from "@/infrastructure/di/container";
 import {
   createApiErrorPayload,
@@ -24,6 +24,8 @@ import {
 import {
   createSessionAuthMiddleware,
   createSessionManager,
+  rotateSessionCookie,
+  type SessionLifecycleOptions,
 } from "@/infrastructure/http/middleware/session-auth";
 import { createAccountsRoutes } from "@/infrastructure/http/routes/accounts.routes";
 import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
@@ -51,6 +53,7 @@ import type { AppEnv } from "@/infrastructure/http/types";
 export interface CreateAppOptions {
   sessionToken: string;
   bootstrapNonce?: string;
+  session?: SessionLifecycleOptions;
   container?: AppContainer;
   allowedPort?: number;
   allowTestHost?: boolean;
@@ -82,6 +85,15 @@ function registerPostAuthRateLimits(
     return;
   }
 
+  const apiGeneralLimiter = buildBucketRateLimiter("api_general", config);
+  app.use("/api/*", async (c, next) => {
+    if (c.req.path === "/api/health" || c.req.path === "/api/auth/bootstrap") {
+      await next();
+      return undefined;
+    }
+    return apiGeneralLimiter(c, next);
+  });
+
   app.use("/api/market-data/*", buildBucketRateLimiter("market_data", config));
   app.use(
     "/api/monthly-close/suggest-valuations",
@@ -108,6 +120,7 @@ const DEFAULT_PORT = 3456;
 function registerContainerApiRoutes(
   app: Hono<AppEnv>,
   container: AppContainer,
+  onSessionRotate: (c: Context<AppEnv>) => void,
 ): void {
   app.route("/api/accounts", createAccountsRoutes(container.useCases.accounts));
   app.route(
@@ -136,8 +149,14 @@ function registerContainerApiRoutes(
     "/api/dashboard",
     createDashboardRoutes(container.useCases.dashboard),
   );
-  app.route("/api/settings", createSettingsRoutes(container.useCases.settings));
-  app.route("/api/backup", createBackupRoutes(container.useCases.backup));
+  app.route(
+    "/api/settings",
+    createSettingsRoutes(container.useCases.settings, { onSessionRotate }),
+  );
+  app.route(
+    "/api/backup",
+    createBackupRoutes(container.useCases.backup, { onSessionRotate }),
+  );
   app.route(
     "/api/instruments",
     createInstrumentsRoutes(container.useCases.instruments),
@@ -288,6 +307,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
     ...(options.bootstrapNonce !== undefined
       ? { bootstrapNonce: options.bootstrapNonce }
       : {}),
+    ...options.session,
   });
 
   const app = new Hono<AppEnv>();
@@ -325,7 +345,9 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   );
 
   if (options.container !== undefined) {
-    registerContainerApiRoutes(app, options.container);
+    registerContainerApiRoutes(app, options.container, (c) =>
+      rotateSessionCookie(c, sessionManager),
+    );
   }
 
   if (options.staticDir !== undefined) {

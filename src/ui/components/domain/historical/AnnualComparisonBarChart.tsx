@@ -106,12 +106,12 @@ export function AnnualComparisonBarChart({
 
   const chartData = useMemo<BarChartDatum[]>(() => {
     return years.map((year) => {
-      const point: BarChartDatum = { year };
+      const entries = new Map<string, number | null>();
       const yearKey = String(year);
       for (const row of selectedRows) {
-        point[row.instrument.id] = row.cellsByYear[yearKey]?.returnBps ?? null;
+        entries.set(row.instrument.id, row.cellsByYear[yearKey]?.returnBps ?? null);
       }
-      return point;
+      return { ...Object.fromEntries(entries), year };
     });
   }, [years, selectedRows]);
 

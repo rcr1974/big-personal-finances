@@ -364,4 +364,89 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     expect(httpLogoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(httpLogoutRes.headers.get("set-cookie")).not.toContain("Secure");
   });
+
+  it("expira el bootstrapNonce no consumido tras bootstrapNonceTtlMs (SEC-03)", async () => {
+    let nowMs = 1_000_000;
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      bootstrapNonce: TEST_BOOTSTRAP_NONCE,
+      session: {
+        now: () => nowMs,
+        bootstrapNonceTtlMs: 60_000,
+      },
+    });
+
+    // Avanzar más allá del TTL sin consumir el nonce -> 401
+    nowMs += 60_000;
+    const expiredRes = await app.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+        "X-Cierre-Bootstrap-Nonce": TEST_BOOTSTRAP_NONCE,
+      },
+    });
+    expect(expiredRes.status).toBe(401);
+    expect(ApiErrorSchema.parse(await expiredRes.json()).code).toBe(
+      "UNAUTHORIZED",
+    );
+  });
+
+  it("expira la sesión por inactividad (idle TTL) y por tiempo máximo absoluto (absolute TTL) (SEC-05)", async () => {
+    let nowMs = 2_000_000;
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      session: {
+        now: () => nowMs,
+        sessionIdleTtlMs: 10_000,
+        sessionAbsoluteTtlMs: 25_000,
+      },
+    });
+    app.get("/api/_test/protected", (c) => c.json({ ok: true }));
+
+    // Actividad antes del idle TTL renueva la ventana deslizante
+    nowMs += 8_000;
+    expect(
+      (await app.request("/api/_test/protected", { headers: authHeaders() }))
+        .status,
+    ).toBe(200);
+
+    nowMs += 8_000; // total 16s (< 25s absoluto), 8s desde última actividad (< 10s idle)
+    expect(
+      (await app.request("/api/_test/protected", { headers: authHeaders() }))
+        .status,
+    ).toBe(200);
+
+    // Superar el TTL absoluto (25s) expira aunque hubo actividad hace 9s (< 10s idle)
+    nowMs += 9_000; // total 25s >= 25s absoluto
+    expect(
+      (await app.request("/api/_test/protected", { headers: authHeaders() }))
+        .status,
+    ).toBe(401);
+
+    // Nueva instancia para verificar expiración pura por inactividad
+    let idleNowMs = 3_000_000;
+    const idleManager = createSessionManager({
+      sessionToken: TEST_SESSION_TOKEN,
+      now: () => idleNowMs,
+      sessionIdleTtlMs: 5_000,
+      sessionAbsoluteTtlMs: 60_000,
+    });
+    expect(idleManager.isValidSession(TEST_SESSION_TOKEN)).toBe(true);
+    idleNowMs += 5_000;
+    expect(idleManager.isValidSession(TEST_SESSION_TOKEN)).toBe(false);
+  });
+
+  it("SessionManager.rotate invalida la cookie anterior y emite un token nuevo de 64 chars (SEC-05)", () => {
+    const manager = createSessionManager({ sessionToken: TEST_SESSION_TOKEN });
+    expect(manager.rotate("invalido")).toBeNull();
+
+    const rotated = manager.rotate(TEST_SESSION_TOKEN);
+    expect(rotated).not.toBeNull();
+    expect(rotated).not.toBe(TEST_SESSION_TOKEN);
+    expect((rotated ?? "").length).toBeGreaterThanOrEqual(64);
+    expect(manager.isValidSession(TEST_SESSION_TOKEN)).toBe(false);
+    expect(manager.isValidSession(rotated ?? undefined)).toBe(true);
+  });
 });

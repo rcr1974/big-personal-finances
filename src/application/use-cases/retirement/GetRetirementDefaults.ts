@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { calculateRetirementDefaults } from "@/domain/services/retirement/retirement-defaults";
 import {
   GetRetirementDefaultsResponseSchema,
@@ -23,6 +24,6 @@ export class GetRetirementDefaultsUseCase {
       userId,
     );
     const defaults = calculateRetirementDefaults(patrimonialInput);
-    return GetRetirementDefaultsResponseSchema.parse(defaults);
+    return parseOutputDto(GetRetirementDefaultsResponseSchema, defaults);
   }
 }

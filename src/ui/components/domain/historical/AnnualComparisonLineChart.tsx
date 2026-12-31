@@ -169,15 +169,17 @@ export function AnnualComparisonLineChart({
 
   const chartData = useMemo<LineChartDatum[]>(() => {
     return years.map((year) => {
-      const point: LineChartDatum = { year };
+      const entries = new Map<string, number | null>();
       const yearKey = String(year);
       for (const row of visibleRows) {
-        point[row.instrument.id] =
+        entries.set(
+          row.instrument.id,
           mode === "return_pct"
             ? (row.cellsByYear[yearKey]?.returnBps ?? null)
-            : (row.base100ByYear[yearKey] ?? null);
+            : (row.base100ByYear[yearKey] ?? null),
+        );
       }
-      return point;
+      return { ...Object.fromEntries(entries), year };
     });
   }, [years, visibleRows, mode]);
 

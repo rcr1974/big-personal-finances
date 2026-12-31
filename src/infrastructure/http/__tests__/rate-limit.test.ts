@@ -309,4 +309,66 @@ describe("Middleware HTTP de rate limiting (SEC-08)", () => {
     });
     await expectRateLimited(static3);
   });
+
+  it("aplica bucket base api_general a rutas autenticadas /api/* sin bloquear /api/health ni /api/auth/bootstrap (SEC-06)", async () => {
+    const nowMs = 4_000_000;
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      rateLimit: {
+        now: () => nowMs,
+        overrides: {
+          api_general: { maxRequests: 3, windowMs: 60_000 },
+          auth_bootstrap: { maxRequests: 10, windowMs: 60_000 },
+        },
+      },
+    });
+
+    // 1..3: rutas generales autenticadas pasan dentro del cupo api_general
+    const r1 = await app.request("/api/instruments/analytics", {
+      headers: authHeaders({ Host: "127.0.0.1:3456" }),
+    });
+    expect(r1.status).not.toBe(429);
+
+    const r2 = await app.request("/api/watchlist/analytics", {
+      headers: authHeaders({ Host: "127.0.0.1:3456" }),
+    });
+    expect(r2.status).not.toBe(429);
+
+    const r3 = await app.request("/api/monthly-close/execute", {
+      method: "POST",
+      headers: authHeaders({
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify({}),
+    });
+    expect(r3.status).not.toBe(429);
+
+    // 4: la siguiente ruta general autenticada (p.ej. xray-overlap o logout) recibe 429
+    const r4 = await app.request("/api/instruments/xray-overlap", {
+      headers: authHeaders({ Host: "127.0.0.1:3456" }),
+    });
+    expect(r4.status).toBe(429);
+    expect(r4.headers.get("retry-after")).not.toBeNull();
+    expect(ApiErrorSchema.parse(await r4.json()).code).toBe(
+      "TOO_MANY_REQUESTS",
+    );
+
+    // /api/health y /api/auth/bootstrap siguen disponibles al no depender de api_general
+    const healthRes = await app.request("/api/health", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(healthRes.status).toBe(200);
+
+    const bootRes = await app.request("/api/auth/bootstrap", {
+      method: "POST",
+      headers: {
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "X-Cierre-Client": "web",
+      },
+    });
+    expect(bootRes.status).toBe(204);
+  });
 });

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { DashboardUseCases } from "@/infrastructure/di/container";
+import { sendValidatedJson } from "@/infrastructure/http/helpers/send-json";
 import type { AppEnv } from "@/infrastructure/http/types";
 import {
   GetDashboardQuerySchema,
@@ -29,7 +30,12 @@ export function createDashboardRoutes(
       range: query.range,
     });
 
-    return c.json(GetDashboardSnapshotResponseSchema.parse(result), 200);
+    return sendValidatedJson(
+      c,
+      GetDashboardSnapshotResponseSchema,
+      result,
+      200,
+    );
   });
 
   return router;

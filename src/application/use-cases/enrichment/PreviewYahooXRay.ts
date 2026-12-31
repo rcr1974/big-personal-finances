@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { Clock } from "@/domain/ports/Clock";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
 import { XRayCompositionMerger } from "@/domain/services/enrichment/XRayCompositionMerger";
@@ -59,7 +60,7 @@ export class PreviewYahooXRayUseCase {
       sectorWeights,
     });
 
-    return PreviewYahooXRayResponseSchema.parse({
+    return parseOutputDto(PreviewYahooXRayResponseSchema, {
       yahooTicker: parsed.yahooTicker,
       shortName: summary.profile.shortName,
       coverageStatus,

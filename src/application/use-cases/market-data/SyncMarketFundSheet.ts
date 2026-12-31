@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import type { MarketFundSheet } from "@/domain/entities/MarketFundSheet";
 import { ExternalMarketDataError } from "@/domain/errors/DomainError";
 import type { Clock } from "@/domain/ports/Clock";
@@ -179,7 +180,7 @@ export class SyncMarketFundSheetUseCase {
         monthlyQuotes,
         nowIso,
       });
-      return SyncMarketFundSheetResponseSchema.parse({
+      return parseOutputDto(SyncMarketFundSheetResponseSchema, {
         reusedCache: true,
         warnings: [],
         sheet: toMarketFundSheetDto(existingSheet),
@@ -283,7 +284,7 @@ export class SyncMarketFundSheetUseCase {
         nowIso,
       });
 
-      return SyncMarketFundSheetResponseSchema.parse({
+      return parseOutputDto(SyncMarketFundSheetResponseSchema, {
         reusedCache: false,
         warnings: outcome.warnings,
         sheet: toMarketFundSheetDto(readySheet),

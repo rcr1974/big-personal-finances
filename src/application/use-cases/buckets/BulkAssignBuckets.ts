@@ -1,3 +1,4 @@
+import { parseOutputDto } from "@/application/helpers/parse-output-dto";
 import { updateAccount } from "@/domain/entities/Account";
 import { updateVehicle } from "@/domain/entities/Vehicle";
 import { NotFoundError } from "@/domain/errors/DomainError";
@@ -88,6 +89,6 @@ export class BulkAssignBucketsUseCase {
       };
     });
 
-    return BulkAssignBucketsResponseSchema.parse(result);
+    return parseOutputDto(BulkAssignBucketsResponseSchema, result);
   }
 }

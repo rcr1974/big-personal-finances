@@ -1,10 +1,12 @@
 import { Hono } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { getCookie } from "hono/cookie";
 import { createApiErrorPayload } from "@/infrastructure/http/error-handler";
 import { httpLogger } from "@/infrastructure/http/logger";
 import {
   BOOTSTRAP_NONCE_HEADER,
   SESSION_COOKIE_NAME,
+  clearSessionCookie,
+  setSessionCookie,
   type SessionManager,
 } from "@/infrastructure/http/middleware/session-auth";
 import type { AppEnv } from "@/infrastructure/http/types";
@@ -31,27 +33,14 @@ export function createAuthRoutes(sessionManager: SessionManager): Hono<AppEnv> {
       );
     }
 
-    const isSecure = c.req.url.startsWith("https://");
-    setCookie(c, SESSION_COOKIE_NAME, result.token, {
-      httpOnly: true,
-      sameSite: "Strict",
-      secure: isSecure,
-      path: "/",
-    });
+    setSessionCookie(c, result.token);
     return c.body(null, 204);
   });
 
   router.post("/logout", (c) => {
     const currentCookie = getCookie(c, SESSION_COOKIE_NAME);
     sessionManager.revoke(currentCookie);
-    const isSecure = c.req.url.startsWith("https://");
-    setCookie(c, SESSION_COOKIE_NAME, "", {
-      httpOnly: true,
-      sameSite: "Strict",
-      secure: isSecure,
-      path: "/",
-      maxAge: 0,
-    });
+    clearSessionCookie(c);
     httpLogger.info("auth_logout", { path: c.req.path });
     return c.body(null, 204);
   });

@@ -22,13 +22,13 @@ import {
   type WizardStep,
 } from "@/ui/features/monthly-close/utils";
 
-function mergeYahooSuggestionsIntoOverrides(
+export function mergeYahooSuggestionsIntoOverrides(
   prev: Readonly<Record<string, EditableValuationDraft>>,
   suggestions: readonly SuggestedMonthlyCloseValuationDto[],
 ): Record<string, EditableValuationDraft> {
-  const next = { ...prev };
+  const next = new Map<string, EditableValuationDraft>(Object.entries(prev));
   for (const item of suggestions) {
-    next[item.vehicleId] = {
+    next.set(item.vehicleId, {
       totalValueCents: item.suggestedTotalValueCents,
       infoUnits: item.infoUnits,
       infoUnitPriceCents: item.suggestedUnitPriceCents,
@@ -38,9 +38,9 @@ function mergeYahooSuggestionsIntoOverrides(
         lastTradingDate: item.lastTradingDate,
         infoUnits: item.infoUnits,
       },
-    };
+    });
   }
-  return next;
+  return Object.fromEntries(next);
 }
 
 function useWizardFormStatusState() {
