@@ -10,6 +10,7 @@ import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { useInstrumentQuantitativeAnalytics } from "@/ui/api/quantitative-analytics.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { AnnualComparisonBarChart } from "@/ui/components/domain/historical/AnnualComparisonBarChart";
 import { AnnualComparisonLineChart } from "@/ui/components/domain/historical/AnnualComparisonLineChart";
 import { ComparisonExcelTable } from "@/ui/components/domain/historical/ComparisonExcelTable";
@@ -143,9 +144,12 @@ export function AnalysisPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Análisis de instrumentos
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+              Análisis de instrumentos
+            </h1>
+            <SectionHelpLink sectionId="analysis" />
+          </div>
           <p className="text-[13px] text-ink-secondary">
             Históricos puros en EUR (acumulación) · No altera tu patrimonio
             personal

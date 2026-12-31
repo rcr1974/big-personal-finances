@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   AccountDto,
@@ -175,8 +176,10 @@ function renderTransactionsPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <TransactionsPage />
-      <Toaster />
+      <MemoryRouter>
+        <TransactionsPage />
+        <Toaster />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

@@ -153,7 +153,9 @@ describe("VehicleDetailPage", () => {
         name: "Fidelity MSCI World Index Fund",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Cartera/i })).toHaveAttribute(
+    expect(
+      screen.getByRole("link", { name: "Cartera" }),
+    ).toHaveAttribute(
       "href",
       "/portfolio",
     );

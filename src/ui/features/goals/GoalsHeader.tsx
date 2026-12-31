@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import { formatRatioToPercent } from "@/shared/formatters";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 
@@ -26,9 +27,12 @@ export function GoalsHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-          Objetivos y Previsiones
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            Objetivos y Previsiones
+          </h1>
+          <SectionHelpLink sectionId="goals" />
+        </div>
 
         <div className="inline-flex items-center gap-1 rounded-control border border-border bg-surface p-1 shadow-card">
           <Button

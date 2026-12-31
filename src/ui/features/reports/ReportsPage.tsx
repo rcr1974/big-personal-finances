@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useReportsMetadata } from "@/ui/api/reports.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ExecutiveReportCard } from "@/ui/features/reports/ExecutiveReportCard";
 import { LedgerExportCard } from "@/ui/features/reports/LedgerExportCard";
@@ -54,9 +55,12 @@ export function ReportsPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-          Informes y exportación
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            Informes y exportación
+          </h1>
+          <SectionHelpLink sectionId="reports" />
+        </div>
         <p className="text-[13px] text-ink-secondary">
           Genera un dossier imprimible en PDF o descarga tu libro patrimonial
           completo en Excel.

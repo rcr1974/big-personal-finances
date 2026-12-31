@@ -12,6 +12,7 @@ import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { MonthNavigator } from "@/ui/components/MonthNavigator";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { TableSkeleton } from "@/ui/components/TableSkeleton";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
@@ -49,11 +50,14 @@ function MonthlyCloseHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-          {activeMonthLabel.length > 0
-            ? `Cierre Mensual — ${activeMonthLabel}`
-            : "Cierre Mensual"}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            {activeMonthLabel.length > 0
+              ? `Cierre Mensual — ${activeMonthLabel}`
+              : "Cierre Mensual"}
+          </h1>
+          <SectionHelpLink sectionId="monthly-close" />
+        </div>
         <p className="text-[13px] text-ink-secondary">
           {activeStepMeta !== undefined
             ? `Paso ${activeStepMeta.step} de 4 · ${activeStepMeta.subtitle}`

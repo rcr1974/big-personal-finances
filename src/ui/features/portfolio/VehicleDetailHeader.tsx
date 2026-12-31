@@ -14,6 +14,7 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { KpiCard } from "@/ui/components/KpiCard";
 import { PercentBadge } from "@/ui/components/PercentBadge";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
@@ -69,6 +70,7 @@ function VehicleTitleMetadata({
         <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
           {vehicle.name}
         </h1>
+        <SectionHelpLink sectionId="portfolio" />
         <Badge variant="neutral">
           {getVehicleTypeLabel(vehicle.type, catalogOptions)}
         </Badge>

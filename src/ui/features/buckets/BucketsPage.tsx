@@ -18,6 +18,7 @@ import {
 import { useCatalogOptions } from "@/ui/api/catalog-options.api";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Button } from "@/ui/components/ui/button";
 import { getBucketsErrorMessage } from "@/ui/features/buckets/bucket-styles";
 import { BucketsAnnualPerformanceTable } from "@/ui/features/buckets/BucketsAnnualPerformanceTable";
@@ -227,9 +228,12 @@ export function BucketsPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Cubos patrimoniales
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+              Cubos patrimoniales
+            </h1>
+            <SectionHelpLink sectionId="buckets" />
+          </div>
           <p className="text-[13px] text-ink-secondary">
             Distribución real frente a objetivos, bandas de tolerancia y
             rendimiento anual · Moneda EUR
