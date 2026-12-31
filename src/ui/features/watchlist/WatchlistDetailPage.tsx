@@ -209,6 +209,8 @@ export function WatchlistDetailPage() {
             scope="watchlist"
             instrumentId={id}
             isin={controller.instrument?.isin}
+            yahooTicker={controller.instrument?.yahooTicker}
+            instrumentName={controller.instrument?.name}
             summary={detail?.summary}
             availableYears={controller.availableYears}
             selectedYear={controller.activeYear}
@@ -219,6 +221,14 @@ export function WatchlistDetailPage() {
             onEditYear={(year) => controller.openManualDrawer("monthly", year)}
             onImportCsv={() => controller.setCsvDialogOpen(true)}
             onImportYahoo={() => controller.setYahooDialogOpen(true)}
+            onEditTicker={
+              controller.instrument !== null
+                ? () => {
+                    controller.setFormSubmitError(null);
+                    controller.setFormDrawerOpen(true);
+                  }
+                : undefined
+            }
           />
         </>
       )}

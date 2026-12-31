@@ -10,6 +10,7 @@ import type {
   WatchlistComparisonRowDto,
   WatchlistInstrumentDto,
 } from "@/shared/contracts/watchlist.contract";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useCreateWatchlistInstrument,
   useDeleteWatchlistAnnualReturn,
@@ -173,22 +174,33 @@ function useWatchlistCrudMutations(
   const createMutation = useCreateWatchlistInstrument();
   const updateMutation = useUpdateWatchlistInstrument();
   const deleteMutation = useDeleteWatchlistInstrument();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
 
   async function handleSubmitInstrument(values: CreateWatchlistInstrumentInput) {
     overlays.setFormSubmitError(null);
+    const editingInstrument = overlays.editingInstrument;
+    const isEditing = editingInstrument !== null;
+    const previousYahooTicker = editingInstrument?.yahooTicker ?? null;
     try {
-      if (overlays.editingInstrument !== null) {
-        await updateMutation.mutateAsync({
-          id: overlays.editingInstrument.id,
-          input: values,
-        });
-        toast.success(`Ficha de «${values.name}» actualizada.`);
-      } else {
-        await createMutation.mutateAsync(values);
-        toast.success(`Instrumento «${values.name}» añadido a la Watchlist.`);
-      }
+      const savedInstrument =
+        editingInstrument !== null
+          ? await updateMutation.mutateAsync({
+              id: editingInstrument.id,
+              input: values,
+            })
+          : await createMutation.mutateAsync(values);
+      toast.success(
+        isEditing
+          ? `Ficha de «${values.name}» actualizada.`
+          : `Instrumento «${values.name}» añadido a la Watchlist.`,
+      );
       overlays.setFormDrawerOpen(false);
       overlays.setEditingInstrument(null);
+
+      void triggerBackgroundSync({
+        yahooTicker: savedInstrument.yahooTicker,
+        previousYahooTicker: isEditing ? previousYahooTicker : null,
+      });
     } catch (err) {
       overlays.setFormSubmitError(
         err instanceof Error

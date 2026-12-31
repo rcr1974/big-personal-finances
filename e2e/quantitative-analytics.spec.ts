@@ -112,10 +112,17 @@ test.describe("Escenario E2E 7 — Buscador asistido Ticker Yahoo y Analítica C
     await expect(
       analysisDrawer.getByLabel(/Ticker Yahoo Finance/i),
     ).toHaveValue("VWCE.DE");
+    const vwceSyncPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/market-data/yahoo/fund-sheet/sync") &&
+        res.request().method() === "POST",
+    );
     await analysisDrawer
       .getByRole("button", { name: "Crear instrumento" })
       .click();
     await expect(analysisDrawer).not.toBeVisible();
+    const vwceSyncRes = await vwceSyncPromise;
+    expect(vwceSyncRes.ok()).toBe(true);
 
     // 3. Importar serie mensual Fake 2021-01..2026-12 para benchmark MSCI World (IWDA.AS)
     const analysisTable = page.getByRole("table").first();
@@ -126,7 +133,7 @@ test.describe("Escenario E2E 7 — Buscador asistido Ticker Yahoo y Analítica C
     await expect(page).toHaveURL(/\/analysis\/[0-9a-f-]+$/);
     await importMonthlyYahooSeriesInDetail(page, "IWDA.AS", "2021-01", "2026-12");
 
-    // 4. Volver a /analysis, abrir Vanguard FTSE All-World ETF e importar serie mensual VWCE.DE
+    // 4. Volver a /analysis, abrir Vanguard FTSE All-World ETF (ya sincronizado en segundo plano por Spec 25)
     await page.getByRole("link", { name: /Volver a Análisis/i }).click();
     await expect(page).toHaveURL(/\/analysis$/);
     await page
@@ -135,7 +142,10 @@ test.describe("Escenario E2E 7 — Buscador asistido Ticker Yahoo y Analítica C
       .getByRole("link", { name: "Vanguard FTSE All-World ETF" })
       .click();
     await expect(page).toHaveURL(/\/analysis\/[0-9a-f-]+$/);
-    await importMonthlyYahooSeriesInDetail(page, "VWCE.DE", "2021-01", "2026-12");
+    await expect(page.getByText("Matriz mensual por año")).toBeVisible();
+    await expect(
+      page.locator("tbody tr").filter({ hasText: "2025" }).first(),
+    ).toContainText("Compuesto 12m");
 
     // 5. Validar pestaña «Análisis cuantitativo» en /analysis/:id
     await page.getByRole("tab", { name: "Análisis cuantitativo" }).click();

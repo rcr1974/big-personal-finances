@@ -8,6 +8,7 @@ import type {
   UpsertMonthlyReturnsInput,
 } from "@/shared/contracts/instruments.contract";
 import { ApiClientError } from "@/ui/api/http-client";
+import { useBackgroundFundSheetSync } from "@/ui/api/market-fund-sheet.api";
 import {
   useAnalysisInstruments,
   useDeleteAnalysisInstrument,
@@ -39,6 +40,7 @@ function useInstrumentDetailMutations(
   const deleteInstrumentMutation = useDeleteAnalysisInstrument();
   const previewCsvMutation = usePreviewInstrumentCsvImport();
   const importCsvMutation = useImportInstrumentCsv();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
 
   async function handleSubmitAnnual(input: UpsertAnnualReturnsInput) {
     if (instrument === null) {
@@ -91,13 +93,19 @@ function useInstrumentDetailMutations(
       return;
     }
     callbacks.onMetadataError(null);
+    const previousYahooTicker = instrument.yahooTicker;
     try {
-      await updateInstrumentMutation.mutateAsync({
+      const updated = await updateInstrumentMutation.mutateAsync({
         id: instrument.id,
         input: values,
       });
       toast.success(`Instrumento «${values.name}» actualizado.`);
       callbacks.onCloseMetadata();
+
+      void triggerBackgroundSync({
+        yahooTicker: updated.yahooTicker,
+        previousYahooTicker,
+      });
     } catch (err) {
       callbacks.onMetadataError(
         err instanceof Error

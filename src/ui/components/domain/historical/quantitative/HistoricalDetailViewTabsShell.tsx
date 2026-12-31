@@ -1,9 +1,14 @@
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type {
   InstrumentDetailYearRowDto,
   MonthlyCellDto,
 } from "@/shared/contracts/instruments.contract";
-import { DEFAULT_RISK_FREE_RATE_BPS } from "@/shared/contracts/quantitative-analytics.contract";
+import {
+  DEFAULT_RISK_FREE_RATE_BPS,
+  type QuantitativeDetailAnalyticsResponseDto,
+} from "@/shared/contracts/quantitative-analytics.contract";
+import { useIsMarketFundSheetSyncing } from "@/ui/api/market-fund-sheet.api";
 import {
   useInstrumentDetailAnalytics,
   useWatchlistDetailAnalytics,
@@ -18,21 +23,33 @@ import { InstrumentDividendsTabPanel } from "@/ui/components/domain/historical/d
 import { DetailQuantitativeControls } from "@/ui/components/domain/historical/quantitative/DetailQuantitativeControls";
 import { InstrumentQuantitativeDetailView } from "@/ui/components/domain/historical/quantitative/InstrumentQuantitativeDetailView";
 import { InstrumentXRayTabPanel } from "@/ui/components/domain/historical/xray/InstrumentXRayTabPanel";
+import { MarketFundSheetView } from "@/ui/components/domain/market-sheet/MarketFundSheetView";
+import { Badge } from "@/ui/components/ui/badge";
 import { cn } from "@/ui/lib/utils";
 
-type DetailViewTab = "history" | "quantitative" | "xray" | "dividends";
+type DetailViewTab =
+  | "history"
+  | "quantitative"
+  | "xray"
+  | "dividends"
+  | "market_sheet";
 
 const DETAIL_TABS: readonly { readonly id: DetailViewTab; readonly label: string }[] = [
   { id: "history", label: "Histórico y matriz mensual" },
   { id: "quantitative", label: "Análisis cuantitativo" },
   { id: "xray", label: "Radiografía (X-Ray)" },
   { id: "dividends", label: "Dividendos y splits" },
+  { id: "market_sheet", label: "Ficha de mercado" },
 ];
+
+const MARKET_SHEET_HIDDEN_BLOCKS = { monthlyHistory: true } as const;
 
 export interface HistoricalDetailViewTabsShellProps {
   readonly scope: "analysis" | "watchlist";
   readonly instrumentId: string | undefined;
   readonly isin?: string | null | undefined;
+  readonly yahooTicker?: string | null | undefined;
+  readonly instrumentName?: string | null | undefined;
   readonly summary: HistoricalDetailSummaryLike | undefined;
   readonly availableYears: readonly number[];
   readonly selectedYear: number | null;
@@ -43,12 +60,24 @@ export interface HistoricalDetailViewTabsShellProps {
   readonly onEditYear: (year: number) => void;
   readonly onImportCsv: () => void;
   readonly onImportYahoo: () => void;
+  readonly onEditTicker?: (() => void) | undefined;
 }
 
-export function HistoricalDetailViewTabsShell({
+interface ActiveTabPanelProps extends HistoricalDetailViewTabsShellProps {
+  readonly activeTab: DetailViewTab;
+  readonly quantData: QuantitativeDetailAnalyticsResponseDto | undefined;
+  readonly isQuantLoading: boolean;
+  readonly quantError: string | null;
+  readonly onRetryQuant: () => void;
+}
+
+function HistoricalDetailActiveTabPanel({
+  activeTab,
   scope,
   instrumentId,
   isin,
+  yahooTicker,
+  instrumentName,
   summary,
   availableYears,
   selectedYear,
@@ -59,12 +88,93 @@ export function HistoricalDetailViewTabsShell({
   onEditYear,
   onImportCsv,
   onImportYahoo,
-}: HistoricalDetailViewTabsShellProps) {
+  onEditTicker,
+  quantData,
+  isQuantLoading,
+  quantError,
+  onRetryQuant,
+}: ActiveTabPanelProps) {
+  if (activeTab === "quantitative") {
+    return (
+      <InstrumentQuantitativeDetailView
+        data={quantData}
+        isLoading={isQuantLoading}
+        error={quantError}
+        onRetry={onRetryQuant}
+        onImportYahoo={onImportYahoo}
+        onImportCsv={onImportCsv}
+      />
+    );
+  }
+
+  if (activeTab === "xray") {
+    return (
+      <InstrumentXRayTabPanel
+        scope={scope}
+        instrumentId={instrumentId}
+        isin={isin}
+      />
+    );
+  }
+
+  if (activeTab === "dividends") {
+    return (
+      <InstrumentDividendsTabPanel
+        scope={scope}
+        instrumentId={instrumentId}
+        isin={isin}
+      />
+    );
+  }
+
+  if (activeTab === "market_sheet") {
+    return (
+      <MarketFundSheetView
+        yahooTicker={yahooTicker ?? null}
+        scope={scope}
+        targetId={instrumentId ?? ""}
+        instrumentName={instrumentName}
+        hiddenBlocks={MARKET_SHEET_HIDDEN_BLOCKS}
+        onEditTicker={onEditTicker}
+      />
+    );
+  }
+
+  return (
+    <>
+      <HistoricalDetailKpiGrid summary={summary} isLoading={isHistoryLoading} />
+      <MonthlyYearChart
+        availableYears={availableYears}
+        selectedYear={selectedYear}
+        series={selectedYearSeries}
+        isLoading={isHistoryLoading}
+        onSelectYear={onSelectYear}
+        onImportCsv={onImportCsv}
+      />
+      <MonthlyMatrixTable
+        yearRows={yearRows}
+        isLoading={isHistoryLoading}
+        onEditYear={onEditYear}
+        onImportCsv={onImportCsv}
+      />
+    </>
+  );
+}
+
+export function HistoricalDetailViewTabsShell(
+  props: HistoricalDetailViewTabsShellProps,
+) {
+  const { scope, instrumentId, yahooTicker } = props;
   const [activeTab, setActiveTab] = useState<DetailViewTab>("history");
-  const [selectedBenchmarkId, setSelectedBenchmarkId] = useState<string | undefined>(undefined);
-  const [riskFreeRateBps, setRiskFreeRateBps] = useState<number>(DEFAULT_RISK_FREE_RATE_BPS);
+  const [selectedBenchmarkId, setSelectedBenchmarkId] = useState<
+    string | undefined
+  >(undefined);
+  const [riskFreeRateBps, setRiskFreeRateBps] = useState<number>(
+    DEFAULT_RISK_FREE_RATE_BPS,
+  );
 
   const isQuantitativeTab = activeTab === "quantitative";
+  const isSheetSyncing = useIsMarketFundSheetSyncing(yahooTicker);
   const queryParams = { benchmarkId: selectedBenchmarkId, riskFreeRateBps };
 
   const analysisQuery = useInstrumentDetailAnalytics(instrumentId, queryParams, {
@@ -108,60 +218,39 @@ export function HistoricalDetailViewTabsShell({
           ))}
         </div>
 
-        {isQuantitativeTab && (
-          <DetailQuantitativeControls
-            benchmarkOptions={activeQuery.data?.benchmarkOptions ?? []}
-            activeBenchmarkId={selectedBenchmarkId ?? activeQuery.data?.benchmarkInstrumentId ?? null}
-            onChangeBenchmarkId={setSelectedBenchmarkId}
-            riskFreeRateBps={riskFreeRateBps}
-            onChangeRiskFreeRateBps={setRiskFreeRateBps}
-            isLoading={activeQuery.isLoading && activeQuery.data === undefined}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isSheetSyncing && (
+            <Badge variant="brand" className="gap-1.5">
+              <RefreshCw className="h-3 w-3 animate-spin" />
+              Sincronizando ficha desde Yahoo Finance…
+            </Badge>
+          )}
+
+          {isQuantitativeTab && (
+            <DetailQuantitativeControls
+              benchmarkOptions={activeQuery.data?.benchmarkOptions ?? []}
+              activeBenchmarkId={
+                selectedBenchmarkId ?? activeQuery.data?.benchmarkInstrumentId ?? null
+              }
+              onChangeBenchmarkId={setSelectedBenchmarkId}
+              riskFreeRateBps={riskFreeRateBps}
+              onChangeRiskFreeRateBps={setRiskFreeRateBps}
+              isLoading={activeQuery.isLoading && activeQuery.data === undefined}
+            />
+          )}
+        </div>
       </div>
 
-      {activeTab === "quantitative" ? (
-        <InstrumentQuantitativeDetailView
-          data={activeQuery.data}
-          isLoading={activeQuery.isLoading && activeQuery.data === undefined}
-          error={quantError}
-          onRetry={() => {
-            void activeQuery.refetch();
-          }}
-          onImportYahoo={onImportYahoo}
-          onImportCsv={onImportCsv}
-        />
-      ) : activeTab === "xray" ? (
-        <InstrumentXRayTabPanel
-          scope={scope}
-          instrumentId={instrumentId}
-          isin={isin}
-        />
-      ) : activeTab === "dividends" ? (
-        <InstrumentDividendsTabPanel
-          scope={scope}
-          instrumentId={instrumentId}
-          isin={isin}
-        />
-      ) : (
-        <>
-          <HistoricalDetailKpiGrid summary={summary} isLoading={isHistoryLoading} />
-          <MonthlyYearChart
-            availableYears={availableYears}
-            selectedYear={selectedYear}
-            series={selectedYearSeries}
-            isLoading={isHistoryLoading}
-            onSelectYear={onSelectYear}
-            onImportCsv={onImportCsv}
-          />
-          <MonthlyMatrixTable
-            yearRows={yearRows}
-            isLoading={isHistoryLoading}
-            onEditYear={onEditYear}
-            onImportCsv={onImportCsv}
-          />
-        </>
-      )}
+      <HistoricalDetailActiveTabPanel
+        {...props}
+        activeTab={activeTab}
+        quantData={activeQuery.data}
+        isQuantLoading={activeQuery.isLoading && activeQuery.data === undefined}
+        quantError={quantError}
+        onRetryQuant={() => {
+          void activeQuery.refetch();
+        }}
+      />
     </div>
   );
 }

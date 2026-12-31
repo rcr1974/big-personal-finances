@@ -3,136 +3,26 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MonthlyCellDto } from "@/shared/contracts/instruments.contract";
 import type { WatchlistDetailResponseDto } from "@/shared/contracts/watchlist.contract";
+import { resetMarketFundSheetSyncStateForTests } from "@/ui/api/market-fund-sheet.api";
+import {
+  buildMarketFundSheetResponseFixture,
+  buildSyncMarketFundSheetResponseFixture,
+} from "@/ui/components/domain/market-sheet/__tests__/market-sheet-test.fixtures";
+import {
+  createWatchlistDetailResponse as createDetailResponse,
+  createWatchlistProfilePreviewFixture,
+  WATCHLIST_DETAIL_INSTRUMENT_ID as INSTRUMENT_ID,
+  WATCHLIST_DETAIL_VEHICLE_ID as VEHICLE_ID,
+} from "@/ui/features/watchlist/__tests__/fixtures/watchlist-detail.fixtures";
 import { WatchlistDetailPage } from "@/ui/features/watchlist/WatchlistDetailPage";
 
 afterEach(() => {
   cleanup();
+  resetMarketFundSheetSyncStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const INSTRUMENT_ID = "22222222-2222-4222-8222-222222222222";
-const BENCHMARK_ID = "11111111-1111-4111-8111-111111111111";
-const VEHICLE_ID = "33333333-3333-4333-8333-333333333333";
-
-function makeMonths(
-  year: number,
-  values: Record<number, { price: string | null; bps: number | null }>,
-): MonthlyCellDto[] {
-  return Array.from({ length: 12 }, (_, idx) => {
-    const month = idx + 1;
-    const item = values[month];
-    const price = item?.price ?? null;
-    const bps = item?.bps ?? null;
-    return {
-      month,
-      yearMonth: `${year}-${String(month).padStart(2, "0")}`,
-      closePrice: price,
-      storedReturnBps: bps,
-      effectiveReturnBps: bps,
-      returnOrigin: bps !== null ? "stored" : "missing",
-      source: price !== null || bps !== null ? "csv" : null,
-    };
-  });
-}
-
-function createDetailResponse(
-  selectedYear = 2026,
-  overrides?: Partial<WatchlistDetailResponseDto["instrument"]>,
-): WatchlistDetailResponseDto {
-  const months2026 = makeMonths(2026, {
-    1: { price: "213.629", bps: 190 },
-    12: { price: "217.572", bps: -215 },
-  });
-  const months2025 = makeMonths(
-    2025,
-    Object.fromEntries(
-      Array.from({ length: 12 }, (_, i) => [
-        i + 1,
-        { price: `${200 + i}.000`, bps: 55 },
-      ]),
-    ),
-  );
-
-  return {
-    instrument: {
-      id: INSTRUMENT_ID,
-      name: "Fidelity MSCI World Index Fund",
-      isin: "IE00BYX5NX33",
-      ticker: "FMWI",
-      yahooTicker: null,
-      morningstarId: "F00000X06T",
-      type: "fund",
-      assetManager: "Fidelity International",
-      category: null,
-      aumMillions: null,
-      aumCurrency: null,
-      dividendYieldBps: null,
-      terBps: 12,
-      benchmarkInstrumentId: BENCHMARK_ID,
-      benchmarkInstrumentName: "MSCI World (EUR, Acumulación)",
-      benchmarkLabel: null,
-      linkedVehicleId: VEHICLE_ID,
-      inPortfolio: true,
-      matchedVehicleId: VEHICLE_ID,
-      matchedVehicleName: "Vanguard Global Stock Index",
-      benchmarkKey: null,
-      isBenchmark: false,
-      description: "Fondo indexado de réplica física global.",
-      notes: "Menor comisión para posición core.",
-      links: [
-        {
-          id: "55555555-5555-4555-8555-555555555555",
-          provider: "morningstar",
-          label: "Morningstar",
-          url: "https://www.morningstar.es/es/funds/snapshot/snapshot.aspx?id=F00000X06T",
-          sortOrder: 0,
-        },
-      ],
-      tags: ["RV Global", "Core"],
-      annualYearsCount: 2,
-      monthlyRecordsCount: 14,
-      firstYear: 2025,
-      lastYear: 2026,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      ...overrides,
-    },
-    availableYears: [2026, 2025],
-    selectedYear,
-    yearRows: [
-      {
-        year: 2026,
-        months: months2026,
-        explicitAnnualReturnBps: null,
-        explicitAnnualSource: null,
-        effectiveAnnualReturnBps: null,
-        annualOrigin: "missing",
-        monthsWithReturnCount: 2,
-      },
-      {
-        year: 2025,
-        months: months2025,
-        explicitAnnualReturnBps: null,
-        explicitAnnualSource: null,
-        effectiveAnnualReturnBps: 662,
-        annualOrigin: "computed_monthly",
-        monthsWithReturnCount: 12,
-      },
-    ],
-    selectedYearSeries: selectedYear === 2025 ? months2025 : months2026,
-    summary: {
-      yearsWithData: 1,
-      positiveYearsCount: 1,
-      cagrBps: 662,
-      bestYear: { year: 2025, returnBps: 662 },
-      worstYear: { year: 2025, returnBps: 662 },
-      positiveYearsRatio: 1,
-    },
-  };
-}
 
 function createJsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -439,78 +329,7 @@ describe("WatchlistDetailPage (/watchlist/:id)", () => {
         );
       }
       if (url.pathname === "/api/market-data/yahoo/profile/preview") {
-        return createJsonResponse({
-          yahooTicker: "VWCE.DE",
-          shortName: "Fidelity MSCI World Index Fund",
-          currency: "EUR",
-          availableCount: 2,
-          totalCount: 6,
-          fields: [
-            {
-              key: "assetManager",
-              label: "Gestora",
-              currentDisplay: "Fidelity International",
-              yahooDisplay: "Fidelity",
-              status: "conflict",
-              selectable: true,
-              defaultSelected: false,
-            },
-            {
-              key: "category",
-              label: "Categoría",
-              currentDisplay: null,
-              yahooDisplay: "RV Global Cap. Grande Blend",
-              status: "new",
-              selectable: true,
-              defaultSelected: true,
-            },
-            {
-              key: "terBps",
-              label: "TER anual",
-              currentDisplay: "0,12%",
-              yahooDisplay: "0,12%",
-              status: "unchanged",
-              selectable: false,
-              defaultSelected: false,
-            },
-            {
-              key: "aum",
-              label: "Patrimonio (AUM)",
-              currentDisplay: null,
-              yahooDisplay: "29.450 M€",
-              status: "new",
-              selectable: true,
-              defaultSelected: true,
-            },
-            {
-              key: "dividendYieldBps",
-              label: "Rentabilidad por dividendo",
-              currentDisplay: null,
-              yahooDisplay: null,
-              status: "unavailable",
-              selectable: false,
-              defaultSelected: false,
-            },
-            {
-              key: "description",
-              label: "Descripción",
-              currentDisplay: "Fondo indexado de réplica física global.",
-              yahooDisplay: null,
-              status: "unavailable",
-              selectable: false,
-              defaultSelected: false,
-            },
-          ],
-          proposedPatch: {
-            assetManager: "Fidelity",
-            category: "RV Global Cap. Grande Blend",
-            terBps: 12,
-            aumMillions: 29450,
-            aumCurrency: "EUR",
-            dividendYieldBps: null,
-            description: null,
-          },
-        });
+        return createJsonResponse(createWatchlistProfilePreviewFixture());
       }
       if (
         url.pathname === `/api/watchlist/${INSTRUMENT_ID}` &&
@@ -559,5 +378,111 @@ describe("WatchlistDetailPage (/watchlist/:id)", () => {
         aumCurrency: "EUR",
       });
     });
+  });
+
+  it("muestra la pestaña Ficha de mercado reutilizando MarketFundSheetView y dispara sync en segundo plano al añadir yahooTicker", async () => {
+    const user = userEvent.setup();
+    const syncBodies: Array<Record<string, unknown>> = [];
+    let currentYahooTicker: string | null = null;
+
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (url.pathname === `/api/watchlist/${INSTRUMENT_ID}/detail`) {
+          return createJsonResponse(
+            createDetailResponse(2026, { yahooTicker: currentYahooTicker }),
+          );
+        }
+        if (url.pathname === "/api/watchlist") {
+          return createJsonResponse({
+            instruments: [
+              createDetailResponse(2026, { yahooTicker: currentYahooTicker })
+                .instrument,
+            ],
+          });
+        }
+        if (url.pathname === "/api/watchlist/comparison") {
+          return createJsonResponse({
+            years: [2025],
+            availableMinYear: 2025,
+            availableMaxYear: 2025,
+            onlyCommonYears: false,
+            commonYearsCount: 1,
+            availableTags: ["Core"],
+            rows: [],
+          });
+        }
+        if (url.pathname === "/api/settings/catalog-options") {
+          return createJsonResponse({ accountTypes: [], vehicleTypes: [] });
+        }
+        if (
+          url.pathname === `/api/watchlist/${INSTRUMENT_ID}` &&
+          init?.method === "PATCH"
+        ) {
+          currentYahooTicker = "VWCE.DE";
+          return createJsonResponse(
+            createDetailResponse(2026, { yahooTicker: "VWCE.DE" }).instrument,
+          );
+        }
+        if (
+          url.pathname === "/api/market-data/yahoo/fund-sheet/sync" &&
+          init?.method === "POST"
+        ) {
+          syncBodies.push(
+            JSON.parse(String(init.body)) as Record<string, unknown>,
+          );
+          return createJsonResponse(
+            buildSyncMarketFundSheetResponseFixture("VWCE.DE"),
+          );
+        }
+        if (url.pathname === "/api/market-data/fund-sheet/VWCE.DE") {
+          return createJsonResponse(
+            buildMarketFundSheetResponseFixture("VWCE.DE"),
+          );
+        }
+        return createJsonResponse({}, 404);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderWatchlistDetail();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Fidelity MSCI World Index Fund",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    // 1. Abrir pestaña Ficha de mercado sin ticker -> abrir drawer con CTA
+    await user.click(screen.getByRole("tab", { name: "Ficha de mercado" }));
+    await user.click(
+      await screen.findByRole("button", { name: /Añadir ticker Yahoo/i }),
+    );
+
+    const yahooInput = await screen.findByLabelText(/Ticker Yahoo Finance/i);
+    await user.type(yahooInput, "VWCE.DE");
+    await user.click(
+      screen.getByRole("button", { name: "Guardar instrumento" }),
+    );
+
+    await waitFor(() => {
+      expect(syncBodies).toEqual([
+        { yahooTicker: "VWCE.DE", forceRefresh: false },
+      ]);
+    });
+
+    // 2. La ficha aparece poblada con botón Actualizar y sin duplicar histórico mensual
+    expect(
+      await screen.findByRole("button", {
+        name: /Actualizar desde Yahoo Finance/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Valoración Morningstar: 5 de 5 estrellas"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Histórico mensual de mercado"),
+    ).not.toBeInTheDocument();
   });
 });
