@@ -71,17 +71,18 @@ Evalúa los archivos de producción de **Nivel 1** y los diffs de **Nivel 2/3** 
 
 ---
 
-## 4. Bloque C — Sincronización Quirúrgica de Documentos Vivos (`Doc-Sync`)
+## 4. Bloque C — Sincronización Quirúrgica de Documentos Vivos (`Doc-Sync`) y Manual Integrado (`Help-Sync`)
 
-Usa la sección `## Doc-Sync Triggers` del preflight. **No leas los archivos de `docs/` completos**: busca únicamente los encabezados y secciones concretas afectadas mediante búsqueda de texto (`Select-String`) o lectura acotada por rango de líneas:
+Usa las secciones `## Doc-Sync Triggers` y `## Help-Sync Triggers` del preflight. **No leas los archivos de `docs/` completos**: busca únicamente los encabezados y secciones concretas afectadas mediante búsqueda de texto (`Select-String`) o lectura acotada por rango de líneas:
 
 - `docs/blueprint.md` (solo si cambiaron `schema*.ts`, enums, contratos o rutas HTTP: tablas, columnas, endpoints REST, códigos de error, series de gráficas).
 - `docs/design/design.md` (solo si cambiaron tokens, gráficas o componentes compartidos en `src/ui/components/`).
 - `docs/architecture.md` (solo si existe una nueva decisión arquitectónica que justifique un ADR).
 - `README.md` (solo si cambian comandos o alcance del MVP).
 - `scripts/generate-test-backup-5y.mjs` y `scripts/validate-test-backup-5y.ts` (solo si cambiaron `schema*.ts`, `backup*.contract.ts`, enums persistidos o calculadoras de dominio; **sin abrir `synthetic-5y.backup.json`**).
+- **Manual de usuario integrado (`Help-Sync`, desde Spec 26):** si la rama añadió o modificó pantallas/pestañas/campos en `src/ui/features/*` (distintos de `help`), rutas en `src/ui/App.tsx` o calculadoras/umbrales en `src/domain/services/*`, comprueba que `src/ui/features/help/content/sections/` y/o `src/ui/features/help/content/calculations/` fueron actualizados (y que toda pantalla nueva incluye `<SectionHelpLink />`). Si faltan cambios funcionales o matemáticos relevantes en el manual → marca **`REQUIERE DOC-SYNC`** indicando exactamente qué archivo de `help/content/` actualizar.
 
-Si no hubo triggers o todo coincide al 100%, indícalo explícitamente como **"Sin cambios necesarios en `docs/`"**.
+Si no hubo triggers o todo coincide al 100%, indícalo explícitamente como **"Sin cambios necesarios en `docs/` ni en el manual integrado"** .
 
 ---
 

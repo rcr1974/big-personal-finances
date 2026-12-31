@@ -47,7 +47,7 @@ Esta radiografía ofrece gratis:
   2. **`security-persistence`:** Revisar de forma transversal `src/infrastructure/http/server.ts`, middlewares de seguridad, todas las rutas en `src/infrastructure/http/routes/` (validación Zod, `userId`, `bodyLimit`, errores) y los repositorios Drizzle + `UnitOfWork` (aislamiento BOLA/IDOR y atomicidad).
   3. **`domain-application`:** Revisar servicios puros de `src/domain/services/`, invariantes de entidades (cero coma flotante, inmutabilidad, `Clock`) y casos de uso complejos de `src/application/use-cases/` (ISP, duplicación entre módulos, orquestación pura).
   4. **`ui-duplication`:** Detectar duplicación transversal entre `src/ui/features/*`, recálculos financieros colados en React, componentes candidatos a promover a `src/ui/components/domain/` y cumplimiento de los 4 estados obligatorios.
-  5. **`doc-sync-global`:** Contrastar el inventario real del preflight (tablas SQLite, rutas REST, componentes UI compartidos, scripts de `package.json`) contra las secciones correspondientes de `docs/blueprint.md`, `docs/design/design.md`, `docs/architecture.md` y `README.md` mediante búsquedas quirúrgicas (sin leer documentos completos innecesariamente).
+  5. **`doc-sync-global`:** Contrastar el inventario real del preflight (tablas SQLite, rutas REST, componentes UI compartidos, scripts de `package.json`) contra las secciones correspondientes de `docs/blueprint.md`, `docs/design/design.md`, `docs/architecture.md` y `README.md` mediante búsquedas quirúrgicas (sin leer documentos completos innecesariamente), así como el manual de usuario integrado (`src/ui/features/help/content/sections/` y `calculations/`, `Help-Sync`) frente a las pantallas y calculadoras reales de `src/domain/services/`.
 
 ---
 
@@ -67,8 +67,9 @@ Evalúa el bloque elegido con criterio hostil y basado en evidencia real (`Archi
 - **Calidad de Tests (muestreo dirigido):**
   - ¿Los tests de integración de los módulos críticos usan SQLite `:memory:` real con migraciones y prueban rollbacks y caminos de error?
   - ¿Las suites >500 L acumulan setup duplicado que debería extraerse a `fixtures/`?
-- **Sincronización Documental:**
+- **Sincronización Documental (`Doc-Sync` y `Help-Sync`):**
   - ¿Faltan tablas, endpoints, enums o componentes compartidos en `docs/blueprint.md` / `docs/design/design.md`?
+  - ¿El manual de usuario integrado (`src/ui/features/help/content/`) refleja todas las pantallas, campos, opciones y fórmulas reales actuales sin deriva?
 
 ---
 
