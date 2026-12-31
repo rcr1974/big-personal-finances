@@ -49,8 +49,9 @@ async function selectRadixOption(
   optionLabel: string,
 ): Promise<void> {
   await page.locator(`#${triggerId}`).click();
+  const escapedLabel = optionLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   await page
-    .getByRole("option", { name: new RegExp(optionLabel, "i") })
+    .getByRole("option", { name: new RegExp(escapedLabel, "i") })
     .first()
     .click();
 }

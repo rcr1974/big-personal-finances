@@ -1,10 +1,10 @@
 import { ValidationError } from "@/domain/errors/DomainError";
+import { trimCharFromEnds } from "@/shared/formatters";
 
 const FORMULA_PREFIX_CHARS = new Set(["=", "+", "-", "@"]);
 const DANGEROUS_CONTROL_PREFIX_CHARS = new Set(["\t", "\r"]);
 const MAX_SHEET_NAME_LENGTH = 31;
 const INVALID_SHEET_NAME_CHARS = /[[\]:*?/\\]+/g;
-const LEADING_OR_TRAILING_QUOTES = /^'+|'+$/g;
 const SAFE_YEAR_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function sanitizeSpreadsheetText(raw: string): string {
@@ -30,22 +30,20 @@ export function sanitizeSpreadsheetText(raw: string): string {
 }
 
 export function sanitizeSheetName(rawName: string): string {
-  const cleaned = rawName
+  const withoutInvalid = rawName
     .replaceAll("\0", "")
     .replace(INVALID_SHEET_NAME_CHARS, " ")
-    .trim()
-    .replace(LEADING_OR_TRAILING_QUOTES, "")
     .trim();
+  const cleaned = trimCharFromEnds(withoutInvalid, "'").trim();
 
   if (cleaned.length === 0) {
     return "Hoja";
   }
 
-  const truncated = cleaned
-    .slice(0, MAX_SHEET_NAME_LENGTH)
-    .trim()
-    .replace(LEADING_OR_TRAILING_QUOTES, "")
-    .trim();
+  const truncated = trimCharFromEnds(
+    cleaned.slice(0, MAX_SHEET_NAME_LENGTH).trim(),
+    "'",
+  ).trim();
 
   return truncated.length > 0 ? truncated : "Hoja";
 }

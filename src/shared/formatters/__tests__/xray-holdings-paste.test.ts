@@ -153,4 +153,15 @@ describe("parseXRayHoldingsPaste", () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]?.lineNumber).toBe(MAX_XRAY_PASTE_LINES + 1);
   });
+
+  it("resiste líneas largas con espacios simples sin ReDoS (tiempo lineal O(N))", () => {
+    const adversarialLine = `${"a ".repeat(20_000)}sinpeso`;
+    const startedAt = performance.now();
+    const result = parseXRayHoldingsPaste(adversarialLine);
+    const elapsedMs = performance.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(50);
+    expect(result.items).toEqual([]);
+    expect(result.errors).toHaveLength(1);
+  });
 });

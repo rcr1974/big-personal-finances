@@ -17,19 +17,14 @@ function isSensitiveKey(key: string): boolean {
 }
 
 function sanitizeLogString(value: string): string {
+  const withoutBreaks = value.replace(/[\r\n\t]+/g, " ");
   let result = "";
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code === 10 || code === 13 || code === 9) {
-      if (!result.endsWith(" ")) {
-        result += " ";
-      }
-      continue;
-    }
+  for (let i = 0; i < withoutBreaks.length; i += 1) {
+    const code = withoutBreaks.charCodeAt(i);
     if (code < 32 || code === 127) {
       continue;
     }
-    result += value[i];
+    result += withoutBreaks[i];
   }
   return result.trim();
 }
@@ -61,15 +56,15 @@ function redactRecord(
   record: Record<string, unknown>,
   depth: number,
 ): Record<string, unknown> {
-  const output: Record<string, unknown> = {};
+  const entries = new Map<string, unknown>();
   for (const [key, value] of Object.entries(record)) {
     if (isSensitiveKey(key)) {
-      output[key] = "[REDACTED]";
+      entries.set(key, "[REDACTED]");
     } else {
-      output[key] = redactValue(value, depth);
+      entries.set(key, redactValue(value, depth));
     }
   }
-  return output;
+  return Object.fromEntries(entries);
 }
 
 export function redactLogMeta(

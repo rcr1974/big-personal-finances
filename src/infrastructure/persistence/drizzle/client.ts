@@ -75,10 +75,16 @@ function restrictPosixFilePermissions(filePath: string): void {
   if (process.platform === "win32") {
     return;
   }
-  try {
-    fs.chmodSync(path.resolve(filePath), 0o600);
-  } catch {
-    // Si el sistema de archivos no soporta chmod POSIX, continuamos sin bloquear.
+  const resolved = path.resolve(filePath);
+  for (const candidate of [resolved, `${resolved}-wal`, `${resolved}-shm`]) {
+    if (!fs.existsSync(candidate)) {
+      continue;
+    }
+    try {
+      fs.chmodSync(candidate, 0o600);
+    } catch {
+      // Si el sistema de archivos no soporta chmod POSIX, continuamos sin bloquear.
+    }
   }
 }
 

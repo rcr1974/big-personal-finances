@@ -240,4 +240,54 @@ describe("Middleware HTTP de rate limiting (SEC-08)", () => {
     });
     expect(boot3.status).toBe(204);
   });
+
+  it("aplica rate limiting compute_heavy en evaluate/import-csv y static_assets en estáticos (F-07)", async () => {
+    const nowMs = 3_000_000;
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      staticDir: process.cwd(),
+      rateLimit: {
+        now: () => nowMs,
+        overrides: {
+          compute_heavy: { maxRequests: 1, windowMs: 60_000 },
+          static_assets: { maxRequests: 2, windowMs: 60_000 },
+        },
+      },
+    });
+
+    const eval1 = await app.request("/api/retirement/evaluate", {
+      method: "POST",
+      headers: authHeaders({
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify({}),
+    });
+    expect(eval1.status).not.toBe(429);
+
+    const eval2 = await app.request("/api/stress-test/evaluate", {
+      method: "POST",
+      headers: authHeaders({
+        Host: "127.0.0.1:3456",
+        Origin: "http://127.0.0.1:3456",
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify({}),
+    });
+    expect(eval2.status).toBe(429);
+
+    const static1 = await app.request("/dashboard", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(static1.status).not.toBe(429);
+    const static2 = await app.request("/accounts", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(static2.status).not.toBe(429);
+    const static3 = await app.request("/portfolio", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(static3.status).toBe(429);
+  });
 });

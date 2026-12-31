@@ -212,8 +212,12 @@ async function verifyCustomCrisisLifecycle(page: Page): Promise<void> {
   await expect(dialog).not.toBeVisible();
 
   // Seleccionar el nuevo episodio en el selector y verificar replay
+  const escapedCrisisName = CUSTOM_CRISIS_NAME.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
   const customEpisodeCard = selectorGroup.getByRole("button", {
-    name: new RegExp(CUSTOM_CRISIS_NAME.replace(/[()]/g, "\\$&")),
+    name: new RegExp(escapedCrisisName),
   });
   await expect(customEpisodeCard).toBeVisible();
   await customEpisodeCard.click();

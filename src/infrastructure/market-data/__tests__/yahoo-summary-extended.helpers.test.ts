@@ -477,4 +477,19 @@ describe("Helpers extendidos de quoteSummary (Spec 25 — S83)", () => {
     expect(Object.is(sheet.quarterlyReturns[0]?.q2Bps, 0)).toBe(true);
     expect(JSON.stringify(sheet)).not.toContain("evil.example");
   });
+
+  it("ignora claves de Object.prototype (constructor, toString, __proto__) en bondRatings", () => {
+    const rawRatings = JSON.parse(
+      '[{"constructor":0.5,"toString":0.25,"__proto__":0.1,"aaa":0.6}]',
+    ) as Record<string, unknown>[];
+    const fundamentals = mapQuoteSummaryToFundamentals({
+      topHoldings: { bondRatings: rawRatings },
+    });
+
+    expect(fundamentals.bondMetrics?.ratings.aaaBps).toBe(6000);
+    expect(
+      Object.keys(fundamentals.bondMetrics?.ratings ?? {}),
+    ).not.toContain("function Object() { [native code] }");
+    expect(Object.keys(fundamentals.bondMetrics?.ratings ?? {})).toHaveLength(9);
+  });
 });

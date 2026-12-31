@@ -22,14 +22,14 @@ export interface DistributionCalculationResult {
   readonly byInstitution: DistributionSliceDto[];
 }
 
-const ASSET_TYPE_LABELS: Readonly<Record<string, string | undefined>> = {
-  liquidity: "Liquidez",
-  fund: "Fondos de inversión",
-  fund_portfolio: "Carteras de fondos",
-  etf: "ETFs",
-  stock: "Acciones",
-  pension_plan: "Planes de pensiones",
-};
+const ASSET_TYPE_LABELS: ReadonlyMap<string, string> = new Map([
+  ["liquidity", "Liquidez"],
+  ["fund", "Fondos de inversión"],
+  ["fund_portfolio", "Carteras de fondos"],
+  ["etf", "ETFs"],
+  ["stock", "Acciones"],
+  ["pension_plan", "Planes de pensiones"],
+]);
 
 function resolveAssetTypeSliceLabel(
   key: DistributionAssetTypeKey,
@@ -40,8 +40,10 @@ function resolveAssetTypeSliceLabel(
   }
 
   const dynamicLabel = vehicleTypeLabels?.get(key);
-  const pluralDefault = ASSET_TYPE_LABELS[key];
-  const singularDefault = VEHICLE_TYPE_LABELS[key];
+  const pluralDefault = ASSET_TYPE_LABELS.get(key);
+  const singularDefault = Object.hasOwn(VEHICLE_TYPE_LABELS, key)
+    ? VEHICLE_TYPE_LABELS[key]
+    : undefined;
 
   if (dynamicLabel !== undefined) {
     if (pluralDefault !== undefined && dynamicLabel === singularDefault) {

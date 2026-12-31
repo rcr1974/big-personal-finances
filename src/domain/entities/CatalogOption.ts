@@ -7,6 +7,7 @@ import {
   MAX_CATALOG_SHORT_LABEL_LENGTH,
   type CatalogType,
 } from "@/shared/contracts/catalog-options.contract";
+import { trimCharFromEnds, trimTrailingChar } from "@/shared/formatters";
 
 const MAX_KEY_LENGTH = 40;
 const MAX_SORT_ORDER = 10_000;
@@ -56,13 +57,12 @@ export function normalizeCatalogLabel(raw: string): string {
 }
 
 function buildBaseSlug(label: string): string {
-  const ascii = label
+  const asciiRaw = label
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .replace(/_+/g, "_");
+    .replace(/[^a-z0-9]+/g, "_");
+  const ascii = trimCharFromEnds(asciiRaw, "_").replace(/_+/g, "_");
 
   if (ascii.length === 0) {
     return "custom_tipo";
@@ -75,7 +75,7 @@ function buildBaseSlug(label: string): string {
   if (isReservedCatalogKey(candidate)) {
     candidate = `custom_${candidate}`;
   }
-  return candidate.slice(0, MAX_KEY_LENGTH).replace(/_+$/g, "");
+  return trimTrailingChar(candidate.slice(0, MAX_KEY_LENGTH), "_");
 }
 
 export function generateCatalogKeySlug(
@@ -89,9 +89,10 @@ export function generateCatalogKeySlug(
 
   for (let suffix = 2; suffix < 1_000; suffix += 1) {
     const suffixText = `_${suffix}`;
-    const trimmedBase = base
-      .slice(0, MAX_KEY_LENGTH - suffixText.length)
-      .replace(/_+$/g, "");
+    const trimmedBase = trimTrailingChar(
+      base.slice(0, MAX_KEY_LENGTH - suffixText.length),
+      "_",
+    );
     const candidate = `${trimmedBase}${suffixText}`;
     if (!existingKeys.has(candidate) && !isReservedCatalogKey(candidate)) {
       return candidate;

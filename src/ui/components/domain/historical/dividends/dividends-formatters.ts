@@ -1,3 +1,5 @@
+import { trimTrailingChar } from "@/shared/formatters";
+
 const MICRO_SCALE = 1_000_000n;
 const HALF_ROUND_2DEC = 5_000n;
 const DIVISOR_2DEC = 10_000n;
@@ -45,7 +47,7 @@ function formatExactDividendDecimals(
   const normalizedInt = integerPart.replace(/^0+(?=\d)/, "");
   const trimmedBeyondFour =
     fractionPart.length > 4
-      ? fractionPart.slice(0, 6).replace(/0+$/, "")
+      ? trimTrailingChar(fractionPart.slice(0, 6), "0")
       : fractionPart;
   const displayFrac =
     trimmedBeyondFour.length >= 4

@@ -40,19 +40,18 @@ const NON_NEGATIVE_HUNDREDTHS_BOUNDS = {
   max: 1_000_000,
 } as const;
 
-const BOND_RATING_KEY_MAP: Readonly<
-  Record<string, keyof MarketFundBondRatings>
-> = {
-  aaa: "aaaBps",
-  aa: "aaBps",
-  a: "aBps",
-  bbb: "bbbBps",
-  bb: "bbBps",
-  b: "bBps",
-  below_b: "belowBBps",
-  us_government: "usGovernmentBps",
-  other: "otherBps",
-};
+const BOND_RATING_KEY_MAP: ReadonlyMap<string, keyof MarketFundBondRatings> =
+  new Map([
+    ["aaa", "aaaBps"],
+    ["aa", "aaBps"],
+    ["a", "aBps"],
+    ["bbb", "bbbBps"],
+    ["bb", "bbBps"],
+    ["b", "bBps"],
+    ["below_b", "belowBBps"],
+    ["us_government", "usGovernmentBps"],
+    ["other", "otherBps"],
+  ]);
 
 export type MarketFundFundamentalsSummaryData = Omit<
   MarketFundExtendedSummaryData,
@@ -263,7 +262,7 @@ function mapBondRatings(
       continue;
     }
     for (const [key, rawValue] of Object.entries(entry)) {
-      const targetKey = BOND_RATING_KEY_MAP[key];
+      const targetKey = BOND_RATING_KEY_MAP.get(key);
       if (targetKey === undefined || typeof rawValue !== "number") {
         continue;
       }

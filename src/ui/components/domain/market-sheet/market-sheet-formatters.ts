@@ -1,4 +1,7 @@
-import { formatBpsToPercent, formatDecimalPrice } from "@/shared/formatters";
+import {
+  formatBpsToPercentagePoints,
+  formatDecimalPrice,
+} from "@/shared/formatters";
 import { formatIsoDateShortEs } from "@/ui/components/domain/historical/historical-utils";
 
 function groupUnsignedInt(whole: number): string {
@@ -83,10 +86,7 @@ export function formatTerComparisonDelta(
   if (diffBps === 0) {
     return { label: "En línea", variant: "neutral" };
   }
-  const formatted = formatBpsToPercent(diffBps, { showSign: true }).replace(
-    "%",
-    " pp",
-  );
+  const formatted = formatBpsToPercentagePoints(diffBps, { showSign: true });
   return diffBps < 0
     ? { label: `${formatted} vs cat.`, variant: "positive" }
     : { label: `${formatted} vs cat.`, variant: "warning" };

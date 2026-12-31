@@ -96,6 +96,11 @@ function registerPostAuthRateLimits(
   app.use("/api/settings/demo-data", settingsDestructiveLimiter);
   app.use("/api/shutdown", buildBucketRateLimiter("shutdown", config));
   app.use("/api/reports/*", buildBucketRateLimiter("reports", config));
+  const computeHeavyLimiter = buildBucketRateLimiter("compute_heavy", config);
+  app.use("/api/retirement/evaluate", computeHeavyLimiter);
+  app.use("/api/stress-test/evaluate", computeHeavyLimiter);
+  app.use("/api/instruments/*/import-csv", computeHeavyLimiter);
+  app.use("/api/watchlist/*/import-csv", computeHeavyLimiter);
 }
 
 const DEFAULT_PORT = 3456;
@@ -204,13 +209,38 @@ function isRealPathInsideRoot(
   }
 }
 
-function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
+function registerStaticSpaServing(
+  app: Hono<AppEnv>,
+  staticDir: string,
+  rateLimit?: RateLimitConfig,
+): void {
   const resolvedStaticDir = path.resolve(staticDir);
   const realStaticDir = fs.existsSync(resolvedStaticDir)
     ? fs.realpathSync(resolvedStaticDir)
     : resolvedStaticDir;
   const indexHtmlPath = path.join(realStaticDir, "index.html");
+  const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+    ? fs.readFileSync(indexHtmlPath, "utf8")
+    : null;
   const staticMiddleware = serveStatic({ root: realStaticDir });
+  const staticRateLimiter =
+    rateLimit?.enabled === false
+      ? null
+      : buildBucketRateLimiter("static_assets", rateLimit);
+
+  if (staticRateLimiter !== null) {
+    app.use("*", async (c, next) => {
+      if (
+        c.req.path === "/api" ||
+        c.req.path.startsWith("/api/") ||
+        (c.req.method !== "GET" && c.req.method !== "HEAD")
+      ) {
+        await next();
+        return undefined;
+      }
+      return staticRateLimiter(c, next);
+    });
+  }
 
   app.use("*", async (c, next) => {
     if (c.req.path === "/api" || c.req.path.startsWith("/api/")) {
@@ -240,17 +270,11 @@ function registerStaticSpaServing(app: Hono<AppEnv>, staticDir: string): void {
       return undefined;
     }
 
-    if (decodeSafeStaticPath(c.req.path) === null) {
+    if (decodeSafeStaticPath(c.req.path) === null || cachedIndexHtml === null) {
       return c.text("Not Found", 404);
     }
 
-    try {
-      const html = await fs.promises.readFile(indexHtmlPath, "utf8");
-      return c.html(html, 200);
-    } catch {
-      await next();
-      return undefined;
-    }
+    return c.html(cachedIndexHtml, 200);
   });
 }
 
@@ -305,7 +329,7 @@ export function createApp(options: CreateAppOptions): Hono<AppEnv> {
   }
 
   if (options.staticDir !== undefined) {
-    registerStaticSpaServing(app, options.staticDir);
+    registerStaticSpaServing(app, options.staticDir, options.rateLimit);
   }
 
   app.notFound((c) => {

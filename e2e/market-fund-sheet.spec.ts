@@ -218,7 +218,11 @@ async function verifyReuseInWatchlistAndAnalysis(page: Page): Promise<void> {
   await analysisDrawer.locator("#analysis-instrument-type").click();
   await page.getByRole("option", { name: "ETF", exact: true }).click();
   await analysisDrawer.locator("#analysis-instrument-vehicle").click();
-  await page.getByRole("option", { name: new RegExp(VEHICLE_NAME) }).click();
+  const escapedVehicleName = VEHICLE_NAME.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
+  await page.getByRole("option", { name: new RegExp(escapedVehicleName) }).click();
   await analysisDrawer.getByLabel(/Ticker Yahoo Finance/i).fill("VWCE.DE");
 
   const analysisSyncPromise = page.waitForResponse(
