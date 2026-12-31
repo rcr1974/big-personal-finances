@@ -1,3 +1,4 @@
+import { assertNoDuplicateVehicleIdentifiers } from "@/application/use-cases/vehicles/vehicle-duplicate.helpers";
 import { updateAnalysisInstrument } from "@/domain/entities/AnalysisInstrument";
 import {
   createInstrumentXRaySnapshot,
@@ -20,7 +21,10 @@ import type {
 import type { CanonicalXRayTarget } from "./xray-canonical-target.helpers";
 
 export interface TargetInstrumentRepos {
-  readonly vehicles?: Pick<VehicleRepository, "findById" | "update"> | undefined;
+  readonly vehicles?:
+    | (Pick<VehicleRepository, "findById" | "update"> &
+        Partial<Pick<VehicleRepository, "findByIdentifiers">>)
+    | undefined;
   readonly analysisInstruments: Pick<
     AnalysisInstrumentRepository,
     "findById" | "update"
@@ -94,6 +98,17 @@ export async function loadAndMaybeSaveTargetTicker(params: {
       vehicle.yahooTicker !== yahooTicker &&
       repos.vehicles !== undefined
     ) {
+      if (repos.vehicles.findByIdentifiers !== undefined) {
+        await assertNoDuplicateVehicleIdentifiers({
+          repo: { findByIdentifiers: repos.vehicles.findByIdentifiers.bind(repos.vehicles) },
+          userId,
+          isinOrTicker: null,
+          yahooTicker,
+          excludeVehicleId: vehicle.id,
+          allowArchivedDuplicate: true,
+          action: "update",
+        });
+      }
       await repos.vehicles.update(
         userId,
         updateVehicle(vehicle, { yahooTicker }, nowIso),

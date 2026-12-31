@@ -16,6 +16,10 @@ import {
   useUpdateVehicle,
 } from "@/ui/api/vehicles.api";
 import { getPortfolioErrorMessage } from "@/ui/features/portfolio/utils";
+import {
+  isArchivedDuplicateError,
+  useArchivedDuplicatePrompt,
+} from "@/ui/features/portfolio/useArchivedDuplicatePrompt";
 import type { ValuationDrawerSubmitPayload } from "@/ui/features/portfolio/ValuationDrawer";
 
 function useVehicleLifecycleActions(
@@ -101,43 +105,13 @@ function useVehicleLifecycleActions(
   };
 }
 
-export function usePortfolioActions() {
-  const [vehicleDrawerOpen, setVehicleDrawerOpen] = useState(false);
-  const [editingVehicle, setEditingVehicle] = useState<VehicleDto | null>(null);
-  const [vehicleDrawerError, setVehicleDrawerError] = useState<string | null>(
-    null,
-  );
+function useValuationDrawerActions(
+  setActionError: (message: string | null) => void,
+) {
   const [valuationTarget, setValuationTarget] =
     useState<PortfolioPositionDto | null>(null);
   const [valuationError, setValuationError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const createMutation = useCreateVehicle();
-  const updateMutation = useUpdateVehicle();
   const upsertValuationMutation = useUpsertValuation();
-  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
-  const lifecycle = useVehicleLifecycleActions(setActionError);
-
-  function handleOpenCreate() {
-    setEditingVehicle(null);
-    setVehicleDrawerError(null);
-    setVehicleDrawerOpen(true);
-  }
-
-  function handleOpenEdit(vehicle: VehicleDto) {
-    setEditingVehicle(vehicle);
-    setVehicleDrawerError(null);
-    setActionError(null);
-    setVehicleDrawerOpen(true);
-  }
-
-  function handleVehicleDrawerOpenChange(nextOpen: boolean) {
-    setVehicleDrawerOpen(nextOpen);
-    if (!nextOpen) {
-      setEditingVehicle(null);
-      setVehicleDrawerError(null);
-    }
-  }
 
   function handleOpenValuation(position: PortfolioPositionDto) {
     setValuationTarget(position);
@@ -149,6 +123,73 @@ export function usePortfolioActions() {
     if (!nextOpen) {
       setValuationTarget(null);
       setValuationError(null);
+    }
+  }
+
+  async function handleValuationSubmit(payload: ValuationDrawerSubmitPayload) {
+    setValuationError(null);
+    try {
+      await upsertValuationMutation.mutateAsync(payload);
+      toast.success(
+        `Valoración de ${formatYearMonthLong(payload.yearMonth)} guardada correctamente.`,
+      );
+      handleValuationDrawerOpenChange(false);
+    } catch (err) {
+      const message = getPortfolioErrorMessage(
+        err,
+        "No se pudo guardar la valoración. Inténtalo de nuevo.",
+      );
+      setValuationError(message);
+      toast.error(message);
+    }
+  }
+
+  return {
+    valuationTarget,
+    valuationError,
+    isValuationSubmitting: upsertValuationMutation.isPending,
+    handleOpenValuation,
+    handleValuationDrawerOpenChange,
+    handleValuationSubmit,
+  };
+}
+
+export function usePortfolioActions() {
+  const [vehicleDrawerOpen, setVehicleDrawerOpen] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState<VehicleDto | null>(null);
+  const [vehicleDrawerError, setVehicleDrawerError] = useState<string | null>(
+    null,
+  );
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const createMutation = useCreateVehicle();
+  const updateMutation = useUpdateVehicle();
+  const { triggerBackgroundSync } = useBackgroundFundSheetSync();
+  const lifecycle = useVehicleLifecycleActions(setActionError);
+  const valuation = useValuationDrawerActions(setActionError);
+  const archivedDuplicate = useArchivedDuplicatePrompt(handleVehicleSubmit);
+
+  function handleOpenCreate() {
+    setEditingVehicle(null);
+    setVehicleDrawerError(null);
+    archivedDuplicate.clearArchivedDuplicatePrompt();
+    setVehicleDrawerOpen(true);
+  }
+
+  function handleOpenEdit(vehicle: VehicleDto) {
+    setEditingVehicle(vehicle);
+    setVehicleDrawerError(null);
+    setActionError(null);
+    archivedDuplicate.clearArchivedDuplicatePrompt();
+    setVehicleDrawerOpen(true);
+  }
+
+  function handleVehicleDrawerOpenChange(nextOpen: boolean) {
+    setVehicleDrawerOpen(nextOpen);
+    if (!nextOpen) {
+      setEditingVehicle(null);
+      setVehicleDrawerError(null);
+      archivedDuplicate.clearArchivedDuplicatePrompt();
     }
   }
 
@@ -177,6 +218,14 @@ export function usePortfolioActions() {
         previousYahooTicker: isEditing ? previousYahooTicker : null,
       });
     } catch (err) {
+      if (isArchivedDuplicateError(err)) {
+        archivedDuplicate.openArchivedDuplicatePrompt({
+          message: err.message,
+          isEditing,
+          payload: values,
+        });
+        return;
+      }
       const message = getPortfolioErrorMessage(
         err,
         "No se pudo guardar el vehículo. Inténtalo de nuevo.",
@@ -186,41 +235,22 @@ export function usePortfolioActions() {
     }
   }
 
-  async function handleValuationSubmit(payload: ValuationDrawerSubmitPayload) {
-    setValuationError(null);
-    try {
-      await upsertValuationMutation.mutateAsync(payload);
-      toast.success(
-        `Valoración de ${formatYearMonthLong(payload.yearMonth)} guardada correctamente.`,
-      );
-      handleValuationDrawerOpenChange(false);
-    } catch (err) {
-      const message = getPortfolioErrorMessage(
-        err,
-        "No se pudo guardar la valoración. Inténtalo de nuevo.",
-      );
-      setValuationError(message);
-      toast.error(message);
-    }
-  }
-
   return {
     vehicleDrawerOpen,
     editingVehicle,
     vehicleDrawerError,
-    valuationTarget,
-    valuationError,
     actionError,
     setActionError,
     isVehicleSubmitting: createMutation.isPending || updateMutation.isPending,
-    isValuationSubmitting: upsertValuationMutation.isPending,
     handleOpenCreate,
     handleOpenEdit,
     handleVehicleDrawerOpenChange,
-    handleOpenValuation,
-    handleValuationDrawerOpenChange,
     handleVehicleSubmit,
-    handleValuationSubmit,
+    archivedDuplicatePrompt: archivedDuplicate.archivedDuplicatePrompt,
+    clearArchivedDuplicatePrompt: archivedDuplicate.clearArchivedDuplicatePrompt,
+    handleConfirmArchivedDuplicate:
+      archivedDuplicate.handleConfirmArchivedDuplicate,
+    ...valuation,
     ...lifecycle,
   };
 }

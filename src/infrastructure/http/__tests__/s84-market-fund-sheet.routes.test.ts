@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SyncMarketFundSheetUseCase } from "@/application/use-cases/market-data/SyncMarketFundSheet";
 import { createInstrumentMonthlyReturn } from "@/domain/entities/InstrumentMonthlyReturn";
+import { createVehicle } from "@/domain/entities/Vehicle";
 import { createWatchlistMonthlyReturn } from "@/domain/entities/WatchlistMonthlyReturn";
 import { ExternalMarketDataError } from "@/domain/errors/DomainError";
 import type { MarketDataProvider } from "@/domain/ports/MarketDataProvider";
@@ -178,8 +179,10 @@ describe("Rutas HTTP S84: Ficha Unificada de Mercado y Sync Política 1.A", () =
     expect(provider.summaryCalls).toHaveLength(1);
     expect(provider.fullHistoryCalls).toHaveLength(1);
 
-    // 4. Nuevo vehículo con VWCE.DE + forceRefresh=false => reusedCache=true + hidratación local
-    const vehicle2 = await container.useCases.vehicles.create.execute(USER_ID, {
+    // 4. Segundo vehículo heredado con VWCE.DE + forceRefresh=false => reusedCache=true + hidratación local
+    const vehicle2 = createVehicle({
+      id: crypto.randomUUID(),
+      userId: USER_ID,
       name: "VWCE Segundo Bróker",
       isinOrTicker: "IE00BK5BQT80",
       yahooTicker: "VWCE.DE",
@@ -187,7 +190,9 @@ describe("Rutas HTTP S84: Ficha Unificada de Mercado y Sync Política 1.A", () =
       institution: "MyInvestor",
       initialValueCents: 200_000,
       startMonth: "2026-01",
+      nowIso: "2026-12-20T10:00:00.000Z",
     });
+    await container.repositories.vehicles.save(USER_ID, vehicle2);
 
     const cachedRes = await postSync(app, {
       yahooTicker: "VWCE.DE",

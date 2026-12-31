@@ -13,6 +13,9 @@ import { SaveManualXRayCompositionInputSchema } from "./xray.contract";
 
 export { NonNegativeCentsSchema };
 
+export const VEHICLE_DUPLICATE_ACTIVE_CODE = "VEHICLE_DUPLICATE_ACTIVE";
+export const VEHICLE_DUPLICATE_ARCHIVED_CODE = "VEHICLE_DUPLICATE_ARCHIVED";
+
 export const InfoUnitsSchema = z
   .string()
   .trim()
@@ -95,6 +98,7 @@ export const CreateVehicleInputSchema = z.object({
   bucketKey: PatrimonialBucketSchema.nullable().optional(),
   kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
   xrayComposition: SaveManualXRayCompositionInputSchema.optional(),
+  allowArchivedDuplicate: z.boolean().optional(),
 });
 
 export type CreateVehicleInput = z.input<typeof CreateVehicleInputSchema>;
@@ -131,9 +135,17 @@ export const UpdateVehicleInputSchema = z
     bucketKey: PatrimonialBucketSchema.nullable().optional(),
     kidRiskLevel: KidRiskLevelSchema.nullable().optional(),
     xrayComposition: SaveManualXRayCompositionInputSchema.optional(),
+    allowArchivedDuplicate: z.boolean().optional(),
   })
-  .refine((data) => Object.values(data).some((value) => value !== undefined), {
-    message: "Debe proporcionar al menos un campo para actualizar",
-  });
+  .refine(
+    (data) =>
+      Object.entries(data).some(
+        ([key, value]) =>
+          key !== "allowArchivedDuplicate" && value !== undefined,
+      ),
+    {
+      message: "Debe proporcionar al menos un campo para actualizar",
+    },
+  );
 
 export type UpdateVehicleInput = z.input<typeof UpdateVehicleInputSchema>;

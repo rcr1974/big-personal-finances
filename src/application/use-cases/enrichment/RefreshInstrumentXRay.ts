@@ -20,7 +20,10 @@ import {
 import { resolveCanonicalXRayTarget } from "./xray-canonical-target.helpers";
 
 export interface RefreshInstrumentXRayRepositories {
-  readonly vehicles?: Pick<VehicleRepository, "findById" | "update"> | undefined;
+  readonly vehicles?:
+    | (Pick<VehicleRepository, "findById" | "update"> &
+        Partial<Pick<VehicleRepository, "findByIdentifiers">>)
+    | undefined;
   readonly analysisInstruments: Pick<
     AnalysisInstrumentRepository,
     "findById" | "update"

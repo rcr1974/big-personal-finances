@@ -3,6 +3,7 @@ import type { PortfolioPositionDto } from "@/shared/contracts/portfolio.contract
 import type { VehicleDto } from "@/shared/contracts/vehicles.contract";
 import { formatYearMonthLong } from "@/shared/formatters";
 import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
+import { ArchivedDuplicateConfirmDialog } from "@/ui/features/portfolio/ArchivedDuplicateConfirmDialog";
 import type { useVehicleDetailActions } from "@/ui/features/portfolio/useVehicleDetailActions";
 import { ValuationDrawer } from "@/ui/features/portfolio/ValuationDrawer";
 import { VehicleDrawer } from "@/ui/features/portfolio/VehicleDrawer";
@@ -49,6 +50,13 @@ export function VehicleDetailDialogsHost({
         onSubmit={actions.handleVehicleSubmit}
         isSubmitting={actions.isUpdatingVehicle}
         submitError={actions.vehicleDrawerError}
+      />
+
+      <ArchivedDuplicateConfirmDialog
+        prompt={actions.archivedDuplicatePrompt}
+        isLoading={actions.isUpdatingVehicle}
+        onCancel={actions.clearArchivedDuplicatePrompt}
+        onConfirm={actions.handleConfirmArchivedDuplicate}
       />
 
       <ConfirmDialog
