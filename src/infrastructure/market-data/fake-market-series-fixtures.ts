@@ -3,6 +3,7 @@ import type {
   MarketDailySeries,
   MarketSymbolMeta,
 } from "@/domain/ports/MarketDataProvider";
+import { trimTrailingDecimalZeros } from "@/shared/formatters";
 
 interface DefaultSeriesSpec {
   readonly meta: MarketSymbolMeta;
@@ -118,11 +119,11 @@ function generateDeterministicSeries(
       quotes.push(
         {
           date: midDate,
-          closePrice: (midPriceCents / 100).toFixed(2).replace(/\.?0+$/, ""),
+          closePrice: trimTrailingDecimalZeros((midPriceCents / 100).toFixed(2)),
         },
         {
           date: lastBusinessDayOfMonth(year, month),
-          closePrice: (priceCents / 100).toFixed(2).replace(/\.?0+$/, ""),
+          closePrice: trimTrailingDecimalZeros((priceCents / 100).toFixed(2)),
         },
       );
     }

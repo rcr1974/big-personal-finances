@@ -376,4 +376,19 @@ describe("InstrumentCsvParser (RFC-4180 puro, cero parseFloat)", () => {
     expect(resOnly.detectedGranularity).toBe("monthly");
     expect(resOnly.rows[0]?.closePrice).toBe("215.40");
   });
+
+  it("rechaza meses con nombres de Object.prototype (constructor, toString) como error de fila sin excepciones", () => {
+    const csv = [
+      "Fecha;Último;% var.",
+      "constructor 2025;100,00;+1,00%",
+      "toString 2025;101,00;+1,00%",
+      "Ene 2025;102,00;+2,00%",
+    ].join("\n");
+
+    const result = InstrumentCsvParser.parse(csv, "monthly");
+    expect(result.rows[0]?.kind).toBe("error");
+    expect(result.rows[1]?.kind).toBe("error");
+    expect(result.rows[2]?.kind).toBe("valid");
+    expect(result.rows[2]?.period).toBe("2025-01");
+  });
 });

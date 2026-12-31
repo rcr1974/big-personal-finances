@@ -31,9 +31,11 @@ export function createAuthRoutes(sessionManager: SessionManager): Hono<AppEnv> {
       );
     }
 
+    const isSecure = c.req.url.startsWith("https://");
     setCookie(c, SESSION_COOKIE_NAME, result.token, {
       httpOnly: true,
       sameSite: "Strict",
+      secure: isSecure,
       path: "/",
     });
     return c.body(null, 204);
@@ -42,9 +44,11 @@ export function createAuthRoutes(sessionManager: SessionManager): Hono<AppEnv> {
   router.post("/logout", (c) => {
     const currentCookie = getCookie(c, SESSION_COOKIE_NAME);
     sessionManager.revoke(currentCookie);
+    const isSecure = c.req.url.startsWith("https://");
     setCookie(c, SESSION_COOKIE_NAME, "", {
       httpOnly: true,
       sameSite: "Strict",
+      secure: isSecure,
       path: "/",
       maxAge: 0,
     });

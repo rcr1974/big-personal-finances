@@ -113,16 +113,17 @@ export function createApiErrorPayload(
 
 export function errorHandler(err: Error, c: Context<AppEnv>): Response {
   if (err instanceof ZodError) {
-    const fieldErrors: Record<string, string[]> = {};
+    const fieldErrorsMap = new Map<string, string[]>();
     for (const issue of err.issues) {
       const key = issue.path.length > 0 ? issue.path.join(".") : "_root";
-      const existing = fieldErrors[key];
+      const existing = fieldErrorsMap.get(key);
       if (existing !== undefined) {
         existing.push(issue.message);
       } else {
-        fieldErrors[key] = [issue.message];
+        fieldErrorsMap.set(key, [issue.message]);
       }
     }
+    const fieldErrors = Object.fromEntries(fieldErrorsMap);
 
     return c.json(
       createApiErrorPayload(

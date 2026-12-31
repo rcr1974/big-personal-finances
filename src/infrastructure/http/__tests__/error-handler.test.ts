@@ -245,4 +245,34 @@ describe("errorHandler — mapeo DomainError a HTTP", () => {
 
     errorSpy.mockRestore();
   });
+
+  it("maneja rutas Zod con nombres de Object.prototype (toString, constructor, __proto__) sin lanzar TypeError", async () => {
+    const app = createApp({ sessionToken: TEST_SESSION_TOKEN });
+    app.get("/api/_test/zod-proto", (c) => {
+      const schema = z.record(z.string(), z.number());
+      const payload = JSON.parse(
+        '{"toString":"bad","constructor":"bad","__proto__":"bad"}',
+      ) as unknown;
+      schema.parse(payload);
+      return c.json({ ok: true });
+    });
+
+    const response = await app.request("/api/_test/zod-proto", {
+      headers: authHeaders(),
+    });
+
+    expect(response.status).toBe(400);
+    const body = ApiErrorSchema.parse(await response.json());
+    expect(body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("redactLogMeta sanitiza saltos CRLF y soporta claves de Object.prototype sin contaminación", () => {
+    const rawMeta = JSON.parse(
+      '{"__proto__":{"polluted":true},"constructor":"ok\\r\\ninjected","toString":"val\\nline2"}',
+    ) as Record<string, unknown>;
+    const redacted = redactLogMeta(rawMeta);
+    expect(redacted.constructor).toBe("ok injected");
+    expect(redacted.toString).toBe("val line2");
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });

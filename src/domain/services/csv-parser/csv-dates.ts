@@ -12,52 +12,52 @@ import {
 const MIN_ANALYSIS_YEAR = 1900;
 const MAX_ANALYSIS_YEAR = 2100;
 
-const MONTH_NAME_TO_NUMBER: Readonly<Record<string, number>> = {
+const MONTH_NAME_TO_NUMBER: ReadonlyMap<string, number> = new Map([
   // Español
-  ene: 1,
-  enero: 1,
-  feb: 2,
-  febrero: 2,
-  mar: 3,
-  marzo: 3,
-  abr: 4,
-  abril: 4,
-  may: 5,
-  mayo: 5,
-  jun: 6,
-  junio: 6,
-  jul: 7,
-  julio: 7,
-  ago: 8,
-  agosto: 8,
-  sep: 9,
-  sept: 9,
-  septiembre: 9,
-  set: 9,
-  setiembre: 9,
-  oct: 10,
-  octubre: 10,
-  nov: 11,
-  noviembre: 11,
-  dic: 12,
-  diciembre: 12,
+  ["ene", 1],
+  ["enero", 1],
+  ["feb", 2],
+  ["febrero", 2],
+  ["mar", 3],
+  ["marzo", 3],
+  ["abr", 4],
+  ["abril", 4],
+  ["may", 5],
+  ["mayo", 5],
+  ["jun", 6],
+  ["junio", 6],
+  ["jul", 7],
+  ["julio", 7],
+  ["ago", 8],
+  ["agosto", 8],
+  ["sep", 9],
+  ["sept", 9],
+  ["septiembre", 9],
+  ["set", 9],
+  ["setiembre", 9],
+  ["oct", 10],
+  ["octubre", 10],
+  ["nov", 11],
+  ["noviembre", 11],
+  ["dic", 12],
+  ["diciembre", 12],
   // Inglés
-  jan: 1,
-  january: 1,
-  february: 2,
-  march: 3,
-  apr: 4,
-  april: 4,
-  june: 6,
-  july: 7,
-  aug: 8,
-  august: 8,
-  september: 9,
-  october: 10,
-  november: 11,
-  dec: 12,
-  december: 12,
-};
+  ["jan", 1],
+  ["january", 1],
+  ["february", 2],
+  ["march", 3],
+  ["apr", 4],
+  ["april", 4],
+  ["june", 6],
+  ["july", 7],
+  ["aug", 8],
+  ["august", 8],
+  ["september", 9],
+  ["october", 10],
+  ["november", 11],
+  ["dec", 12],
+  ["december", 12],
+]);
 
 export interface ParsedMonthlyDate {
   readonly yearMonth: string;
@@ -186,7 +186,7 @@ function tryParseTextMonthYear(trimmed: string): ParsedMonthlyDate | null {
   if (match?.[1] === undefined || match[2] === undefined) {
     return null;
   }
-  const month = MONTH_NAME_TO_NUMBER[match[1]];
+  const month = MONTH_NAME_TO_NUMBER.get(match[1]);
   const year = Number.parseInt(match[2], 10);
   if (month === undefined || !isValidAnalysisYear(year)) {
     return null;

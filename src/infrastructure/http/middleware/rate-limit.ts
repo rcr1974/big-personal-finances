@@ -10,7 +10,9 @@ export type RateLimitBucket =
   | "backup"
   | "settings_destructive"
   | "shutdown"
-  | "reports";
+  | "reports"
+  | "compute_heavy"
+  | "static_assets";
 
 export interface RateLimitRule {
   readonly maxRequests: number;
@@ -49,6 +51,8 @@ export const DEFAULT_RATE_LIMIT_RULES: Readonly<
   settings_destructive: { maxRequests: 20, windowMs: 60_000 },
   shutdown: { maxRequests: 10, windowMs: 60_000 },
   reports: { maxRequests: 30, windowMs: 60_000 },
+  compute_heavy: { maxRequests: 60, windowMs: 60_000 },
+  static_assets: { maxRequests: 600, windowMs: 60_000 },
 };
 
 function defaultRateLimitKey(c: Context<AppEnv>): string {

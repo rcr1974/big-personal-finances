@@ -580,8 +580,8 @@ Todas las respuestas `4xx` / `5xx` devuelven JSON con `{ code, message, details?
 | Spec | Método y Ruta | Caso de uso / Acción | Notas / Query params |
 |---|---|---|---|
 | **00** | `GET /api/health` | Infraestructura | Exenta de cookie; devuelve identidad (`app: "cierre-personal-finances"`), estado, versión y timestamp. |
-| **00** | `POST /api/auth/bootstrap` | Infraestructura | Exenta de cookie (exige `Host`/`Origin` locales, `Sec-Fetch-Site` no cross-site, `X-Cierre-Client: web` y nonce one-time `X-Cierre-Bootstrap-Nonce` en producción estática); responde `204` y emite cookie `cierre_session` (`HttpOnly; SameSite=Strict`). |
-| **00** | `POST /api/auth/logout` | Infraestructura | Revoca la sesión activa en memoria y limpia la cookie `cierre_session` (`Max-Age=0`), respondiendo `204`. |
+| **00** | `POST /api/auth/bootstrap` | Infraestructura | Exenta de cookie (exige `Host`/`Origin` locales, `Sec-Fetch-Site` no cross-site, `X-Cierre-Client: web` y nonce one-time `X-Cierre-Bootstrap-Nonce` en producción estática); responde `204` y emite cookie `cierre_session` (`HttpOnly; SameSite=Strict`, más `Secure` cuando la petición llega por `https://`). |
+| **00** | `POST /api/auth/logout` | Infraestructura | Revoca la sesión activa en memoria y limpia la cookie `cierre_session` (`HttpOnly; SameSite=Strict; Max-Age=0`, más `Secure` bajo `https://`), respondiendo `204`. |
 | **02** | `GET /api/accounts` | `ListAccounts` | `?includeArchived=true\|false` |
 | **02** | `POST /api/accounts` | `CreateAccount` | HTTP `201`. |
 | **02** | `PATCH /api/accounts/:id` | `UpdateAccount` | — |

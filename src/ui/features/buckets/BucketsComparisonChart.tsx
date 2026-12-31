@@ -11,6 +11,7 @@ import {
 import type { BucketRowDto } from "@/shared/contracts/buckets.contract";
 import {
   formatBpsToPercent,
+  formatBpsToPercentagePoints,
   formatCentsCompactEur,
   formatCentsToEur,
 } from "@/shared/formatters";
@@ -45,10 +46,10 @@ function BucketsComparisonTooltip({ active, payload }: CustomTooltipProps) {
   }
 
   const { bucket } = datum;
-  const deviationPp = formatBpsToPercent(bucket.deviationBps, {
+  const deviationPp = formatBpsToPercentagePoints(bucket.deviationBps, {
     showSign: true,
     decimals: 2,
-  }).replace("%", " pp");
+  });
   const bandLabel = `±${formatBpsToPercent(bucket.toleranceBps, { decimals: 2 })}`;
 
   return (

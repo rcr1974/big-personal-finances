@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatBpsToInput,
   formatBpsToPercent,
+  formatBpsToPercentagePoints,
   formatDecimalPrice,
   formatKidHundredths,
   formatRatioToPercent,
@@ -53,6 +54,25 @@ describe("formatBpsToPercent", () => {
     );
     expect(formatBpsToPercent(-40, { decimals: 0 })).toBe("0%");
     expect(formatBpsToPercent(677, { decimals: 3 })).toBe("6,770%");
+  });
+});
+
+describe("formatBpsToPercentagePoints", () => {
+  it("devuelve N/D cuando bps es null o no finito", () => {
+    expect(formatBpsToPercentagePoints(null)).toBe("N/D");
+    expect(formatBpsToPercentagePoints(Number.NaN)).toBe("N/D");
+  });
+
+  it("formatea bps directamente en puntos porcentuales (pp) sin usar replace", () => {
+    expect(formatBpsToPercentagePoints(677, { showSign: true })).toBe(
+      "+6,77 pp",
+    );
+    expect(formatBpsToPercentagePoints(-125, { showSign: true })).toBe(
+      "-1,25 pp",
+    );
+    expect(formatBpsToPercentagePoints(0, { showSign: true })).toBe("0,00 pp");
+    expect(formatBpsToPercentagePoints(250, { decimals: 1 })).toBe("2,5 pp");
+    expect(formatBpsToPercentagePoints(-40, { decimals: 0 })).toBe("0 pp");
   });
 });
 

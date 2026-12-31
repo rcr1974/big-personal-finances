@@ -5,6 +5,7 @@ import type {
   DividendSummaryKpisDto,
   SplitEvent,
 } from "@/shared/contracts/dividends.contract";
+import { trimTrailingChar } from "@/shared/formatters";
 
 const MICRO_DECIMALS = 6;
 const MICRO_SCALE = 1_000_000n;
@@ -50,7 +51,7 @@ function formatMicroBigIntToText(value: bigint): string {
   const fracRaw = (value % MICRO_SCALE)
     .toString()
     .padStart(MICRO_DECIMALS, "0");
-  const trimmedFrac = fracRaw.replace(/0+$/, "");
+  const trimmedFrac = trimTrailingChar(fracRaw, "0");
   const formattedFrac =
     trimmedFrac.length < 2 ? trimmedFrac.padEnd(2, "0") : trimmedFrac;
   return `${intPart.toString()}.${formattedFrac}`;

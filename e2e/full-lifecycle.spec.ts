@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { escapeRegExp } from "./helpers/regex";
 import { resetAppState } from "./helpers/reset-db";
 
 function normalizeNbsp(text: string): string {
@@ -49,8 +50,9 @@ async function selectRadixOption(
   optionLabel: string,
 ): Promise<void> {
   await page.locator(`#${triggerId}`).click();
+  const escapedLabel = escapeRegExp(optionLabel);
   await page
-    .getByRole("option", { name: new RegExp(optionLabel, "i") })
+    .getByRole("option", { name: new RegExp(escapedLabel, "i") })
     .first()
     .click();
 }

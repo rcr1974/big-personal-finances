@@ -13,6 +13,7 @@ import {
   IsoDateSchema,
   YahooTickerSchema,
 } from "@/shared/contracts/common.contract";
+import { trimTrailingDecimalZeros } from "@/shared/formatters";
 import { ClosePriceTextSchema } from "@/shared/contracts/instruments.contract";
 
 import {
@@ -264,7 +265,7 @@ export function normalizePositivePriceToText(
   }
 
   const fixed = raw.toFixed(6);
-  const trimmed = fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+  const trimmed = trimTrailingDecimalZeros(fixed);
   return ClosePriceTextSchema.safeParse(trimmed).success ? trimmed : null;
 }
 

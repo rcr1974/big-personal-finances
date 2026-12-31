@@ -7,7 +7,8 @@ const MIN_HOLDING_WEIGHT_BPS = 1;
 const MAX_HOLDING_WEIGHT_BPS = 10_000;
 
 const DIACRITICS_REGEX = /[\u0300-\u036f]/g;
-const TRAILING_WEIGHT_REGEX = /^(.+?)\s+([+-]?\d[\d.,]*%?)$/;
+const TRAILING_WEIGHT_TOKEN_REGEX = /^[+-]?\d[\d.,]*%?$/;
+const WHITESPACE_CHAR_REGEX = /\s/;
 const DECIMAL_TAIL_REGEX = /^\d+%?$/;
 const DIGIT_CHAR_REGEX = /\d/;
 
@@ -112,6 +113,25 @@ function splitDelimitedQuoted(
   return cells;
 }
 
+function splitTrailingWeight(line: string): [string, string] | null {
+  let splitIndex = line.length - 1;
+  while (splitIndex >= 0 && !WHITESPACE_CHAR_REGEX.test(line[splitIndex] ?? "")) {
+    splitIndex -= 1;
+  }
+  if (splitIndex <= 0) {
+    return null;
+  }
+  const weightToken = line.slice(splitIndex + 1);
+  if (!TRAILING_WEIGHT_TOKEN_REGEX.test(weightToken)) {
+    return null;
+  }
+  const namePart = line.slice(0, splitIndex).trimEnd();
+  if (namePart.length === 0) {
+    return null;
+  }
+  return [unquoteCell(namePart), unquoteCell(weightToken)];
+}
+
 function splitLineColumns(line: string): string[] {
   if (line.includes(";")) {
     return splitDelimitedQuoted(line, ";", false);
@@ -137,13 +157,9 @@ function splitLineColumns(line: string): string[] {
     return multiSpaceCells;
   }
 
-  const trailingMatch = TRAILING_WEIGHT_REGEX.exec(line);
-  if (
-    trailingMatch !== null &&
-    trailingMatch[1] !== undefined &&
-    trailingMatch[2] !== undefined
-  ) {
-    return [unquoteCell(trailingMatch[1]), unquoteCell(trailingMatch[2])];
+  const trailingPair = splitTrailingWeight(line);
+  if (trailingPair !== null) {
+    return trailingPair;
   }
 
   return [unquoteCell(line)];

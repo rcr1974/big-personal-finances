@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { httpLogger } from "@/infrastructure/http/logger";
 import type { AppEnv } from "@/infrastructure/http/types";
 import { ShutdownResponseSchema } from "@/shared/contracts/shutdown.contract";
 
@@ -22,10 +23,9 @@ export function createShutdownRoutes(
       const callback = options.onShutdown;
       setTimeout(() => {
         void Promise.resolve(callback()).catch((error: unknown) => {
-          console.error(
-            "[cierre-api] Error ejecutando el cierre ordenado:",
-            error,
-          );
+          httpLogger.error("shutdown_callback_failed", {
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          });
         });
       }, delayMs);
     }

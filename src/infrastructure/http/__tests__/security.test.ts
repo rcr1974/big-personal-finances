@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createSessionManager } from "@/infrastructure/http/middleware/session-auth";
+import { createAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { createApp } from "@/infrastructure/http/server";
 import {
   TEST_SESSION_TOKEN,
@@ -330,5 +332,36 @@ describe("Seguridad OWASP y sesión local efímera", () => {
     expect(authOversized.status).toBe(413);
     const parsed = ApiErrorSchema.parse(await authOversized.json());
     expect(parsed.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("añade el atributo Secure a la cookie cierre_session cuando la petición llega por HTTPS en bootstrap y logout", async () => {
+    const manager = createSessionManager({ sessionToken: TEST_SESSION_TOKEN });
+    const authRoutes = createAuthRoutes(manager);
+
+    const httpsRes = await authRoutes.request("https://127.0.0.1:3456/bootstrap", {
+      method: "POST",
+    });
+    expect(httpsRes.status).toBe(204);
+    expect(httpsRes.headers.get("set-cookie")).toContain("Secure");
+
+    const httpRes = await authRoutes.request("http://127.0.0.1:3456/bootstrap", {
+      method: "POST",
+    });
+    expect(httpRes.status).toBe(204);
+    expect(httpRes.headers.get("set-cookie")).not.toContain("Secure");
+
+    const httpsLogoutRes = await authRoutes.request("https://127.0.0.1:3456/logout", {
+      method: "POST",
+    });
+    expect(httpsLogoutRes.status).toBe(204);
+    expect(httpsLogoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(httpsLogoutRes.headers.get("set-cookie")).toContain("Secure");
+
+    const httpLogoutRes = await authRoutes.request("http://127.0.0.1:3456/logout", {
+      method: "POST",
+    });
+    expect(httpLogoutRes.status).toBe(204);
+    expect(httpLogoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(httpLogoutRes.headers.get("set-cookie")).not.toContain("Secure");
   });
 });

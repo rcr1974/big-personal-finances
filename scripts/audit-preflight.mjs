@@ -45,6 +45,41 @@ const HIGH_RISK_MODIFIED_PATTERNS = [
   /^src\/application\/use-cases\/backup\//,
 ];
 
+const SAFE_GIT_REF_REGEX = /^[A-Za-z0-9._/~^:@-]+$/;
+
+function assertSafeGitRef(value, label) {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.startsWith("-") ||
+    !SAFE_GIT_REF_REGEX.test(value)
+  ) {
+    console.error(`Referencia Git inválida para ${label}: ${String(value)}`);
+    process.exit(1);
+  }
+  return value;
+}
+
+function normalizeNumstatPath(rawPath) {
+  if (!rawPath || !rawPath.includes("=>")) {
+    return rawPath;
+  }
+  const openBrace = rawPath.indexOf("{");
+  const closeBrace = rawPath.lastIndexOf("}");
+  if (openBrace !== -1 && closeBrace > openBrace) {
+    const prefix = rawPath.slice(0, openBrace);
+    const inner = rawPath.slice(openBrace + 1, closeBrace);
+    const suffix = rawPath.slice(closeBrace + 1);
+    const arrowIndex = inner.lastIndexOf("=>");
+    if (arrowIndex !== -1) {
+      const targetPart = inner.slice(arrowIndex + 2).trim();
+      return `${prefix}${targetPart}${suffix}`.replaceAll("//", "/");
+    }
+  }
+  const arrowIndex = rawPath.lastIndexOf("=>");
+  return rawPath.slice(arrowIndex + 2).trim();
+}
+
 function runGit(args) {
   return execFileSync("git", args, {
     cwd: ROOT,
@@ -211,10 +246,14 @@ function analyzeFile(rel) {
 
 function getDiffEntries(modeArg) {
   const isRange = modeArg.type === "range";
-  const diffTarget = isRange ? [modeArg.value] : [modeArg.value];
+  const safeTarget = assertSafeGitRef(
+    modeArg.value,
+    isRange ? "--range" : "--diff",
+  );
+  const diffTarget = [safeTarget];
 
-  const statusOut = runGit(["diff", "--name-status", ...diffTarget]);
-  const numstatOut = runGit(["diff", "--numstat", ...diffTarget]);
+  const statusOut = runGit(["diff", "--name-status", ...diffTarget, "--"]);
+  const numstatOut = runGit(["diff", "--numstat", ...diffTarget, "--"]);
 
   const entries = new Map();
   for (const line of statusOut.split(/\r?\n/).filter(Boolean)) {
@@ -226,9 +265,7 @@ function getDiffEntries(modeArg) {
 
   for (const line of numstatOut.split(/\r?\n/).filter(Boolean)) {
     const [a, d, rel] = line.split("\t");
-    const key = rel?.includes("=>")
-      ? rel.replace(/.*=>\s*/, "").replace("}", "")
-      : rel;
+    const key = normalizeNumstatPath(rel);
     if (key && entries.has(key)) {
       const item = entries.get(key);
       item.added = a === "-" ? 0 : Number(a);
@@ -491,8 +528,9 @@ function printAllReport() {
   console.log(`\n## Inventario Doc-Sync`);
   console.log(`- Tablas SQLite (${tables.length}): ${tables.join(", ")}`);
   console.log(`- Módulos de rutas (${routes.length}): ${routes.join(", ")}`);
+  const componentsPrefix = "src/ui/components/";
   console.log(
-    `- Componentes UI compartidos (${sharedUi.length}): ${sharedUi.map((p) => p.replace("src/ui/components/", "")).join(", ")}`,
+    `- Componentes UI compartidos (${sharedUi.length}): ${sharedUi.map((p) => (p.startsWith(componentsPrefix) ? p.slice(componentsPrefix.length) : p)).join(", ")}`,
   );
 }
 
@@ -506,9 +544,9 @@ if (args.includes("--all")) {
     console.error("Uso: node scripts/audit-preflight.mjs --range <revA..revB>");
     process.exit(1);
   }
-  printDiffReport({ type: "range", value: range });
+  printDiffReport({ type: "range", value: assertSafeGitRef(range, "--range") });
 } else {
   const idx = args.indexOf("--diff");
   const base = idx !== -1 && args[idx + 1] ? args[idx + 1] : "main";
-  printDiffReport({ type: "diff", value: base });
+  printDiffReport({ type: "diff", value: assertSafeGitRef(base, "--diff") });
 }

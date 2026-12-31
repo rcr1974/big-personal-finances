@@ -29,15 +29,28 @@ function clampAge(age: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.trunc(age)));
 }
 
+function formatUuidV4FromBytes(bytes: Uint8Array): string {
+  const copy = Uint8Array.from(bytes);
+  copy[6] = ((copy[6] ?? 0) & 0x0f) | 0x40;
+  copy[8] = ((copy[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(copy, (v) => v.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 export function generateEventUuid(): string {
-  if (
-    typeof globalThis.crypto !== "undefined" &&
-    typeof globalThis.crypto.randomUUID === "function"
-  ) {
-    return globalThis.crypto.randomUUID();
+  const cryptoObj = globalThis.crypto;
+  if (typeof cryptoObj !== "undefined") {
+    if (typeof cryptoObj.randomUUID === "function") {
+      return cryptoObj.randomUUID();
+    }
+    if (typeof cryptoObj.getRandomValues === "function") {
+      const bytes = new Uint8Array(16);
+      cryptoObj.getRandomValues(bytes);
+      return formatUuidV4FromBytes(bytes);
+    }
   }
-  return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/[x]/g, () =>
-    Math.floor(Math.random() * 16).toString(16),
+  throw new Error(
+    "Web Crypto API no disponible para generar identificadores seguros.",
   );
 }
 
@@ -181,23 +194,26 @@ export function validateCashFlowEventDraft(
   readonly errors: CashFlowEventValidationErrors;
 } {
   const parsed = CashFlowEventSchema.safeParse(candidate);
-  const errors: Record<string, string> = {};
+  const errorsMap = new Map<string, string>();
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const key = issue.path.length > 0 ? String(issue.path[0]) : "_form";
-      if (errors[key] === undefined) {
-        errors[key] = issue.message;
+      if (!errorsMap.has(key)) {
+        errorsMap.set(key, issue.message);
       }
     }
   }
 
-  if (candidate.startAge > horizonAge && errors.startAge === undefined) {
-    errors.startAge = `La edad de inicio no puede superar el horizonte (${horizonAge} años).`;
+  if (candidate.startAge > horizonAge && !errorsMap.has("startAge")) {
+    errorsMap.set(
+      "startAge",
+      `La edad de inicio no puede superar el horizonte (${horizonAge} años).`,
+    );
   }
 
-  if (Object.keys(errors).length > 0 || !parsed.success) {
-    return { data: null, errors };
+  if (errorsMap.size > 0 || !parsed.success) {
+    return { data: null, errors: Object.fromEntries(errorsMap) };
   }
 
   return { data: parsed.data, errors: {} };

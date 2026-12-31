@@ -240,4 +240,73 @@ describe("Middleware HTTP de rate limiting (SEC-08)", () => {
     });
     expect(boot3.status).toBe(204);
   });
+
+  it("aplica rate limiting compute_heavy en evaluate/import-csv y static_assets en estáticos (F-07)", async () => {
+    const nowMs = 3_000_000;
+    const app = createApp({
+      sessionToken: TEST_SESSION_TOKEN,
+      staticDir: process.cwd(),
+      rateLimit: {
+        now: () => nowMs,
+        overrides: {
+          compute_heavy: { maxRequests: 1, windowMs: 60_000 },
+          static_assets: { maxRequests: 2, windowMs: 60_000 },
+        },
+      },
+    });
+
+    const expectRateLimited = async (res: Response): Promise<void> => {
+      expect(res.status).toBe(429);
+      const retryAfter = Number.parseInt(
+        res.headers.get("retry-after") ?? "0",
+        10,
+      );
+      expect(retryAfter).toBeGreaterThanOrEqual(1);
+      const payload = ApiErrorSchema.parse(await res.json());
+      expect(payload.code).toBe("TOO_MANY_REQUESTS");
+    };
+
+    const postJson = (path: string): Promise<Response> =>
+      Promise.resolve(
+        app.request(path, {
+          method: "POST",
+          headers: authHeaders({
+            Host: "127.0.0.1:3456",
+            Origin: "http://127.0.0.1:3456",
+            "Content-Type": "application/json",
+          }),
+          body: JSON.stringify({}),
+        }),
+      );
+
+    const eval1 = await postJson("/api/retirement/evaluate");
+    expect(eval1.status).not.toBe(429);
+
+    await expectRateLimited(await postJson("/api/stress-test/evaluate"));
+    await expectRateLimited(
+      await postJson("/api/instruments/inst-1/import-csv/preview"),
+    );
+    await expectRateLimited(
+      await postJson("/api/instruments/inst-1/import-csv/apply"),
+    );
+    await expectRateLimited(
+      await postJson("/api/watchlist/wl-1/import-csv/preview"),
+    );
+    await expectRateLimited(
+      await postJson("/api/watchlist/wl-1/import-csv/apply"),
+    );
+
+    const static1 = await app.request("/dashboard", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(static1.status).not.toBe(429);
+    const static2 = await app.request("/accounts", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    expect(static2.status).not.toBe(429);
+    const static3 = await app.request("/portfolio", {
+      headers: { Host: "127.0.0.1:3456" },
+    });
+    await expectRateLimited(static3);
+  });
 });

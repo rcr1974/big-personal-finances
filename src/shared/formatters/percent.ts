@@ -135,8 +135,9 @@ export function formatRatioToPercent(
   return `${formattedNumber}%`;
 }
 
-export function formatBpsToPercent(
+function formatBpsWithSuffix(
   bps: number | null,
+  suffix: string,
   options?: { showSign?: boolean; decimals?: number },
 ): string {
   if (bps === null || !Number.isFinite(bps)) {
@@ -179,8 +180,22 @@ export function formatBpsToPercent(
 
   const wholeText = formatIntegerWithDots(whole);
   return decimals === 0
-    ? `${sign}${wholeText}%`
-    : `${sign}${wholeText},${fracText}%`;
+    ? `${sign}${wholeText}${suffix}`
+    : `${sign}${wholeText},${fracText}${suffix}`;
+}
+
+export function formatBpsToPercent(
+  bps: number | null,
+  options?: { showSign?: boolean; decimals?: number },
+): string {
+  return formatBpsWithSuffix(bps, "%", options);
+}
+
+export function formatBpsToPercentagePoints(
+  bps: number | null,
+  options?: { showSign?: boolean; decimals?: number },
+): string {
+  return formatBpsWithSuffix(bps, " pp", options);
 }
 
 export function parsePercentInputToBps(raw: string): number | null {
@@ -251,10 +266,10 @@ export function formatBpsToInput(
   if (bps === null) {
     return "";
   }
-  return formatBpsToPercent(bps, {
+  return formatBpsWithSuffix(bps, "", {
     showSign: options?.showSign ?? true,
     decimals: 2,
-  }).replace(/%$/, "");
+  });
 }
 
 export function formatKidHundredths(

@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type {
   RetirementAnnualPointDto,
   RetirementDiagnosticDto,
   RetirementScenarioDto,
   RetirementScenarioParamsDto,
 } from "@/shared/contracts/retirement.contract";
+import {
+  generateEventUuid,
+  validateCashFlowEventDraft,
+} from "@/ui/features/retirement/events/event-templates";
 import {
   areScenarioParamsEqual,
   buildBridgeLiquiditySentence,
@@ -274,5 +278,53 @@ describe("retirement.helpers — validación Zod y utilidades de series", () => 
       "Fallo API",
     );
     expect(getRetirementErrorMessage("otro", "Fallback")).toBe("Fallback");
+  });
+});
+
+describe("event-templates — generación segura de UUID y validación", () => {
+  it("genera UUID v4 usando crypto.getRandomValues sin Math.random cuando randomUUID no existe", () => {
+    const mathRandomSpy = vi.spyOn(Math, "random");
+    const originalCrypto = globalThis.crypto;
+    const mockCrypto = {
+      getRandomValues: <T extends ArrayBufferView>(arr: T): T => {
+        const view = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+        for (let i = 0; i < view.length; i += 1) {
+          view[i] = (i * 17 + 3) & 0xff;
+        }
+        return arr;
+      },
+    };
+    vi.stubGlobal("crypto", mockCrypto);
+
+    try {
+      const uuid = generateEventUuid();
+      expect(uuid).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(mathRandomSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("crypto", originalCrypto);
+      mathRandomSpy.mockRestore();
+    }
+  });
+
+  it("valida borradores de eventos devolviendo errores en objeto seguro", () => {
+    const result = validateCashFlowEventDraft(
+      {
+        id: "not-a-uuid",
+        name: "",
+        kind: "income",
+        frequency: "monthly",
+        templateKey: "custom",
+        amountCents: -100,
+        startAge: 95,
+        endAge: 90,
+        isInflationIndexed: true,
+      },
+      92,
+    );
+    expect(result.data).toBeNull();
+    expect(result.errors.name).toBeTruthy();
+    expect(result.errors.startAge).toContain("92");
   });
 });

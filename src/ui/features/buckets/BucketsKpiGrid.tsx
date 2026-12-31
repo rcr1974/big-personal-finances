@@ -1,6 +1,7 @@
 import type { BucketsOverviewResponseDto } from "@/shared/contracts/buckets.contract";
 import {
   formatBpsToPercent,
+  formatBpsToPercentagePoints,
   formatCentsToEur,
   formatKidHundredths,
 } from "@/shared/formatters";
@@ -27,10 +28,10 @@ function formatMaxDeviationSubtitle(
   ) {
     return "Sin desviaciones registradas";
   }
-  const formattedPp = formatBpsToPercent(kpis.maxAbsDeviationBps, {
+  const formattedPp = formatBpsToPercentagePoints(kpis.maxAbsDeviationBps, {
     showSign: true,
     decimals: 2,
-  }).replace("%", " pp");
+  });
   return `Desviación máx. ${formattedPp} en Cubo ${BUCKET_ORDER_NUMBER[kpis.maxAbsDeviationBucketKey]}`;
 }
 

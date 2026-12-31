@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { httpLogger } from "@/infrastructure/http/logger";
 import { createApp } from "@/infrastructure/http/server";
 import {
   TEST_SESSION_TOKEN,
@@ -185,5 +186,44 @@ describe("Runtime local único: POST /api/shutdown, 404 API y SPA fallback", () 
       headers: { Host: "127.0.0.1:3456" },
     });
     expect(gitConfigRes.status).toBe(404);
+  });
+
+  it("cachea index.html en memoria al arrancar y registra errores de onShutdown mediante httpLogger sin console.error crudo", async () => {
+    const staticDir = createTempStaticDir();
+    const loggerSpy = vi.spyOn(httpLogger, "error").mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const app = createApp({
+        sessionToken: TEST_SESSION_TOKEN,
+        staticDir,
+        shutdownDelayMs: 0,
+        onShutdown: () => Promise.reject(new Error("boom-internal-secret")),
+      });
+
+      // Borramos index.html del disco tras inicializar para comprobar caché en memoria
+      fs.rmSync(path.join(staticDir, "index.html"));
+      const spaRes = await app.request("/accounts", {
+        headers: { Host: "127.0.0.1:3456" },
+      });
+      expect(spaRes.status).toBe(200);
+      expect(await spaRes.text()).toContain("Cierre SPA");
+
+      const shutdownRes = await app.request("/api/shutdown", {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      expect(shutdownRes.status).toBe(200);
+
+      await vi.waitFor(() => {
+        expect(loggerSpy).toHaveBeenCalledWith("shutdown_callback_failed", {
+          errorName: "Error",
+        });
+      });
+      expect(consoleSpy).not.toHaveBeenCalled();
+    } finally {
+      loggerSpy.mockRestore();
+      consoleSpy.mockRestore();
+    }
   });
 });
