@@ -149,6 +149,7 @@ src/
 ### Comandos obligatorios por fase de la sesión
 - **Durante cada ciclo Red → Green → Refactor:** `pnpm test:run <ruta-al-archivo.test.ts>` *(solo el test del archivo en curso; prohibido lanzar `pnpm build` o `pnpm verify` en cada micro-iteración).*
 - **Al completar todos los casos de uso de la sesión (antes de revisar):** `pnpm test:run` *(verifica regresiones en toda la suite).*
+- **Cobertura bajo demanda (`pnpm test:coverage`):** Solo bajo petición explícita del usuario o en auditorías; no lanzar durante ciclos TDD ni sustituir `pnpm test:run`. Mantener en `vitest.config.ts` el reporter `["text-summary", "json-summary", "html"]` (prohibido cambiar a `text` completo, que vuelca ~870 filas al contexto; el detalle archivo por archivo queda en `coverage/index.html`).
 - **Puerta final obligatoria antes de entregar la sesión (`pnpm verify`):**
   - Al terminar la implementación y confirmar en verde los tests acotados de la sesión (`pnpm test:run <rutas-de-esta-sesion>`), **NO ejecutes `pnpm verify` automáticamente**.
   - Lista los archivos creados/modificados y pregunta explícitamente al usuario:
