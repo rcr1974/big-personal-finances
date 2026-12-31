@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import type { ListCatalogOptionsResponseDto } from "@/shared/contracts/catalog-options.contract";
 import type { AnalysisInstrumentDto } from "@/shared/contracts/instruments.contract";
 import { getInstrumentBadgeLabel } from "@/ui/components/domain/historical/historical-utils";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -57,6 +58,7 @@ export function InstrumentDetailHeader({
             <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
               {instrument.name}
             </h1>
+            <SectionHelpLink sectionId="analysis" />
             <Badge variant={instrument.isBenchmark ? "brand" : "neutral"}>
               {getInstrumentBadgeLabel(instrument, catalogOptions)}
             </Badge>

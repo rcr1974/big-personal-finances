@@ -11,6 +11,7 @@ import { dashboardKeys, useDashboardSnapshot } from "@/ui/api/dashboard.api";
 import { TransactionDrawer } from "@/ui/components/domain/TransactionDrawer";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Button } from "@/ui/components/ui/button";
 import { AccountsSummaryCard } from "@/ui/features/dashboard/AccountsSummaryCard";
 import { DashboardKpiGrid } from "@/ui/features/dashboard/DashboardKpiGrid";
@@ -131,9 +132,12 @@ export function DashboardPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Resumen patrimonial
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+              Resumen patrimonial
+            </h1>
+            <SectionHelpLink sectionId="dashboard" />
+          </div>
           <p className="text-[13px] text-ink-secondary">
             {referenceMonthLabel !== null
               ? `Foto consolidada a ${referenceMonthLabel}`

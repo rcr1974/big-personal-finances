@@ -1,5 +1,6 @@
 import { useSettings } from "@/ui/api/settings.api";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { BackupCard } from "@/ui/features/settings/BackupCard";
 import { CatalogOptionsCard } from "@/ui/features/settings/CatalogOptionsCard";
@@ -49,9 +50,12 @@ export function SettingsPage() {
   return (
     <section className="max-w-4xl space-y-6">
       <header className="space-y-1">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-          Ajustes y Portabilidad
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            Ajustes y Portabilidad
+          </h1>
+          <SectionHelpLink sectionId="settings" />
+        </div>
         <p className="text-[13px] text-ink-secondary">
           Tus datos se almacenan localmente en tu equipo.
         </p>

@@ -4,6 +4,7 @@ import {
   Bookmark,
   CalendarCheck2,
   ChartNoAxesCombined,
+  CircleHelp,
   Compass,
   FileText,
   Flag,
@@ -159,6 +160,21 @@ function SidebarContent({
         >
           <Settings className="h-4 w-4 shrink-0" />
           <span>Ajustes y Datos</span>
+        </NavLink>
+        <NavLink
+          to="/help"
+          {...(onNavigate !== undefined ? { onClick: onNavigate } : {})}
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-control px-3 py-2 text-[13px] transition-colors duration-150",
+              isActive
+                ? "bg-brand-soft text-brand font-medium"
+                : "text-ink-secondary hover:bg-surface-hover hover:text-ink-primary",
+            )
+          }
+        >
+          <CircleHelp className="h-4 w-4 shrink-0" />
+          <span>Ayuda</span>
         </NavLink>
         <button
           type="button"

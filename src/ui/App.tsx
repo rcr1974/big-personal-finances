@@ -9,6 +9,7 @@ import { InstrumentDetailPage } from "@/ui/features/analysis/InstrumentDetailPag
 import { BucketsPage } from "@/ui/features/buckets/BucketsPage";
 import { DashboardPage } from "@/ui/features/dashboard/DashboardPage";
 import { GoalsPage } from "@/ui/features/goals/GoalsPage";
+import { HelpPage } from "@/ui/features/help/HelpPage";
 import { MonthlyClosePage } from "@/ui/features/monthly-close/MonthlyClosePage";
 import { PortfolioPage } from "@/ui/features/portfolio/PortfolioPage";
 import { VehicleDetailPage } from "@/ui/features/portfolio/VehicleDetailPage";
@@ -101,6 +102,8 @@ export function App() {
             <Route path="/watchlist/:id" element={<WatchlistDetailPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/help/:sectionId" element={<HelpPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

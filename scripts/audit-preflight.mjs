@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  printHelpSyncAllInventory,
+  printHelpSyncDiffSection,
+} from "./audit-preflight-help-sync.mjs";
 
 const ROOT = process.cwd();
 const PROD_YELLOW = 350;
@@ -16,7 +20,7 @@ const PUBLIC_ROUTE_FILES = new Set([
 ]);
 
 const PROTECTED_PATTERNS = [
-  /^AGENTS\.md$/,
+  /^AGENTS\.md$/i,
   /^eslint\.config\.js$/,
   /^tsconfig\.json$/,
   /^scripts\/check-guardrails\.mjs$/,
@@ -433,6 +437,8 @@ function printDiffReport(modeArg) {
   } else {
     docTriggers.forEach((p) => console.log(`- ${p}`));
   }
+
+  printHelpSyncDiffSection(entries, isTestFile);
 }
 
 function extractSchemaTables() {
@@ -532,6 +538,8 @@ function printAllReport() {
   console.log(
     `- Componentes UI compartidos (${sharedUi.length}): ${sharedUi.map((p) => (p.startsWith(componentsPrefix) ? p.slice(componentsPrefix.length) : p)).join(", ")}`,
   );
+
+  printHelpSyncAllInventory(ROOT);
 }
 
 const args = process.argv.slice(2);

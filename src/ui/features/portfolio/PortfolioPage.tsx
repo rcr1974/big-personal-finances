@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/ui/components/ConfirmDialog";
 import { InlineBanner } from "@/ui/components/InlineBanner";
 import { KpiCard } from "@/ui/components/KpiCard";
 import { PercentBadge } from "@/ui/components/PercentBadge";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { ArchivedDuplicateConfirmDialog } from "@/ui/features/portfolio/ArchivedDuplicateConfirmDialog";
@@ -241,9 +242,12 @@ export function PortfolioPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-            Cartera de Inversiones
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+              Cartera de Inversiones
+            </h1>
+            <SectionHelpLink sectionId="portfolio" />
+          </div>
           <p className="text-[13px] text-ink-secondary">
             Fondos indexados, ETFs, acciones y planes de pensiones consolidados.
           </p>

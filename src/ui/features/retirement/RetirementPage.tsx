@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatCentsToEur } from "@/shared/formatters";
 import { EmptyState } from "@/ui/components/EmptyState";
 import { InlineBanner } from "@/ui/components/InlineBanner";
+import { SectionHelpLink } from "@/ui/components/SectionHelpLink";
 import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { RetirementDiagnosticCard } from "@/ui/features/retirement/RetirementDiagnosticCard";
@@ -34,9 +35,12 @@ function RetirementPageHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
-          Plan de jubilación
-        </h1>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-primary">
+            Plan de jubilación
+          </h1>
+          <SectionHelpLink sectionId="retirement" />
+        </div>
         <p className="text-[13px] text-ink-secondary">
           Proyección en euros constantes de hoy (poder adquisitivo real) y
           escenarios puente.
